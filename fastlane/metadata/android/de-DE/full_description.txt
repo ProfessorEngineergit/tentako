@@ -1,0 +1,24 @@
+Tentako ist ein freier, quelloffener Client für GitHub, gemacht für alle, die auf dem Handy wirklich arbeiten wollen.
+
+<b>Alles, was du auf github.com machst, auf dem Handy</b>
+<ul>
+<li>Benachrichtigungen: Wichtiges zuerst, Wischen für erledigt oder gelesen, Rückgängig, Snooze, auch offline</li>
+<li>Issues: GitHubs Suchsyntax, Triage, Issue-Formulare, Labels, Zuständige, Meilensteine, Reaktionen</li>
+<li>Pull Requests: Diff mit gesehenen Dateien, Zeilenkommentare, Vorschläge, Reviews, Mergen und Auto-Merge</li>
+<li>Code: durchsuchen, Dateien bearbeiten und hochladen, Branches, Tags, Verlauf, Releases</li>
+<li>Actions: Läufe, Logs, neu starten, abbrechen, Deployments freigeben, Workflows starten</li>
+<li>Discussions, Gists, Profile und Suche</li>
+<li>Markdown mit SVG-Bildern, Mermaid-Diagrammen und Formeln</li>
+</ul>
+
+<b>Deine App, wie du sie willst</b>
+<ul>
+<li>Standard-, Maintainer- oder Minimal-Layout; Tabs auswählen und sortieren</li>
+<li>Widgets: Beitragsgrafik, Inbox, Reviews, CI-Status und mehr</li>
+<li>Genaue oder relative Datumsangaben, wählbar, welche Links in der App öffnen</li>
+<li>Nichts Aufgezwungenes in der Navigation, kein Tracking</li>
+</ul>
+
+Jede Änderung lässt sich ein paar Sekunden lang rückgängig machen und wird genau einmal gesendet, auch wenn du die App schließt. Im Demo-Modus kannst du dich ohne Konto umsehen.
+
+Tentako ist in früher Entwicklung. Es ist ein unabhängiges Projekt und steht in keiner Verbindung zu GitHub.
