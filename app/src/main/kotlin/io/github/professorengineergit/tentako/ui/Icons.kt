@@ -77,4 +77,11 @@ object TentakoIcons {
     val Storage = icon(
         "storage", Line("M4,6 a8,3 0 1,0 16,0 a8,3 0 1,0 -16,0"), Line("M4,6 V18 a8,3 0 0,0 16,0 V6"), Line("M4,12 a8,3 0 0,0 16,0"),
     )
+    val SelectAll = icon(
+        "selectAll", Line("M6,3 H18 a3,3 0 0,1 3,3 V18 a3,3 0 0,1 -3,3 H6 a3,3 0 0,1 -3,-3 V6 a3,3 0 0,1 3,-3 Z"), Line("M7.5,12 L10.5,15 L16.5,9"),
+    )
+    val Mute = icon(
+        "mute", Line("M6,16 V11 a6,6 0 0,1 9.5,-4.9 M18,10.5 V16 L19.5,18 H6.5"), Line("M10,21 H14"), Line("M3,3 L21,21"),
+    )
+    val Selected = icon("selected", Fill(circle(12f, 12f, 10f)))
 }

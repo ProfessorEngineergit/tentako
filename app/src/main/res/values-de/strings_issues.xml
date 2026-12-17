@@ -264,4 +264,12 @@
         <item quantity="one">%1$d Issue wartet auf Triage</item>
         <item quantity="other">%1$d Issues warten auf Triage</item>
     </plurals>
+    <string name="issues_close_completed">Als erledigt schließen</string>
+    <string name="issues_reopen_short">Wieder öffnen</string>
+    <string name="issues_snack_reopened_count">Issues werden wieder geöffnet (%1$d) …</string>
+    <string name="issues_snack_closed_many">Issues werden geschlossen (%1$d) …</string>
+    <plurals name="issues_close_many_title">
+        <item quantity="one">%1$d Issue schließen</item>
+        <item quantity="other">%1$d Issues schließen</item>
+    </plurals>
 </resources>

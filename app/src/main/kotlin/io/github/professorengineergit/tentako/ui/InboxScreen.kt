@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -44,11 +48,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.layout.onSizeChanged
-import kotlin.math.abs
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,10 +59,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +76,7 @@ import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
@@ -84,14 +86,27 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
     var snoozing by remember { mutableStateOf<Notification?>(null) }
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val settings = LocalSettings.current
+    val selection = rememberSelection()
+    var snoozingMany by remember { mutableStateOf<List<Notification>?>(null) }
     LaunchedEffect(Unit) { model.load(refresh = false) }
+    val shown = state.sections.flatMap { it.items }
+    LaunchedEffect(shown) { selection.retain(shown.map { it.id }.toSet()) }
+    LaunchedEffect(state.filter) { selection.clear() }
+    val picked = { shown.filter { it.id in selection } }
 
     val open = (main.stack.last() as? Route.Thread)?.takeIf { main.twoPane }?.let { Motion.threadKey(it.repository, it.number) }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            if (selection.active) SelectionBar(selection, all = { shown.map { it.id } }) {
+                IconButton(onClick = { model.done(picked()); selection.clear() }) { Icon(TentakoIcons.Done, stringResource(R.string.action_done)) }
+                IconButton(onClick = { model.read(picked()); selection.clear() }) { Icon(TentakoIcons.MarkRead, stringResource(R.string.action_read)) }
+                if (state.filter != InboxFilter.SNOOZED) {
+                    IconButton(onClick = { snoozingMany = picked() }) { Icon(TentakoIcons.Snooze, stringResource(R.string.action_snooze)) }
+                }
+                IconButton(onClick = { model.mute(picked()); selection.clear() }) { Icon(TentakoIcons.Mute, stringResource(R.string.action_mute)) }
+            } else TopAppBar(
                 title = {
                     Column {
                         Text(stringResource(R.string.tab_inbox))
@@ -138,6 +153,7 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
                                     },
                                     onOpen = { openNotification(item, model, main, settings.openMarksRead) },
                                     highlighted = open != null && item.number?.let { Motion.threadKey(item.repository, it) } == open,
+                                    selection = selection,
                                     modifier = Modifier.animateItem(
                                         Motion.itemFade(settings.motion), Motion.itemPlacement(settings.motion), Motion.itemFade(settings.motion),
                                     ),
@@ -151,6 +167,9 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
         }
     }
     snoozing?.let { item -> SnoozeSheet(onDismiss = { snoozing = null }) { until -> model.snooze(item, until); snoozing = null } }
+    snoozingMany?.let { items ->
+        SnoozeSheet(onDismiss = { snoozingMany = null }) { until -> model.snooze(items, until); snoozingMany = null; selection.clear() }
+    }
 }
 
 @Composable
@@ -216,7 +235,15 @@ fun swipeAction(action: SwipeAction, item: Notification, model: InboxViewModel, 
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SwipeRow(item: Notification, onAction: (SwipeAction) -> Unit, onOpen: () -> Unit, modifier: Modifier, highlighted: Boolean = false) {
+fun SwipeRow(
+    item: Notification,
+    onAction: (SwipeAction) -> Unit,
+    onOpen: () -> Unit,
+    modifier: Modifier,
+    highlighted: Boolean = false,
+    selection: Selection? = null,
+) {
+    val selecting = selection?.active == true
     val settings = LocalSettings.current
     val state = rememberSwipeToDismissBoxState(positionalThreshold = { it * SWIPE_THRESHOLD })
     val scope = rememberCoroutineScope()
@@ -230,8 +257,8 @@ fun SwipeRow(item: Notification, onAction: (SwipeAction) -> Unit, onOpen: () -> 
     SwipeToDismissBox(
         state = state,
         modifier = modifier.onSizeChanged { width = it.width },
-        enableDismissFromStartToEnd = settings.swipeRight != SwipeAction.NONE,
-        enableDismissFromEndToStart = settings.swipeLeft != SwipeAction.NONE,
+        enableDismissFromStartToEnd = !selecting && settings.swipeRight != SwipeAction.NONE,
+        enableDismissFromEndToStart = !selecting && settings.swipeLeft != SwipeAction.NONE,
         onDismiss = { direction ->
             val action = if (direction == SwipeToDismissBoxValue.StartToEnd) settings.swipeRight else settings.swipeLeft
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -260,19 +287,21 @@ fun SwipeRow(item: Notification, onAction: (SwipeAction) -> Unit, onOpen: () -> 
             }
         },
     ) {
-        NotificationRow(item, highlighted, onOpen)
+        NotificationRow(item, highlighted, onOpen, selection)
     }
 }
 
 private const val SWIPE_THRESHOLD = 0.35f
 
 @Composable
-private fun NotificationRow(item: Notification, highlighted: Boolean, onOpen: () -> Unit) {
+private fun NotificationRow(item: Notification, highlighted: Boolean, onOpen: () -> Unit, selection: Selection?) {
+    val selected = selection != null && item.id in selection
     val compact = LocalSettings.current.density == RowDensity.COMPACT
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.containerTransform(item.number?.let { Motion.threadKey(item.repository, it) })
-            .fillMaxWidth().background(if (highlighted) colors.secondaryContainer else colors.surface).clickable(onClick = onOpen)
+            .fillMaxWidth().background(if (highlighted || selected) colors.secondaryContainer else colors.surface)
+            .then(if (selection != null) Modifier.selectableRow(selection, item.id, onOpen) else Modifier.clickable(onClick = onOpen))
             .padding(start = 8.dp, end = 16.dp, top = if (compact) 8.dp else 14.dp, bottom = if (compact) 8.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -282,10 +311,13 @@ private fun NotificationRow(item: Notification, highlighted: Boolean, onOpen: ()
         )
         Spacer(Modifier.width(9.dp))
         Box(
-            Modifier.size(if (compact) 32.dp else 40.dp).background(colors.surfaceContainerHigh, CircleShape),
+            Modifier.size(if (compact) 32.dp else 40.dp).background(if (selected) colors.primary else colors.surfaceContainerHigh, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(kindIcon(item.kind), null, Modifier.size(20.dp), tint = if (item.unread) colors.primary else colors.onSurfaceVariant)
+            AnimatedContent(selected, label = "selected") { on ->
+                if (on) Icon(TentakoIcons.Done, null, Modifier.size(20.dp), tint = colors.onPrimary)
+                else Icon(kindIcon(item.kind), null, Modifier.size(20.dp), tint = if (item.unread) colors.primary else colors.onSurfaceVariant)
+            }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

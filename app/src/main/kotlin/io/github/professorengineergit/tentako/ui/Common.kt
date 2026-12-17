@@ -2,6 +2,7 @@ package io.github.professorengineergit.tentako.ui
 
 import android.content.Context
 import android.text.format.DateUtils
+import androidx.annotation.AnyRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +43,14 @@ import io.github.professorengineergit.tentako.data.DateStyle
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /** A short message at the bottom of the screen, optionally with one action (usually Undo). */
-class Snack(@StringRes val text: Int, val args: List<Any> = emptyList(), @StringRes val action: Int? = null, val onAction: (() -> Unit)? = null)
+/** A message at the bottom. With [quantity], [text] is a plurals resource and gets the count first. */
+class Snack(
+    @AnyRes val text: Int,
+    val args: List<Any> = emptyList(),
+    @StringRes val action: Int? = null,
+    val quantity: Int? = null,
+    val onAction: (() -> Unit)? = null,
+)
 
 object Snacks {
     val flow = MutableSharedFlow<Snack>(extraBufferCapacity = 8)

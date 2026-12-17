@@ -264,4 +264,12 @@
         <item quantity="one">%1$d issue waiting for triage</item>
         <item quantity="other">%1$d issues waiting for triage</item>
     </plurals>
+    <string name="issues_close_completed">Close as completed</string>
+    <string name="issues_reopen_short">Reopen</string>
+    <string name="issues_snack_reopened_count">Reopening issues (%1$d)…</string>
+    <string name="issues_snack_closed_many">Closing issues (%1$d)…</string>
+    <plurals name="issues_close_many_title">
+        <item quantity="one">Close %1$d issue</item>
+        <item quantity="other">Close %1$d issues</item>
+    </plurals>
 </resources>

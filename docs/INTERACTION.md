@@ -1,0 +1,48 @@
+# Interaction rules
+
+Tentako should feel like an Android app first. Anyone who has used Gmail, Files or
+Photos should guess right on the first try. These rules apply to every screen.
+
+## Tap, long press, drag
+
+| Gesture | Means | Hold | Haptic |
+| --- | --- | --- | --- |
+| Tap | Open or do the obvious thing | – | none |
+| Long press on a list row | Select it and enter selection mode | system long-press timeout (about 400 ms) | `LongPress` |
+| Tap while selecting | Add or remove the row | – | `SegmentTick` |
+| Long press on a code, log or diff line | Select or copy that line | system timeout | `LongPress` |
+| Long press on a tab, section or widget tile in edit mode | Pick it up to move | system timeout | `LongPress` |
+| Long press on a tab or section outside edit mode | Enter edit mode and pick it up | 1.5 × system timeout (about 600 ms) | `LongPress`, then `GestureThresholdActivate` when lifted |
+| Drag a picked-up item | Move it; others make room | – | `SegmentFrequentTick` at each new slot |
+| Drag out of the bar or onto the tray | Remove it | – | `GestureThresholdActivate` when it would be removed |
+| Swipe a row sideways | The swipe actions from the settings | – | `GestureThresholdActivate` when far enough |
+| Pull down | Refresh | – | none |
+
+Arranging takes a longer hold than selecting. That way a long press meant to
+select never starts a drag by accident. The longer hold is only for places that
+are not lists (tabs, home sections). Lists always select.
+
+## Selection mode
+
+- The top bar becomes a selection bar: close (×), how many, then the actions.
+- Back leaves selection mode before it leaves the screen.
+- Swipes are off while selecting, so a sideways drag can't act on one row by mistake.
+- "Select all" picks what is loaded, not every page.
+- Bulk actions use the same undo window as single ones and show one snackbar for all.
+- Leaving the screen or changing the filter ends selection.
+
+## Where long press does something
+
+- Inbox: select notifications → done, read, snooze, mute.
+- Issue and pull request lists, triage queue: select → label, assign, close.
+- Repository lists: pin or unpin.
+- Code view, logs, diffs: select or copy lines.
+- Bottom bar and home sections: arrange (see above).
+- Links and images in markdown: the system menu (copy link, share, open in browser).
+
+## Haptics
+
+Subtle by default. Only actions people repeat a lot or need to feel (thresholds,
+selection, picking something up) get haptics. The onboarding and other one-off
+places may be playful. The motion setting "reduced" also turns off decorative
+haptics. Haptics that confirm an action stay.

@@ -217,4 +217,25 @@
         <item quantity="one">Jede Minute</item>
         <item quantity="other">Alle %1$d Minuten</item>
     </plurals>
+    <string name="select_add">Auswählen</string>
+    <string name="select_remove">Auswahl aufheben</string>
+    <string name="select_close">Auswahl beenden</string>
+    <string name="select_all">Alle auswählen</string>
+    <plurals name="selected_count">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+    <string name="action_mute">Thread stummschalten</string>
+    <plurals name="snack_done_many">
+        <item quantity="one">%1$d als erledigt markiert</item>
+        <item quantity="other">%1$d als erledigt markiert</item>
+    </plurals>
+    <plurals name="snack_read_many">
+        <item quantity="one">%1$d als gelesen markiert</item>
+        <item quantity="other">%1$d als gelesen markiert</item>
+    </plurals>
+    <plurals name="snack_muted">
+        <item quantity="one">Stummgeschaltet. Zu diesem Thread kommt nichts mehr.</item>
+        <item quantity="other">%1$d Threads stummgeschaltet. Zu ihnen kommt nichts mehr.</item>
+    </plurals>
 </resources>

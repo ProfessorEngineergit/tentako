@@ -185,4 +185,52 @@ class InboxViewModel : ViewModel() {
     }
 
     fun wake(item: Notification) = graph.snoozes.wake(item.id)
+
+    /** Done for several at once, with one undo for all of them. */
+    fun done(items: List<Notification>) {
+        if (items.isEmpty()) return
+        val ids = items.map { it.id }.toSet()
+        local.update { it.copy(done = it.done + ids) }
+        val pending = if (graph.session.demo) emptyList() else items.map { graph.outbox.add(Outbox.Kind.DONE, undoMillis, threadId = it.id) }
+        val undo = {
+            val cancelled = pending.mapNotNull { graph.outbox.cancel(it.id)?.threadId }.toSet()
+            val back = if (graph.session.demo) ids else cancelled
+            local.update { it.copy(done = it.done - back) }
+            if (back.size < ids.size) Snacks.show(Snack(R.string.too_late_to_undo))
+        }
+        Snacks.show(Snack(R.plurals.snack_done_many, action = R.string.undo, onAction = { undo() }, quantity = items.size))
+    }
+
+    fun read(items: List<Notification>) {
+        val unread = items.filter { it.unread }
+        if (unread.isEmpty()) return
+        unread.forEach { read(it) }
+        Snacks.show(Snack(R.plurals.snack_read_many, quantity = unread.size))
+    }
+
+    fun snooze(items: List<Notification>, until: Long) {
+        items.forEach { graph.snoozes.snooze(it, until) }
+        Snacks.show(Snack(R.string.snack_snoozed, listOf(clock(graph.context, until)), R.string.undo) { items.forEach { graph.snoozes.wake(it.id) } })
+    }
+
+    /**
+     * Mute: GitHub stops sending anything about these threads, and they leave the inbox.
+     * It is GitHub's "ignore" subscription, the same as "Unsubscribe" on the website.
+     */
+    fun mute(items: List<Notification>) {
+        if (items.isEmpty()) return
+        val ids = items.map { it.id }.toSet()
+        local.update { it.copy(done = it.done + ids) }
+        val pending = if (graph.session.demo) emptyList() else items.flatMap {
+            listOf(
+                graph.outbox.add(Outbox.Kind.REQUEST, undoMillis, method = "PUT", path = "/notifications/threads/${it.id}/subscription", body = """{"ignored":true}"""),
+                graph.outbox.add(Outbox.Kind.DONE, undoMillis, threadId = it.id),
+            )
+        }
+        val undo = {
+            pending.forEach { graph.outbox.cancel(it.id) }
+            local.update { it.copy(done = it.done - ids) }
+        }
+        Snacks.show(Snack(R.plurals.snack_muted, action = R.string.undo, onAction = { undo() }, quantity = items.size))
+    }
 }

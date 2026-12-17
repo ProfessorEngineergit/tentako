@@ -1,0 +1,95 @@
+package io.github.professorengineergit.tentako.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import io.github.professorengineergit.tentako.R
+
+/**
+ * The rows picked with a long press, by key. Empty means the list is not in selection
+ * mode. See docs/INTERACTION.md for how selection behaves everywhere.
+ */
+@Stable
+class Selection(initial: Set<String> = emptySet()) {
+    var keys by mutableStateOf(initial)
+        private set
+    val active get() = keys.isNotEmpty()
+    val size get() = keys.size
+
+    operator fun contains(key: String) = key in keys
+    fun toggle(key: String) { keys = if (key in keys) keys - key else keys + key }
+    fun selectAll(all: Collection<String>) { keys = keys + all }
+    fun clear() { keys = emptySet() }
+
+    /** Drops keys that are no longer in the list, e.g. after a refresh. */
+    fun retain(present: Set<String>) { if (!present.containsAll(keys)) keys = keys intersect present }
+
+    companion object {
+        val Saver = listSaver<Selection, String>({ it.keys.toList() }, { Selection(it.toSet()) })
+    }
+}
+
+@Composable
+fun rememberSelection(): Selection = rememberSaveable(saver = Selection.Saver) { Selection() }
+
+/**
+ * A row that opens on tap and is selected with a long press. While anything is
+ * selected, a tap adds or removes the row instead of opening it.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+fun Modifier.selectableRow(selection: Selection, key: String, onOpen: () -> Unit): Modifier = composed {
+    val haptics = LocalHapticFeedback.current
+    combinedClickable(
+        onClickLabel = if (selection.active) stringResource(if (key in selection) R.string.select_remove else R.string.select_add) else null,
+        onLongClickLabel = stringResource(R.string.select_add),
+        onClick = {
+            if (selection.active) {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                selection.toggle(key)
+            } else onOpen()
+        },
+        onLongClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            selection.toggle(key)
+        },
+    )
+}
+
+/** The top bar while selecting: close, how many, select all and the [actions]. Back closes it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SelectionBar(selection: Selection, all: () -> Collection<String>, actions: @Composable RowScope.() -> Unit) {
+    BackHandler(enabled = selection.active) { selection.clear() }
+    TopAppBar(
+        title = { Text(pluralStringResource(R.plurals.selected_count, selection.size, selection.size)) },
+        navigationIcon = { IconButton(onClick = { selection.clear() }) { Icon(Icons.Filled.Close, stringResource(R.string.select_close)) } },
+        actions = {
+            IconButton(onClick = { selection.selectAll(all()) }) { Icon(TentakoIcons.SelectAll, stringResource(R.string.select_all)) }
+            actions()
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    )
+}

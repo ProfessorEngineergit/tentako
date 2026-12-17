@@ -1,7 +1,12 @@
 package io.github.professorengineergit.tentako.screenshots
 
+import android.os.Looper
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -21,7 +26,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import android.os.Looper
 
 /**
  * Pictures of the app in demo mode, so a change to a screen can be looked at without a device.
@@ -102,6 +106,22 @@ class ScreenshotTest {
     @Test fun maintainer() = shoot("maintainer", layout = LayoutMode.MAINTAINER, only = setOf("inbox"))
 
     @Test fun welcome() = shoot("welcome", signedIn = false)
+
+    /** A long press selects; taps then add more. */
+    @Test fun selection() {
+        compose.mainClock.autoAdvance = false
+        AppGraph.session.startDemo()
+        Onboarding.finishWelcome()
+        Onboarding.finishSetup()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            settle()
+            compose.onAllNodes(hasText("Render SVG images", substring = true))[0].performTouchInput { longClick() }
+            settle()
+            compose.onAllNodes(hasText("Swipe gestures", substring = true))[0].performClick()
+            settle()
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/dark/inbox-selecting.png")
+        }
+    }
 
     @Test fun largeFont() {
         RuntimeEnvironment.setFontScale(1.5f)

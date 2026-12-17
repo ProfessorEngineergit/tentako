@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -36,6 +38,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -58,6 +61,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -67,16 +72,21 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
-import io.github.professorengineergit.tentako.ui.PillField
+import io.github.professorengineergit.tentako.core.ItemState
 import io.github.professorengineergit.tentako.ui.EmptyState
 import io.github.professorengineergit.tentako.ui.LabelChip
+import io.github.professorengineergit.tentako.ui.LocalStateColors
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.PillField
 import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
+import io.github.professorengineergit.tentako.ui.Selection
+import io.github.professorengineergit.tentako.ui.SelectionBar
 import io.github.professorengineergit.tentako.ui.StaleBanner
 import io.github.professorengineergit.tentako.ui.StatePill
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.rememberSelection
 
 /**
  * The issues of a repository: chips for the common filters, a sheet for the rest, a search box
@@ -97,9 +107,40 @@ fun IssueListScreen(repository: String, query: String?, main: MainViewModel) {
     var picker by remember { mutableStateOf<Picker?>(null) }
     var preview by rememberSaveable { mutableStateOf<Int?>(null) }
     val set: (IssueFilter) -> Unit = { text = it.visibleQuery() }
+    val selection = rememberSelection()
+    var handled by remember { mutableStateOf(emptySet<String>()) }
+    var bulkPicker by remember { mutableStateOf<Picker?>(null) }
+    var closing by remember { mutableStateOf<List<IssueRow>?>(null) }
+    val visible = state.rows.filter { it.selectionKey !in handled }
+    LaunchedEffect(filter) { selection.clear(); handled = emptySet() }
+    val picked = { visible.filter { it.selectionKey in selection } }
+
+    /** Closed or reopened issues leave a list that shows one state; they come back on undo. */
+    fun bulk(targets: List<IssueRow>, changes: List<Change>, message: Int, hides: Boolean, args: List<Any> = emptyList()) {
+        val keys = targets.map { it.selectionKey }.toSet()
+        if (hides) handled = handled + keys
+        selection.clear()
+        IssuesStore.changeAll(changes, message, args) { handled = handled - keys }
+    }
 
     ScreenScaffold(
         stringResource(R.string.issues_title_list), main, subtitle = repository,
+        selectionBar = if (!selection.active) null else ({
+            SelectionBar(selection, all = { visible.map { it.selectionKey } }) {
+                if (permission.canTriage) {
+                    IconButton(onClick = { bulkPicker = Picker.LABELS }) { Icon(IssueIcons.Label, stringResource(R.string.issues_add_labels)) }
+                    IconButton(onClick = { bulkPicker = Picker.ASSIGNEES }) { Icon(Icons.Filled.Person, stringResource(R.string.issues_assign)) }
+                    val targets = picked()
+                    if (targets.any { it.state == ItemState.OPEN }) {
+                        IconButton(onClick = { closing = targets.filter { it.state == ItemState.OPEN } }) { Icon(TentakoIcons.IssueClosed, stringResource(R.string.issues_close_short)) }
+                    } else {
+                        IconButton(onClick = {
+                            bulk(targets, targets.map { Change.Reopen(it.repository, it.number) }, R.string.issues_snack_reopened_count, hides = filter.state != StateFilter.ALL, listOf(targets.size))
+                        }) { Icon(TentakoIcons.IssueOpen, stringResource(R.string.issues_reopen_short)) }
+                    }
+                }
+            }
+        }),
         actions = {
             if (permission.canTriage) {
                 IconButton(onClick = { main.navigate(IssuesFeature.screen(repository, "triage")) }) { Icon(IssueIcons.Triage, stringResource(R.string.issues_triage)) }
@@ -120,7 +161,7 @@ fun IssueListScreen(repository: String, query: String?, main: MainViewModel) {
                     SearchBox(text) { text = it }
                     FilterChips(filter, set, onSheet = { sheet = true }, onPicker = { picker = it })
                     StaleBanner(state.stale, state.fetchedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                    ResultList(state, model, showRepository = false, selected = preview.takeIf { wide }, onOpen = { row ->
+                    ResultList(state.copy(rows = visible), model, showRepository = false, selected = preview.takeIf { wide }, selection = selection, onOpen = { row ->
                         if (wide) preview = row.number else main.navigate(Route.Thread(row.repository, row.number, row.title))
                     })
                 }
@@ -136,6 +177,25 @@ fun IssueListScreen(repository: String, query: String?, main: MainViewModel) {
         }
     }
     if (sheet) FilterSheet(filter, set) { sheet = false }
+    when (bulkPicker) {
+        Picker.LABELS -> LabelPicker(repository, emptySet(), onDone = { chosen ->
+            bulkPicker = null
+            val targets = picked()
+            if (chosen.isNotEmpty()) bulk(targets, targets.map { Change.AddLabels(it.repository, it.number, chosen.map { l -> l.name }) }, R.string.issues_snack_labels, hides = false)
+        }, onDismiss = { bulkPicker = null })
+        Picker.ASSIGNEES -> AssigneePicker(repository, emptySet(), onDone = { chosen ->
+            bulkPicker = null
+            val targets = picked()
+            if (chosen.isNotEmpty()) bulk(targets, targets.map { Change.AddAssignees(it.repository, it.number, chosen.map { p -> p.login }) }, R.string.issues_snack_assigned, hides = false)
+        }, onDismiss = { bulkPicker = null })
+        else -> bulkPicker = null
+    }
+    closing?.let { targets ->
+        CloseManySheet(targets.size, onDismiss = { closing = null }) { reason ->
+            closing = null
+            bulk(targets, targets.map { Change.Close(it.repository, it.number, reason) }, R.string.issues_snack_closed_many, hides = filter.state != StateFilter.ALL, listOf(targets.size))
+        }
+    }
     when (picker) {
         Picker.LABELS -> LabelPicker(repository, filter.labels.toSet(), onDone = { picker = null; set(filter.copy(labels = it.map { l -> l.name })) }, onDismiss = { picker = null })
         Picker.MILESTONE -> PickerSheet(
@@ -272,6 +332,7 @@ fun ResultList(
     model: IssueSearchModel,
     showRepository: Boolean,
     selected: Int? = null,
+    selection: Selection? = null,
     onOpen: (IssueRow) -> Unit,
 ) {
     val list = rememberLazyListState()
@@ -291,7 +352,18 @@ fun ResultList(
                     )
                 }
                 items(state.rows, key = { "${it.repository}#${it.number}" }) { row ->
-                    IssueRowItem(row, showRepository, highlighted = row.number == selected, onClick = { onOpen(row) })
+                    if (selection == null) IssueRowItem(row, showRepository, highlighted = row.number == selected, onClick = { onOpen(row) })
+                    else {
+                        val haptics = LocalHapticFeedback.current
+                        val key = row.selectionKey
+                        IssueRowItem(
+                            row, showRepository, selected = key in selection, selecting = selection.active, highlighted = row.number == selected,
+                            onClick = {
+                                if (selection.active) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); selection.toggle(key) } else onOpen(row)
+                            },
+                            onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); selection.toggle(key) },
+                        )
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
                 if (!state.end) item {
@@ -319,5 +391,29 @@ private fun IssuePreview(row: IssueRow, main: MainViewModel) {
         }
         Button(onClick = { main.navigate(Route.Thread(row.repository, row.number, row.title)) }) { Text(stringResource(R.string.issues_open_issue)) }
         if (row.body.isNotBlank()) MarkdownText(row.body) else Text(stringResource(R.string.no_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The key a row has in a selection. */
+val IssueRow.selectionKey get() = "$repository#$number"
+
+/** How to close several issues at once: done or not planned. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CloseManySheet(count: Int, onDismiss: () -> Unit, onClose: (String) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(pluralStringResource(R.plurals.issues_close_many_title, count, count), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.issues_close_completed)) },
+                leadingContent = { Icon(TentakoIcons.IssueClosed, null, tint = LocalStateColors.current.of(ItemState.CLOSED)) },
+                modifier = Modifier.clickable { onClose("completed") },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.issues_close_not_planned)) },
+                leadingContent = { Icon(TentakoIcons.NotPlanned, null) },
+                modifier = Modifier.clickable { onClose("not_planned") },
+            )
+        }
     }
 }

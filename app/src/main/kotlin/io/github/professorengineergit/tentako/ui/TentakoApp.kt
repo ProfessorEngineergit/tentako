@@ -79,7 +79,8 @@ fun TentakoApp(main: MainViewModel) {
         val resources = LocalResources.current
         LaunchedEffect(resources) {
             Snacks.flow.collect { snack ->
-                val text = resources.getString(snack.text, *snack.args.toTypedArray())
+                val text = snack.quantity?.let { resources.getQuantityString(snack.text, it, it, *snack.args.toTypedArray()) }
+                    ?: resources.getString(snack.text, *snack.args.toTypedArray())
                 val result = snackbar.showSnackbar(
                     message = text,
                     actionLabel = snack.action?.let(resources::getString),

@@ -147,6 +147,11 @@ sealed interface Change {
         override fun request() = Request("PATCH", issue(), buildJsonObject { put("state", "closed"); put("state_reason", reason) }.toString())
     }
 
+    @Serializable @SerialName("reopen")
+    data class Reopen(override val repository: String, override val number: Int) : Change {
+        override fun request() = Request("PATCH", issue(), buildJsonObject { put("state", "open") }.toString())
+    }
+
     @Serializable @SerialName("transfer")
     data class Transfer(override val repository: String, override val number: Int, val nodeId: String, val targetId: String, val target: String) : Change {
         override fun request() = graphQl(
