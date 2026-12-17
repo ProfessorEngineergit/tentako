@@ -59,6 +59,12 @@ class MainActivity : ComponentActivity() {
             else -> null
         }
         intent.getStringExtra("io.github.professorengineergit.tentako.extra.SECTION")?.let(model::openSection)
+        // A notification of another signed-in account: switch to it, then open the thread there.
+        val account = intent.getStringExtra(io.github.professorengineergit.tentako.background.EXTRA_ACCOUNT)
+        if (account != null && account != AppGraph.session.active.value && account in AppGraph.session.accounts.value) {
+            val safe = link?.takeIf { it.startsWith("https://") }
+            if (AppGraph.switchAccount(account, safe)) return
+        }
         // Other apps can send anything here, so only web links get through.
         link?.takeIf { it.startsWith("https://") }?.let(model::openLink)
     }

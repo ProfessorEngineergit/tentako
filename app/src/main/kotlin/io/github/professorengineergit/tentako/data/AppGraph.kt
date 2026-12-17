@@ -111,7 +111,7 @@ object AppGraph {
         io.github.professorengineergit.tentako.features.pulls.PullsStore.clear()
         io.github.professorengineergit.tentako.features.issues.IssuesStore.clear()
         runCatching { http.cache?.evictAll() }
-        BackgroundSync.forgetAccount(context)
+        // Notifications of every account stay: each one opens as its own account.
         BackgroundSync.schedule(context, settings.value, signedIn = true)
         scope.launch { Widgets.refreshAll(context) }
         switched.tryEmit(login)
@@ -121,14 +121,14 @@ object AppGraph {
      * Everything of the account that just signed out goes, including cached answers. With
      * [othersLeft] another account took over, and the app starts over for it.
      */
-    fun clearAccountData(othersLeft: Boolean = false) {
+    fun clearAccountData(othersLeft: Boolean = false, gone: String? = null) {
         outbox.clear()
         drafts.clearAll()
         store.clear()
         io.github.professorengineergit.tentako.features.pulls.PullsStore.clear()
         io.github.professorengineergit.tentako.features.issues.IssuesStore.clear()
         runCatching { http.cache?.evictAll() }
-        if (othersLeft) BackgroundSync.forgetAccount(context)
+        if (othersLeft) BackgroundSync.forgetAccount(context, gone)
         BackgroundSync.schedule(context, settings.value, signedIn = othersLeft)
         scope.launch { Widgets.refreshAll(context) }
         session.active.value?.takeIf { othersLeft }?.let { switched.tryEmit(it) }

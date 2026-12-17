@@ -21,7 +21,7 @@ class NotificationActions : BroadcastReceiver() {
             READ -> Outbox.Kind.READ
             else -> return
         }
-        AppGraph.outbox.add(kind, 0, threadId = threadId)
+        AppGraph.outbox.add(kind, 0, threadId = threadId, account = account(intent))
         val notifier = Notifier(context)
         notifier.cancel(threadId)
         notifier.updateSummary(silent = true, removed = listOf(threadId))
@@ -33,11 +33,15 @@ class NotificationActions : BroadcastReceiver() {
         val number = intent.getIntExtra(EXTRA_NUMBER, 0).takeIf { it > 0 } ?: return
         val notifier = Notifier(context)
         if (body.isEmpty()) return notifier.cancel(threadId)
-        AppGraph.outbox.add(Outbox.Kind.COMMENT, 0, repository = repository, number = number, isPullRequest = intent.getBooleanExtra(EXTRA_PULL, false), body = body)
+        AppGraph.outbox.add(Outbox.Kind.COMMENT, 0, repository = repository, number = number, isPullRequest = intent.getBooleanExtra(EXTRA_PULL, false), body = body, account = account(intent))
         // Replying means it has been seen.
-        AppGraph.outbox.add(Outbox.Kind.READ, 0, threadId = threadId)
+        AppGraph.outbox.add(Outbox.Kind.READ, 0, threadId = threadId, account = account(intent))
         notifier.replied(threadId, intent.getStringExtra(EXTRA_TITLE), body)
     }
+
+    /** Another signed-in account, or null for the active one. */
+    private fun account(intent: Intent): String? = intent.getStringExtra(EXTRA_ACCOUNT)
+        ?.takeIf { it != AppGraph.session.active.value && it in AppGraph.session.accounts.value }
 
     companion object {
         const val REPLY = "io.github.professorengineergit.tentako.action.REPLY"

@@ -300,8 +300,9 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel() {
     }
 
     fun signOut() {
+        val gone = graph.session.active.value
         val othersLeft = graph.session.signOut()
-        graph.clearAccountData(othersLeft)
+        graph.clearAccountData(othersLeft, gone)
         if (othersLeft) return
         Onboarding.resetSetup()
         replaceStack(listOf(startRoute()))

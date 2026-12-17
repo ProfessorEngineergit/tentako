@@ -18,9 +18,6 @@ import kotlin.coroutines.cancellation.CancellationException
 class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (AppGraph.session.state.value != Session.Kind.ACCOUNT) return Result.success()
-        val state = BackgroundState(applicationContext)
-        val api = AppGraph.api
-
         // Changes made while offline go first, so a thread marked done is not announced again.
         try {
             AppGraph.outbox.flush()
@@ -29,10 +26,23 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         } catch (_: Exception) {
             // The outbox keeps its items and retries on its own.
         }
+        val active = AppGraph.session.active.value
+        val accounts = AppGraph.session.accounts.value.ifEmpty { listOfNotNull(active) }
+        val notifier = Notifier(applicationContext)
+        val force = inputData.getBoolean(FORCE, false)
+        for (login in accounts) {
+            // Every signed-in account notifies. A failing one never stops the others.
+            check(login, login == active || active == null, notifier, force)
+        }
+        return Result.success()
+    }
 
+    private suspend fun check(login: String, isActive: Boolean, notifier: Notifier, force: Boolean) {
+        val state = BackgroundState(applicationContext, login)
+        val api = if (isActive) AppGraph.api else AppGraph.apiFor(login)
         val now = System.currentTimeMillis()
         val interval = maxOf(api.pollIntervalSeconds, state.pollIntervalSeconds)
-        if (!inputData.getBoolean(FORCE, false) && NotificationRules.tooSoon(now, state.lastCheck, interval)) return Result.success()
+        if (!force && NotificationRules.tooSoon(now, state.lastCheck, interval)) return
 
         val loaded = try {
             api.notifications(includeRead = false, refresh = true)
@@ -40,9 +50,9 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             throw e
         } catch (_: IOException) {
             // Includes RateLimitException, OfflineException and any other answer from GitHub.
-            return Result.success()
+            return
         }
-        if (loaded.stale != null) return Result.success()
+        if (loaded.stale != null) return
         state.lastCheck = now
         state.pollIntervalSeconds = api.pollIntervalSeconds
 
@@ -50,9 +60,9 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         val handled = AppGraph.outbox.state.value
             .filter { it.kind == Outbox.Kind.DONE || it.kind == Outbox.Kind.READ }
             .mapNotNullTo(HashSet()) { it.threadId }
-        val notifier = Notifier(applicationContext)
+        val items = if (isActive) loaded.value else loaded.value.map { it.copy(account = login) }
         val decision = NotificationRules.decide(
-            items = loaded.value,
+            items = items,
             notified = state.notified(),
             reasons = settings.notifyReasons,
             // Without permission everything is only recorded, so allowing it later brings no flood.
@@ -61,10 +71,9 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         )
         val silent = NotificationRules.isQuiet(LocalTime.now().hour, settings.quietFrom, settings.quietUntil)
         decision.gone.forEach(notifier::cancel)
-        notifier.post(decision.post, silent, previews(decision.post))
+        notifier.post(decision.post, silent, previews(api, decision.post))
         notifier.updateSummary(silent, added = decision.post.map { it.id }, removed = decision.gone)
         state.saveNotified(decision.notified)
-        return Result.success()
     }
 
     companion object {
@@ -75,12 +84,12 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
      * Who said what, for the newest few threads. One small request each; anything that fails
      * just leaves that notification without the text.
      */
-    private suspend fun previews(items: List<io.github.professorengineergit.tentako.core.Notification>): Map<String, io.github.professorengineergit.tentako.core.CommentPreview> {
+    private suspend fun previews(api: io.github.professorengineergit.tentako.core.GitHubApi, items: List<io.github.professorengineergit.tentako.core.Notification>): Map<String, io.github.professorengineergit.tentako.core.CommentPreview> {
         val out = HashMap<String, io.github.professorengineergit.tentako.core.CommentPreview>()
         for (item in items.sortedByDescending { it.updatedAt }.take(NotificationRules.MAX_PREVIEWS)) {
             val url = item.latestCommentUrl ?: continue
             try {
-                AppGraph.api.latestComment(url)?.let { out[item.id] = it }
+                api.latestComment(url)?.let { out[item.id] = it }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

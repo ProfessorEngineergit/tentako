@@ -128,6 +128,7 @@ internal class Notifier(private val context: Context) {
             .setClass(context, MainActivity::class.java)
             .setPackage(context.packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .apply { item.account?.let { putExtra(EXTRA_ACCOUNT, it) } }
         val tap = PendingIntent.getActivity(context, item.id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val said = preview?.let { NotificationRules.plain(it.body) }?.takeIf { it.isNotEmpty() }
         val builder = NotificationCompat.Builder(context, channelId(group))
@@ -150,8 +151,8 @@ internal class Notifier(private val context: Context) {
             .setAutoCancel(true)
             .setContentIntent(tap)
         if (NotificationRules.canReply(item)) builder.addAction(replyAction(item))
-        builder.addAction(0, context.getString(R.string.bg_action_done), action(NotificationActions.DONE, item.id))
-        builder.addAction(0, context.getString(R.string.bg_action_read), action(NotificationActions.READ, item.id))
+        builder.addAction(0, context.getString(R.string.bg_action_done), action(NotificationActions.DONE, item.id, item.account))
+        builder.addAction(0, context.getString(R.string.bg_action_read), action(NotificationActions.READ, item.id, item.account))
         return builder.build()
     }
 
@@ -166,6 +167,7 @@ internal class Notifier(private val context: Context) {
             .putExtra(NotificationActions.EXTRA_NUMBER, item.number ?: 0)
             .putExtra(NotificationActions.EXTRA_PULL, item.kind == SubjectKind.PULL_REQUEST)
             .putExtra(NotificationActions.EXTRA_TITLE, item.title)
+            .apply { item.account?.let { putExtra(EXTRA_ACCOUNT, it) } }
         // Mutable, because the system adds the typed text to it.
         val pending = PendingIntent.getBroadcast(context, ("r" + item.id).hashCode(), intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Action.Builder(0, context.getString(R.string.bg_action_reply), pending)
@@ -176,12 +178,13 @@ internal class Notifier(private val context: Context) {
             .build()
     }
 
-    private fun action(name: String, threadId: String): PendingIntent {
+    private fun action(name: String, threadId: String, account: String?): PendingIntent {
         // The data makes each thread's intent distinct, so their extras do not overwrite each other.
         val intent = Intent(context, NotificationActions::class.java)
             .setAction(name)
             .setData("tentako://thread/$threadId".toUri())
             .putExtra(NotificationActions.EXTRA_THREAD, threadId)
+            .apply { account?.let { putExtra(EXTRA_ACCOUNT, it) } }
         return PendingIntent.getBroadcast(context, threadId.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
@@ -240,3 +243,6 @@ internal class Notifier(private val context: Context) {
         const val BRAND = 0xFF4B3FBF.toInt()
     }
 }
+
+/** The signed-in account a notification belongs to, when it is not the active one. */
+const val EXTRA_ACCOUNT = "io.github.professorengineergit.tentako.extra.ACCOUNT"
