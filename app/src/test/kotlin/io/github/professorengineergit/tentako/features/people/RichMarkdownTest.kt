@@ -110,8 +110,10 @@ class RichMarkdownTest {
               <img alt="Logo" src="https://x.test/fallback.png">
             </picture>
         """.trimIndent()
-        assertTrue(text(picture, MdOptions(dark = true)).contains("![Logo](https://x.test/dark.png)"))
-        assertTrue(text(picture, MdOptions(dark = false)).contains("![Logo](https://x.test/light.png)"))
+        fun src(dark: Boolean) = RichMarkdown.parse(picture, MdOptions(dark = dark)).filterIsInstance<MdBlock.Images>().single().items.single()
+        assertEquals("https://x.test/dark.png", src(true).src)
+        assertEquals("https://x.test/light.png", src(false).src)
+        assertEquals("Logo", src(true).alt)
     }
 
     @Test fun themeOnlyImages() {
@@ -122,7 +124,7 @@ class RichMarkdownTest {
 
     @Test fun readmeHtml() {
         val html = "<p align=\"center\"><img src=\"https://x.test/a.png\" alt=\"A\" width=\"100\"></p>\n<a href=\"https://x.test\">Site</a><br>\n<!-- hidden -->"
-        assertEquals("![A](https://x.test/a.png)\n[Site](https://x.test)  \n\n", RichMarkdown.html(html, false))
+        assertEquals("![A](https://x.test/a.png)\n[Site](https://x.test)  ", RichMarkdown.html(html, false).trimEnd('\n'))
     }
 
     @Test fun referenceLinksSurviveSplitting() {

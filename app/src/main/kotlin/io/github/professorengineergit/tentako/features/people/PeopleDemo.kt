@@ -139,6 +139,12 @@ object PeopleDemo {
     fun readme(login: String): String? = if (login == ME || login == "coral") """
         ### Hi there :wave:
 
+        <p align="center">
+          <a href="https://example.com/compose"><img src="https://img.shields.io/badge/Compose-Expert-4285F4" height="28" alt="Compose"></a>
+          <a href="https://example.com/kotlin"><img src="https://img.shields.io/badge/Kotlin-2.5-7F52FF" height="28" alt="Kotlin"></a>
+          <a href="https://example.com/mastodon"><img src="https://img.shields.io/badge/Mastodon-Follow-6364FF" height="28" alt="Mastodon"></a>
+        </p>
+
         > [!TIP]
         > I answer issues on Tuesdays and Fridays.
 

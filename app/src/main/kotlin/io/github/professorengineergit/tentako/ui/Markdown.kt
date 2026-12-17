@@ -1,14 +1,18 @@
 package io.github.professorengineergit.tentako.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,6 +36,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -53,6 +59,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -134,6 +142,7 @@ private fun Block(block: MdBlock, diagramsOnTap: Boolean) {
         is MdBlock.Mermaid -> MermaidBlock(block.source, diagramsOnTap)
         is MdBlock.Alert -> Alert(block, diagramsOnTap)
         is MdBlock.Details -> Details(block, diagramsOnTap)
+        is MdBlock.Images -> MarkdownImages(block)
         is MdBlock.Footnotes -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             PlainMarkdown(block.notes.mapIndexed { i, (_, text) -> "${RichMarkdown.superscript(i + 1)} $text" }.joinToString("  \n"))
@@ -291,5 +300,59 @@ fun LinkMenuSheet(main: MainViewModel) {
         Item(TentakoIcons.Copy, R.string.copy_link) { io.github.professorengineergit.tentako.features.repos.copyText(context, "link", link) }
         Item(TentakoIcons.Share, R.string.share) { io.github.professorengineergit.tentako.features.repos.shareText(context, link) }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/**
+ * A row of pictures laid out with HTML: centred when the README centres them, at the size it
+ * gives (CSS pixels as dp, never wider than the screen), each opening its link. Without a size a
+ * picture shows at its own pixel size, like on github.com.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun MarkdownImages(block: io.github.professorengineergit.tentako.features.people.markdown.MdBlock.Images) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val allowed = io.github.professorengineergit.tentako.features.repos.imagesAllowed()
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val full = maxWidth
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = if (block.center) Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally) else Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            block.items.forEach { image ->
+                val haptics = LocalHapticFeedback.current
+                val painter = coil3.compose.rememberAsyncImagePainter(if (allowed) image.src else null)
+                val state by painter.state.collectAsState()
+                val intrinsic = (state as? coil3.compose.AsyncImagePainter.State.Success)?.painter?.intrinsicSize
+                val ratio = intrinsic?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height }
+                val width: androidx.compose.ui.unit.Dp? = when {
+                    image.widthShare != null -> full * image.widthShare!!
+                    image.width != null -> image.width!!.dp
+                    image.height != null && ratio != null -> (image.height!! * ratio).dp
+                    intrinsic != null && intrinsic.width > 0 -> with(LocalDensity.current) { intrinsic.width.toDp() } * LocalDensity.current.density
+                    else -> null
+                }?.coerceAtMost(full)
+                val height: androidx.compose.ui.unit.Dp = when {
+                    width != null && ratio != null -> width / ratio
+                    image.height != null -> image.height!!.dp
+                    else -> 24.dp
+                }
+                val shape = RoundedCornerShape(4.dp)
+                Box(
+                    Modifier.size(width ?: (height * 3), height)
+                        .then(if (state is coil3.compose.AsyncImagePainter.State.Success) Modifier else Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+                        .pointerInput(image) {
+                            detectTapGestures(
+                                onTap = { image.link?.let { runCatching { uri.openUri(it) } } },
+                                onLongPress = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); LinkMenu.show(image.link ?: image.src) },
+                            )
+                        }
+                        .semantics { contentDescription = image.alt.ifEmpty { image.link ?: "" } },
+                ) {
+                    androidx.compose.foundation.Image(painter, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                }
+            }
+        }
     }
 }

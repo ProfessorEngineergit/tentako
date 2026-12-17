@@ -11,7 +11,12 @@ sealed interface MdBlock {
     data class Alert(val kind: AlertKind, val blocks: List<MdBlock>) : MdBlock
     data class Details(val summary: String, val blocks: List<MdBlock>, val open: Boolean) : MdBlock
     data class Footnotes(val notes: List<Pair<String, String>>) : MdBlock
+    /** A row of HTML pictures, as profile READMEs use for banners, badges and stats cards. */
+    data class Images(val items: List<MdImage>, val center: Boolean) : MdBlock
 }
+
+/** One picture of [MdBlock.Images]. Sizes are CSS pixels or a share of the width, as written. */
+data class MdImage(val src: String, val alt: String, val link: String?, val width: Int?, val height: Int?, val widthShare: Float?)
 
 /**
  * What the renderer should do. [repository] ("owner/repo") turns `#123` into a link to that
@@ -79,6 +84,9 @@ object RichMarkdown {
                 }
                 i = end + 1
                 continue
+            }
+            if (line.startsWith(IMAGES)) {
+                flush(); decodeImages(line)?.let { out += it }; i++; continue
             }
             val trimmed = line.trim()
             if (options.math && trimmed.startsWith("$$")) {
@@ -308,6 +316,7 @@ object RichMarkdown {
         var t = text
         if ('<' in t) {
             t = comment.replace(t, "")
+            t = galleries(t, dark)
             t = picture.replace(t) { m ->
                 val inner = m.groupValues[1]
                 val sources = source.findAll(inner).map { it.value }.toList()
@@ -357,5 +366,129 @@ object RichMarkdown {
         var t = link.replace(markdown) { m -> "${m.groupValues[1]}[${m.groupValues[2]}](${resolve(m.groupValues[3], m.groupValues[1] == "!")}${m.groupValues[4]})" }
         t = htmlSrc.replace(t) { m -> "${m.groupValues[1]}=\"${resolve(m.groupValues[2], m.groupValues[1] == "src")}\"" }
         return t
+    }
+
+    // Pictures laid out with HTML: rows of badges, centred banners, stats cards in tables.
+
+    private const val IMAGES = "\u0000images"
+    private val mdImage = Regex("""\[?!\[([^\]]*)]\(([^)\s]+)[^)]*\)(?:]\(([^)\s]+)[^)]*\))?""")
+    private val blockOpen = Regex("<(p|div|center|table)\\b", RegexOption.IGNORE_CASE)
+    private val blockClose = Regex("</(p|div|center|table)>", RegexOption.IGNORE_CASE)
+    private val token = Regex("""<a\s[^>]*>|</a>|<picture[^>]*>[\s\S]*?</picture>|<img\s[^>]*?/?>|\[?!\[[^\]]*]\([^)]*\)(?:]\([^)]*\))?""", RegexOption.IGNORE_CASE)
+    private val leftover = Regex("""<[^>]+>|&nbsp;|\s""", RegexOption.IGNORE_CASE)
+    private val row = Regex("""<tr[^>]*>([\s\S]*?)</tr>""", RegexOption.IGNORE_CASE)
+    private val cell = Regex("""<t[dh][^>]*>([\s\S]*?)</t[dh]>""", RegexOption.IGNORE_CASE)
+
+    /** Paragraphs (blank-line separated, HTML blocks kept whole) that are only pictures become image rows. */
+    private fun galleries(text: String, dark: Boolean): String {
+        if (!text.contains("<img", ignoreCase = true) && !text.contains("<picture", ignoreCase = true) && !text.contains("<table", ignoreCase = true)) return text
+        val pieces = mutableListOf<String>()
+        val current = StringBuilder()
+        var depth = 0
+        for (line in text.split('\n')) {
+            if (line.isBlank() && depth <= 0) {
+                if (current.isNotEmpty()) pieces += current.toString()
+                pieces += ""
+                current.clear()
+                continue
+            }
+            depth += blockOpen.findAll(line).count() - blockClose.findAll(line).count()
+            current.append(line).append('\n')
+        }
+        if (current.isNotEmpty()) pieces += current.toString().removeSuffix("\n")
+        return pieces.joinToString("\n") { piece -> gallery(piece, dark) ?: table(piece, dark) ?: piece }
+    }
+
+    private fun gallery(piece: String, dark: Boolean): String? {
+        if ('<' !in piece) return null
+        if (piece.contains("<table", ignoreCase = true)) return null
+        val items = images(piece, dark) ?: return null
+        val center = piece.contains("align=\"center\"", ignoreCase = true) || piece.contains("align=center", ignoreCase = true) ||
+            piece.contains("<center", ignoreCase = true)
+        return encodeImages(items, center) + "\n"
+    }
+
+    /** The pictures of [html] in order, or null when there is anything else than pictures and links. */
+    private fun images(html: String, dark: Boolean): List<MdImage>? {
+        if (leftover.replace(token.replace(html, ""), "").isNotEmpty()) return null
+        val out = mutableListOf<MdImage>()
+        var link: String? = null
+        for (m in token.findAll(html)) {
+            val v = m.value
+            when {
+                v.startsWith("<a", ignoreCase = true) -> link = attr(v, "href")
+                v.equals("</a>", ignoreCase = true) -> link = null
+                v.startsWith("<picture", ignoreCase = true) -> {
+                    val sources = source.findAll(v).map { it.value }.toList()
+                    val wanted = sources.firstOrNull { (attr(it, "media") ?: "").contains(if (dark) "dark" else "light") }
+                    val chosen = wanted?.let { attr(it, "srcset")?.substringBefore(' ')?.substringBefore(',') }
+                    val image = img.find(v)?.value
+                    if (image != null) htmlImage(image, link, dark, chosen)?.let { out += it }
+                    else if (chosen != null) out += MdImage(chosen, "", link, null, null, null)
+                }
+                v.startsWith("<img", ignoreCase = true) -> htmlImage(v, link, dark)?.let { out += it }
+                else -> mdImage.find(v)?.let { im ->
+                    val src = themedSrc(im.groupValues[2], dark) ?: return@let
+                    out += MdImage(src, im.groupValues[1], im.groupValues[3].ifEmpty { null } ?: link, null, null, null)
+                }
+            }
+        }
+        return out.ifEmpty { null }
+    }
+
+    /** `#gh-dark-mode-only` pictures show in their theme only. */
+    private fun themedSrc(src: String, dark: Boolean): String? = when {
+        src.endsWith("#gh-dark-mode-only") -> if (dark) src.removeSuffix("#gh-dark-mode-only") else null
+        src.endsWith("#gh-light-mode-only") -> if (!dark) src.removeSuffix("#gh-light-mode-only") else null
+        else -> src
+    }
+
+    private fun htmlImage(tag: String, link: String?, dark: Boolean, override: String? = null): MdImage? {
+        val src = themedSrc(override ?: attr(tag, "src") ?: unquoted(tag, "src") ?: return null, dark) ?: return null
+        val width = attr(tag, "width") ?: unquoted(tag, "width")
+        val height = attr(tag, "height") ?: unquoted(tag, "height")
+        return MdImage(
+            src, attr(tag, "alt").orEmpty(), link,
+            width?.takeIf { !it.endsWith("%") }?.removeSuffix("px")?.trim()?.toIntOrNull(),
+            height?.takeIf { !it.endsWith("%") }?.removeSuffix("px")?.trim()?.toIntOrNull(),
+            width?.takeIf { it.endsWith("%") }?.removeSuffix("%")?.toFloatOrNull()?.div(100f)?.coerceIn(0.05f, 1f),
+        )
+    }
+
+    private fun unquoted(tag: String, name: String): String? =
+        Regex("\\s$name\\s*=\\s*([^\\s\"'>]+)", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1)
+
+    /** HTML tables: rows of pictures become image rows, other tables become Markdown tables. */
+    private fun table(piece: String, dark: Boolean): String? {
+        if (!piece.contains("<table", ignoreCase = true)) return null
+        val rows = row.findAll(piece).map { r -> cell.findAll(r.groupValues[1]).map { it.groupValues[1].trim() }.toList() }.filter { it.isNotEmpty() }.toList()
+        if (rows.isEmpty()) return null
+        val center = piece.contains("align=\"center\"", ignoreCase = true)
+        val pictureRows = rows.map { cells -> cells.map { images(it, dark) } }
+        if (pictureRows.all { cells -> cells.all { it != null } }) {
+            return pictureRows.joinToString("\n") { cells -> encodeImages(cells.flatMap { it!! }, center) } + "\n"
+        }
+        val width = rows.maxOf { it.size }
+        fun clean(text: String) = img.replace(text) { imageMarkdown(it.value) }
+            .replace(anchor) { m -> "[${m.groupValues[2].replace(Regex("<[^>]+>"), "").trim()}](${m.groupValues[1]})" }
+            .replace(br, " ").replace(Regex("<[^>]+>"), "").replace('\n', ' ').replace("|", "\\|").trim()
+        val lines = rows.map { cells -> "| " + (cells.map(::clean) + List(width - cells.size) { "" }).joinToString(" | ") + " |" }
+        return (listOf(lines.first(), "|" + " --- |".repeat(width)) + lines.drop(1)).joinToString("\n") + "\n"
+    }
+
+    private fun encodeImages(items: List<MdImage>, center: Boolean): String = IMAGES + (if (center) "c" else "l") + items.joinToString("") { im ->
+        "\u0001" + listOf(im.src, im.alt, im.link.orEmpty(), im.width?.toString().orEmpty(), im.height?.toString().orEmpty(), im.widthShare?.toString().orEmpty())
+            .joinToString("\u0002") { it.replace('\u0001', ' ').replace('\u0002', ' ').replace('\n', ' ') }
+    }
+
+    private fun decodeImages(line: String): MdBlock.Images? {
+        val rest = line.removePrefix(IMAGES)
+        val center = rest.startsWith("c")
+        val items = rest.drop(1).split('\u0001').filter { it.isNotEmpty() }.mapNotNull { part ->
+            val f = part.split('\u0002')
+            if (f.size < 6 || f[0].isBlank()) null
+            else MdImage(f[0], f[1], f[2].ifEmpty { null }, f[3].toIntOrNull(), f[4].toIntOrNull(), f[5].toFloatOrNull())
+        }
+        return if (items.isEmpty()) null else MdBlock.Images(items, center)
     }
 }

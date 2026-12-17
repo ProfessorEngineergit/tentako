@@ -76,6 +76,8 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.coil.svg)
+    // Animated GIFs in READMEs (banners, demos); found by Coil on its own.
+    implementation(libs.coil.gif)
     implementation(libs.markdown.m3)
     implementation(libs.markdown.coil)
     implementation(libs.compose.icons.core)
