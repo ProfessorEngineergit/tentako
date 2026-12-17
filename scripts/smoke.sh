@@ -7,6 +7,8 @@ PKG=io.github.professorengineergit.tentako
 OUT=${1:-smoke}
 mkdir -p "$OUT"
 fail=0
+size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
+W=${size%x*}; H=${size#*x}
 
 crashed() { adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; }
 
@@ -34,7 +36,7 @@ PY
       sleep 2
       return 0
     fi
-    if [ $((attempt % 3)) -eq 0 ]; then adb shell input swipe 540 1600 540 600 300; fi
+    if [ $((attempt % 3)) -eq 0 ]; then adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 300; fi
     sleep 1
   done
   echo "::error::Could not find \"$1\" on screen"
@@ -63,7 +65,7 @@ for tab in "My work" "Explore" "You" "Inbox"; do
   n=$((n + 1))
 done
 # Open the first thread of the inbox, and back.
-adb shell input tap 540 700; sleep 3; shot 09-thread
+adb shell input tap $((W / 2)) $((H / 3)); sleep 3; shot 09-thread
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
 if crashed || ! adb shell pidof $PKG >/dev/null; then

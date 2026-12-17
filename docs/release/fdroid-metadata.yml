@@ -1,0 +1,26 @@
+# Draft for gitlab.com/fdroid/fdroiddata: copy to metadata/io.github.professorengineergit.tentako.yml
+Categories:
+  - Development
+  - Internet
+License: GPL-3.0-only
+SourceCode: https://github.com/ProfessorEngineergit/tentako
+IssueTracker: https://github.com/ProfessorEngineergit/tentako/issues
+Changelog: https://github.com/ProfessorEngineergit/tentako/releases
+
+AutoName: Tentako
+
+RepoType: git
+Repo: https://github.com/ProfessorEngineergit/tentako.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    subdir: app
+    gradle:
+      - fdroid
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1
