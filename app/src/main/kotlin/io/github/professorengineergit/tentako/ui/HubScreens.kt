@@ -110,7 +110,18 @@ fun PullsScreen(model: PullsViewModel, main: MainViewModel) {
     LaunchedEffect(Unit) { if (state.tab !in state.results) model.load(false) }
     val result = state.results[state.tab]
     val open = (main.stack.last() as? Route.Thread)?.takeIf { main.twoPane }
-    ScreenScaffold(stringResource(R.string.tab_pulls), main) { padding ->
+    val selection = rememberSelection()
+    val items = result?.value.orEmpty()
+    LaunchedEffect(state.tab) { selection.clear() }
+    LaunchedEffect(items) { selection.retain(items.map { it.key }.toSet()) }
+    ScreenScaffold(
+        stringResource(R.string.tab_pulls), main,
+        selectionBar = if (!selection.active) null else ({
+            SelectionBar(selection, all = { items.map { it.key } }) {
+                LinkActions(selection) { items.filter { it.key in selection }.map { it.webUrl } }
+            }
+        }),
+    ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(PullsTab.entries) { tab ->
@@ -129,6 +140,7 @@ fun PullsScreen(model: PullsViewModel, main: MainViewModel) {
                         itemsIndexed(result.value, key = { _, it -> "${it.repository}#${it.number}" }) { index, item ->
                             PullRow(
                                 item, highlighted = open?.repository == item.repository && open.number == item.number,
+                                selection = selection,
                                 modifier = Modifier.animateItem(Motion.itemFade(level), Motion.itemPlacement(level), Motion.itemFade(level))
                                     .grouped(index, result.value.size),
                             ) { main.navigate(Route.Thread(item.repository, item.number, item.title)) }
@@ -141,15 +153,18 @@ fun PullsScreen(model: PullsViewModel, main: MainViewModel) {
 }
 
 @Composable
-private fun PullRow(item: WorkItem, highlighted: Boolean, modifier: Modifier, onOpen: () -> Unit) {
+private fun PullRow(item: WorkItem, highlighted: Boolean, selection: Selection, modifier: Modifier, onOpen: () -> Unit) {
     val compact = LocalSettings.current.density == RowDensity.COMPACT
     val colors = MaterialTheme.colorScheme
+    val selected = item.key in selection
     Row(
         modifier.containerTransform(Motion.threadKey(item.repository, item.number)).fillMaxWidth()
-            .background(if (highlighted) colors.secondaryContainer else Color.Transparent).clickable(onClick = onOpen)
+            .background(if (highlighted || selected) colors.secondaryContainer else Color.Transparent)
+            .selectableRow(selection, item.key, onOpen)
             .padding(horizontal = 20.dp, vertical = if (compact) 8.dp else 14.dp),
     ) {
-        Icon(
+        if (selected) Icon(TentakoIcons.Done, null, Modifier.padding(top = 2.dp).size(20.dp), tint = colors.primary)
+        else Icon(
             stateIcon(item.state, item.isPullRequest), stringResource(stateText(item.state)),
             Modifier.padding(top = 2.dp).size(20.dp), tint = LocalStateColors.current.of(item.state),
         )

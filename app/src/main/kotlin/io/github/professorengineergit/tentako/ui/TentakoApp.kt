@@ -115,6 +115,7 @@ fun TentakoApp(main: MainViewModel) {
             MainFrame(main, snackbar)
             if (main.arranging) TabArranger(main)
             if (main.layoutSheet) LayoutSheet(main)
+            LinkMenuSheet(main)
         }
     }
 }

@@ -35,11 +35,14 @@ are not lists (tabs, home sections). Lists always select.
 ## Where long press does something
 
 - Inbox: select notifications → done, read, snooze, mute.
-- Issue and pull request lists, triage queue: select → label, assign, close.
+- Issue and pull request lists of a repository, triage queue: select → label, assign, close.
+- My work and the Pulls tab (across repositories): select → copy or share the links.
 - Repository lists: pin or unpin.
 - Code view, logs, diffs: select or copy lines.
 - Tab bar, rail and top tabs: arrange. Up to six tabs fit in the bar; TalkBack gets "move left", "move right" and "remove" actions on each tab.
-- Links and images in markdown: the system menu (copy link, share, open in browser).
+- Images in markdown: a menu with open on the web, copy link and share. A tap still opens a
+  link around the image. Text links only open on tap for now; the Markdown renderer gives no
+  hook for a long press on them.
 
 ## Haptics
 

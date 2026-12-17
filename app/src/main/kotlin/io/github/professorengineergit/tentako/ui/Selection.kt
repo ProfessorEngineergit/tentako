@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -54,6 +55,23 @@ class Selection(initial: Set<String> = emptySet()) {
 
 @Composable
 fun rememberSelection(): Selection = rememberSaveable(saver = Selection.Saver) { Selection() }
+
+/**
+ * Selection actions for lists of things with a web address: copy all their links, or share
+ * them, one per line. Ends the selection.
+ */
+@Composable
+fun LinkActions(selection: Selection, links: () -> List<String>) {
+    val context = LocalContext.current
+    IconButton(onClick = {
+        io.github.professorengineergit.tentako.features.repos.copyText(context, "links", links().joinToString("\n"))
+        selection.clear()
+    }) { Icon(TentakoIcons.Copy, stringResource(R.string.copy_link)) }
+    IconButton(onClick = {
+        io.github.professorengineergit.tentako.features.repos.shareText(context, links().joinToString("\n"))
+        selection.clear()
+    }) { Icon(TentakoIcons.Share, stringResource(R.string.share)) }
+}
 
 /**
  * A row that opens on tap and is selected with a long press. While anything is

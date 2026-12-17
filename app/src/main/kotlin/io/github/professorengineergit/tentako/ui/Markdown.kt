@@ -2,10 +2,15 @@ package io.github.professorengineergit.tentako.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,9 +22,13 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,15 +45,22 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
+import com.mikepenz.markdown.model.ImageData
 import com.mikepenz.markdown.model.ImageTransformer
 import com.mikepenz.markdown.model.markdownDimens
 import io.github.professorengineergit.tentako.R
@@ -60,6 +76,7 @@ import io.github.professorengineergit.tentako.features.people.markdown.MdOptions
 import io.github.professorengineergit.tentako.features.people.markdown.Mermaid
 import io.github.professorengineergit.tentako.features.people.markdown.MermaidView
 import io.github.professorengineergit.tentako.features.people.markdown.RichMarkdown
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * GitHub-flavoured Markdown with SVG, tables and task lists, following the image setting, plus
@@ -210,9 +227,69 @@ private fun Details(block: MdBlock.Details, diagramsOnTap: Boolean) {
     }
 }
 
-/** Image sizes on the web are CSS pixels. Read them as dp, or badges shrink to unreadable specks. */
+/**
+ * Image sizes on the web are CSS pixels. Read them as dp, or badges shrink to unreadable specks.
+ * A long press on an image opens the link menu; a tap still goes to a link around it.
+ */
 private object CssPixelImages : ImageTransformer by Coil3ImageTransformerImpl {
     @Composable
     override fun intrinsicSize(painter: Painter): Size =
         Coil3ImageTransformerImpl.intrinsicSize(painter) * LocalDensity.current.density
+
+    @Composable
+    override fun transform(link: String): ImageData? {
+        val data = Coil3ImageTransformerImpl.transform(link) ?: return null
+        val haptics = LocalHapticFeedback.current
+        return data.copy(modifier = data.modifier.pointerInput(link) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                // Taps are left alone, so a link around the image still opens.
+                val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
+                if (up == null) {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    LinkMenu.show(link)
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
+        })
+    }
+}
+
+/** The menu for a long-pressed link or image: one at a time, shown by the app's frame. */
+object LinkMenu {
+    var link by mutableStateOf<String?>(null)
+        private set
+
+    fun show(url: String) { link = url }
+    fun dismiss() { link = null }
+}
+
+/** Open, open on the web, copy, share: for the link in [LinkMenu]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LinkMenuSheet(main: MainViewModel) {
+    val link = LinkMenu.link ?: return
+    val context = LocalContext.current
+    ModalBottomSheet(onDismissRequest = LinkMenu::dismiss) {
+        Text(
+            link, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        @Composable
+        fun Item(icon: ImageVector, text: Int, action: () -> Unit) {
+            ListItem(
+                headlineContent = { Text(stringResource(text)) },
+                leadingContent = { Icon(icon, null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable { LinkMenu.dismiss(); action() },
+            )
+        }
+        Item(TentakoIcons.OpenInNew, R.string.open_in_web) { main.webLink = link }
+        Item(TentakoIcons.Copy, R.string.copy_link) { io.github.professorengineergit.tentako.features.repos.copyText(context, "link", link) }
+        Item(TentakoIcons.Share, R.string.share) { io.github.professorengineergit.tentako.features.repos.shareText(context, link) }
+        Spacer(Modifier.height(24.dp))
+    }
 }

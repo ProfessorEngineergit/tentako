@@ -85,4 +85,8 @@ object TentakoIcons {
     )
     val Feed = icon("feed", Line("M3,12 H7 L9.5,5 L14.5,19 L17,12 H21"))
     val Selected = icon("selected", Fill(circle(12f, 12f, 10f)))
+    val Copy = icon(
+        "copy", Line("M9,9 H19 a1,1 0 0,1 1,1 V20 a1,1 0 0,1 -1,1 H9 a1,1 0 0,1 -1,-1 V10 a1,1 0 0,1 1,-1 Z"), Line("M5,15 H4.5 a0.5,0.5 0 0,1 -0.5,-0.5 V4.5 a0.5,0.5 0 0,1 0.5,-0.5 H14.5 a0.5,0.5 0 0,1 0.5,0.5 V5"),
+    )
+    val Share = icon("share", Line(circle(18f, 5f, 2.5f)), Line(circle(6f, 12f, 2.5f)), Line(circle(18f, 19f, 2.5f)), Line("M8.2,10.8 L15.8,6.2 M8.2,13.2 L15.8,17.8"))
 }
