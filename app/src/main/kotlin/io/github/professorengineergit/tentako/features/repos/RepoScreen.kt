@@ -231,7 +231,7 @@ private fun RepoHeader(r: Repo, starred: Boolean?, watching: WatchState?, main: 
             StatLink(RepoIcons.Eye, stringResource(R.string.repos_count_watchers, compactCount(r.watchers))) { main.webLink = "https://github.com/${r.fullName}/watchers" }
             r.license?.let { StatLink(RepoIcons.Law, it) { main.repos(RepoPaths.code(r.fullName, CodeKind.TREE, r.defaultBranch)) } }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = onStar, enabled = starred != null) {
                 Icon(if (starred == true) RepoIcons.StarFilled else RepoIcons.Star, null, Modifier.size(18.dp), tint = if (starred == true) StarColor else colors.onSecondaryContainer)
                 Spacer(Modifier.width(6.dp))

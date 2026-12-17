@@ -94,7 +94,7 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = "+night") fun dark() = shoot("dark")
 
-    @Test @Config(qualifiers = "de") fun german() = shoot("de")
+    @Test @Config(qualifiers = "+de") fun german() = shoot("de")
 
     @Test @Config(qualifiers = "w840dp-h1200dp-xhdpi") fun tablet() = shoot("tablet", only = setOf("inbox", "thread", "repo", "pull-files"))
 
