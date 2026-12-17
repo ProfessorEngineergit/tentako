@@ -178,6 +178,11 @@ internal fun GeneralPage(main: MainViewModel) {
         row("undo") { UndoRow(s, set) }
     }
     SettingsNote(stringResource(R.string.set_confirm_note))
+    SettingsGroup(title = stringResource(R.string.settings_header_copilot)) {
+        row("copilot") {
+            ToggleRow(stringResource(R.string.set_copilot), stringResource(R.string.set_copilot_summary), s.copilot) { v -> set { it.copy(copilot = v) } }
+        }
+    }
 }
 
 @Composable

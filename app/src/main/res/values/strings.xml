@@ -239,4 +239,12 @@
         <item quantity="one">Muted. You won\'t hear about this thread again.</item>
         <item quantity="other">Muted %1$d threads. You won\'t hear about them again.</item>
     </plurals>
+    <string name="settings_header_copilot">Copilot</string>
+    <string name="set_copilot">Show Copilot</string>
+    <string name="set_copilot_summary">Off by default. Adds “Give to Copilot” to issues, “Ask Copilot to review” to pull requests and a link to Copilot chat. Never a tab of its own.</string>
+    <string name="copilot_assign">Give to Copilot</string>
+    <string name="copilot_review">Ask Copilot to review</string>
+    <string name="copilot_chat">Copilot chat</string>
+    <string name="copilot_snack_assigned">Copilot is on it. Its pull request will show up here.</string>
+    <string name="copilot_snack_review">Copilot will review this pull request</string>
 </resources>

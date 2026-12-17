@@ -43,6 +43,8 @@ data class Settings(
     // Reading
     val images: ImageMode = ImageMode.ALWAYS,
     val linksInApp: Boolean = true,
+    /** Copilot's entries (assign an issue, request a review, chat). Off unless someone wants them. */
+    val copilot: Boolean = false,
     val web: WebMode = WebMode.IN_APP_TAB,
     // Notifications on this device
     val backgroundMinutes: Int = 30,
@@ -105,6 +107,7 @@ class SettingsStore(context: Context) {
             undoSeconds = prefs.getInt("undoSeconds", d.undoSeconds),
             images = enum("images", d.images),
             linksInApp = prefs.getBoolean("linksInApp", d.linksInApp),
+            copilot = prefs.getBoolean("copilot", d.copilot),
             web = enum("web", d.web),
             backgroundMinutes = prefs.getInt("backgroundMinutes", d.backgroundMinutes),
             notifyReasons = prefs.getStringSet("notifyReasons", null)
@@ -140,6 +143,7 @@ class SettingsStore(context: Context) {
         putInt("undoSeconds", s.undoSeconds)
         putString("images", s.images.name)
         putBoolean("linksInApp", s.linksInApp)
+        putBoolean("copilot", s.copilot)
         putString("web", s.web.name)
         putInt("backgroundMinutes", s.backgroundMinutes)
         putStringSet("notifyReasons", s.notifyReasons.map { it.name }.toSet())

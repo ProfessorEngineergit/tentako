@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import io.github.professorengineergit.tentako.core.Comment
 import io.github.professorengineergit.tentako.core.Thread
 import io.github.professorengineergit.tentako.features.actions.ActionsFeature
+import io.github.professorengineergit.tentako.features.copilot.CopilotFeature
 import io.github.professorengineergit.tentako.features.issues.IssuesFeature
 import io.github.professorengineergit.tentako.features.people.PeopleFeature
 import io.github.professorengineergit.tentako.features.pulls.PullsFeature
@@ -59,7 +60,7 @@ class Action(
 )
 
 object Features {
-    val all: List<Feature> = listOf(PullsFeature, IssuesFeature, ReposFeature, ActionsFeature, PeopleFeature)
+    val all: List<Feature> = listOf(PullsFeature, IssuesFeature, ReposFeature, ActionsFeature, PeopleFeature, CopilotFeature)
 
     fun byId(id: String): Feature? = all.firstOrNull { it.id == id }
 }

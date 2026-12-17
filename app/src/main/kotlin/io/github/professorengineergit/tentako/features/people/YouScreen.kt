@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.ui.GroupCard
+import io.github.professorengineergit.tentako.ui.LocalSettings
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
@@ -104,6 +105,9 @@ private fun QuickRows(me: Profile, main: MainViewModel) {
         QuickRow(R.string.people_organisations, Icons.Outlined.Home) { main.navigate(PeopleFeature.screen("orgs")) }
         QuickRow(R.string.people_discussions, TentakoIcons.Discussion) { main.navigate(PeopleFeature.screen("discussions")) }
         QuickRow(R.string.people_projects, Icons.AutoMirrored.Outlined.List, web = true) { main.webLink = "https://github.com/${me.login}?tab=projects" }
+        if (LocalSettings.current.copilot) {
+            QuickRow(R.string.copilot_chat, TentakoIcons.Discussion, web = true) { main.webLink = io.github.professorengineergit.tentako.features.copilot.CopilotFeature.CHAT }
+        }
         }
         SectionHeader(stringResource(R.string.tab_settings))
         GroupCard {

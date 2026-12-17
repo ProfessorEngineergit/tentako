@@ -238,4 +238,12 @@
         <item quantity="one">Stummgeschaltet. Zu diesem Thread kommt nichts mehr.</item>
         <item quantity="other">%1$d Threads stummgeschaltet. Zu ihnen kommt nichts mehr.</item>
     </plurals>
+    <string name="settings_header_copilot">Copilot</string>
+    <string name="set_copilot">Copilot anzeigen</string>
+    <string name="set_copilot_summary">Standardmäßig aus. Fügt „An Copilot geben“ bei Issues, „Copilot-Review anfordern“ bei Pull Requests und einen Link zum Copilot-Chat hinzu. Nie ein eigener Tab.</string>
+    <string name="copilot_assign">An Copilot geben</string>
+    <string name="copilot_review">Copilot-Review anfordern</string>
+    <string name="copilot_chat">Copilot-Chat</string>
+    <string name="copilot_snack_assigned">Copilot kümmert sich. Sein Pull Request taucht hier auf.</string>
+    <string name="copilot_snack_review">Copilot prüft diesen Pull Request</string>
 </resources>
