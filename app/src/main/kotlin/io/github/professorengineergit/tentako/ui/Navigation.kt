@@ -112,14 +112,17 @@ object LayoutIcons {
     )
 }
 
+/** Arranging takes a longer hold than selecting, so a long press meant for something else never starts it. */
+const val ARRANGE_HOLD = 1.5f
+
 /**
  * Calls [onLongPress] when the finger rests on this area, even over the tabs inside it, and then
  * swallows the rest of that touch so the tab under the finger is not selected as well.
  */
-fun Modifier.longPressAnywhere(onLongPress: () -> Unit): Modifier = pointerInput(Unit) {
+fun Modifier.longPressAnywhere(holdFactor: Float = 1f, onLongPress: () -> Unit): Modifier = pointerInput(holdFactor) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        val lifted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+        val lifted = withTimeoutOrNull((viewConfiguration.longPressTimeoutMillis * holdFactor).toLong()) {
             while (true) {
                 val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
                 if (!change.pressed || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
@@ -160,7 +163,7 @@ private fun TabText(text: String) {
 @Composable
 fun TabBar(tabs: List<TabSpec>, selected: TabId?, labels: TabLabels, onSelect: (TabSpec) -> Unit, onLongPress: () -> Unit) {
     val longPress by rememberUpdatedState(onLongPress)
-    NavigationBar(Modifier.longPressAnywhere { longPress() }) {
+    NavigationBar(Modifier.longPressAnywhere(ARRANGE_HOLD) { longPress() }) {
         tabs.forEach { tab ->
             val label = labelFor(labels, tab)
             NavigationBarItem(
@@ -180,7 +183,7 @@ fun TabRail(tabs: List<TabSpec>, selected: TabId?, labels: TabLabels, onSelect: 
     NavigationRail(
         Modifier.fillMaxHeight()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
-            .longPressAnywhere { longPress() },
+            .longPressAnywhere(ARRANGE_HOLD) { longPress() },
     ) {
         // Scrolls when many tabs meet a short landscape window.
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
@@ -204,7 +207,7 @@ fun TopTabs(tabs: List<TabSpec>, selected: TabId?, labels: TabLabels, onSelect: 
     val index = tabs.indexOfFirst { it.id == selected }.coerceAtLeast(0)
     PrimaryScrollableTabRow(
         selectedTabIndex = index, edgePadding = 8.dp,
-        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).longPressAnywhere { longPress() },
+        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).longPressAnywhere(ARRANGE_HOLD) { longPress() },
     ) {
         tabs.forEachIndexed { i, tab ->
             val showLabel = labels == TabLabels.ALWAYS || (labels == TabLabels.SELECTED && i == index)

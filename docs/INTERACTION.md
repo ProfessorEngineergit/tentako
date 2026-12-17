@@ -11,8 +11,9 @@ Photos should guess right on the first try. These rules apply to every screen.
 | Long press on a list row | Select it and enter selection mode | system long-press timeout (about 400 ms) | `LongPress` |
 | Tap while selecting | Add or remove the row | – | `SegmentTick` |
 | Long press on a code, log or diff line | Select or copy that line | system timeout | `LongPress` |
-| Long press on a tab, section or widget tile in edit mode | Pick it up to move | system timeout | `LongPress` |
-| Long press on a tab or section outside edit mode | Enter edit mode and pick it up | 1.5 × system timeout (about 600 ms) | `LongPress`, then `GestureThresholdActivate` when lifted |
+| Long press on the tab bar (or rail, top tabs) | Open "Arrange tabs" | 1.5 × system timeout (about 600 ms) | `LongPress` |
+| Drag a tab while arranging | Pick it up right away; no extra hold needed | – | `LongPress` when picked up |
+| Tap a tab in the tray while arranging | Add it at the end of the bar | – | `SegmentTick` |
 | Drag a picked-up item | Move it; others make room | – | `SegmentFrequentTick` at each new slot |
 | Drag out of the bar or onto the tray | Remove it | – | `GestureThresholdActivate` when it would be removed |
 | Swipe a row sideways | The swipe actions from the settings | – | `GestureThresholdActivate` when far enough |
@@ -37,7 +38,7 @@ are not lists (tabs, home sections). Lists always select.
 - Issue and pull request lists, triage queue: select → label, assign, close.
 - Repository lists: pin or unpin.
 - Code view, logs, diffs: select or copy lines.
-- Bottom bar and home sections: arrange (see above).
+- Tab bar, rail and top tabs: arrange. Up to six tabs fit in the bar; TalkBack gets "move left", "move right" and "remove" actions on each tab.
 - Links and images in markdown: the system menu (copy link, share, open in browser).
 
 ## Haptics

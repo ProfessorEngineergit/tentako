@@ -80,4 +80,19 @@ class TabsTest {
         assertFalse(Tabs.twoPane(600))
         assertTrue(Tabs.twoPane(811))
     }
+
+    @Test fun placeMovesAddsAndClamps() {
+        val tabs = listOf(TabId.INBOX, TabId.WORK, TabId.EXPLORE)
+        assertEquals(listOf(TabId.WORK, TabId.EXPLORE, TabId.INBOX), Tabs.place(tabs, TabId.INBOX, 2))
+        assertEquals(listOf(TabId.INBOX, TabId.FEED, TabId.WORK, TabId.EXPLORE), Tabs.place(tabs, TabId.FEED, 1))
+        assertEquals(listOf(TabId.INBOX, TabId.WORK, TabId.EXPLORE, TabId.FEED), Tabs.place(tabs, TabId.FEED, 99))
+        assertEquals(tabs, Tabs.place(tabs, TabId.DASHBOARD, 0))
+    }
+
+    @Test fun slotUnderFinger() {
+        assertEquals(0, Tabs.slotAt(10f, 0f, 400f, 4))
+        assertEquals(2, Tabs.slotAt(250f, 0f, 400f, 4))
+        assertEquals(3, Tabs.slotAt(900f, 0f, 400f, 4))
+        assertEquals(0, Tabs.slotAt(-50f, 0f, 400f, 4))
+    }
 }

@@ -1,6 +1,7 @@
 package io.github.professorengineergit.tentako.screenshots
 
 import android.os.Looper
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
@@ -121,6 +122,29 @@ class ScreenshotTest {
             compose.onAllNodes(hasText("Swipe gestures", substring = true))[0].performClick()
             settle()
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/dark/inbox-selecting.png")
+        }
+    }
+
+    /** A long press on the tab bar opens arranging; a tab dragged down from the tray joins the bar. */
+    @Test fun arranging() {
+        compose.mainClock.autoAdvance = false
+        AppGraph.session.startDemo()
+        Onboarding.finishWelcome()
+        Onboarding.finishSetup()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            settle()
+            compose.onAllNodes(hasText("My work"))[0].performTouchInput { longClick(durationMillis = 1500) }
+            settle()
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/dark/arrange.png")
+            compose.onAllNodes(hasText("Feed"))[0].performTouchInput {
+                down(center)
+                repeat(20) { moveBy(Offset(-8f, 30f)); advanceEventTime(16) }
+            }
+            settle()
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/dark/arrange-dragging.png")
+            compose.onAllNodes(hasText("Feed"))[0].performTouchInput { up() }
+            settle()
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/dark/arrange-done.png")
         }
     }
 

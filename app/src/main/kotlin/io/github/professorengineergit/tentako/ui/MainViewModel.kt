@@ -120,6 +120,9 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel() {
     var webLink by mutableStateOf<String?>(null)
     /** The layout switcher sheet is open. */
     var layoutSheet by mutableStateOf(false)
+
+    /** Arranging the tabs by dragging them; see TabArranger. */
+    var arranging by mutableStateOf(false)
     /** The drawer of the minimal layout is open. */
     var drawerOpen by mutableStateOf(false)
     /** Set by the UI: the window has room for a list and a thread side by side. */

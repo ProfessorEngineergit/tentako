@@ -49,6 +49,19 @@ object Tabs {
         return tabs.toMutableList().apply { add(to, removeAt(from)) }
     }
 
+    /** Puts [tab] at [index] (clamped), taking it out of its old place first. Adds it if it was off. */
+    fun place(tabs: List<TabId>, tab: TabId, index: Int): List<TabId> {
+        if (!tab.choosable) return tabs
+        val rest = tabs - tab
+        return rest.toMutableList().apply { add(index.coerceIn(0, rest.size), tab) }
+    }
+
+    /** The slot under [x] in a bar of [count] equal slots that starts at [left] and is [width] wide. */
+    fun slotAt(x: Float, left: Float, width: Float, count: Int): Int {
+        if (count <= 0 || width <= 0f) return 0
+        return ((x - left) / (width / count)).toInt().coerceIn(0, count - 1)
+    }
+
     /** Shows or hides [tab]; the last tab cannot be hidden. New tabs go to the end. */
     fun toggle(tabs: List<TabId>, tab: TabId): List<TabId> = when {
         !tab.choosable -> tabs

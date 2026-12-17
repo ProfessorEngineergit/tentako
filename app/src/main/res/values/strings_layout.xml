@@ -43,4 +43,15 @@
     <string name="actions_hub_empty_text">Repositories from your inbox and your work show up here, each with its workflow runs.</string>
     <string name="actions_hub_note">GitHub has no list of runs across all repositories, so pick one.</string>
     <string name="tab_feed">Feed</string>
+    <string name="arrange_title">Arrange tabs</string>
+    <string name="arrange_hint">Drag tabs to reorder them. Drag one up to put it away, or down from above to add it.</string>
+    <string name="arrange_tray">Not in the bar</string>
+    <string name="arrange_tray_empty">Every tab is in the bar.</string>
+    <string name="arrange_full">The bar has room for %1$d tabs.</string>
+    <string name="arrange_more">More layout options</string>
+    <string name="arrange_done">Done</string>
+    <string name="arrange_add">Add to the bar</string>
+    <string name="arrange_remove">Remove from the bar</string>
+    <string name="arrange_move_left">Move left</string>
+    <string name="arrange_move_right">Move right</string>
 </resources>

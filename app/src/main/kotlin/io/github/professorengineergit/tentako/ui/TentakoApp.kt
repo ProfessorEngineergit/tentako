@@ -113,6 +113,7 @@ fun TentakoApp(main: MainViewModel) {
                 return@CompositionLocalProvider
             }
             MainFrame(main, snackbar)
+            if (main.arranging) TabArranger(main)
             if (main.layoutSheet) LayoutSheet(main)
         }
     }
@@ -144,7 +145,7 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
     val tabs = tabSpecs(Tabs.visible(settings.layout, settings.tabs), inboxState.unread)
     val selected = main.stack.first().tabId
     val select = { tab: TabSpec -> if (main.stack.size == 1 && selected == tab.id) Unit else main.selectTab(tab.route) }
-    val openSheet = { main.layoutSheet = true }
+    val openSheet = { main.arranging = true }
 
     val frame = @Composable {
         Scaffold(

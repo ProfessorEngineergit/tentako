@@ -43,4 +43,15 @@
     <string name="actions_hub_empty_text">Repositorys aus deiner Inbox und deiner Arbeit erscheinen hier, jeweils mit ihren Workflow-Läufen.</string>
     <string name="actions_hub_note">GitHub hat keine Liste aller Läufe über alle Repositorys, also wähle eins.</string>
     <string name="tab_feed">Feed</string>
+    <string name="arrange_title">Tabs anordnen</string>
+    <string name="arrange_hint">Ziehe Tabs, um sie umzusortieren. Zieh einen nach oben, um ihn wegzulegen, oder von oben in die Leiste, um ihn hinzuzufügen.</string>
+    <string name="arrange_tray">Nicht in der Leiste</string>
+    <string name="arrange_tray_empty">Alle Tabs sind in der Leiste.</string>
+    <string name="arrange_full">In der Leiste ist Platz für %1$d Tabs.</string>
+    <string name="arrange_more">Weitere Layout-Optionen</string>
+    <string name="arrange_done">Fertig</string>
+    <string name="arrange_add">Zur Leiste hinzufügen</string>
+    <string name="arrange_remove">Aus der Leiste entfernen</string>
+    <string name="arrange_move_left">Nach links</string>
+    <string name="arrange_move_right">Nach rechts</string>
 </resources>
