@@ -89,6 +89,11 @@ class ScreenshotTest {
                 repeat(6) { shadowOf(Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeBy(32) }
                 compose.onRoot().captureRoboImage("build/outputs/roborazzi/$variant/welcome-touch.png")
                 compose.onRoot().performTouchInput { up() }
+                // A poke on the body: it squishes and flares its arms.
+                compose.onRoot().performTouchInput { down(Offset(width * 0.5f, height * 0.33f)) }
+                repeat(4) { shadowOf(Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeBy(32) }
+                compose.onRoot().captureRoboImage("build/outputs/roborazzi/$variant/welcome-poke.png")
+                compose.onRoot().performTouchInput { up() }
                 return
             }
             for ((name, open) in screens) {

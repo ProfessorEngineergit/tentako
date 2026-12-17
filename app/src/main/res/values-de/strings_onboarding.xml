@@ -1,21 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="onb_1_title">Ganz GitHub, auf dem Handy</string>
-    <string name="onb_1_text">Frei und Open Source. Sogar ein Repository anlegen geht.</string>
-    <string name="onb_2_title">Mach sie zu deiner</string>
-    <string name="onb_f_issues">Issues</string>
-    <string name="onb_f_pulls">Pull Requests</string>
-    <string name="onb_f_code">Code</string>
-    <string name="onb_f_actions">Actions</string>
-    <string name="onb_f_inbox">Posteingang</string>
-    <string name="onb_f_profile">Profil</string>
-    <string name="onb_t_layout">Layouts</string>
-    <string name="onb_t_layout_text">Halte die Tab-Leiste gedrückt, um Layout und Tabs zu wechseln.</string>
-    <string name="onb_t_settings">Einstellungen</string>
-    <string name="onb_t_settings_text">Öffne „Du“ und das Zahnrad. Alles hat eine Einstellung, mit Suche.</string>
-    <string name="onb_t_widgets">Widgets</string>
-    <string name="onb_t_widgets_text">Halte den Homescreen gedrückt und füge eins von Tentako hinzu.</string>
-    <string name="onb_skip">Überspringen</string>
+    <string name="onb_1_title">Die GitHub-App, nur richtig.</string>
+    <string name="onb_1_text">Frei und Open Source. Wir haben jahrelange Beschwerden über die offizielle App gelesen und behoben.</string>
+    <string name="onb_2_title">Schnell. Nichts wird dir aufgedrängt.</string>
     <string name="onb_next">Weiter</string>
     <string name="onb_start">Los geht’s</string>
     <string name="onb_setup_title">Mach sie zu deiner</string>
@@ -44,5 +31,8 @@
     <string name="sign_out_token">Das Token bleibt auf GitHub gültig, bis du es dort löschst.</string>
     <string name="sign_out_revoke">Token auf GitHub löschen</string>
     <string name="sign_out_button_note">Entfernt dein Konto, Entwürfe und gespeicherte Daten von diesem Gerät.</string>
-    <string name="onb_touch">Na los, berühr die Linien</string>
+    <string name="onb_touch">Na los, stups es an</string>
+    <string name="onb_2_text">Kein Ruckeln, kein Copilot-Tab, den du nicht loswirst, kein Tracking. Copilot taucht nur auf, wenn du ihn einschaltest.</string>
+    <string name="onb_3_title">Mach sie zu deiner.</string>
+    <string name="onb_3_text">Halte die Tab-Leiste gedrückt, um sie umzubauen, oder eine Zeile, um mehrere auszuwählen. Layouts, Widgets, eine echte Inbox: alles da.</string>
 </resources>

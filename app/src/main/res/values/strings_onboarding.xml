@@ -1,21 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="onb_1_title">All of GitHub, on your phone</string>
-    <string name="onb_1_text">Free and open source. Even creating a repository works.</string>
-    <string name="onb_2_title">Make it yours</string>
-    <string name="onb_f_issues">Issues</string>
-    <string name="onb_f_pulls">Pull requests</string>
-    <string name="onb_f_code">Code</string>
-    <string name="onb_f_actions">Actions</string>
-    <string name="onb_f_inbox">Inbox</string>
-    <string name="onb_f_profile">Profile</string>
-    <string name="onb_t_layout">Layouts</string>
-    <string name="onb_t_layout_text">Touch and hold the tab bar to switch layout and tabs.</string>
-    <string name="onb_t_settings">Settings</string>
-    <string name="onb_t_settings_text">Open You, then the gear. Everything has a setting, with search.</string>
-    <string name="onb_t_widgets">Widgets</string>
-    <string name="onb_t_widgets_text">Touch and hold your home screen and add one from Tentako.</string>
-    <string name="onb_skip">Skip</string>
+    <string name="onb_1_title">The GitHub app, done right.</string>
+    <string name="onb_1_text">Free and open source. We went through years of complaints about the official app and fixed them.</string>
+    <string name="onb_2_title">Fast. Nothing forced on you.</string>
     <string name="onb_next">Next</string>
     <string name="onb_start">Get started</string>
     <string name="onb_setup_title">Make it yours</string>
@@ -44,5 +31,8 @@
     <string name="sign_out_token">The token stays valid on GitHub until you delete it there.</string>
     <string name="sign_out_revoke">Delete the token on GitHub</string>
     <string name="sign_out_button_note">Removes your account, drafts and saved data from this device.</string>
-    <string name="onb_touch">Go on, touch the lines</string>
+    <string name="onb_touch">Go on, poke it</string>
+    <string name="onb_2_text">No lag, no Copilot tab you can\'t get rid of, no tracking. Copilot only shows up if you switch it on.</string>
+    <string name="onb_3_title">Make it yours.</string>
+    <string name="onb_3_text">Touch and hold the tab bar to rearrange it, or a row to pick several. Layouts, widgets, a real inbox: it\'s all there.</string>
 </resources>
