@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -57,6 +58,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,10 +92,15 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import coil3.svg.SvgDecoder
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.core.GitHubApi
+import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.LocalStateColors
 import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.Snack
+import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.timeText
+import kotlinx.coroutines.launch
 
 /** How the diff is drawn, from the settings and the screen width. */
 class DiffStyle(val fontSize: Int, val charWidth: Dp, val lineHeight: Dp, val wrap: Boolean, val tabWidth: Int, val split: Boolean, val showWhitespace: Boolean) {
@@ -140,7 +147,18 @@ class DiffActions(
 )
 
 /** Where to load old and new versions of images from. */
+/** The demo has no files behind its diffs: the hunks' lines, and placeholders around them. */
+private fun demoText(file: FileChange): String {
+    val known = Diff.parse(file.patch).flatMap { it.lines }.filter { it.newNumber != null }.associate { it.newNumber!! to it.text }
+    val last = (known.keys.maxOrNull() ?: 0) + 12
+    return (1..last).joinToString("\n") { known[it] ?: "// unchanged line $it" }
+}
+
 class ImageSource(val oldRepo: String, val oldSha: String, val newRepo: String, val newSha: String) {
+    /** The new version of a file as text, for expanding the context around hunks. */
+    suspend fun newText(file: FileChange): String =
+        if (AppGraph.session.demo) demoText(file) else AppGraph.api.read("/repos/$newRepo/contents/${PullsRoutes.encodePath(file.filename)}?ref=$newSha", accept = GitHubApi.RAW) { it }.value
+
     fun old(file: FileChange) = raw(oldRepo, oldSha, file.previousFilename ?: file.filename)
     fun new(file: FileChange) = raw(newRepo, newSha, file.filename)
     private fun raw(repo: String, sha: String, path: String) = "https://raw.githubusercontent.com/$repo/$sha/${PullsRoutes.encodePath(path)}"
@@ -151,6 +169,11 @@ class ImageSource(val oldRepo: String, val oldSha: String, val newRepo: String, 
 class DiffPaneState(collapsed: Set<String> = emptySet()) {
     var collapsed by mutableStateOf(collapsed)
     var loadedLarge by mutableStateOf(setOf<String>())
+    /** The new version of files whose context was expanded, as lines. */
+    var contexts by mutableStateOf(mapOf<String, List<String>>())
+    /** Per file, how many unchanged lines show in each gap. */
+    var revealed by mutableStateOf(mapOf<String, Map<Int, Int>>())
+    internal var loadingContext by mutableStateOf(setOf<String>())
     val list = LazyListState()
     var rows: List<DiffRow> = emptyList()
         internal set
@@ -207,11 +230,27 @@ fun DiffPane(
     contentPadding: PaddingValues = PaddingValues(bottom = 96.dp),
     header: @Composable () -> Unit,
 ) {
-    val rows = remember(views, pane.collapsed, pane.loadedLarge, style.split, style.showWhitespace, comments) {
+    val rows = remember(views, pane.collapsed, pane.loadedLarge, style.split, style.showWhitespace, comments, pane.contexts, pane.revealed, images) {
         DiffRows.build(
             views, pane.collapsed, pane.loadedLarge, style.split, style.showWhitespace,
             anchored = { comments[it]?.anchored.orEmpty() }, hasOutdated = { comments[it]?.outdated?.isNotEmpty() == true },
+            expansion = images?.let { { v: FileView -> Expansion(pane.contexts[v.path], pane.revealed[v.path].orEmpty()) } },
         )
+    }
+    val scope = rememberCoroutineScope()
+    fun expand(view: FileView, hunk: Int) {
+        val add = { pane.revealed = pane.revealed + (view.path to (pane.revealed[view.path].orEmpty().let { it + (hunk to (it[hunk] ?: 0) + Gaps.STEP) })) }
+        if (view.path in pane.contexts) { add(); return }
+        val source = images ?: return
+        if (view.path in pane.loadingContext) return
+        pane.loadingContext = pane.loadingContext + view.path
+        scope.launch {
+            val text = runCatching { source.newText(view.file) }.getOrNull()
+            pane.loadingContext = pane.loadingContext - view.path
+            if (text == null) { Snacks.show(Snack(R.string.pulls_context_failed)); return@launch }
+            pane.contexts = pane.contexts + (view.path to text.replace("\r\n", "\n").removeSuffix("\n").split('\n'))
+            add()
+        }
     }
     pane.rows = rows
     val colors = diffColors()
@@ -251,6 +290,13 @@ fun DiffPane(
                     LineComments(here?.threads?.get(row.line).orEmpty(), here?.drafts?.get(row.line).orEmpty(), actions)
                 }
                 is DiffRow.End -> animated(row.key, "end") { Spacer(Modifier.height(12.dp)) }
+                is DiffRow.Expand -> animated(row.key, "expand") {
+                    ExpandRow(row.remaining, view.path in pane.loadingContext, colors, style) { expand(view, row.hunk) }
+                }
+                is DiffRow.Extra -> animated(row.key, "line") {
+                    if (style.split) SplitLine(view, SplitRow(row.line, row.line), style, colors, scroll, null)
+                    else UnifiedLine(view, row.line, style, colors, scroll, null)
+                }
             }
         }
     }
@@ -333,6 +379,24 @@ private fun StatusBadge(status: FileStatus) {
         contentAlignment = Alignment.Center,
     ) {
         Text(sign, color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = description })
+    }
+}
+
+@Composable
+private fun ExpandRow(remaining: Int?, loading: Boolean, colors: DiffColors, style: DiffStyle, onClick: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().background(colors.hunk).clickable(enabled = !loading, onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        else Icon(io.github.professorengineergit.tentako.ui.TentakoIcons.Unfold, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (remaining == null) stringResource(R.string.pulls_expand_context)
+            else pluralStringResource(R.plurals.pulls_expand_lines, minOf(remaining, Gaps.STEP), minOf(remaining, Gaps.STEP)),
+            style = MaterialTheme.typography.labelMedium, color = muted,
+        )
     }
 }
 

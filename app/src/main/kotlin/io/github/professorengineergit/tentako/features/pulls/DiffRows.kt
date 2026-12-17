@@ -36,6 +36,52 @@ sealed interface DiffRow {
     /** Conversations and pending comments that end on [line]. */
     data class Comments(override val file: Int, val line: Int) : DiffRow { override val key get() = "c$file:$line" }
     data class End(override val file: Int) : DiffRow { override val key get() = "e$file" }
+    /** "Show more lines" in the gap before hunk [hunk] (or after the last one, for `hunks.size`). */
+    data class Expand(override val file: Int, val hunk: Int, val remaining: Int?) : DiffRow { override val key get() = "x$file:$hunk" }
+    /** An unchanged line from outside the diff, revealed with [Expand]. */
+    data class Extra(override val file: Int, val line: DiffLine) : DiffRow { override val key get() = "xl$file:${line.newNumber}" }
+}
+
+/** Unchanged lines around the hunks: the new file's lines once loaded, and how many show per gap. */
+data class Expansion(val lines: List<String>?, val revealed: Map<Int, Int>)
+
+/** One gap between hunks, in new-file line numbers, and how old numbers relate to them. */
+internal data class Gap(val first: Int, val last: Int?, val oldOffset: Int)
+
+internal object Gaps {
+    const val STEP = 20
+
+    /** The gap before hunk [h], or after the last hunk when [h] is `hunks.size`. */
+    fun of(hunks: List<Hunk>, h: Int, total: Int?): Gap? {
+        if (hunks.isEmpty()) return null
+        return if (h < hunks.size) {
+            val hunk = hunks[h]
+            val first = if (h == 0) 1 else hunks[h - 1].let { it.newStart + it.newCount }
+            Gap(first, hunk.newStart - 1, hunk.oldStart - hunk.newStart)
+        } else {
+            val prev = hunks.last()
+            val first = prev.newStart + prev.newCount
+            Gap(first, total, (prev.oldStart + prev.oldCount) - first)
+        }
+    }
+
+    /**
+     * The revealed lines of a gap. Above a hunk they grow upwards from it, after the last one
+     * downwards, as on GitHub.
+     */
+    fun revealed(gap: Gap, h: Int, hunks: Int, count: Int, lines: List<String>?, file: Int): Pair<List<DiffLine>, Int?> {
+        val last = gap.last
+        if (lines == null) return emptyList<DiffLine>() to null
+        val end = (last ?: lines.size).coerceAtMost(lines.size)
+        val size = (end - gap.first + 1).coerceAtLeast(0)
+        val shown = count.coerceAtMost(size)
+        val range = if (h < hunks) (end - shown + 1)..end else gap.first until gap.first + shown
+        val out = range.map { n ->
+            // Negative indexes: never confused with diff lines, comments or word changes.
+            DiffLine(LineKind.CONTEXT, lines[n - 1], n + gap.oldOffset, n, -n - 1, -1)
+        }
+        return out to (size - shown)
+    }
 }
 
 object DiffRows {
@@ -51,6 +97,7 @@ object DiffRows {
         showWhitespace: Boolean,
         anchored: (String) -> Set<Int>,
         hasOutdated: (String) -> Boolean,
+        expansion: ((FileView) -> Expansion?)? = null,
     ): List<DiffRow> {
         val rows = ArrayList<DiffRow>()
         files.forEachIndexed { f, view ->
@@ -63,7 +110,23 @@ object DiffRows {
                 return@forEachIndexed
             }
             val marks = anchored(view.path)
+            val more = if (view.file.status == FileStatus.REMOVED) null else expansion?.invoke(view)
+            fun gap(h: Int) {
+                more ?: return
+                val gap = Gaps.of(view.hunks, h, more.lines?.size) ?: return
+                if (gap.last != null && gap.last < gap.first) return
+                val (lines, remaining) = Gaps.revealed(gap, h, view.hunks.size, more.revealed[h] ?: 0, more.lines, f)
+                val expand = if (remaining == null || remaining > 0) DiffRow.Expand(f, h, remaining) else null
+                if (h < view.hunks.size) {
+                    expand?.let { rows += it }
+                    lines.forEach { rows += DiffRow.Extra(f, it) }
+                } else {
+                    lines.forEach { rows += DiffRow.Extra(f, it) }
+                    expand?.let { rows += it }
+                }
+            }
             view.hunks.forEachIndexed { h, hunk ->
+                gap(h)
                 rows += DiffRow.HunkHeader(f, h)
                 if (!showWhitespace && hunk.whitespaceOnly) {
                     rows += DiffRow.Whitespace(f, h)
@@ -84,6 +147,7 @@ object DiffRows {
                     }
                 }
             }
+            gap(view.hunks.size)
             rows += DiffRow.End(f)
         }
         return rows

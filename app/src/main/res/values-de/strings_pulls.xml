@@ -275,4 +275,10 @@
         <item quantity="one">%1$d veraltete Unterhaltung</item>
         <item quantity="other">%1$d veraltete Unterhaltungen</item>
     </plurals>
+    <string name="pulls_expand_context">Unveränderte Zeilen zeigen</string>
+    <string name="pulls_context_failed">Die Datei ließ sich nicht laden</string>
+    <plurals name="pulls_expand_lines">
+        <item quantity="one">%d weitere Zeile zeigen</item>
+        <item quantity="other">%d weitere Zeilen zeigen</item>
+    </plurals>
 </resources>

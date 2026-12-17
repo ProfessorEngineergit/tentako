@@ -279,4 +279,10 @@
         <item quantity="one">%1$d outdated conversation</item>
         <item quantity="other">%1$d outdated conversations</item>
     </plurals>
+    <string name="pulls_expand_context">Show unchanged lines</string>
+    <string name="pulls_context_failed">Could not load the file</string>
+    <plurals name="pulls_expand_lines">
+        <item quantity="one">Show %d more line</item>
+        <item quantity="other">Show %d more lines</item>
+    </plurals>
 </resources>

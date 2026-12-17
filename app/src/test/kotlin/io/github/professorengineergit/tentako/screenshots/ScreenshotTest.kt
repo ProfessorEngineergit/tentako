@@ -58,6 +58,7 @@ class ScreenshotTest {
         "runs" to { m -> m.navigate(Route.Screen("actions", listOf("example/ink"))) },
         "profile" to { m -> m.navigate(Route.Screen("people", listOf("user", "coral"))) },
         "gists" to { m -> m.navigate(Route.Screen("people", listOf("gists"))) },
+        "gist" to { m -> m.navigate(Route.Screen("people", listOf("gist", "aa11bb22cc33dd44ee55"))) },
         "discussions" to { m -> m.navigate(Route.Screen("people", listOf("discussions"))) },
         "feed" to { m -> m.navigate(Route.Feed) },
     )
