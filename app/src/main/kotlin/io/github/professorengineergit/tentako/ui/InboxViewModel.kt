@@ -16,6 +16,8 @@ import io.github.professorengineergit.tentako.data.Outbox
 import io.github.professorengineergit.tentako.data.Session
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -146,7 +148,15 @@ class InboxViewModel : ViewModel() {
                     Loaded(local.value.loaded?.value ?: Demo.notifications(), System.currentTimeMillis(), null)
                 } else {
                     graph.outbox.flush()
-                    graph.api.notifications(includeRead = true, refresh = refresh)
+                    val own = graph.api.notifications(includeRead = true, refresh = refresh)
+                    val others = otherAccounts()
+                    if (others.isEmpty()) own else {
+                        // The other accounts load alongside; one that fails is left out, not the inbox.
+                        val theirs = others.map { login ->
+                            async { runCatching { graph.apiFor(login).notifications(includeRead = true, refresh = refresh).value.map { it.copy(account = login) } }.getOrDefault(emptyList()) }
+                        }.awaitAll().flatten()
+                        own.copy(value = (own.value + theirs).sortedByDescending { it.updatedAt })
+                    }
                 }
                 graph.snoozes.prune(loaded.value)
                 // Read locally and confirmed by GitHub: no need to remember it any more.
@@ -159,6 +169,13 @@ class InboxViewModel : ViewModel() {
                 local.update { it.copy(loading = false, problem = e.problem(graph.context)) }
             }
         }
+    }
+
+    /** The other signed-in accounts whose notifications join this inbox. */
+    private fun otherAccounts(): List<String> {
+        if (!graph.settings.value.combinedInbox) return emptyList()
+        val active = graph.session.active.value
+        return graph.session.accounts.value.filter { it != active && it != Session.UNKNOWN }
     }
 
     private val undoMillis get() = graph.settings.value.undoSeconds * 1000L
@@ -177,7 +194,7 @@ class InboxViewModel : ViewModel() {
 
     fun done(item: Notification) {
         local.update { it.copy(done = it.done + item.id) }
-        val pending = if (graph.session.demo) null else graph.outbox.add(Outbox.Kind.DONE, undoMillis, threadId = item.id)
+        val pending = if (graph.session.demo) null else graph.outbox.add(Outbox.Kind.DONE, undoMillis, threadId = item.id, account = item.account)
         val undo = {
             // Too late once it has been sent: GitHub cannot bring a thread back from done.
             if (pending == null || graph.outbox.cancel(pending.id) != null) local.update { it.copy(done = it.done - item.id) }
@@ -191,7 +208,7 @@ class InboxViewModel : ViewModel() {
         if (!item.unread) return
         local.update { it.copy(read = it.read + item.id) }
         // GitHub cannot mark a thread unread again, so there is nothing to undo.
-        if (!graph.session.demo) graph.outbox.add(Outbox.Kind.READ, 0, threadId = item.id)
+        if (!graph.session.demo) graph.outbox.add(Outbox.Kind.READ, 0, threadId = item.id, account = item.account)
         shade()
     }
 
@@ -208,7 +225,7 @@ class InboxViewModel : ViewModel() {
         if (items.isEmpty()) return
         val ids = items.map { it.id }.toSet()
         local.update { it.copy(done = it.done + ids) }
-        val pending = if (graph.session.demo) emptyList() else items.map { graph.outbox.add(Outbox.Kind.DONE, undoMillis, threadId = it.id) }
+        val pending = if (graph.session.demo) emptyList() else items.map { graph.outbox.add(Outbox.Kind.DONE, undoMillis, threadId = it.id, account = it.account) }
         val undo = {
             val cancelled = pending.mapNotNull { graph.outbox.cancel(it.id)?.threadId }.toSet()
             val back = if (graph.session.demo) ids else cancelled
@@ -242,8 +259,8 @@ class InboxViewModel : ViewModel() {
         local.update { it.copy(done = it.done + ids) }
         val pending = if (graph.session.demo) emptyList() else items.flatMap {
             listOf(
-                graph.outbox.add(Outbox.Kind.REQUEST, undoMillis, method = "PUT", path = "/notifications/threads/${it.id}/subscription", body = """{"ignored":true}"""),
-                graph.outbox.add(Outbox.Kind.DONE, undoMillis, threadId = it.id),
+                graph.outbox.add(Outbox.Kind.REQUEST, undoMillis, method = "PUT", path = "/notifications/threads/${it.id}/subscription", body = """{"ignored":true}""", account = it.account),
+                graph.outbox.add(Outbox.Kind.DONE, undoMillis, threadId = it.id, account = it.account),
             )
         }
         val undo = {

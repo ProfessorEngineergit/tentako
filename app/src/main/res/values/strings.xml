@@ -253,4 +253,6 @@
     <string name="accounts_add">Add account</string>
     <string name="accounts_note">Each account’s token stays encrypted on this device. Switching starts the app over for that account.</string>
     <string name="accounts_wait_for_outbox">Changes are still being sent. Switch once they are out.</string>
+    <string name="set_combined_inbox">All accounts in one inbox</string>
+    <string name="set_combined_inbox_summary">With more than one account. Opening another account’s thread switches to it.</string>
 </resources>

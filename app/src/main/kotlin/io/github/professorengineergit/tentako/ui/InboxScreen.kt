@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -66,6 +68,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -208,6 +212,11 @@ private fun chipLabel(filter: InboxFilter, count: Int): String =
 /** Opens a notification's thread (or its page) and marks it read if the settings say so. */
 fun openNotification(item: Notification, model: InboxViewModel, main: MainViewModel, marksRead: Boolean) {
     if (marksRead) model.read(item)
+    item.account?.let { login ->
+        // Another account's thread may be private to it: open it as that account.
+        if (!AppGraph.switchAccount(login, item.webUrl)) Snacks.show(Snack(R.string.accounts_wait_for_outbox))
+        return
+    }
     // Seen now, so it need not wait in the shade.
     if (!AppGraph.session.demo) Notifier(AppGraph.context).let { it.cancel(item.id); it.updateSummary(silent = true, removed = listOf(item.id)) }
     val number = item.number
@@ -312,6 +321,14 @@ private fun NotificationRow(item: Notification, highlighted: Boolean, onOpen: ()
             AnimatedContent(selected, label = "selected") { on ->
                 if (on) Icon(TentakoIcons.Done, null, Modifier.size(20.dp), tint = colors.onPrimary)
                 else Icon(kindIcon(item.kind), null, Modifier.size(20.dp), tint = if (item.unread) colors.primary else colors.onSurfaceVariant)
+            }
+            // In the combined inbox: whose notification it is, as a small badge.
+            item.account?.let { login ->
+                Box(
+                    Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp)
+                        .border(2.dp, colors.surfaceContainerLow, CircleShape)
+                        .semantics { contentDescription = login },
+                ) { io.github.professorengineergit.tentako.features.repos.Avatar(login, null, 18.dp) }
             }
         }
         Spacer(Modifier.width(12.dp))

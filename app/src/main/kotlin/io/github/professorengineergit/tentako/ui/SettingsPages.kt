@@ -204,6 +204,9 @@ internal fun InboxPage() {
         row("openMarksRead") {
             ToggleRow(stringResource(R.string.set_open_marks_read), null, s.openMarksRead) { v -> set { it.copy(openMarksRead = v) } }
         }
+        row("combinedInbox") {
+            ToggleRow(stringResource(R.string.set_combined_inbox), stringResource(R.string.set_combined_inbox_summary), s.combinedInbox) { v -> set { it.copy(combinedInbox = v) } }
+        }
     }
     SettingsGroup(title = stringResource(R.string.header_swipe)) {
         row("swipeRight") {

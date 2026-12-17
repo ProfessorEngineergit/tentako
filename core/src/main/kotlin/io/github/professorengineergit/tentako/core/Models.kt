@@ -27,6 +27,8 @@ data class Notification(
     val webUrl: String,
     /** The API link of the newest comment (or the release, for releases), when GitHub gives one. */
     val latestCommentUrl: String? = null,
+    /** In the combined inbox: the other signed-in account it belongs to. Null for the active one. */
+    val account: String? = null,
 )
 
 /** Who wrote the newest comment of a thread, and the start of it, for a system notification. */

@@ -29,7 +29,10 @@ class MainActivity : ComponentActivity() {
         // Another account took over: start over with fresh screens, nothing of the previous one.
         lifecycleScope.launch {
             AppGraph.accountSwitched.collect {
-                startActivity(Intent(this@MainActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                val restart = Intent(this@MainActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                AppGraph.linkAfterSwitch?.let { restart.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse(it)) }
+                AppGraph.linkAfterSwitch = null
+                startActivity(restart)
                 finish()
             }
         }

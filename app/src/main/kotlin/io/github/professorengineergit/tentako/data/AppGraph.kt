@@ -53,7 +53,7 @@ object AppGraph {
         store = ResponseStore(File(context.filesDir, "responses"))
         http = Http.client(File(context.cacheDir, "http"), limits)
         api = GitHubApi({ session.token }, http, store)
-        outbox = Outbox(context, api, scope)
+        outbox = Outbox(context, api, scope, accountApi = { apiFor(it) })
 
         // Back online: send what waited.
         scope.launch {
@@ -93,9 +93,13 @@ object AppGraph {
      * Switches to another signed-in account. Refused (false) while changes of the current one
      * still wait to be sent: they would otherwise go out under the new account.
      */
-    fun switchAccount(login: String): Boolean {
+    /** A link to open once the app has started over for the account switched to. */
+    @Volatile var linkAfterSwitch: String? = null
+
+    fun switchAccount(login: String, open: String? = null): Boolean {
         if (outbox.state.value.isNotEmpty()) return false
         if (!session.switchTo(login)) return false
+        linkAfterSwitch = open
         clearForSwitch()
         return true
     }

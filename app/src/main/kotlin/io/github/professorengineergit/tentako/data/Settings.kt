@@ -38,6 +38,8 @@ data class Settings(
     val swipeRight: SwipeAction = SwipeAction.DONE,
     val swipeLeft: SwipeAction = SwipeAction.READ,
     val openMarksRead: Boolean = true,
+    /** With several accounts: the inbox shows the notifications of all of them. */
+    val combinedInbox: Boolean = true,
     /** Seconds during which "done" and sending can be undone. 0 sends at once. */
     val undoSeconds: Int = 5,
     // Reading
@@ -104,6 +106,7 @@ class SettingsStore(context: Context) {
             swipeRight = enum("swipeRight", d.swipeRight),
             swipeLeft = enum("swipeLeft", d.swipeLeft),
             openMarksRead = prefs.getBoolean("openMarksRead", d.openMarksRead),
+            combinedInbox = prefs.getBoolean("combinedInbox", d.combinedInbox),
             undoSeconds = prefs.getInt("undoSeconds", d.undoSeconds),
             images = enum("images", d.images),
             linksInApp = prefs.getBoolean("linksInApp", d.linksInApp),
@@ -140,6 +143,7 @@ class SettingsStore(context: Context) {
         putString("swipeRight", s.swipeRight.name)
         putString("swipeLeft", s.swipeLeft.name)
         putBoolean("openMarksRead", s.openMarksRead)
+        putBoolean("combinedInbox", s.combinedInbox)
         putInt("undoSeconds", s.undoSeconds)
         putString("images", s.images.name)
         putBoolean("linksInApp", s.linksInApp)

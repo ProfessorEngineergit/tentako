@@ -252,4 +252,6 @@
     <string name="accounts_add">Konto hinzufügen</string>
     <string name="accounts_note">Das Token jedes Kontos bleibt verschlüsselt auf diesem Gerät. Beim Wechsel startet die App für dieses Konto neu.</string>
     <string name="accounts_wait_for_outbox">Es werden noch Änderungen gesendet. Wechsle, sobald sie raus sind.</string>
+    <string name="set_combined_inbox">Alle Konten in einer Inbox</string>
+    <string name="set_combined_inbox_summary">Bei mehr als einem Konto. Ein Thread eines anderen Kontos öffnet sich nach dem Wechsel zu diesem Konto.</string>
 </resources>

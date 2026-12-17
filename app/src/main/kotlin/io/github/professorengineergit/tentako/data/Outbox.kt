@@ -39,6 +39,8 @@ class Outbox(
     private val api: GitHubApi,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** The API of another signed-in account, for changes made in the combined inbox. */
+    private val accountApi: (String) -> GitHubApi = { api },
 ) {
     /**
      * [REQUEST] is any other change, described by [Pending.method], [Pending.path] and [Pending.body].
@@ -70,6 +72,8 @@ class Outbox(
         val idempotent: Boolean = true,
         /** Lets a feature find its own pending changes, e.g. "labels:owner/repo#12". */
         val tag: String? = null,
+        /** Sent as this other signed-in account; null for the active one. */
+        val account: String? = null,
     )
 
     private val prefs = context.getSharedPreferences("outbox", Context.MODE_PRIVATE)
@@ -98,11 +102,12 @@ class Outbox(
         path: String? = null,
         idempotent: Boolean = true,
         tag: String? = null,
+        account: String? = null,
     ): Pending {
         val now = clock()
         val item = Pending(
             UUID.randomUUID().toString(), kind, threadId, repository, number, isPullRequest, body, now, now + delayMillis,
-            method = method, path = path, idempotent = idempotent, tag = tag,
+            method = method, path = path, idempotent = idempotent, tag = tag, account = account,
         )
         save(current.value + item)
         schedule()
@@ -147,6 +152,7 @@ class Outbox(
     }
 
     private suspend fun send(item: Pending) {
+        val api = item.account?.let(accountApi) ?: this.api
         when (item.kind) {
             Kind.READ -> api.markRead(item.threadId!!)
             Kind.DONE -> api.markDone(item.threadId!!)
