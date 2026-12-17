@@ -236,7 +236,7 @@
     <string name="repos_default_branch_text">New pull requests and clones start from this branch.</string>
     <string name="repos_delete_head">Delete branches after merging</string>
     <string name="repos_delete_repo">Delete repository</string>
-    <string name="repos_delete_repo_text">%1$s is deleted with its issues, pull requests, wiki and releases. This cannot be undone. Your sign-in needs the delete_repo permission; without it GitHub refuses and you can delete it on the web.</string>
+    <string name="repos_delete_repo_web">On GitHub, at the bottom of the settings</string>
     <string name="repos_description">Description</string>
     <string name="repos_description_optional">Description (optional)</string>
     <string name="repos_features">Features</string>
@@ -281,7 +281,6 @@
     <string name="repos_role_triage">Triage</string>
     <string name="repos_role_write">Write</string>
     <string name="repos_save">Save</string>
-    <string name="repos_snack_deleting_repo">Deleting the repository</string>
     <string name="repos_snack_inviting">Sending the invitation</string>
     <string name="repos_snack_renaming">Renaming</string>
     <string name="repos_snack_saving">Saving</string>

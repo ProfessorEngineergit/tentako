@@ -22,7 +22,7 @@ As of December 2026. ✅ native in the app · 🟡 partly · 🌐 opens the web 
 | Issues | ✅ | Lists with GitHub's query syntax, triage queue, issue forms and templates, comments, reactions, labels, assignees, milestone, issue type, close as not planned or duplicate, lock, pin, transfer, delete, hide comments, subscribe | Sub-issues, edit history, managing labels and milestones themselves |
 | Pull requests | ✅ | Header with branches, checks and reviewers, diff with viewed files, file filter, whitespace, side by side when wide; line and multi-line comments, suggestions, reviews, resolving threads, merge, auto-merge, update branch, draft and ready, request reviewers, create from a branch or compare | Expanding context in the diff, dismissing reviews, committing suggestions |
 | Code | ✅ | Repository browser, branches and tags, highlighting, history, edit and create files, delete files, upload | Renaming or moving files, blame, SVG files in the viewer; upload makes one commit per file |
-| Repositories | ✅ | Overview with README, star, watch, fork, create (also from a template), settings and features, topics, collaborators, delete | Branch rules, webhooks, Pages and secrets open the web page (on purpose, rarely used) |
+| Repositories | ✅ | Overview with README, star, watch, fork, create (also from a template), settings and features, topics, collaborators | Branch rules, webhooks, Pages, secrets and deleting open the web page (on purpose) |
 | Releases | 🟡 | List and detail with notes and assets | Creating and editing releases |
 | Actions | ✅ | Runs with GitHub's filter text, jobs, logs with ANSI colours and groups, annotations, artifacts, re-run (all, failed, one job, with debug logging), cancel, approve deployments, delete logs and runs, workflows, enable and disable, start with inputs | Environments, variables and secrets (web) |
 | Search | 🟡 | Repositories, issues and pull requests, code, users | Commits, discussions |
@@ -54,9 +54,8 @@ As of December 2026. ✅ native in the app · 🟡 partly · 🌐 opens the web 
 
 ## Known gaps in what is there
 
-- Sign-in asks for `notifications repo read:org read:user` only. Creating, editing and starring
-  gists needs `gist`, editing your profile `user`, following `user:follow`, editing files under
-  `.github/workflows` `workflow`, and deleting a repository `delete_repo`. These fail today.
+- Accounts signed in before December 2026 lack the `user`, `gist` and `workflow` permissions and
+  need to sign in again for gists, profile edits, following and workflow files
 - "Ask before sending" and "density" do not apply on every screen yet
 - Images in READMEs of private repositories do not load; light and dark image variants are ignored
 - Widget sizes other than the graph may be too tight at their smallest

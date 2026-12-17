@@ -103,7 +103,7 @@ private fun send(repo: String, method: String, path: String, body: String?, @Str
 private fun patch(repo: String, @StringRes text: Int = R.string.repos_snack_saving, build: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit) =
     send(repo, "PATCH", "/repos/$repo", buildJsonObject(build).toString(), text)
 
-private enum class Danger { VISIBILITY, RENAME, ARCHIVE, DELETE }
+private enum class Danger { VISIBILITY, RENAME, ARCHIVE }
 
 /** Settings of a repository for its admins. What has no API opens on the web. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -178,12 +178,21 @@ fun RepoSettingsScreen(repo: String, main: MainViewModel) {
                     Danger.VISIBILITY to if (isPrivate) R.string.repos_make_public else R.string.repos_make_private,
                     Danger.RENAME to R.string.repos_rename,
                     Danger.ARCHIVE to if (archived) R.string.repos_unarchive else R.string.repos_archive,
-                    Danger.DELETE to R.string.repos_delete_repo,
                 ).forEach { (kind, label) ->
                     item(key = kind.name) {
                         Row(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().clickable { danger = kind }.padding(horizontal = 20.dp, vertical = 12.dp)) {
                             Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
                         }
+                    }
+                }
+                // Deleting needs the delete_repo permission, which Tentako does not ask for: GitHub's page does it.
+                item(key = "delete") {
+                    Row(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().clickable { main.webLink = web }.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.repos_delete_repo), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+                            Text(stringResource(R.string.repos_delete_repo_web), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 item { Box(Modifier.size(24.dp)) }
@@ -370,13 +379,11 @@ private fun DangerDialog(repo: String, kind: Danger, isPrivate: Boolean, archive
         Danger.VISIBILITY -> if (isPrivate) R.string.repos_make_public else R.string.repos_make_private
         Danger.RENAME -> R.string.repos_rename
         Danger.ARCHIVE -> if (archived) R.string.repos_unarchive else R.string.repos_archive
-        Danger.DELETE -> R.string.repos_delete_repo
     }
     val text = when (kind) {
         Danger.VISIBILITY -> if (isPrivate) R.string.repos_make_public_text else R.string.repos_make_private_text
         Danger.RENAME -> R.string.repos_rename_text
         Danger.ARCHIVE -> if (archived) R.string.repos_unarchive_text else R.string.repos_archive_text
-        Danger.DELETE -> R.string.repos_delete_repo_text
     }
     val validName = RepoNames.isValid(newName) && newName != repo.substringAfter('/')
     AlertDialog(
@@ -404,10 +411,6 @@ private fun DangerDialog(repo: String, kind: Danger, isPrivate: Boolean, archive
                     Danger.ARCHIVE -> patch(repo) { put("archived", !archived) }
                     Danger.RENAME -> {
                         patch(repo, R.string.repos_snack_renaming) { put("name", newName) }
-                        main.selectTab(Route.Explore)
-                    }
-                    Danger.DELETE -> {
-                        send(repo, "DELETE", "/repos/$repo", null, R.string.repos_snack_deleting_repo, idempotent = true)
                         main.selectTab(Route.Explore)
                     }
                 }

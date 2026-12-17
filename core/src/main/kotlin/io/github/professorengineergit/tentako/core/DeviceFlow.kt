@@ -63,7 +63,7 @@ class DeviceFlow(private val clientId: String, private val client: OkHttpClient 
     }
 
     private companion object {
-        const val SCOPES = "notifications repo read:org read:user"
+        const val SCOPES = "notifications repo read:org user gist workflow"
         val json = Json { ignoreUnknownKeys = true }
     }
 }
