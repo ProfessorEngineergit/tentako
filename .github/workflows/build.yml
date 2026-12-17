@@ -2,8 +2,9 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,4 +19,11 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew :core:test :app:assembleFdroidDebug :app:assemblePlayDebug
+      - run: ./gradlew :app:assembleFdroidDebug :app:assemblePlayDebug
+      # A debug APK to try on a phone: open the run on GitHub and download "tentako-debug".
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tentako-debug
+          path: app/build/outputs/apk/fdroid/debug/*.apk
+          retention-days: 14
+      - run: ./gradlew :core:test :app:testFdroidDebugUnitTest :app:lintFdroidDebug
