@@ -14,4 +14,10 @@
         <item quantity="one">%d new notification</item>
         <item quantity="other">%d new notifications</item>
     </plurals>
+    <string name="bg_action_reply">Reply</string>
+    <string name="bg_reply_hint">Comment</string>
+    <string name="bg_replied">Reply sent</string>
+    <string name="bg_replied_text">You: %1$s</string>
+    <string name="bg_test_title">Tentako notifications work</string>
+    <string name="bg_test_text">This is how a mention will look.</string>
 </resources>

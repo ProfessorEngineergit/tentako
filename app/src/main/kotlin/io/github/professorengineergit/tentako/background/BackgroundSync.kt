@@ -4,9 +4,12 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import io.github.professorengineergit.tentako.data.Settings
 import java.util.concurrent.TimeUnit
 
@@ -45,6 +48,18 @@ object BackgroundSync {
         }
         state.scheduleKey = key
     }
+}
+
+/** Same as above, for one check right away, asked for in the settings. */
+private const val CHECK_NOW = "background-check-now"
+
+/** One check as soon as there is a connection, without waiting for GitHub's poll interval. */
+fun BackgroundSync.checkNow(context: Context) {
+    val request = OneTimeWorkRequestBuilder<CheckWorker>()
+        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+        .setInputData(workDataOf(CheckWorker.FORCE to true))
+        .build()
+    WorkManager.getInstance(context).enqueueUniqueWork(CHECK_NOW, ExistingWorkPolicy.REPLACE, request)
 }
 
 /** What background checks remember between runs. Kept apart from the settings the user sees. */

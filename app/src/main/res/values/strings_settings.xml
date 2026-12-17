@@ -123,4 +123,18 @@
     <string name="search_terms_cache">cache offline saved copies storage space clear</string>
     <string name="search_version">Version</string>
     <string name="set_layout_summary">Tab layout, order and labels; switch between standard, top tabs, maintainer and minimal</string>
+    <string name="settings_header_status">Status</string>
+    <string name="set_status_allowed">Notifications are allowed</string>
+    <string name="set_status_allowed_text">Tentako can show new activity in the shade.</string>
+    <string name="set_status_blocked">Notifications are off</string>
+    <string name="set_status_blocked_text">Tap to allow them</string>
+    <string name="set_status_last">Last check</string>
+    <string name="set_status_off">Background checks are off</string>
+    <string name="set_status_never">No check yet</string>
+    <string name="set_status_battery">Battery saving may delay checks</string>
+    <string name="set_status_battery_text">Let Tentako run in the background so checks happen on time</string>
+    <string name="set_status_check">Check now</string>
+    <string name="set_status_check_text">Looks for new activity once, as soon as there is a connection</string>
+    <string name="set_status_checking">Checking…</string>
+    <string name="set_status_test">Send a test notification</string>
 </resources>

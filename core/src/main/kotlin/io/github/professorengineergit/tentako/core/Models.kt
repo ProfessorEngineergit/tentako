@@ -25,7 +25,12 @@ data class Notification(
     val updatedAt: Long,
     val number: Int?,
     val webUrl: String,
+    /** The API link of the newest comment (or the release, for releases), when GitHub gives one. */
+    val latestCommentUrl: String? = null,
 )
+
+/** Who wrote the newest comment of a thread, and the start of it, for a system notification. */
+data class CommentPreview(val author: String, val body: String)
 
 data class Label(val name: String, val color: String)
 

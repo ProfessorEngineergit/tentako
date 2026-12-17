@@ -5,9 +5,9 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class NotificationParsingTest {
-    private fun payload(type: String, url: String) = """
+    private fun payload(type: String, url: String, latest: String = "null") = """
         [{"id":"1","unread":true,"reason":"review_requested","updated_at":"2026-01-02T03:04:05Z",
-          "subject":{"title":"Fix it","type":"$type","url":$url},
+          "subject":{"title":"Fix it","type":"$type","url":$url,"latest_comment_url":$latest},
           "repository":{"full_name":"octo/repo","private":false}}]
     """
 
@@ -30,5 +30,12 @@ class NotificationParsingTest {
             GitHubApi.actionsUrl("https://github.com/o/r", "CI workflow run failed for feature/x branch"),
         )
         assertEquals("https://github.com/o/r/actions", GitHubApi.actionsUrl("https://github.com/o/r", "Something else"))
+    }
+
+    @Test fun keepsTheLatestCommentLinkOnlyWhenItIsGitHubs() {
+        val link = "https://api.github.com/repos/octo/repo/issues/comments/99"
+        assertEquals(link, GitHubApi.parseNotifications(payload("Issue", "null", "\"$link\"")).single().latestCommentUrl)
+        assertNull(GitHubApi.parseNotifications(payload("Issue", "null", "\"https://evil.example/x\"")).single().latestCommentUrl)
+        assertNull(GitHubApi.parseNotifications(payload("Issue", "null")).single().latestCommentUrl)
     }
 }

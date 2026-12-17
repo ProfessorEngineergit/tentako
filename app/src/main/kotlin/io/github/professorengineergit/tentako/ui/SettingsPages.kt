@@ -3,10 +3,12 @@ package io.github.professorengineergit.tentako.ui
 import android.Manifest
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -14,6 +16,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -21,9 +26,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.background.BackgroundState
+import io.github.professorengineergit.tentako.background.BackgroundSync
+import io.github.professorengineergit.tentako.background.Notifier
 import io.github.professorengineergit.tentako.background.ReasonGroup
+import io.github.professorengineergit.tentako.background.checkNow
 import io.github.professorengineergit.tentako.core.Reason
 import io.github.professorengineergit.tentako.data.Accent
 import io.github.professorengineergit.tentako.data.AppGraph
@@ -42,7 +52,6 @@ import io.github.professorengineergit.tentako.data.TEXT_SCALE_STEP
 import io.github.professorengineergit.tentako.data.ThemeMode
 import io.github.professorengineergit.tentako.data.WebMode
 import io.github.professorengineergit.tentako.data.snapTextScale
-import androidx.compose.foundation.isSystemInDarkTheme
 import kotlin.math.roundToInt
 
 /** The current settings and a way to change them, for the pages below. */
@@ -239,6 +248,47 @@ internal fun NotificationsPage() {
     val context = LocalContext.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) Snacks.show(Snack(R.string.permission_denied))
+    }
+    // Read again when coming back from the system settings.
+    var resumed by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) { resumed++; onPauseOrDispose {} }
+    val canPost = remember(resumed) { Notifier(context).canPost() }
+    val batteryFree = remember(resumed) { context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true }
+    val lastCheck = remember(resumed) { BackgroundState(context).lastCheck }
+    SettingsGroup(title = stringResource(R.string.settings_header_status)) {
+        row("status_permission") {
+            if (canPost) InfoRow(stringResource(R.string.set_status_allowed), stringResource(R.string.set_status_allowed_text))
+            else NavRow(stringResource(R.string.set_status_blocked), stringResource(R.string.set_status_blocked_text)) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else context.startActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName))
+            }
+        }
+        row("status_last") {
+            InfoRow(
+                stringResource(R.string.set_status_last),
+                when {
+                    s.backgroundMinutes <= 0 -> stringResource(R.string.set_status_off)
+                    lastCheck <= 0 -> stringResource(R.string.set_status_never)
+                    else -> timeText(lastCheck)
+                },
+            )
+        }
+        if (!batteryFree && s.backgroundMinutes > 0) row("status_battery") {
+            NavRow(stringResource(R.string.set_status_battery), stringResource(R.string.set_status_battery_text)) {
+                runCatching { context.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            }
+        }
+        row("status_check") {
+            NavRow(stringResource(R.string.set_status_check), stringResource(R.string.set_status_check_text)) {
+                BackgroundSync.checkNow(context)
+                Snacks.show(Snack(R.string.set_status_checking))
+            }
+        }
+        row("status_test") {
+            NavRow(stringResource(R.string.set_status_test), null) {
+                if (canPost) Notifier(context).test() else Snacks.show(Snack(R.string.set_status_blocked))
+            }
+        }
     }
     SettingsGroup(title = stringResource(R.string.settings_header_checking)) {
         row("interval") {

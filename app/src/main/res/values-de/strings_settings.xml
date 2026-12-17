@@ -123,4 +123,18 @@
     <string name="search_terms_cache">cache offline gespeicherte kopien speicher platz leeren</string>
     <string name="search_version">Version</string>
     <string name="set_layout_summary">Tab-Layout, Reihenfolge und Beschriftung; Standard, obere Tabs, Maintainer und Minimal</string>
+    <string name="settings_header_status">Status</string>
+    <string name="set_status_allowed">Benachrichtigungen sind erlaubt</string>
+    <string name="set_status_allowed_text">Tentako kann neue Aktivität in der Leiste zeigen.</string>
+    <string name="set_status_blocked">Benachrichtigungen sind aus</string>
+    <string name="set_status_blocked_text">Tippen, um sie zu erlauben</string>
+    <string name="set_status_last">Letzte Prüfung</string>
+    <string name="set_status_off">Prüfung im Hintergrund ist aus</string>
+    <string name="set_status_never">Noch keine Prüfung</string>
+    <string name="set_status_battery">Energiesparen kann Prüfungen verzögern</string>
+    <string name="set_status_battery_text">Erlaube Tentako, im Hintergrund zu laufen, damit Prüfungen pünktlich kommen</string>
+    <string name="set_status_check">Jetzt prüfen</string>
+    <string name="set_status_check_text">Sucht einmal nach neuer Aktivität, sobald eine Verbindung da ist</string>
+    <string name="set_status_checking">Wird geprüft …</string>
+    <string name="set_status_test">Test-Benachrichtigung senden</string>
 </resources>

@@ -96,6 +96,20 @@ class GitHubApi(
         return Loaded(items, page.receivedAt, page.stale)
     }
 
+    /**
+     * The newest comment of a notification's thread, from its latest_comment_url. Null when the
+     * link names the issue itself rather than a comment, or the answer has no text.
+     */
+    suspend fun latestComment(url: String): CommentPreview? {
+        if (!url.startsWith("$api/")) return null
+        val page = read(url) { body -> json.parseToJsonElement(body) as? kotlinx.serialization.json.JsonObject }.value ?: return null
+        fun text(key: String) = (page[key] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+        fun login(key: String) = ((page[key] as? kotlinx.serialization.json.JsonObject)?.get("login") as? kotlinx.serialization.json.JsonPrimitive)?.content
+        val author = login("user") ?: login("author") ?: return null
+        val body = text("body")?.takeIf { it.isNotBlank() } ?: return null
+        return CommentPreview(author, body)
+    }
+
     suspend fun addComment(repository: String, number: Int, body: String): Comment {
         require(GitHubLinks.isRepository(repository)) { "Not a repository: $repository" }
         val payload = buildJsonObject { put("body", body) }.toString()
@@ -338,6 +352,7 @@ class GitHubApi(
                     unread = dto.unread,
                     updatedAt = millis(dto.updatedAt),
                     number = number,
+                    latestCommentUrl = dto.subject.latestCommentUrl?.takeIf { it.startsWith("https://api.github.com/") },
                     webUrl = when {
                         kind == SubjectKind.PULL_REQUEST && number != null -> "$base/pull/$number"
                         kind == SubjectKind.ISSUE && number != null -> "$base/issues/$number"
@@ -359,7 +374,12 @@ class GitHubApi(
         val repository: RepositoryDto,
     )
 
-    @Serializable private data class SubjectDto(val title: String, val type: String, val url: String? = null)
+    @Serializable private data class SubjectDto(
+        val title: String,
+        val type: String,
+        val url: String? = null,
+        @SerialName("latest_comment_url") val latestCommentUrl: String? = null,
+    )
     @Serializable private data class RepositoryDto(@SerialName("full_name") val fullName: String)
     @Serializable private data class UserDto(val login: String)
     @Serializable private data class LabelDto(val name: String, val color: String = "888888")

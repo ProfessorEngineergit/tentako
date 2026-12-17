@@ -12,6 +12,31 @@ object NotificationRules {
     /** More than this in one check would only bury the phone; the rest is in the inbox. */
     const val MAX_PER_CHECK = 20
 
+    /** Comment texts are fetched for this many of the newest threads in a check. */
+    const val MAX_PREVIEWS = 8
+
+    /**
+     * A comment made fit for a notification: markdown marks, quotes, HTML comments and images
+     * taken out, whitespace folded, at most [max] characters.
+     */
+    fun plain(markdown: String, max: Int = 400): String {
+        val text = markdown
+            .replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+            .lineSequence().filterNot { it.trimStart().startsWith(">") }.joinToString("\n")
+            .replace(Regex("```[a-zA-Z0-9]*"), "")
+            .replace(Regex("!\\[[^\\]]*]\\([^)]*\\)"), "")
+            .replace(Regex("\\[([^\\]]+)]\\([^)]*\\)"), "$1")
+            .replace(Regex("<[^>]+>"), "")
+            .replace(Regex("[*_~`#]+"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return if (text.length > max) text.take(max - 1).trimEnd() + "…" else text
+    }
+
+    /** Only issues and pull requests take a reply from the notification. */
+    fun canReply(item: Notification): Boolean =
+        item.number != null && (item.kind == SubjectKind.ISSUE || item.kind == SubjectKind.PULL_REQUEST)
+
     /** The result of one check. */
     data class Decision(
         /** Threads to post, newest first. */

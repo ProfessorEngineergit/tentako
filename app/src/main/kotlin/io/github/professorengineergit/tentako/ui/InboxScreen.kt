@@ -69,7 +69,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.background.Notifier
 import io.github.professorengineergit.tentako.core.Notification
+import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.RowDensity
 import io.github.professorengineergit.tentako.data.SwipeAction
 import java.time.DayOfWeek
@@ -215,6 +217,8 @@ private fun chipLabel(filter: InboxFilter, count: Int): String =
 /** Opens a notification's thread (or its page) and marks it read if the settings say so. */
 fun openNotification(item: Notification, model: InboxViewModel, main: MainViewModel, marksRead: Boolean) {
     if (marksRead) model.read(item)
+    // Seen now, so it need not wait in the shade.
+    if (!AppGraph.session.demo) Notifier(AppGraph.context).let { it.cancel(item.id); it.updateSummary(silent = true, removed = listOf(item.id)) }
     val number = item.number
     if (number != null) main.navigate(Route.Thread(item.repository, number, item.title)) else main.openLink(item.webUrl)
 }

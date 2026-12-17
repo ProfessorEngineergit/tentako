@@ -9,12 +9,15 @@ import android.os.Build
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import io.github.professorengineergit.tentako.MainActivity
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.core.CommentPreview
 import io.github.professorengineergit.tentako.core.Notification
 import io.github.professorengineergit.tentako.core.Reason
+import io.github.professorengineergit.tentako.core.SubjectKind
 
 /**
  * Posts and removes system notifications. Each thread is posted with its id as tag, so a new
@@ -29,11 +32,49 @@ internal class Notifier(private val context: Context) {
         return granted && manager.areNotificationsEnabled()
     }
 
-    fun post(items: List<Notification>, silent: Boolean) {
+    fun post(items: List<Notification>, silent: Boolean, previews: Map<String, CommentPreview> = emptyMap()) {
         if (items.isEmpty()) return
         ensureChannels()
         // Posted oldest first, so the newest ends up on top.
-        for (item in items.sortedBy { it.updatedAt }) show(item.id, build(item, silent))
+        for (item in items.sortedBy { it.updatedAt }) show(item.id, build(item, silent, previews[item.id]))
+    }
+
+    /** Takes away notifications of threads that are no longer unread, e.g. read in the app. */
+    fun keepOnly(unread: Set<String>) {
+        val gone = threadTags().filter { it !in unread }
+        if (gone.isEmpty()) return
+        gone.forEach(::cancel)
+        updateSummary(silent = true, removed = gone)
+    }
+
+    /** A notification to see that they arrive and how they look. */
+    fun test() {
+        ensureChannels()
+        val n = NotificationCompat.Builder(context, channelId(ReasonGroup.MENTIONS))
+            .setSmallIcon(R.drawable.ic_stat_tentako)
+            .setColor(BRAND)
+            .setContentTitle(context.getString(R.string.bg_test_title))
+            .setContentText(context.getString(R.string.bg_test_text))
+            .setAutoCancel(true)
+            .setContentIntent(openApp())
+            .build()
+        show("test", n)
+    }
+
+    /** After a reply: shows it was sent, quietly, until the next check or a tap. */
+    fun replied(threadId: String, title: String?, body: String) {
+        ensureChannels()
+        val n = NotificationCompat.Builder(context, channelId(ReasonGroup.WATCHING))
+            .setSmallIcon(R.drawable.ic_stat_tentako)
+            .setColor(BRAND)
+            .setContentTitle(title ?: context.getString(R.string.bg_replied))
+            .setContentText(context.getString(R.string.bg_replied_text, body))
+            .setGroup(GROUP)
+            .setSilent(true)
+            .setAutoCancel(true)
+            .setTimeoutAfter(15_000)
+            .build()
+        show(threadId, n)
     }
 
     fun cancel(threadId: String) = manager.cancel(threadId, THREAD_ID)
@@ -79,7 +120,7 @@ internal class Notifier(private val context: Context) {
         runCatching { manager.notify(tag, id, notification) }
     }
 
-    private fun build(item: Notification, silent: Boolean): android.app.Notification {
+    private fun build(item: Notification, silent: Boolean, preview: CommentPreview?): android.app.Notification {
         val group = NotificationRules.group(item.reason)
         val where = if (item.number != null) "${item.repository} #${item.number}" else item.repository
         val text = context.getString(R.string.bg_text, where, context.getString(reasonLabel(item.reason)))
@@ -88,11 +129,18 @@ internal class Notifier(private val context: Context) {
             .setPackage(context.packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val tap = PendingIntent.getActivity(context, item.id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return NotificationCompat.Builder(context, channelId(group))
+        val said = preview?.let { NotificationRules.plain(it.body) }?.takeIf { it.isNotEmpty() }
+        val builder = NotificationCompat.Builder(context, channelId(group))
             .setSmallIcon(R.drawable.ic_stat_tentako)
             .setColor(BRAND)
             .setContentTitle(item.title)
-            .setContentText(text)
+            .setContentText(if (said != null) "${preview.author}: $said" else text)
+            .setSubText(where)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .bigText(if (said != null) "${preview.author}: $said" else text)
+                    .setSummaryText(context.getString(reasonLabel(item.reason))),
+            )
             .setWhen(item.updatedAt)
             .setShowWhen(true)
             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
@@ -101,8 +149,30 @@ internal class Notifier(private val context: Context) {
             .setSilent(silent)
             .setAutoCancel(true)
             .setContentIntent(tap)
-            .addAction(0, context.getString(R.string.bg_action_done), action(NotificationActions.DONE, item.id))
-            .addAction(0, context.getString(R.string.bg_action_read), action(NotificationActions.READ, item.id))
+        if (NotificationRules.canReply(item)) builder.addAction(replyAction(item))
+        builder.addAction(0, context.getString(R.string.bg_action_done), action(NotificationActions.DONE, item.id))
+        builder.addAction(0, context.getString(R.string.bg_action_read), action(NotificationActions.READ, item.id))
+        return builder.build()
+    }
+
+    /** "Reply": typed right in the shade, sent as a comment through the outbox. */
+    private fun replyAction(item: Notification): NotificationCompat.Action {
+        val input = RemoteInput.Builder(NotificationActions.EXTRA_REPLY).setLabel(context.getString(R.string.bg_reply_hint)).build()
+        val intent = Intent(context, NotificationActions::class.java)
+            .setAction(NotificationActions.REPLY)
+            .setData("tentako://reply/${item.id}".toUri())
+            .putExtra(NotificationActions.EXTRA_THREAD, item.id)
+            .putExtra(NotificationActions.EXTRA_REPOSITORY, item.repository)
+            .putExtra(NotificationActions.EXTRA_NUMBER, item.number ?: 0)
+            .putExtra(NotificationActions.EXTRA_PULL, item.kind == SubjectKind.PULL_REQUEST)
+            .putExtra(NotificationActions.EXTRA_TITLE, item.title)
+        // Mutable, because the system adds the typed text to it.
+        val pending = PendingIntent.getBroadcast(context, ("r" + item.id).hashCode(), intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return NotificationCompat.Action.Builder(0, context.getString(R.string.bg_action_reply), pending)
+            .addRemoteInput(input)
+            .setAllowGeneratedReplies(false)
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+            .setShowsUserInterface(false)
             .build()
     }
 

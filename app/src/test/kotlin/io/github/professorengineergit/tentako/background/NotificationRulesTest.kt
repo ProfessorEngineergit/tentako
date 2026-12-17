@@ -133,4 +133,18 @@ class NotificationRulesTest {
         assertEquals(ReasonGroup.YOURS, NotificationRules.group(Reason.AUTHOR))
         assertEquals(ReasonGroup.CHECKS, NotificationRules.group(Reason.CI))
     }
+
+    @Test fun commentsBecomePlainShortText() {
+        val md = """
+            > quoted reply
+            <!-- template -->
+            **Thanks!** See [the docs](https://example.com) and ![shot](https://x/y.png)
+
+            ```kotlin
+            val x = 1
+            ```
+        """.trimIndent()
+        assertEquals("Thanks! See the docs and val x = 1", NotificationRules.plain(md))
+        assertEquals(10, NotificationRules.plain("a".repeat(50), max = 10).length)
+    }
 }

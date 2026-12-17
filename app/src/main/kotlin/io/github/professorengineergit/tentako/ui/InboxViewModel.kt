@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.background.Notifier
 import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.core.Notification
 import io.github.professorengineergit.tentako.core.Reason
@@ -151,6 +152,7 @@ class InboxViewModel : ViewModel() {
                 // Read locally and confirmed by GitHub: no need to remember it any more.
                 val confirmedRead = loaded.value.filter { !it.unread }.map { it.id }.toSet()
                 local.update { it.copy(loaded = loaded, loading = false, read = it.read - confirmedRead) }
+                if (loaded.stale == null) shade()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -161,6 +163,18 @@ class InboxViewModel : ViewModel() {
 
     private val undoMillis get() = graph.settings.value.undoSeconds * 1000L
 
+    /**
+     * Keeps the notification shade in step with the inbox: a thread read, done, snoozed or muted
+     * here should not wait in the shade until the next background check.
+     */
+    private fun shade() {
+        if (graph.session.demo) return
+        val s = local.value
+        val loaded = s.loaded?.value ?: return
+        val unread = loaded.filter { it.unread && it.id !in s.read && it.id !in s.done && !graph.snoozes.isSnoozed(it) }.mapTo(HashSet()) { it.id }
+        Notifier(graph.context).keepOnly(unread)
+    }
+
     fun done(item: Notification) {
         local.update { it.copy(done = it.done + item.id) }
         val pending = if (graph.session.demo) null else graph.outbox.add(Outbox.Kind.DONE, undoMillis, threadId = item.id)
@@ -170,6 +184,7 @@ class InboxViewModel : ViewModel() {
             else Snacks.show(Snack(R.string.too_late_to_undo))
         }
         if (graph.session.demo || undoMillis > 0) Snacks.show(Snack(R.string.snack_done, action = R.string.undo, onAction = { undo() }))
+        shade()
     }
 
     fun read(item: Notification) {
@@ -177,11 +192,13 @@ class InboxViewModel : ViewModel() {
         local.update { it.copy(read = it.read + item.id) }
         // GitHub cannot mark a thread unread again, so there is nothing to undo.
         if (!graph.session.demo) graph.outbox.add(Outbox.Kind.READ, 0, threadId = item.id)
+        shade()
     }
 
     fun snooze(item: Notification, until: Long) {
         graph.snoozes.snooze(item, until)
         Snacks.show(Snack(R.string.snack_snoozed, listOf(clock(graph.context, until)), R.string.undo) { graph.snoozes.wake(item.id) })
+        shade()
     }
 
     fun wake(item: Notification) = graph.snoozes.wake(item.id)
@@ -199,6 +216,7 @@ class InboxViewModel : ViewModel() {
             if (back.size < ids.size) Snacks.show(Snack(R.string.too_late_to_undo))
         }
         Snacks.show(Snack(R.plurals.snack_done_many, action = R.string.undo, onAction = { undo() }, quantity = items.size))
+        shade()
     }
 
     fun read(items: List<Notification>) {
@@ -211,6 +229,7 @@ class InboxViewModel : ViewModel() {
     fun snooze(items: List<Notification>, until: Long) {
         items.forEach { graph.snoozes.snooze(it, until) }
         Snacks.show(Snack(R.string.snack_snoozed, listOf(clock(graph.context, until)), R.string.undo) { items.forEach { graph.snoozes.wake(it.id) } })
+        shade()
     }
 
     /**
@@ -232,5 +251,6 @@ class InboxViewModel : ViewModel() {
             local.update { it.copy(done = it.done - ids) }
         }
         Snacks.show(Snack(R.plurals.snack_muted, action = R.string.undo, onAction = { undo() }, quantity = items.size))
+        shade()
     }
 }

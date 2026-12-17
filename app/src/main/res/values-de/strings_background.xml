@@ -13,4 +13,10 @@
         <item quantity="one">%d neue Benachrichtigung</item>
         <item quantity="other">%d neue Benachrichtigungen</item>
     </plurals>
+    <string name="bg_action_reply">Antworten</string>
+    <string name="bg_reply_hint">Kommentar</string>
+    <string name="bg_replied">Antwort gesendet</string>
+    <string name="bg_replied_text">Du: %1$s</string>
+    <string name="bg_test_title">Tentako-Benachrichtigungen funktionieren</string>
+    <string name="bg_test_text">So sieht eine Erwähnung aus.</string>
 </resources>

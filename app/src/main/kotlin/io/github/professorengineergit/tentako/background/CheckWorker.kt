@@ -32,7 +32,7 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
 
         val now = System.currentTimeMillis()
         val interval = maxOf(api.pollIntervalSeconds, state.pollIntervalSeconds)
-        if (NotificationRules.tooSoon(now, state.lastCheck, interval)) return Result.success()
+        if (!inputData.getBoolean(FORCE, false) && NotificationRules.tooSoon(now, state.lastCheck, interval)) return Result.success()
 
         val loaded = try {
             api.notifications(includeRead = false, refresh = true)
@@ -61,9 +61,31 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         )
         val silent = NotificationRules.isQuiet(LocalTime.now().hour, settings.quietFrom, settings.quietUntil)
         decision.gone.forEach(notifier::cancel)
-        notifier.post(decision.post, silent)
+        notifier.post(decision.post, silent, previews(decision.post))
         notifier.updateSummary(silent, added = decision.post.map { it.id }, removed = decision.gone)
         state.saveNotified(decision.notified)
         return Result.success()
+    }
+
+    companion object {
+        const val FORCE = "force"
+    }
+
+    /**
+     * Who said what, for the newest few threads. One small request each; anything that fails
+     * just leaves that notification without the text.
+     */
+    private suspend fun previews(items: List<io.github.professorengineergit.tentako.core.Notification>): Map<String, io.github.professorengineergit.tentako.core.CommentPreview> {
+        val out = HashMap<String, io.github.professorengineergit.tentako.core.CommentPreview>()
+        for (item in items.sortedByDescending { it.updatedAt }.take(NotificationRules.MAX_PREVIEWS)) {
+            val url = item.latestCommentUrl ?: continue
+            try {
+                AppGraph.api.latestComment(url)?.let { out[item.id] = it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+        return out
     }
 }
