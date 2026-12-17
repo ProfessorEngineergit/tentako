@@ -88,7 +88,7 @@ import kotlinx.coroutines.launch
 fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
     var snoozing by remember { mutableStateOf<Notification?>(null) }
-    val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val settings = LocalSettings.current
     val selection = rememberSelection()
     var snoozingMany by remember { mutableStateOf<List<Notification>?>(null) }
@@ -110,22 +110,12 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
                     IconButton(onClick = { snoozingMany = picked() }) { Icon(TentakoIcons.Snooze, stringResource(R.string.action_snooze)) }
                 }
                 IconButton(onClick = { model.mute(picked()); selection.clear() }) { Icon(TentakoIcons.Mute, stringResource(R.string.action_mute)) }
-            } else TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.tab_inbox))
-                        state.fetchedAt?.let {
-                            Text(
-                                stringResource(R.string.updated, timeText(it)),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                },
+            } else RootTopBar(
+                title = stringResource(R.string.tab_inbox),
+                subtitle = state.fetchedAt?.let { stringResource(R.string.updated, timeText(it)) },
+                scroll = scroll,
                 navigationIcon = { DrawerButton(main) },
                 actions = { LayoutButton(main) },
-                scrollBehavior = scroll,
             )
         },
     ) { padding ->
