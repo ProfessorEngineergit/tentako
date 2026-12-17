@@ -96,6 +96,11 @@ object PeopleApi {
         return api.readAll("/gists/${gistId(id)}/commits?per_page=100", refresh, 3, parse = PeopleParse::revisions)
     }
 
+    suspend fun gistComments(id: String, refresh: Boolean): Loaded<List<GistComment>> {
+        if (demo) return now(PeopleDemo.gistComments(id))
+        return api.readAll("/gists/${gistId(id)}/comments?per_page=100", refresh, 5, parse = PeopleParse::gistComments)
+    }
+
     /** GitHub answers 204 for a starred gist and 404 otherwise. */
     suspend fun gistStarred(id: String): Boolean {
         if (demo) return PeopleDemo.starredGists.contains(id)

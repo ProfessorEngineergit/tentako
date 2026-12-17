@@ -169,7 +169,7 @@
     <string name="repos_undo">Rückgängig</string>
     <string name="repos_upload_files">Dateien hochladen</string>
     <string name="repos_upload_message">Dateien per Upload hinzufügen</string>
-    <string name="repos_upload_note">Jede Datei wird ein eigener Commit, eine gleichnamige Datei wird ersetzt. Bis 1 MB pro Datei.</string>
+    <string name="repos_upload_note">Alle Dateien kommen in einen Commit, eine gleichnamige Datei wird ersetzt. Bis 1 MB pro Datei.</string>
     <string name="repos_upload_to">Nach %1$s in %2$s</string>
     <string name="repos_upload_too_large">%1$s – zu groß, über 1 MB</string>
     <string name="repos_wrap">Zeilen umbrechen</string>
@@ -324,4 +324,15 @@
     </plurals>
     <string name="repos_feed">Feed</string>
     <string name="repos_feed_why">Was die Leute und Projekte machen, denen du folgst</string>
+    <string name="repos_rename_file">Umbenennen oder verschieben</string>
+    <string name="repos_rename_title">Datei umbenennen oder verschieben</string>
+    <string name="repos_rename_path">Neuer Pfad</string>
+    <string name="repos_rename_hint">Mit Schrägstrichen landet sie in einem anderen Ordner, z. B. docs/notes.md. Fehlende Ordner werden angelegt.</string>
+    <string name="repos_rename_message">%1$s in %2$s umbenennen</string>
+    <string name="repos_rename_do">Umbenennen</string>
+    <string name="repos_snack_renaming_file">Wird in %1$s umbenannt …</string>
+    <plurals name="repos_files_count">
+        <item quantity="one">%d Datei</item>
+        <item quantity="other">%d Dateien</item>
+    </plurals>
 </resources>

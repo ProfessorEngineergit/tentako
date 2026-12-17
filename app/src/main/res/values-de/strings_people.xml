@@ -167,10 +167,6 @@
     <string name="people_vote_on_web">Im Web abstimmen</string>
     <string name="people_your_repositories">Deine Repositorys</string>
     <string name="people_yours">Deine</string>
-    <plurals name="people_comments_on_web">
-        <item quantity="one">%1$d Kommentar im Web</item>
-        <item quantity="other">%1$d Kommentare im Web</item>
-    </plurals>
     <plurals name="people_contributions">
         <item quantity="one">%1$d Beitrag im letzten Jahr</item>
         <item quantity="other">%1$d Beiträge im letzten Jahr</item>
@@ -242,4 +238,9 @@
     <string name="feed_commented_commit">%1$s hat den Commit %3$s in %2$s kommentiert</string>
     <string name="feed_sponsored">%1$s sponsert %2$s</string>
     <string name="feed_other">%1$s war in %2$s aktiv</string>
+    <plurals name="people_gist_comments">
+        <item quantity="one">%d Kommentar</item>
+        <item quantity="other">%d Kommentare</item>
+    </plurals>
+    <string name="people_snack_comment_deleted">Kommentar gelöscht</string>
 </resources>

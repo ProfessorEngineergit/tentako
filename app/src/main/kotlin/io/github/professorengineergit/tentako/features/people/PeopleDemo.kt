@@ -195,6 +195,11 @@ object PeopleDemo {
 
     fun gist(id: String): Gist? = gists.firstOrNull { it.id == id }
 
+    fun gistComments(id: String) = if (id.isEmpty()) emptyList() else listOf(
+        GistComment(1, "hubot", "Handy, thanks! Does this work with `zsh` too?", ago(300)),
+        GistComment(2, ME, "Yes, it only needs a POSIX shell.", ago(200)),
+    )
+
     fun revisions(id: String) = listOf(
         GistRevision("3c1d0e9a2b7f", ago(20), 4, 1, ME),
         GistRevision("9a8b7c6d5e4f", ago(400), 20, 0, ME),

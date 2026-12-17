@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 
 data class UserStatus(val emoji: String?, val message: String?, val busy: Boolean, val expiresAt: Long?)
 
@@ -93,6 +94,8 @@ data class Gist(
     val url get() = if (owner != null) "https://gist.github.com/$owner/$id" else "https://gist.github.com/$id"
     val title get() = description?.takeIf { it.isNotBlank() } ?: files.firstOrNull()?.filename ?: id
 }
+
+data class GistComment(val id: Long, val author: String, val body: String, val createdAt: Long)
 
 data class GistRevision(val version: String, val committedAt: Long, val additions: Int, val deletions: Int, val user: String?)
 
@@ -386,6 +389,15 @@ object PeopleParse {
             additions = it.at("change_status", "additions").i(),
             deletions = it.at("change_status", "deletions").i(),
             user = it.at("user", "login").s(),
+        )
+    }
+
+    fun gistComments(body: String): List<GistComment> = GitHubApi.decoder.parseToJsonElement(body).a().mapNotNull { it.o() }.mapNotNull {
+        GistComment(
+            id = (it["id"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null,
+            author = it.at("user", "login").s() ?: "ghost",
+            body = it.at("body").s().orEmpty(),
+            createdAt = time(it.at("created_at").s()) ?: 0,
         )
     }
 

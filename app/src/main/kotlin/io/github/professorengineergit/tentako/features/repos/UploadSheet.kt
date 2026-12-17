@@ -116,20 +116,18 @@ fun UploadSheet(repo: String, ref: String, dir: String, onDismiss: () -> Unit, o
                     busy = true
                     scope.launch {
                         val text = message.trim().ifEmpty { defaultMessage }
-                        for (f in fitting) {
-                            val path = listOf(dir, f.name).filter { it.isNotEmpty() }.joinToString("/")
-                            // An existing file needs its blob sha to be replaced.
-                            val existing = try {
-                                (ReposSource.contents(repo, ref, path, refresh = true).value as? Contents.File)?.blob?.sha
-                            } catch (_: GitHubException) {
-                                null
-                            } catch (_: java.io.IOException) {
-                                Snacks.show(Snack(R.string.problem_offline))
-                                busy = false
-                                return@launch
-                            }
-                            ReposEdits.commitFile(repo, ref, path, f.bytes!!, existing, text, undoText = R.string.repos_snack_uploading)
+                        // All files in one commit, on top of the branch as it is now.
+                        val head = ReposSource.commitSha(repo, ref)
+                        if (head == null) {
+                            Snacks.show(Snack(R.string.problem_offline))
+                            busy = false
+                            return@launch
                         }
+                        val additions = fitting.map { f -> listOf(dir, f.name).filter { it.isNotEmpty() }.joinToString("/") to f.bytes!! }
+                        ReposEdits.commitChanges(
+                            repo, ref, head, text, additions, emptyList(), R.string.repos_snack_uploading,
+                            if (fitting.size == 1) fitting.single().name else pluralText(context, fitting.size),
+                        )
                         busy = false
                         onDismiss()
                         onSent()
@@ -139,3 +137,5 @@ fun UploadSheet(repo: String, ref: String, dir: String, onDismiss: () -> Unit, o
         }
     }
 }
+
+private fun pluralText(context: Context, count: Int) = context.resources.getQuantityString(R.plurals.repos_files_count, count, count)

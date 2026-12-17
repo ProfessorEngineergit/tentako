@@ -33,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,6 +68,8 @@ import io.github.professorengineergit.tentako.ui.LocalSettings
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
+import io.github.professorengineergit.tentako.ui.Snack
+import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.StaleBanner
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.isDark
@@ -122,6 +125,7 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
     var current by rememberSaveable { mutableIntStateOf(0) }
     var refSheet by rememberSaveable { mutableStateOf(false) }
     var deleteDialog by rememberSaveable { mutableStateOf(false) }
+    var renameDialog by remember { mutableStateOf(false) }
     var loadLarge by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
@@ -166,7 +170,8 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
                     ReposMenuItem(R.string.repos_edit) { close(); main.repos(RepoPaths.code(repo, CodeKind.EDIT, ref, path)) }
                 }
                 if (canPush) {
-                    ReposMenuItem(R.string.repos_rename_web) { close(); main.webLink = RepoPaths.webUrl(repo, CodeKind.EDIT, ref, path) }
+                    if (blob.bytes != null) ReposMenuItem(R.string.repos_rename_file) { close(); renameDialog = true }
+                    else ReposMenuItem(R.string.repos_rename_web) { close(); main.webLink = RepoPaths.webUrl(repo, CodeKind.EDIT, ref, path) }
                     ReposMenuItem(R.string.repos_delete_file) { close(); deleteDialog = true }
                 } else {
                     ReposMenuItem(R.string.repos_propose_web) { close(); main.webLink = RepoPaths.webUrl(repo, CodeKind.EDIT, ref, path) }
@@ -231,6 +236,7 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
         main.repos(RepoPaths.code(repo, CodeKind.BLOB, next, path))
     }
     if (deleteDialog) DeleteFileDialog(repo, ref, blob, main) { deleteDialog = false }
+    if (renameDialog) RenameFileDialog(repo, ref, blob, main) { renameDialog = false }
 }
 
 @Composable
@@ -286,6 +292,49 @@ private fun DeleteFileDialog(repo: String, ref: String, blob: FileBlob, main: Ma
                 ReposEdits.deleteFile(repo, ref, blob.path, blob.sha)
                 main.back()
             }) { Text(stringResource(R.string.repos_delete), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Rename or move: the new path may name other folders. One commit adds it there and removes the old one. */
+@Composable
+private fun RenameFileDialog(repo: String, ref: String, blob: FileBlob, main: MainViewModel, onDismiss: () -> Unit) {
+    var target by rememberSaveable { mutableStateOf(blob.path) }
+    var message by rememberSaveable { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val clean = target.trim().trim('/')
+    val valid = clean.isNotEmpty() && clean != blob.path && clean.split('/').none { it.isEmpty() || it == "." || it == ".." }
+    val defaultMessage = stringResource(R.string.repos_rename_message, blob.name, clean.substringAfterLast('/'))
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.repos_rename_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(target, { target = it }, label = { Text(stringResource(R.string.repos_rename_path)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(stringResource(R.string.repos_rename_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(message, { message = it }, label = { Text(stringResource(R.string.repos_commit_message)) }, placeholder = { Text(defaultMessage) }, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valid && !busy, onClick = {
+                busy = true
+                scope.launch {
+                    val head = ReposSource.commitSha(repo, ref)
+                    busy = false
+                    if (head == null) {
+                        Snacks.show(Snack(R.string.problem_offline))
+                        return@launch
+                    }
+                    ReposEdits.commitChanges(
+                        repo, ref, head, message.trim().ifEmpty { defaultMessage },
+                        listOf(clean to blob.bytes!!), listOf(blob.path), R.string.repos_snack_renaming_file, clean.substringAfterLast('/'),
+                    )
+                    onDismiss()
+                    main.back()
+                }
+            }) { Text(stringResource(R.string.repos_rename_do)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

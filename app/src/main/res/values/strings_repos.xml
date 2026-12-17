@@ -169,7 +169,7 @@
     <string name="repos_undo">Undo</string>
     <string name="repos_upload_files">Upload files</string>
     <string name="repos_upload_message">Add files via upload</string>
-    <string name="repos_upload_note">Each file becomes its own commit, and a file with the same name is replaced. Up to 1 MB per file.</string>
+    <string name="repos_upload_note">All files go in one commit, and a file with the same name is replaced. Up to 1 MB per file.</string>
     <string name="repos_upload_to">Into %1$s on %2$s</string>
     <string name="repos_upload_too_large">%1$s – too large, over 1 MB</string>
     <string name="repos_wrap">Wrap lines</string>
@@ -324,4 +324,15 @@
     </plurals>
     <string name="repos_feed">Feed</string>
     <string name="repos_feed_why">What the people and projects you follow are doing</string>
+    <string name="repos_rename_file">Rename or move</string>
+    <string name="repos_rename_title">Rename or move file</string>
+    <string name="repos_rename_path">New path</string>
+    <string name="repos_rename_hint">Use slashes to move it into another folder, e.g. docs/notes.md. Missing folders are made.</string>
+    <string name="repos_rename_message">Rename %1$s to %2$s</string>
+    <string name="repos_rename_do">Rename</string>
+    <string name="repos_snack_renaming_file">Renaming to %1$s…</string>
+    <plurals name="repos_files_count">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
 </resources>

@@ -129,4 +129,7 @@ object PeopleBodies {
             put("body", body)
         }
     })
+
+    /** `POST /gists/{id}/comments`. */
+    fun gistComment(body: String): String = buildJsonObject { put("body", body) }.toString()
 }

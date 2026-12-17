@@ -5,16 +5,21 @@ import android.content.ClipboardManager
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -22,23 +27,31 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,13 +71,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.core.GitHubApi
 import io.github.professorengineergit.tentako.core.Loaded
+import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.features.repos.Avatar
+import io.github.professorengineergit.tentako.ui.GroupGap
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Your gists and starred gists, or someone else's gists. */
 @Composable
@@ -153,6 +172,9 @@ fun GistScreen(id: String, revision: String?, main: MainViewModel) {
     var confirmDelete by remember { mutableStateOf(false) }
     val webUrl = gist?.url ?: "https://gist.github.com/$id"
     OnSent("gist-edit:$id") { loader.load(true) }
+    val comments = rememberLoader("gist-comments:$id") { PeopleApi.gistComments(id, it) }
+    OnSent("gist-comment:$id") { comments.load(true) }
+    var composing by remember { mutableStateOf(false) }
 
     ScreenScaffold(
         gist?.title ?: stringResource(R.string.people_gist), main,
@@ -198,8 +220,9 @@ fun GistScreen(id: String, revision: String?, main: MainViewModel) {
             }
         },
     ) { padding ->
-        LoadedBody(loader, main, webUrl, Modifier.padding(padding)) { g -> GistBody(g, main) }
+        LoadedBody(loader, main, webUrl, Modifier.padding(padding)) { g -> GistBody(g, main, if (revision == null) comments else null, me.loaded?.value?.login) { composing = true } }
     }
+    if (composing) GistCommentComposer(id, comments) { composing = false }
     if (confirmDelete && gist != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -218,7 +241,7 @@ fun GistScreen(id: String, revision: String?, main: MainViewModel) {
 }
 
 @Composable
-private fun GistBody(g: Gist, main: MainViewModel) {
+private fun GistBody(g: Gist, main: MainViewModel, comments: Loader<List<GistComment>>?, me: String?, compose: () -> Unit) {
     val options by PeopleSettings.state.collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -232,15 +255,10 @@ private fun GistBody(g: Gist, main: MainViewModel) {
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 g.forkOf?.let { TextButton(onClick = { main.navigate(PeopleFeature.screen("gist", it)) }) { Text(stringResource(R.string.people_forked_from)) } }
-                if (g.comments > 0) {
-                    // Gist comments have an API, but reading them here is not built yet; the web shows them.
-                    TextButton(onClick = { main.webLink = g.url + "#comments" }) {
-                        Text(androidx.compose.ui.res.pluralStringResource(R.plurals.people_comments_on_web, g.comments, g.comments))
-                    }
-                }
             }
         }
         items(g.files, key = { it.filename }) { file -> GistFileCard(file, options.wrapCode, main) }
+        if (comments != null) gistComments(comments, g.id, me, compose)
     }
 }
 
@@ -310,6 +328,106 @@ fun GistRevisionsScreen(id: String, main: MainViewModel) {
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/** The comments under a gist, newest last, with a way to add one and delete one's own. */
+private fun LazyListScope.gistComments(loader: Loader<List<GistComment>>, id: String, me: String?, compose: () -> Unit) {
+    item(key = "comments-header") {
+        val list = loader.state.collectAsStateWithLifecycle().value.loaded?.value.orEmpty()
+        Text(
+            androidx.compose.ui.res.pluralStringResource(R.plurals.people_gist_comments, list.size, list.size),
+            style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp, top = 12.dp),
+        )
+    }
+    item(key = "comments") {
+        val state by loader.state.collectAsStateWithLifecycle()
+        val list = state.loaded?.value.orEmpty()
+        val pending = pendingWith("gist-comment:$id").filter { it.method == "POST" }
+        Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+            val count = list.size + pending.size
+            list.forEachIndexed { i, c -> GistCommentItem(c, mine = c.author == me, id = id, loader = loader, modifier = Modifier.grouped(i, count)) }
+            pending.forEachIndexed { i, p ->
+                val body = remember(p.body) { runCatching { (GitHubApi.decoder.parseToJsonElement(p.body.orEmpty()) as JsonObject)["body"]?.let { (it as JsonPrimitive).content } }.getOrNull().orEmpty() }
+                Column(Modifier.grouped(list.size + i, count).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(if (p.notBefore > System.currentTimeMillis()) R.string.pending_soon else R.string.pending_sending), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    MarkdownText(body)
+                }
+            }
+            if (state.loading && list.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 8.dp))
+            FilledTonalButton(onClick = compose, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.write_comment))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GistCommentItem(c: GistComment, mine: Boolean, id: String, loader: Loader<List<GistComment>>, modifier: Modifier) {
+    var menu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    Column(
+        modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Avatar(c.author, null, 24.dp)
+            Text(c.author, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+            Text(" · " + timeText(c.createdAt), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        MarkdownText(c.body)
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.copy_text)) }, onClick = {
+                menu = false
+                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("comment", c.body))
+            })
+            if (mine) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.people_delete), color = MaterialTheme.colorScheme.error) }, onClick = {
+                    menu = false
+                    val before = loader.state.value.loaded?.value
+                    loader.edit { list -> list.filter { it.id != c.id } }
+                    PeopleWrites.send("DELETE", "/gists/$id/comments/${c.id}", null, "gist-comment:$id", R.string.people_snack_comment_deleted,
+                        onUndo = { before?.let { b -> loader.edit { b } } })
+                })
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GistCommentComposer(id: String, loader: Loader<List<GistComment>>, onDismiss: () -> Unit) {
+    val key = "gist-comment:$id"
+    var text by rememberSaveable(key) { mutableStateOf(AppGraph.drafts.get(key)) }
+    LaunchedEffect(text) {
+        kotlinx.coroutines.delay(300)
+        AppGraph.drafts.put(key, text)
+    }
+    ModalBottomSheet(onDismissRequest = { AppGraph.drafts.put(key, text); onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(
+                text, { text = it }, minLines = 5, maxLines = 14, placeholder = { Text(stringResource(R.string.comment_placeholder)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
+                Button(onClick = {
+                    val body = text.trim()
+                    AppGraph.drafts.put(key, "")
+                    if (PeopleApi.demo) loader.edit { it + GistComment(System.currentTimeMillis(), PeopleDemo.ME, body, System.currentTimeMillis()) }
+                    PeopleWrites.send("POST", "/gists/$id/comments", PeopleBodies.gistComment(body), key, R.string.snack_sending, idempotent = false,
+                        onUndo = { AppGraph.drafts.put(key, body) })
+                    text = ""
+                    onDismiss()
+                }, enabled = text.isNotBlank()) {
+                    Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.comment))
                 }
             }
         }

@@ -10,8 +10,11 @@ import java.util.Base64
 import java.util.Collections
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 
 /**
  * Commits made on the phone: edit, add, upload and delete files through the contents API.
@@ -67,6 +70,51 @@ object ReposEdits {
         undoSnack(undoText, ids, path.substringAfterLast('/'))
         if (newBranch != null && main != null) offerPullRequest(repo, branch, newBranch, pending.id, main)
         return pending
+    }
+
+    /**
+     * Several changes as one commit, with GraphQL's `createCommitOnBranch`: [additions] are
+     * written (new or replaced), [deletions] removed. [head] is the commit the branch must still
+     * point at, so nothing that arrived in between is overwritten.
+     */
+    fun commitChanges(
+        repo: String, branch: String, head: String, message: String,
+        additions: List<Pair<String, ByteArray>>, deletions: List<String>, undoText: Int, arg: String,
+    ): Outbox.Pending? {
+        if (graph.session.demo) {
+            Snacks.show(Snack(R.string.repos_demo_not_sent))
+            return null
+        }
+        val pending = graph.outbox.add(
+            Outbox.Kind.REQUEST, undoMillis, method = "POST", path = "/graphql",
+            body = commitBody(repo, branch, head, message, additions, deletions),
+            idempotent = false, tag = tag(repo, (additions.map { it.first } + deletions).firstOrNull().orEmpty()),
+        )
+        undoSnack(undoText, listOf(pending.id), arg)
+        return pending
+    }
+
+    internal fun commitBody(
+        repo: String, branch: String, head: String, message: String,
+        additions: List<Pair<String, ByteArray>>, deletions: List<String>,
+    ): String {
+        val headline = message.substringBefore('\n').trim()
+        val rest = message.substringAfter('\n', "").trim()
+        val input = buildJsonObject {
+            putJsonObject("branch") { put("repositoryNameWithOwner", repo); put("branchName", branch) }
+            putJsonObject("message") { put("headline", headline); if (rest.isNotEmpty()) put("body", rest) }
+            put("expectedHeadOid", head)
+            putJsonObject("fileChanges") {
+                if (additions.isNotEmpty()) putJsonArray("additions") {
+                    additions.forEach { (path, bytes) -> addJsonObject { put("path", path); put("contents", Base64.getEncoder().encodeToString(bytes)) } }
+                }
+                if (deletions.isNotEmpty()) putJsonArray("deletions") { deletions.forEach { addJsonObject { put("path", it) } } }
+            }
+        }
+        return buildJsonObject {
+            put("query", "mutation(\$input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: \$input) { commit { oid } } }")
+            putJsonObject("variables") { put("input", input) }
+        }.toString()
     }
 
     fun deleteFile(repo: String, branch: String, path: String, sha: String) {
