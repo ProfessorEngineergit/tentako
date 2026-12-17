@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shortcut_inbox">GitHub-Posteingang</string>
-    <string name="tagline">Ein freier, quelloffener Client für GitHub.</string>
+    <string name="tagline">Die freie, quelloffene GitHub-App.</string>
     <string name="sign_in">Mit GitHub anmelden</string>
     <string name="enter_code">Gib diesen Code auf GitHub ein:</string>
     <string name="open_github">GitHub öffnen</string>

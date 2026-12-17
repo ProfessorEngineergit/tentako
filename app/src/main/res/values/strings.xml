@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">Tentako</string>
     <string name="shortcut_inbox">GitHub inbox</string>
-    <string name="tagline">A free, open source client for GitHub.</string>
+    <string name="tagline">The free and open source GitHub app.</string>
     <string name="sign_in">Sign in with GitHub</string>
     <string name="enter_code">Enter this code on GitHub:</string>
     <string name="open_github">Open GitHub</string>
