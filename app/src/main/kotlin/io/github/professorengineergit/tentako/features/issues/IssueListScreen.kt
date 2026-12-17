@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -86,6 +87,7 @@ import io.github.professorengineergit.tentako.ui.SelectionBar
 import io.github.professorengineergit.tentako.ui.StaleBanner
 import io.github.professorengineergit.tentako.ui.StatePill
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.rememberSelection
 
 /**
@@ -351,7 +353,8 @@ fun ResultList(
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                     )
                 }
-                items(state.rows, key = { "${it.repository}#${it.number}" }) { row ->
+                itemsIndexed(state.rows, key = { _, it -> "${it.repository}#${it.number}" }) { index, row ->
+                  Box(Modifier.grouped(index, state.rows.size)) {
                     if (selection == null) IssueRowItem(row, showRepository, highlighted = row.number == selected, onClick = { onOpen(row) })
                     else {
                         val haptics = LocalHapticFeedback.current
@@ -364,7 +367,7 @@ fun ResultList(
                             onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); selection.toggle(key) },
                         )
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                  }
                 }
                 if (!state.end) item {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {

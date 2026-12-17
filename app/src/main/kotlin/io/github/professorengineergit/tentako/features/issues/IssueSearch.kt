@@ -119,7 +119,7 @@ fun IssueRowItem(
     val compact = LocalSettings.current.density == RowDensity.COMPACT
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().background(if (highlighted || selected) colors.secondaryContainer else colors.surface)
+        Modifier.fillMaxWidth().background(if (highlighted || selected) colors.secondaryContainer else colors.surfaceContainerLow)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 12.dp),
     ) {

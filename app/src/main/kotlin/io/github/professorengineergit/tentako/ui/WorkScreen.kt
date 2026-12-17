@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
@@ -122,9 +123,10 @@ fun WorkScreen(model: WorkViewModel, main: MainViewModel) {
                     result == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
                     result.value.isEmpty() -> EmptyState(TentakoIcons.Done, stringResource(R.string.work_empty))
                     else -> LazyColumn(Modifier.fillMaxSize()) {
-                        items(result.value, key = { "${it.repository}#${it.number}" }) { item ->
-                            WorkRow(item) { main.navigate(Route.Thread(item.repository, item.number, item.title)) }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        itemsIndexed(result.value, key = { _, it -> "${it.repository}#${it.number}" }) { index, item ->
+                            Box(Modifier.grouped(index, result.value.size)) {
+                                WorkRow(item) { main.navigate(Route.Thread(item.repository, item.number, item.title)) }
+                            }
                         }
                     }
                 }
@@ -138,7 +140,7 @@ private fun WorkRow(item: WorkItem, onOpen: () -> Unit) {
     val compact = LocalSettings.current.density == RowDensity.COMPACT
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().background(colors.surface).clickable(onClick = onOpen)
+        Modifier.fillMaxWidth().clickable(onClick = onOpen)
             .padding(horizontal = 20.dp, vertical = if (compact) 8.dp else 14.dp),
     ) {
         Icon(

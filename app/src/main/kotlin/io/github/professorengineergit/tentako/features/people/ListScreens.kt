@@ -52,6 +52,7 @@ import io.github.professorengineergit.tentako.ui.Problem
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.StaleBanner
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.problem
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
@@ -157,9 +158,9 @@ fun <T> PagedList(
                 }
                 state.items.isEmpty() -> item { Box(Modifier.padding(top = 32.dp)) { EmptyState(TentakoIcons.Done, stringResource(empty)) } }
                 else -> {
-                    itemsIndexed(state.items.filter(visible), key = { _, it -> key(it) }) { _, item ->
-                        row(item)
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    val shown = state.items.filter(visible)
+                    itemsIndexed(shown, key = { _, it -> key(it) }) { index, item ->
+                        Box(Modifier.grouped(index, shown.size)) { row(item) }
                     }
                     if (state.problem != null) item {
                         TextButton(onClick = { pager.more() }, modifier = Modifier.padding(16.dp)) { Text(stringResource(R.string.retry)) }

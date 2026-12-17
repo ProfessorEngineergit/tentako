@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,6 +55,7 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.StaleBanner
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 
 /** Whose activity the feed shows. */
@@ -127,9 +129,8 @@ fun FeedScreen(main: MainViewModel) {
                         }
                     }
                     else -> {
-                        items(groups, key = { it.key }) { group ->
-                            FeedRow(group, main)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        itemsIndexed(groups, key = { _, it -> it.key }) { index, group ->
+                            Box(Modifier.grouped(index, groups.size)) { FeedRow(group, main) }
                         }
                         if (state.problem != null) item(key = "retry") {
                             TextButton(onClick = { pager.more() }, modifier = Modifier.padding(16.dp)) { Text(stringResource(R.string.retry)) }

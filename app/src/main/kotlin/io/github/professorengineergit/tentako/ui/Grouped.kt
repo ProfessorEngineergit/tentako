@@ -1,6 +1,12 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -18,3 +24,10 @@ fun groupShape(index: Int, count: Int, outer: Dp = 22.dp, inner: Dp = 6.dp): Sha
 /** The gap between rows of a group, and the margin of a group from the screen's edges. */
 val GroupGap = 2.dp
 val GroupMargin = 12.dp
+
+/** One row of a group: margin, gap, the row's shape and the group's colour. */
+fun Modifier.grouped(index: Int, count: Int): Modifier = composed {
+    padding(horizontal = GroupMargin, vertical = GroupGap / 2)
+        .clip(groupShape(index, count))
+        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+}
