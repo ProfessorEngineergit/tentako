@@ -43,6 +43,18 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                // Screenshots of every screen, written to app/build/outputs/roborazzi.
+                // Slow, so only with ./gradlew :app:testFdroidDebugUnitTest -Pscreenshots
+                it.systemProperty("roborazzi.test.record", "true")
+                it.systemProperty("tentako.screenshots", providers.gradleProperty("screenshots").isPresent.toString())
+                it.maxHeapSize = "3g"
+            }
+        }
+    }
     dependenciesInfo {
         // Keeps the Google-encrypted dependency blob out of APKs (F-Droid).
         includeInApk = false
@@ -74,4 +86,12 @@ dependencies {
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     testImplementation(libs.junit)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.robolectric)
+    testImplementation(libs.work.testing)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.compose.ui.test)
+    debugImplementation(platform(libs.compose.bom))
+    debugImplementation(libs.compose.ui.test.manifest)
 }

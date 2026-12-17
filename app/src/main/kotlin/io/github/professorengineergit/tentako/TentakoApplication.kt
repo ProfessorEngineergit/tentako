@@ -6,7 +6,8 @@ import io.github.professorengineergit.tentako.widget.WidgetSync
 import io.github.professorengineergit.tentako.widget.Widgets
 import kotlinx.coroutines.launch
 
-class TentakoApplication : Application() {
+/** Open only so tests can set up WorkManager before the app starts. */
+open class TentakoApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         AppGraph.init(this)

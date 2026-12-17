@@ -1,0 +1,109 @@
+package io.github.professorengineergit.tentako.screenshots
+
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.professorengineergit.tentako.MainActivity
+import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.data.LayoutMode
+import io.github.professorengineergit.tentako.ui.MainViewModel
+import io.github.professorengineergit.tentako.ui.Onboarding
+import io.github.professorengineergit.tentako.ui.Route
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import android.os.Looper
+
+/**
+ * Pictures of the app in demo mode, so a change to a screen can be looked at without a device.
+ * Run with `./gradlew :app:testFdroidDebugUnitTest -Pscreenshots --tests '*ScreenshotTest*'`;
+ * the images land in app/build/outputs/roborazzi.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi", application = TestApplication::class)
+class ScreenshotTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    @Before fun setUp() {
+        assumeTrue(System.getProperty("tentako.screenshots") == "true")
+    }
+
+    private val screens: List<Pair<String, (MainViewModel) -> Unit>> = listOf(
+        "inbox" to { m -> m.selectTab(Route.Inbox) },
+        "work" to { m -> m.selectTab(Route.Work) },
+        "explore" to { m -> m.selectTab(Route.Explore) },
+        "you" to { m -> m.selectTab(Route.You) },
+        "pulls" to { m -> m.selectTab(Route.Pulls) },
+        "actions-hub" to { m -> m.selectTab(Route.ActionsHub) },
+        "settings" to { m -> m.navigate(Route.Settings) },
+        "thread" to { m -> m.navigate(Route.Thread("example/ink", 42)) },
+        "issue" to { m -> m.navigate(Route.Thread("example/reef", 17)) },
+        "repo" to { m -> m.navigate(Route.Screen("repos", listOf("example/ink"))) },
+        "pull-files" to { m -> m.navigate(Route.Screen("pulls", listOf("example/ink", "42", "files"))) },
+        "runs" to { m -> m.navigate(Route.Screen("actions", listOf("example/ink"))) },
+        "profile" to { m -> m.navigate(Route.Screen("people", listOf("user", "coral"))) },
+        "gists" to { m -> m.navigate(Route.Screen("people", listOf("gists"))) },
+        "discussions" to { m -> m.navigate(Route.Screen("people", listOf("discussions"))) },
+    )
+
+    private fun settle() {
+        repeat(20) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.mainClock.advanceTimeBy(100)
+        }
+    }
+
+    private fun shoot(variant: String, signedIn: Boolean = true, layout: LayoutMode = LayoutMode.DEFAULT, only: Set<String>? = null) {
+        compose.mainClock.autoAdvance = false
+        if (signedIn) {
+            AppGraph.session.startDemo()
+            Onboarding.finishWelcome()
+            Onboarding.finishSetup()
+        }
+        AppGraph.settings.update { it.copy(layout = layout) }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            settle()
+            if (!signedIn) {
+                compose.onRoot().captureRoboImage("build/outputs/roborazzi/$variant/welcome.png")
+                return
+            }
+            for ((name, open) in screens) {
+                if (only != null && name !in only) continue
+                scenario.onActivity { activity ->
+                    val model = ViewModelProvider(activity)[MainViewModel::class.java]
+                    model.selectTab(Route.Inbox)
+                    open(model)
+                }
+                settle()
+                compose.onRoot().captureRoboImage("build/outputs/roborazzi/$variant/$name.png")
+            }
+        }
+    }
+
+    @Test fun light() = shoot("light")
+
+    @Test @Config(qualifiers = "+night") fun dark() = shoot("dark")
+
+    @Test @Config(qualifiers = "de") fun german() = shoot("de")
+
+    @Test @Config(qualifiers = "w840dp-h1200dp-xhdpi") fun tablet() = shoot("tablet", only = setOf("inbox", "thread", "repo", "pull-files"))
+
+    @Test fun maintainer() = shoot("maintainer", layout = LayoutMode.MAINTAINER, only = setOf("inbox"))
+
+    @Test fun welcome() = shoot("welcome", signedIn = false)
+
+    @Test fun largeFont() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        shoot("font150", only = setOf("inbox", "thread", "repo", "settings", "you"))
+    }
+}
