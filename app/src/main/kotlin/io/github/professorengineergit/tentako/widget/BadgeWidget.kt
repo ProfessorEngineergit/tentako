@@ -10,7 +10,7 @@ import io.github.professorengineergit.tentako.R
 
 /** The number of unread notifications, nothing else. Fits one cell. */
 class BadgeWidget : TentakoWidget(WidgetKind.BADGE) {
-    override val sizeMode = SizeMode.Responsive(setOf(DpSize(50.dp, 50.dp), DpSize(80.dp, 80.dp), DpSize(110.dp, 110.dp), DpSize(180.dp, 110.dp)))
+    override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(80.dp, 80.dp)))
 
     @Composable

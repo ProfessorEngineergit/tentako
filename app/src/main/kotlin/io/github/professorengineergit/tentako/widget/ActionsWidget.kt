@@ -37,12 +37,7 @@ import io.github.professorengineergit.tentako.R
 
 /** A strip or grid of shortcuts into the app: new issue, new repository, search, inbox... */
 class ActionsWidget : TentakoWidget(WidgetKind.ACTIONS) {
-    override val sizeMode = SizeMode.Responsive(
-        setOf(
-            DpSize(50.dp, 50.dp), DpSize(110.dp, 50.dp), DpSize(180.dp, 50.dp), DpSize(250.dp, 50.dp), DpSize(320.dp, 50.dp),
-            DpSize(110.dp, 110.dp), DpSize(180.dp, 110.dp), DpSize(250.dp, 110.dp), DpSize(320.dp, 110.dp), DpSize(250.dp, 200.dp),
-        ),
-    )
+    override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(280.dp, 90.dp)))
 
     @Composable

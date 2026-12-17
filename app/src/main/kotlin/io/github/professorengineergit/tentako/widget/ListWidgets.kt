@@ -17,14 +17,10 @@ import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.ItemState
 import java.text.NumberFormat
 
-private val listSizes = setOf(
-    DpSize(60.dp, 60.dp), DpSize(110.dp, 60.dp), DpSize(250.dp, 60.dp), DpSize(110.dp, 150.dp),
-    DpSize(180.dp, 110.dp), DpSize(250.dp, 110.dp), DpSize(250.dp, 200.dp), DpSize(320.dp, 280.dp), DpSize(400.dp, 420.dp),
-)
 
 /** Pull requests that wait for the user's review: how many, and which. */
 class ReviewsWidget : TentakoWidget(WidgetKind.REVIEWS) {
-    override val sizeMode = SizeMode.Responsive(listSizes)
+    override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(180.dp, 180.dp)))
 
     @Composable
@@ -39,7 +35,7 @@ class ReviewsWidgetReceiver : TentakoWidgetReceiver() {
 
 /** The user's own pull requests, review requests or assigned ones, as chosen. */
 class PullsWidget : TentakoWidget(WidgetKind.PULLS) {
-    override val sizeMode = SizeMode.Responsive(listSizes)
+    override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(250.dp, 200.dp)))
 
     @Composable
@@ -58,7 +54,7 @@ class PullsWidgetReceiver : TentakoWidgetReceiver() {
 
 /** A saved search of issues, pull requests or repositories. */
 class SearchWidget : TentakoWidget(WidgetKind.SEARCH) {
-    override val sizeMode = SizeMode.Responsive(listSizes)
+    override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(250.dp, 200.dp)))
 
     @Composable

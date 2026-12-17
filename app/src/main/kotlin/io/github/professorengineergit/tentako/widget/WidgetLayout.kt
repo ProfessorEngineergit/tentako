@@ -60,8 +60,10 @@ object WidgetLayout {
         if (count <= 0) return 1 to 1
         val maxColumns = max(1, (widthDp / 56f).toInt())
         val maxRows = max(1, (heightDp / 56f).toInt())
-        val columns = minOf(count, maxColumns)
-        val rows = minOf(maxRows, (count + columns - 1) / columns)
+        // As few rows as fit, then as few columns as those rows need, so that four
+        // buttons in two rows are two and two rather than three and one.
+        val rows = minOf(maxRows, (count + maxColumns - 1) / maxColumns)
+        val columns = minOf(count, maxColumns, (count + rows - 1) / rows)
         return columns to rows
     }
 

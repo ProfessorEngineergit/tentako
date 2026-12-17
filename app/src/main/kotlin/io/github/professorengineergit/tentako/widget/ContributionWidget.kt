@@ -33,15 +33,9 @@ import kotlin.math.min
 
 /** GitHub's contribution graph of one or several people, stacked. */
 class ContributionWidget : TentakoWidget(WidgetKind.GRAPH) {
-    override val sizeMode = SizeMode.Responsive(
-        setOf(
-            DpSize(60.dp, 60.dp), DpSize(120.dp, 60.dp), DpSize(200.dp, 60.dp), DpSize(280.dp, 60.dp), DpSize(360.dp, 60.dp),
-            DpSize(120.dp, 90.dp), DpSize(200.dp, 90.dp), DpSize(280.dp, 90.dp), DpSize(360.dp, 90.dp),
-            DpSize(120.dp, 110.dp), DpSize(200.dp, 110.dp), DpSize(280.dp, 110.dp), DpSize(360.dp, 110.dp),
-            DpSize(120.dp, 130.dp), DpSize(200.dp, 130.dp), DpSize(280.dp, 130.dp), DpSize(360.dp, 130.dp),
-            DpSize(200.dp, 220.dp), DpSize(280.dp, 220.dp), DpSize(360.dp, 220.dp), DpSize(360.dp, 320.dp),
-        ),
-    )
+    // Exact, not responsive: the graph works out its squares from the real size, and a
+    // responsive widget is drawn for the next smaller size and left with an empty border.
+    override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(300.dp, 120.dp)))
 
     override fun previewState() = WidgetState.preview(WidgetKind.GRAPH, graph = GraphConfig(weeks = 52, showLogin = false))
@@ -123,7 +117,13 @@ private fun GraphBlock(
     val headerTap = tapAction(context, state.config.headerTap, profile, state.appWidgetId, state.interactive)
     val modifier = GlanceModifier.fillMaxWidth()
     val wanted = if (config.weeks >= 52) entry?.weeks?.size ?: 53 else config.weeks
-    val columns = ContributionGraph.weeksThatFit(width, wanted)
+    var strips = ContributionGraph.strips(width, graphHeight, wanted)
+    var columns = ContributionGraph.weeksThatFit(width * strips, wanted)
+    // On a tiny widget only a few weeks fit at all; those stay one row.
+    if (columns / strips < 13) {
+        strips = 1
+        columns = ContributionGraph.weeksThatFit(width, wanted)
+    }
     val weeks = entry?.weeks?.let { ContributionGraph.lastWeeks(it, columns) }.orEmpty()
     val name = entry?.login ?: login.ifEmpty { null }
     Column(modifier) {
@@ -159,7 +159,7 @@ private fun GraphBlock(
                 Text(problem, style = WidgetText.meta(), maxLines = 2)
             }
         } else {
-            Graph(entry!!, weeks, config.colors, width, graphHeight, name, columns, if (state.interactive && kind == Session.Kind.ACCOUNT) entry.login else null)
+            Graph(entry!!, ContributionGraph.split(weeks, strips), config.colors, width, graphHeight, name, columns, if (state.interactive && kind == Session.Kind.ACCOUNT) entry.login else null)
         }
     }
 }
@@ -167,7 +167,7 @@ private fun GraphBlock(
 @Composable
 private fun Graph(
     entry: CalendarEntry,
-    weeks: List<List<StoredDay>>,
+    strips: List<List<List<StoredDay>>>,
     colors: GraphColors,
     width: Float,
     height: Float,
@@ -177,33 +177,44 @@ private fun Graph(
     tapLogin: String?,
 ) {
     val context = LocalContext.current
-    // Squares no larger than 24 dp, so a short period on a wide widget stays a graph and not tiles.
     val gap = ContributionGraph.GAP
-    val pitch = min(min((width + gap) / weeks.size.coerceAtLeast(1), height / (7 - gap)), 24f)
-    val w = pitch * (weeks.size - gap)
+    val per = strips.maxOf { it.size }.coerceAtLeast(1)
+    val stripHeight = (height - ContributionGraph.STRIP_GAP * (strips.size - 1)) / strips.size
+    val pitch = min(min((width + gap) / per, stripHeight / (7 - gap)), ContributionGraph.MAX_PITCH)
+    val w = pitch * (per - gap)
     val h = pitch * (7 - gap)
-    val key = "${entry.login}|${weeks.lastOrNull()?.lastOrNull()?.date}|${entry.total}|$columns|$colors|"
     val description = context.getString(R.string.widget_graph_description, name ?: context.getString(R.string.widget_you))
+    val layers = ContributionGraph.layers(colors, GlanceTheme.colors)
     Box(GlanceModifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(GlanceModifier.size(w.dp, h.dp)) {
-            ContributionGraph.layers(colors, GlanceTheme.colors).forEachIndexed { index, layer ->
-                Image(
-                    ImageProvider(ContributionGraph.mask(key + index, weeks, layer.alphas)),
-                    contentDescription = if (index == 0) description else null,
-                    modifier = GlanceModifier.size(w.dp, h.dp),
-                    contentScale = ContentScale.FillBounds,
-                    colorFilter = ColorFilter.tint(layer.color),
-                )
-            }
-            if (tapLogin != null) {
-                // A widget cannot tell where in an image a tap landed, so the graph is covered with
-                // a few invisible tap targets, each for a stretch of weeks.
-                Row(GlanceModifier.size(w.dp, h.dp)) {
-                    ContributionGraph.segments(weeks).forEach { (from, to) ->
-                        Box(
-                            GlanceModifier.defaultWeight().fillMaxHeight()
-                                .clickable(open(context, WidgetLinks.contributions(tapLogin, from, to))),
-                        ) {}
+        Column {
+            strips.forEachIndexed { index, weeks ->
+                if (index > 0) Spacer(GlanceModifier.height(ContributionGraph.STRIP_GAP.dp))
+                val stripWidth = pitch * (weeks.size - gap)
+                val key = "${entry.login}|${weeks.lastOrNull()?.lastOrNull()?.date}|${entry.total}|$columns|$colors|$index/${strips.size}|"
+                // The short, oldest strip sits at the right, so the weeks of all strips line up.
+                Box(GlanceModifier.size(w.dp, h.dp), contentAlignment = Alignment.CenterEnd) {
+                    Box(GlanceModifier.size(stripWidth.dp, h.dp)) {
+                        layers.forEachIndexed { layerIndex, layer ->
+                            Image(
+                                ImageProvider(ContributionGraph.mask(key + layerIndex, weeks, layer.alphas)),
+                                contentDescription = if (index == 0 && layerIndex == 0) description else null,
+                                modifier = GlanceModifier.size(stripWidth.dp, h.dp),
+                                contentScale = ContentScale.FillBounds,
+                                colorFilter = ColorFilter.tint(layer.color),
+                            )
+                        }
+                        if (tapLogin != null) {
+                            // A widget cannot tell where in an image a tap landed, so the graph is covered with
+                            // a few invisible tap targets, each for a stretch of weeks.
+                            Row(GlanceModifier.size(stripWidth.dp, h.dp)) {
+                                ContributionGraph.segments(weeks).forEach { (from, to) ->
+                                    Box(
+                                        GlanceModifier.defaultWeight().fillMaxHeight()
+                                            .clickable(open(context, WidgetLinks.contributions(tapLogin, from, to))),
+                                    ) {}
+                                }
+                            }
+                        }
                     }
                 }
             }

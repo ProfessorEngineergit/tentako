@@ -236,6 +236,8 @@ internal fun ConfirmButton(text: String, onClick: Action?) {
 @Composable
 internal fun RefreshButton(interactive: Boolean, busy: Boolean) {
     val context = LocalContext.current
+    // A narrow header has no room for it; the widget refreshes on its own anyway.
+    if (LocalSize.current.width.value < 200) return
     RoundButton(
         R.drawable.widget_ic_refresh, context.getString(R.string.widget_refresh),
         if (interactive) actionRunCallback<RefreshCallback>() else null, busy,

@@ -30,7 +30,7 @@ import android.os.Looper
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi", application = TestApplication::class)
+@Config(sdk = [36], qualifiers = "w411dp-h891dp-night-xxhdpi", application = TestApplication::class)
 class ScreenshotTest {
     @get:Rule val compose = createEmptyComposeRule()
 
@@ -90,13 +90,14 @@ class ScreenshotTest {
         }
     }
 
-    @Test fun light() = shoot("light")
+    // Dark first: most people who use GitHub on a phone use it dark.
+    @Test fun dark() = shoot("dark")
 
-    @Test @Config(qualifiers = "+night") fun dark() = shoot("dark")
+    @Test @Config(qualifiers = "+notnight") fun light() = shoot("light")
 
     @Test @Config(qualifiers = "+de") fun german() = shoot("de")
 
-    @Test @Config(qualifiers = "w840dp-h1200dp-xhdpi") fun tablet() = shoot("tablet", only = setOf("inbox", "thread", "repo", "pull-files"))
+    @Test @Config(qualifiers = "w840dp-h1200dp-night-xhdpi") fun tablet() = shoot("tablet", only = setOf("inbox", "thread", "repo", "pull-files"))
 
     @Test fun maintainer() = shoot("maintainer", layout = LayoutMode.MAINTAINER, only = setOf("inbox"))
 

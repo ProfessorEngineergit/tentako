@@ -26,12 +26,7 @@ import io.github.professorengineergit.tentako.R
 
 /** The latest workflow run of each chosen repository, with its state. */
 class CiWidget : TentakoWidget(WidgetKind.CI) {
-    override val sizeMode = SizeMode.Responsive(
-        setOf(
-            DpSize(60.dp, 60.dp), DpSize(110.dp, 60.dp), DpSize(250.dp, 60.dp), DpSize(110.dp, 150.dp),
-            DpSize(180.dp, 110.dp), DpSize(250.dp, 110.dp), DpSize(250.dp, 200.dp), DpSize(320.dp, 280.dp),
-        ),
-    )
+    override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(250.dp, 200.dp)))
 
     @Composable

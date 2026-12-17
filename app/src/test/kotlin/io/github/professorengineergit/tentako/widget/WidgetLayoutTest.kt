@@ -41,6 +41,7 @@ class WidgetLayoutTest {
         assertEquals(2 to 2, WidgetLayout.actionGrid(134f, 160f, 4))
         assertEquals(1 to 1, WidgetLayout.actionGrid(50f, 50f, 4))
         assertEquals(3 to 2, WidgetLayout.actionGrid(200f, 160f, 5))
+        assertEquals(2 to 2, WidgetLayout.actionGrid(200f, 130f, 4))
         assertTrue(WidgetLayout.actionLabels(282f, 140f, 4, 1))
         assertFalse(WidgetLayout.actionLabels(282f, 50f, 4, 1))
     }

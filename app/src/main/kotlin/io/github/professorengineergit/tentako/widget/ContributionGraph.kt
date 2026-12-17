@@ -55,6 +55,40 @@ internal object ContributionGraph {
     }
 
     /**
+     * How many strips stacked on top of each other give the largest squares in [widthDp] by
+     * [heightDp]. A tall widget then shows the year as two or three rows of months instead of
+     * one thin band. More strips only when the squares grow noticeably.
+     */
+    fun strips(widthDp: Float, heightDp: Float, weeks: Int, max: Int = 4): Int {
+        fun pitch(s: Int): Float {
+            val columns = ((weeks + s - 1) / s).coerceAtLeast(1)
+            val byWidth = (widthDp + GAP) / columns
+            val byHeight = (heightDp - STRIP_GAP * (s - 1)) / s / (7 - GAP)
+            return minOf(byWidth, byHeight, MAX_PITCH)
+        }
+        var best = 1
+        // A strip shorter than a quarter is no longer a graph; tiny widgets keep one row.
+        for (s in 2..max) if (weeks / s >= 13 && pitch(s) > pitch(best) * 1.15f) best = s
+        return best
+    }
+
+    /**
+     * [weeks] cut into [strips] runs of equal length, oldest first. The oldest week or two that
+     * do not fill a whole run are left out, so the strips line up.
+     */
+    fun split(weeks: List<List<StoredDay>>, strips: Int): List<List<List<StoredDay>>> {
+        if (strips <= 1 || weeks.size < strips) return listOf(weeks)
+        val per = weeks.size / strips
+        return weeks.takeLast(per * strips).chunked(per)
+    }
+
+    /** Space between strips, in dp. */
+    const val STRIP_GAP = 8f
+
+    /** Squares no larger than this, so a short period on a wide widget stays a graph and not tiles. */
+    const val MAX_PITCH = 24f
+
+    /**
      * The graph split into a few stretches of weeks for tapping, each as its first and last day.
      * About a month each, at most six, so the tap targets stay large enough for a finger.
      */
