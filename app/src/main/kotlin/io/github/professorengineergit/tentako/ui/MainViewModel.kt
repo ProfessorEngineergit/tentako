@@ -48,6 +48,7 @@ sealed interface Route {
             You -> TabId.YOU
             Pulls -> TabId.PULLS
             ActionsHub -> TabId.ACTIONS
+            Feed -> TabId.FEED
             Dashboard -> TabId.DASHBOARD
             else -> null
         }
@@ -63,6 +64,7 @@ sealed interface Route {
     companion object {
         val Explore = Screen("repos")
         val You = Screen("people")
+        val Feed = Screen("people", listOf("feed"))
 
         fun of(tab: TabId): Route = when (tab) {
             TabId.INBOX -> Inbox
@@ -71,6 +73,7 @@ sealed interface Route {
             TabId.YOU -> You
             TabId.PULLS -> Pulls
             TabId.ACTIONS -> ActionsHub
+            TabId.FEED -> Feed
             TabId.DASHBOARD -> Dashboard
         }
     }

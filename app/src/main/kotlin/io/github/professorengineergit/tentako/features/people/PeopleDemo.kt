@@ -7,6 +7,35 @@ object PeopleDemo {
 
     const val ME = "you"
 
+    /** A made-up activity feed: others' for received events, the user's own otherwise. */
+    fun feed(path: String): List<FeedEvent> {
+        var n = 0
+        fun e(kind: FeedKind, actor: String, repo: String, hours: Int, number: Int? = null, title: String? = null, target: String? = null, excerpt: String? = null, count: Int = 0) =
+            FeedEvent("demo-${n++}", kind, actor, null, repo, ago(hours), "https://github.com/$repo" + (number?.let { "/issues/$it" } ?: ""), number, title, target, excerpt, count)
+        if (!path.endsWith("received_events")) return listOf(
+            e(FeedKind.PUSHED, ME, "you/tidepool", 1, target = "main", excerpt = "Sync lists through plain text files", count = 3),
+            e(FeedKind.OPENED_PULL, ME, "example/ink", 3, 42, "Render SVG images in markdown"),
+            e(FeedKind.STARRED, ME, "example/kelp", 20),
+            e(FeedKind.COMMENTED_ISSUE, ME, "example/reef", 26, 17, "Swipe gestures feel too sensitive", excerpt = "A threshold of 35% feels right on my phone."),
+            e(FeedKind.CREATED_REPO, ME, "you/kelp-notes", 70, excerpt = "Notes from the kelp project, with diagrams."),
+        )
+        return listOf(
+            e(FeedKind.RELEASED, "coral", "example/ink", 1, title = "ink 3.0", target = "v3.0.0"),
+            e(FeedKind.MERGED_PULL, "mira", "example/reef", 2, 88, "Haptic tick when a swipe would count"),
+            e(FeedKind.STARRED, "jules", "example/ink", 3),
+            e(FeedKind.STARRED, "jules", "example/kelp", 3),
+            e(FeedKind.STARRED, "jules", "you/tidepool", 4),
+            e(FeedKind.PUSHED, "coral", "example/ink", 5, target = "main", excerpt = "Tables scroll sideways instead of cutting off", count = 2),
+            e(FeedKind.REVIEWED_PULL, "mira", "example/ink", 6, 42, "Render SVG images in markdown", target = "approved", excerpt = "Looks great, thanks!"),
+            e(FeedKind.OPENED_ISSUE, "sam", "example/reef", 9, 23, "Add dark theme for code blocks"),
+            e(FeedKind.FORKED, "sam", "example/ink", 12, target = "sam/ink"),
+            e(FeedKind.COMMENTED_PULL, "coral", "example/kelp", 20, 31, "Crash when opening a large diff", excerpt = "I can reproduce this with any diff over 5,000 lines."),
+            e(FeedKind.CREATED_BRANCH, "mira", "example/reef", 26, target = "feature/swipe-haptics"),
+            e(FeedKind.CREATED_REPO, "jules", "jules/tentacles", 40, excerpt = "Eight arms, one keyboard."),
+            e(FeedKind.ADDED_MEMBER, "coral", "example/ink", 60, target = "mira"),
+        )
+    }
+
     private val RETRY = """
         suspend fun <T> retry(times: Int = 3, first: Long = 500, block: suspend () -> T): T {
             var wait = first

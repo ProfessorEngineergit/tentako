@@ -58,6 +58,7 @@ class ScreenshotTest {
         "profile" to { m -> m.navigate(Route.Screen("people", listOf("user", "coral"))) },
         "gists" to { m -> m.navigate(Route.Screen("people", listOf("gists"))) },
         "discussions" to { m -> m.navigate(Route.Screen("people", listOf("discussions"))) },
+        "feed" to { m -> m.navigate(Route.Feed) },
     )
 
     private fun settle() {

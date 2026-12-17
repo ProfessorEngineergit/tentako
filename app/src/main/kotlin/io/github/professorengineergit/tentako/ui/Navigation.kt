@@ -73,6 +73,7 @@ fun tabLabel(id: TabId): Int = when (id) {
     TabId.YOU -> R.string.tab_you
     TabId.PULLS -> R.string.tab_pulls
     TabId.ACTIONS -> R.string.tab_actions
+    TabId.FEED -> R.string.tab_feed
     TabId.DASHBOARD -> R.string.tab_dashboard
 }
 
@@ -83,6 +84,7 @@ fun tabIcon(id: TabId): ImageVector = when (id) {
     TabId.YOU -> Icons.Outlined.Person
     TabId.PULLS -> TentakoIcons.PullRequest
     TabId.ACTIONS -> TentakoIcons.Checks
+    TabId.FEED -> TentakoIcons.Feed
     TabId.DASHBOARD -> LayoutIcons.Dashboard
 }
 

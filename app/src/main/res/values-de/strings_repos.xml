@@ -322,4 +322,6 @@
         <item quantity="one">Noch %1$d Suche bis %2$s.</item>
         <item quantity="other">Noch %1$d Suchen bis %2$s.</item>
     </plurals>
+    <string name="repos_feed">Feed</string>
+    <string name="repos_feed_why">Was die Leute und Projekte machen, denen du folgst</string>
 </resources>

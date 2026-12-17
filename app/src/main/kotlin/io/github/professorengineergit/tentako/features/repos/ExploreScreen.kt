@@ -170,6 +170,21 @@ fun ExploreScreen(main: MainViewModel) {
                     }
                 }
                 header(R.string.repos_discover)
+                if (session != io.github.professorengineergit.tentako.data.Session.Kind.SIGNED_OUT) item(key = "feed") {
+                    Listed {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { main.navigate(io.github.professorengineergit.tentako.ui.Route.Feed) }.rowPadding(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(TentakoIcons.Feed, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.repos_feed), style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(R.string.repos_feed_why), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
                 item {
                     Listed {
                         Row(

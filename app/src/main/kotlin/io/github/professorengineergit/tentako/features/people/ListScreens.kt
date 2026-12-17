@@ -173,7 +173,7 @@ fun <T> PagedList(
 }
 
 @Composable
-private fun LoadMoreWhenNearEnd(list: LazyListState, state: PageState<*>, more: () -> Unit) {
+internal fun LoadMoreWhenNearEnd(list: LazyListState, state: PageState<*>, more: () -> Unit) {
     val near by remember(list) {
         derivedStateOf {
             val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0

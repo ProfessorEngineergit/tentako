@@ -195,4 +195,51 @@
         <item quantity="one">folgt %1$d</item>
         <item quantity="other">folgt %1$d</item>
     </plurals>
+    <string name="feed_title">Feed</string>
+    <string name="feed_source_following">Gefolgt</string>
+    <string name="feed_source_mine">Deine Aktivität</string>
+    <string name="feed_filter_all">Alles</string>
+    <string name="feed_filter_stars">Sterne und Forks</string>
+    <string name="feed_filter_code">Code</string>
+    <string name="feed_filter_issues">Issues und PRs</string>
+    <string name="feed_empty">Noch nichts da</string>
+    <string name="feed_empty_text">Folge Leuten oder markiere Repositorys mit einem Stern, um zu sehen, was dort passiert.</string>
+    <string name="feed_starred">%1$s hat %2$s einen Stern gegeben</string>
+    <plurals name="feed_starred_many">
+        <item quantity="one">%1$s hat %2$d Repository einen Stern gegeben</item>
+        <item quantity="other">%1$s hat %2$d Repositorys einen Stern gegeben</item>
+    </plurals>
+    <string name="feed_forked">%1$s hat %2$s geforkt</string>
+    <plurals name="feed_forked_many">
+        <item quantity="one">%1$s hat %2$d Repository geforkt</item>
+        <item quantity="other">%1$s hat %2$d Repositorys geforkt</item>
+    </plurals>
+    <string name="feed_created_repo">%1$s hat %2$s angelegt</string>
+    <string name="feed_created_branch">%1$s hat den Branch %3$s in %2$s angelegt</string>
+    <string name="feed_created_tag">%1$s hat den Tag %3$s in %2$s angelegt</string>
+    <string name="feed_deleted_branch">%1$s hat den Branch %3$s in %2$s gelöscht</string>
+    <string name="feed_deleted_tag">%1$s hat den Tag %3$s in %2$s gelöscht</string>
+    <plurals name="feed_pushed">
+        <item quantity="one">%1$s hat %4$d Commit nach %3$s in %2$s gepusht</item>
+        <item quantity="other">%1$s hat %4$d Commits nach %3$s in %2$s gepusht</item>
+    </plurals>
+    <string name="feed_opened_issue">%1$s hat ein Issue in %2$s eröffnet</string>
+    <string name="feed_closed_issue">%1$s hat ein Issue in %2$s geschlossen</string>
+    <string name="feed_reopened_issue">%1$s hat ein Issue in %2$s wieder geöffnet</string>
+    <string name="feed_commented_issue">%1$s hat ein Issue in %2$s kommentiert</string>
+    <string name="feed_commented_pull">%1$s hat einen Pull Request in %2$s kommentiert</string>
+    <string name="feed_opened_pull">%1$s hat einen Pull Request in %2$s eröffnet</string>
+    <string name="feed_closed_pull">%1$s hat einen Pull Request in %2$s geschlossen</string>
+    <string name="feed_merged_pull">%1$s hat einen Pull Request in %2$s gemergt</string>
+    <string name="feed_reopened_pull">%1$s hat einen Pull Request in %2$s wieder geöffnet</string>
+    <string name="feed_reviewed_pull">%1$s hat einen Pull Request in %2$s reviewt</string>
+    <string name="feed_approved_pull">%1$s hat einen Pull Request in %2$s freigegeben</string>
+    <string name="feed_changes_pull">%1$s hat in %2$s Änderungen angefragt</string>
+    <string name="feed_released">%1$s hat ein Release von %2$s veröffentlicht</string>
+    <string name="feed_made_public">%1$s hat %2$s öffentlich gemacht</string>
+    <string name="feed_added_member">%1$s hat %3$s zu %2$s hinzugefügt</string>
+    <string name="feed_edited_wiki">%1$s hat das Wiki von %2$s bearbeitet</string>
+    <string name="feed_commented_commit">%1$s hat den Commit %3$s in %2$s kommentiert</string>
+    <string name="feed_sponsored">%1$s sponsert %2$s</string>
+    <string name="feed_other">%1$s war in %2$s aktiv</string>
 </resources>

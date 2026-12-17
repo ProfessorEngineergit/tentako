@@ -30,6 +30,7 @@ object PeopleFeature : Feature {
             first == "user" && second != null -> ProfileScreen(second, main)
             first == "org" && second != null -> ProfileScreen(second, main)
             first == "edit" -> EditProfileScreen(main)
+            first == "feed" -> FeedScreen(main)
             first == "repos" -> RepoListScreen(RepoList.REPOS, second, main)
             first == "starred" -> RepoListScreen(RepoList.STARRED, second, main)
             first == "followers" -> AccountListScreen(AccountList.FOLLOWERS, second, main)

@@ -17,7 +17,7 @@ enum class TabLabels { ALWAYS, SELECTED, NEVER }
 
 /** A main tab. [choosable] tabs can be picked and ordered by the user. */
 enum class TabId(val choosable: Boolean = true) {
-    INBOX, WORK, EXPLORE, YOU, PULLS, ACTIONS,
+    INBOX, WORK, EXPLORE, YOU, PULLS, ACTIONS, FEED,
     /** The start screen of the maintainer layout; added by the layout, not chosen. */
     DASHBOARD(choosable = false),
 }
