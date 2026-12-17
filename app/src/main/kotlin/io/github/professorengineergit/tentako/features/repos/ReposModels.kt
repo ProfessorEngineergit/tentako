@@ -123,6 +123,8 @@ sealed interface SearchHit {
     data class IssueHit(val item: WorkItem) : SearchHit
     data class Code(val hit: CodeHit) : SearchHit
     data class User(val person: Person) : SearchHit
+    data class Commit(val repo: String, val commit: CommitItem) : SearchHit
+    data class Discussion(val d: io.github.professorengineergit.tentako.features.people.DiscussionSummary) : SearchHit
 }
 
 enum class WatchState { PARTICIPATING, ALL, IGNORING }

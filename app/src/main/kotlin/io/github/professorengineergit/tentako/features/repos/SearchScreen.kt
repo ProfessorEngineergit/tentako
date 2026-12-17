@@ -3,6 +3,7 @@ package io.github.professorengineergit.tentako.features.repos
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -65,7 +68,6 @@ import io.github.professorengineergit.tentako.ui.clock
 import io.github.professorengineergit.tentako.ui.stateIcon
 import io.github.professorengineergit.tentako.ui.stateText
 import io.github.professorengineergit.tentako.ui.timeText
-import androidx.compose.ui.platform.LocalContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,7 +105,10 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The chosen kind stays in view, also when it starts further right than the screen is wide.
+            val chips = androidx.compose.foundation.lazy.rememberLazyListState()
+            LaunchedEffect(scope) { chips.animateScrollToItem((SearchScope.entries.indexOf(scope) - 1).coerceAtLeast(0)) }
+            LazyRow(state = chips, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(SearchScope.entries) { s ->
                     FilterChip(selected = scope == s, onClick = { scope = s; ReposHistory.addSearch(s, page.query) }, label = { Text(stringResource(scopeLabel(s))) })
                 }
@@ -136,6 +141,10 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
                     is SearchHit.RepoHit -> RepoRow(hit.repo) { main.repos(RepoPaths.repo(hit.repo.fullName)) }
                     is SearchHit.IssueHit -> IssueRow(hit.item) { main.navigate(Route.Thread(hit.item.repository, hit.item.number, hit.item.title)) }
                     is SearchHit.Code -> CodeHitRow(hit.hit) { main.repos(RepoPaths.code(hit.hit.repo, CodeKind.BLOB, hit.hit.ref, hit.hit.path)) }
+                    is SearchHit.Commit -> SearchCommitRow(hit) { main.openLink("https://github.com/${hit.repo}/commit/${hit.commit.sha}") }
+                    is SearchHit.Discussion -> SearchDiscussionRow(hit.d) {
+                        main.navigate(io.github.professorengineergit.tentako.features.people.PeopleFeature.screen(hit.d.repository, "discussions", hit.d.number.toString()))
+                    }
                     is SearchHit.User -> PersonRow(hit.person, stringResource(if (hit.person.isOrganization) R.string.repos_organization else R.string.repos_user)) {
                         main.openLink("https://github.com/${hit.person.login}")
                     }
@@ -160,6 +169,8 @@ private fun hitKey(hit: SearchHit): Any = when (hit) {
     is SearchHit.IssueHit -> "i:${hit.item.repository}#${hit.item.number}"
     is SearchHit.Code -> "c:${hit.hit.repo}:${hit.hit.path}:${hit.hit.sha}"
     is SearchHit.User -> "u:${hit.person.login}"
+    is SearchHit.Commit -> "k:${hit.repo}:${hit.commit.sha}"
+    is SearchHit.Discussion -> "d:${hit.d.repository}#${hit.d.number}"
 }
 
 @Composable
@@ -220,6 +231,8 @@ private fun sortLabel(sort: String?): String = stringResource(
         "followers" -> R.string.repos_sort_followers
         "repositories" -> R.string.repos_sort_repositories
         "joined" -> R.string.repos_sort_joined
+        "author-date" -> R.string.repos_sort_authored
+        "committer-date" -> R.string.repos_sort_committed
         else -> R.string.repos_sort_best
     },
 )
@@ -272,6 +285,42 @@ private fun FiltersSheet(scope: SearchScope, current: SearchFilters, onDismiss: 
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = { onApply(draft) }) { Text(stringResource(R.string.repos_apply)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun SearchCommitRow(hit: SearchHit.Commit, onClick: () -> Unit) {
+    val c = hit.commit
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).rowPadding()) {
+        Avatar(c.authorLogin ?: c.authorName, c.authorAvatar, 28.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(hit.repo, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(c.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                "${c.authorLogin ?: c.authorName} · ${timeText(c.date)}", style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(c.sha.take(7), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+@Composable
+private fun SearchDiscussionRow(d: io.github.professorengineergit.tentako.features.people.DiscussionSummary, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).rowPadding(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+            Text(d.categoryEmoji?.let(io.github.professorengineergit.tentako.features.people.markdown.Emoji::replace) ?: "💬", style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text("${d.repository} #${d.number}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(d.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                listOfNotNull(d.author, d.category, timeText(d.updatedAt)).joinToString(" · "), style = MaterialTheme.typography.labelMedium,
+                color = if (d.answered) LocalStateColors.current.open else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

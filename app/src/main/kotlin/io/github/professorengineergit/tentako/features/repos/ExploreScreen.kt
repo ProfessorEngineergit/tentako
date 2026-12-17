@@ -67,6 +67,8 @@ fun scopeLabel(scope: SearchScope): Int = when (scope) {
     SearchScope.ISSUES -> R.string.repos_scope_issues
     SearchScope.CODE -> R.string.repos_scope_code
     SearchScope.USERS -> R.string.repos_scope_users
+    SearchScope.COMMITS -> R.string.repos_scope_commits
+    SearchScope.DISCUSSIONS -> R.string.repos_scope_discussions
 }
 
 /** The Explore tab: search across GitHub, then your repositories, stars, pins and history. */

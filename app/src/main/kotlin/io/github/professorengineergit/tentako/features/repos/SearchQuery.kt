@@ -18,6 +18,8 @@ data class SearchFilters(
             SearchScope.ISSUES -> listOf(null, "created:desc", "updated:desc", "comments:desc")
             SearchScope.USERS -> listOf(null, "followers:desc", "repositories:desc", "joined:desc")
             SearchScope.CODE -> listOf(null)
+            SearchScope.COMMITS -> listOf(null, "author-date:desc", "committer-date:desc")
+            SearchScope.DISCUSSIONS -> listOf(null, "updated:desc", "created:desc", "comments:desc")
         }
     }
 }
@@ -31,7 +33,7 @@ object SearchQuery {
         val parts = mutableListOf(text.trim())
         fun has(qualifier: String) = Regex("(^|\\s)-?$qualifier:", RegexOption.IGNORE_CASE).containsMatchIn(text)
         val language = filters.language.trim()
-        if (language.isNotEmpty() && scope != SearchScope.ISSUES && !has("language")) {
+        if (language.isNotEmpty() && scope in LANGUAGE_SCOPES && !has("language")) {
             parts += "language:" + if (language.any { it.isWhitespace() }) "\"$language\"" else language
         }
         if (scope == SearchScope.ISSUES) {
@@ -48,7 +50,12 @@ object SearchQuery {
             SearchScope.ISSUES -> "issues"
             SearchScope.CODE -> "code"
             SearchScope.USERS -> "users"
+            SearchScope.COMMITS -> "commits"
+            SearchScope.DISCUSSIONS -> "discussions"
         }
         return "https://github.com/search?q=${java.net.URLEncoder.encode(query, "UTF-8")}&type=$type"
     }
 }
+
+/** Searches that take a `language:` qualifier. */
+private val LANGUAGE_SCOPES = setOf(SearchScope.REPOSITORIES, SearchScope.CODE, SearchScope.USERS)

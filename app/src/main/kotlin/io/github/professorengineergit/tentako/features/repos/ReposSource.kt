@@ -5,7 +5,12 @@ import io.github.professorengineergit.tentako.core.GitHubException
 import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.data.AppGraph
 import java.net.URLEncoder
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
@@ -201,7 +206,30 @@ object ReposSource {
             SearchScope.ISSUES -> api.read(path, refresh, parse = ReposJson::searchIssues)
             SearchScope.USERS -> api.read(path, refresh, parse = ReposJson::searchUsers)
             SearchScope.CODE -> api.read(path, refresh, accept = TEXT_MATCH, parse = ReposJson::searchCode)
+            SearchScope.COMMITS -> api.read(path, refresh, parse = ReposJson::searchCommits)
+            SearchScope.DISCUSSIONS -> searchDiscussions(query, sort, page)
         }
+    }
+
+    /** Discussions are only searchable with GraphQL. Pages go by cursor, kept per query. */
+    private val discussionCursors = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private suspend fun searchDiscussions(query: String, sort: String?, page: Int): Loaded<SearchPage<SearchHit>> {
+        val text = query + (sort?.substringBefore(':')?.let { " sort:$it" } ?: "")
+        val after = if (page == 1) null else discussionCursors["$text#$page"] ?: return now(SearchPage(0, false, emptyList()))
+        val answer = api.query(
+            "query(\$q: String!, \$after: String) { search(type: DISCUSSION, query: \$q, first: $PAGE, after: \$after) { discussionCount " +
+                "pageInfo { hasNextPage endCursor } nodes { ... on Discussion { number title updatedAt upvoteCount isAnswered author { login } " +
+                "comments { totalCount } category { name emoji } repository { nameWithOwner } } } } }",
+            buildJsonObject { put("q", text); put("after", after) },
+            "repos:search:discussions:$text:$page",
+        )
+        val root = kotlinx.serialization.json.Json.parseToJsonElement(answer.value).jsonObject["data"]?.jsonObject?.get("search")?.jsonObject
+        val info = root?.get("pageInfo")?.jsonObject
+        if (info?.get("hasNextPage")?.jsonPrimitive?.booleanOrNull == true) info["endCursor"]?.jsonPrimitive?.contentOrNull?.let { discussionCursors["$text#${page + 1}"] = it }
+        val total = root?.get("discussionCount")?.jsonPrimitive?.intOrNull ?: 0
+        val items = io.github.professorengineergit.tentako.features.people.PeopleParse.discussions(answer.value, null).map { SearchHit.Discussion(it) }
+        return Loaded(SearchPage(total, false, items), answer.fetchedAt, answer.stale)
     }
 
     /** Asks GitHub to include the matched fragments in code search results. */

@@ -335,4 +335,22 @@
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>
     </plurals>
+    <string name="repos_scope_commits">Commits</string>
+    <string name="repos_scope_discussions">Discussions</string>
+    <string name="repos_sort_authored">Recently authored</string>
+    <string name="repos_sort_committed">Recently committed</string>
+    <string name="repos_new_release">New release</string>
+    <string name="repos_release_tag">Tag</string>
+    <string name="repos_release_tag_after">Latest is %1$s</string>
+    <string name="repos_release_target">Target branch or commit</string>
+    <string name="repos_release_target_hint">A tag that does not exist yet is made from here.</string>
+    <string name="repos_release_title">Title</string>
+    <string name="repos_release_notes">Notes</string>
+    <string name="repos_release_generate">Generate notes</string>
+    <string name="repos_release_generate_hint">GitHub lists the merged pull requests since the last release.</string>
+    <string name="repos_release_draft">Save as draft</string>
+    <string name="repos_release_draft_hint">Only people with push access see it until it is published.</string>
+    <string name="repos_release_publish">Publish</string>
+    <string name="repos_release_save_draft">Save draft</string>
+    <string name="repos_snack_release">Creating release %1$s…</string>
 </resources>

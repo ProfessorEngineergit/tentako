@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,21 +18,29 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,14 +61,19 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.WorkItem
 import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.data.Outbox
 import io.github.professorengineergit.tentako.ui.LocalStateColors
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
+import io.github.professorengineergit.tentako.ui.Snack
+import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 @Composable
 private fun repoModel(repo: String): LoadModel<Repo> = viewModel(key = "repos:repo:$repo") { LoadModel { ReposSource.repo(repo, it) } }
@@ -144,16 +158,19 @@ fun ReleasesScreen(repo: String, main: MainViewModel) {
     val model: PagedModel<Release> = viewModel(key = "repos:releases:$repo") { PagedModel { p, r -> ReposSource.releases(repo, p, r).chunk() } }
     val state by model.state.collectAsStateWithLifecycle()
     val latest = state.items.firstOrNull { !it.draft && !it.prerelease }?.tag
-    val canPush = repoModel(repo).state.collectAsStateWithLifecycle().value.loaded?.value?.canPush == true
+    val info = repoModel(repo).state.collectAsStateWithLifecycle().value.loaded?.value
+    val canPush = info?.canPush == true || AppGraph.session.demo
+    var creating by rememberSaveable { mutableStateOf(false) }
+    io.github.professorengineergit.tentako.features.people.OnSent("repos:release-new:$repo") { model.refresh() }
     ScreenScaffold(
         stringResource(R.string.repos_releases), main, subtitle = repo,
         actions = { IconButton(onClick = { main.webLink = "https://github.com/$repo/releases" }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) } },
         floatingActionButton = {
             if (canPush) {
                 ExtendedFloatingActionButton(
-                    onClick = { main.webLink = "https://github.com/$repo/releases/new" },
-                    icon = { Icon(TentakoIcons.OpenInNew, null) },
-                    text = { Text(stringResource(R.string.repos_new_release_web)) },
+                    onClick = { creating = true },
+                    icon = { Icon(RepoIcons.Plus, null) },
+                    text = { Text(stringResource(R.string.repos_new_release)) },
                 )
             }
         },
@@ -175,6 +192,7 @@ fun ReleasesScreen(repo: String, main: MainViewModel) {
             }
         }
     }
+    if (creating) NewReleaseSheet(repo, info?.defaultBranch ?: "main", latest) { creating = false }
 }
 
 @Composable
@@ -411,5 +429,74 @@ fun PeopleScreen(repo: String, section: RepoSection, main: MainViewModel) {
                 if (section == RepoSection.FORKS) main.repos(RepoPaths.repo(person.login)) else main.openLink("https://github.com/${person.login}")
             }
         }
+    }
+}
+
+/** A new release: tag (made from the target if it does not exist yet), title, notes, draft or pre-release. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NewReleaseSheet(repo: String, defaultBranch: String, latest: String?, onDismiss: () -> Unit) {
+    val key = "repos:release-new:$repo"
+    var tag by rememberSaveable { mutableStateOf("") }
+    var target by rememberSaveable { mutableStateOf(defaultBranch) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var notes by rememberSaveable { mutableStateOf(AppGraph.drafts.get(key)) }
+    var generate by rememberSaveable { mutableStateOf(true) }
+    var prerelease by rememberSaveable { mutableStateOf(false) }
+    var draft by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(notes) { kotlinx.coroutines.delay(300); AppGraph.drafts.put(key, notes) }
+    val validTag = tag.isNotBlank() && tag.none { it.isWhitespace() || it in "~^:?*[\\" } && !tag.startsWith('/') && !tag.endsWith('/')
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).imePadding(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(stringResource(R.string.repos_new_release), style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(
+                tag, { tag = it.trim() }, label = { Text(stringResource(R.string.repos_release_tag)) }, singleLine = true,
+                placeholder = { Text(latest?.let { stringResource(R.string.repos_release_tag_after, it) } ?: "v1.0.0") },
+                isError = tag.isNotEmpty() && !validTag, modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(target, { target = it.trim() }, label = { Text(stringResource(R.string.repos_release_target)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.repos_release_target_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.repos_release_title)) }, placeholder = { Text(tag.ifBlank { "v1.0.0" }) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.repos_release_notes)) }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth())
+            ReleaseToggle(stringResource(R.string.repos_release_generate), stringResource(R.string.repos_release_generate_hint), generate) { generate = it }
+            ReleaseToggle(stringResource(R.string.repos_prerelease), null, prerelease) { prerelease = it }
+            ReleaseToggle(stringResource(R.string.repos_release_draft), stringResource(R.string.repos_release_draft_hint), draft) { draft = it }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                Spacer(Modifier.width(8.dp))
+                Button(enabled = validTag && target.isNotBlank(), onClick = {
+                    val body = buildJsonObject {
+                        put("tag_name", tag)
+                        put("target_commitish", target)
+                        put("name", title.trim().ifEmpty { tag })
+                        if (notes.isNotBlank()) put("body", notes.trim())
+                        put("draft", draft)
+                        put("prerelease", prerelease)
+                        put("generate_release_notes", generate)
+                    }.toString()
+                    if (AppGraph.session.demo) Snacks.show(Snack(R.string.repos_demo_not_sent))
+                    else {
+                        AppGraph.outbox.add(Outbox.Kind.REQUEST, AppGraph.settings.value.undoSeconds * 1000L, method = "POST", path = "/repos/$repo/releases", body = body, idempotent = false, tag = key)
+                        Snacks.show(Snack(R.string.repos_snack_release, listOf(tag)))
+                    }
+                    AppGraph.drafts.put(key, "")
+                    onDismiss()
+                }) { Text(stringResource(if (draft) R.string.repos_release_save_draft else R.string.repos_release_publish)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReleaseToggle(title: String, hint: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Switch(checked, onChange)
     }
 }

@@ -18,7 +18,7 @@ enum class CodeKind(val key: String) {
 
 /** Where to search. The keys match github.com's `type=` values. */
 enum class SearchScope(val key: String) {
-    REPOSITORIES("repositories"), ISSUES("issues"), CODE("code"), USERS("users");
+    REPOSITORIES("repositories"), ISSUES("issues"), CODE("code"), COMMITS("commits"), DISCUSSIONS("discussions"), USERS("users");
 
     companion object {
         fun of(key: String?) = entries.firstOrNull { it.key.equals(key, ignoreCase = true) }

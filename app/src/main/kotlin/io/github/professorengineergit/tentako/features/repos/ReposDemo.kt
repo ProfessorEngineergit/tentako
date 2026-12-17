@@ -173,6 +173,9 @@ object ReposDemo {
                 SearchHit.Code(CodeHit("example/ink", "src/main/kotlin/ink/Parser.kt", "demo", listOf(Fragment("class Parser(private val tabWidth: Int) {", listOf(6..11))))),
             )
             SearchScope.USERS -> people().filter { hit(it.login) }.map { SearchHit.User(it) }
+            SearchScope.COMMITS -> commits().filter { hit(it.message) }.map { SearchHit.Commit("example/ink", it) }
+            SearchScope.DISCUSSIONS -> io.github.professorengineergit.tentako.features.people.PeopleDemo.discussions("example/ink", null)
+                .filter { hit(it.title) }.map { SearchHit.Discussion(it) }
         }
         return SearchPage(items.size, false, items)
     }

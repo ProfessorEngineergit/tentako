@@ -7,8 +7,8 @@ import java.util.Base64
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -154,6 +154,21 @@ object ReposJson {
     }
 
     fun searchRepos(body: String): SearchPage<SearchHit> = search(body) { SearchHit.RepoHit(summary(json.decodeFromJsonElement(RepoDto.serializer(), it))) }
+
+    /** Commit results: like a commit list, plus the repository each one is in. */
+    fun searchCommits(body: String): SearchPage<SearchHit> = search(body) { element ->
+        val o = element.jsonObject
+        val d = json.decodeFromJsonElement(CommitDto.serializer(), element)
+        val repo = (o["repository"] as? JsonObject)?.get("full_name")?.jsonPrimitive?.contentOrNull ?: error("no repository")
+        SearchHit.Commit(
+            repo,
+            CommitItem(
+                sha = d.sha, message = d.commit.message, authorName = d.commit.author?.name ?: d.author?.login ?: "?",
+                authorLogin = d.author?.login, authorAvatar = d.author?.avatarUrl,
+                date = time(d.commit.author?.date) ?: time(d.commit.committer?.date) ?: 0, verified = d.commit.verification?.verified == true,
+            ),
+        )
+    }
 
     fun searchUsers(body: String): SearchPage<SearchHit> = search(body) { SearchHit.User(person(json.decodeFromJsonElement(UserDto.serializer(), it))) }
 

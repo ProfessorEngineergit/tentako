@@ -335,4 +335,22 @@
         <item quantity="one">%d Datei</item>
         <item quantity="other">%d Dateien</item>
     </plurals>
+    <string name="repos_scope_commits">Commits</string>
+    <string name="repos_scope_discussions">Discussions</string>
+    <string name="repos_sort_authored">Zuletzt geschrieben</string>
+    <string name="repos_sort_committed">Zuletzt committet</string>
+    <string name="repos_new_release">Neues Release</string>
+    <string name="repos_release_tag">Tag</string>
+    <string name="repos_release_tag_after">Zuletzt: %1$s</string>
+    <string name="repos_release_target">Ziel-Branch oder Commit</string>
+    <string name="repos_release_target_hint">Ein Tag, den es noch nicht gibt, wird von hier aus angelegt.</string>
+    <string name="repos_release_title">Titel</string>
+    <string name="repos_release_notes">Notizen</string>
+    <string name="repos_release_generate">Notizen erzeugen</string>
+    <string name="repos_release_generate_hint">GitHub listet die seit dem letzten Release gemergten Pull Requests auf.</string>
+    <string name="repos_release_draft">Als Entwurf speichern</string>
+    <string name="repos_release_draft_hint">Bis zur Veröffentlichung sehen es nur Leute mit Schreibrechten.</string>
+    <string name="repos_release_publish">Veröffentlichen</string>
+    <string name="repos_release_save_draft">Entwurf speichern</string>
+    <string name="repos_snack_release">Release %1$s wird angelegt …</string>
 </resources>
