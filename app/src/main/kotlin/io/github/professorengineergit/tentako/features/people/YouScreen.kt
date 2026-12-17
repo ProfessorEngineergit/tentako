@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.GroupCard
 import io.github.professorengineergit.tentako.ui.LocalSettings
 import io.github.professorengineergit.tentako.ui.MainViewModel
@@ -59,6 +60,9 @@ fun YouScreen(main: MainViewModel) {
         actions = {
             if (me != null) {
                 IconButton(onClick = { main.navigate(PeopleFeature.screen("edit")) }) { Icon(Icons.Outlined.Edit, stringResource(R.string.people_edit_profile)) }
+            }
+            if (!AppGraph.session.demo) {
+                IconButton(onClick = { main.accountSheet = true }) { Icon(TentakoIcons.Accounts, stringResource(R.string.accounts_title)) }
             }
             IconButton(onClick = { main.navigate(Route.Settings) }) { Icon(Icons.Outlined.Settings, stringResource(R.string.tab_settings)) }
         },

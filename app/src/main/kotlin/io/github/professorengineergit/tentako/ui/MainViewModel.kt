@@ -7,11 +7,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.professorengineergit.tentako.BuildConfig
+import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.Destination
 import io.github.professorengineergit.tentako.core.DeviceFlow
 import io.github.professorengineergit.tentako.core.GitHubLinks
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.LayoutMode
+import io.github.professorengineergit.tentako.data.Session
 import io.github.professorengineergit.tentako.data.TabId
 import io.github.professorengineergit.tentako.data.Tabs
 import io.github.professorengineergit.tentako.features.Features
@@ -113,7 +115,12 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel() {
     var signingIn by mutableStateOf(false)
         private set
     var signInError by mutableStateOf<Problem?>(null)
-        private set
+
+    /** Signing in another account while one is signed in already. */
+    var addingAccount by mutableStateOf(false)
+
+    /** The sheet listing the signed-in accounts, to switch or add one. */
+    var accountSheet by mutableStateOf(false)
     var deviceCode by mutableStateOf<DeviceFlow.Code?>(null)
         private set
     /** A web page for the UI to open (it knows the colours for the toolbar). */
@@ -243,14 +250,25 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel() {
     fun useToken(value: String) = authenticate { finishSignIn(value.trim()) }
 
     private suspend fun finishSignIn(token: String) {
+        val previous = graph.session.token
+        val adding = graph.session.state.value == Session.Kind.ACCOUNT
         graph.session.tryToken(token)
-        try {
+        val login = try {
             graph.api.viewer()
         } catch (e: Exception) {
-            graph.session.tryToken(null)
+            graph.session.tryToken(previous)
             throw e
         }
-        graph.session.signIn(token)
+        if (adding && graph.outbox.state.value.isNotEmpty()) {
+            // Waiting changes of the current account must not go out under the new one.
+            graph.session.tryToken(previous)
+            throw IllegalStateException(graph.context.getString(R.string.accounts_wait_for_outbox))
+        }
+        graph.session.signIn(token, login)
+        addingAccount = false
+        if (adding) {
+            graph.clearForSwitch()
+        }
     }
 
     private fun authenticate(block: suspend () -> Unit) {
@@ -282,8 +300,9 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel() {
     }
 
     fun signOut() {
-        graph.session.signOut()
-        graph.clearAccountData()
+        val othersLeft = graph.session.signOut()
+        graph.clearAccountData(othersLeft)
+        if (othersLeft) return
         Onboarding.resetSetup()
         replaceStack(listOf(startRoute()))
     }

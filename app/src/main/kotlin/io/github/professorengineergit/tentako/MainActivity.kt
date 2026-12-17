@@ -12,11 +12,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import io.github.professorengineergit.tentako.core.GitHubLinks
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.TentakoApp
 import io.github.professorengineergit.tentako.ui.isDark
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels()
@@ -24,6 +26,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handle(intent)
+        // Another account took over: start over with fresh screens, nothing of the previous one.
+        lifecycleScope.launch {
+            AppGraph.accountSwitched.collect {
+                startActivity(Intent(this@MainActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                finish()
+            }
+        }
         setContent {
             val settings by AppGraph.settings.state.collectAsStateWithLifecycle()
             val dark = isDark(settings, isSystemInDarkTheme())

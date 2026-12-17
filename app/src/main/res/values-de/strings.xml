@@ -246,4 +246,10 @@
     <string name="copilot_chat">Copilot-Chat</string>
     <string name="copilot_snack_assigned">Copilot kümmert sich. Sein Pull Request taucht hier auf.</string>
     <string name="copilot_snack_review">Copilot prüft diesen Pull Request</string>
+    <string name="accounts_title">Konten</string>
+    <string name="accounts_active">Aktiv</string>
+    <string name="accounts_unknown">Dein Konto</string>
+    <string name="accounts_add">Konto hinzufügen</string>
+    <string name="accounts_note">Das Token jedes Kontos bleibt verschlüsselt auf diesem Gerät. Beim Wechsel startet die App für dieses Konto neu.</string>
+    <string name="accounts_wait_for_outbox">Es werden noch Änderungen gesendet. Wechsle, sobald sie raus sind.</string>
 </resources>

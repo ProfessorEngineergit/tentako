@@ -63,17 +63,71 @@ object AppGraph {
             kotlinx.coroutines.flow.combine(settings.state, session.state, ::Pair).collect { (s, kind) -> BackgroundSync.schedule(context, s, kind == Session.Kind.ACCOUNT) }
         }
         scope.launch { outbox.flush() }
+        // An old single token: find out whose it is, so it can sit in the account list by name.
+        scope.launch {
+            if (session.active.value == Session.UNKNOWN && session.token != null) {
+                runCatching { api.viewer() }.onSuccess { session.rename(Session.UNKNOWN, it) }
+            }
+        }
     }
 
-    /** Everything of the previous account goes, including cached answers. */
-    fun clearAccountData() {
+    private val others = HashMap<String, GitHubApi>()
+
+    /**
+     * The API as another signed-in account, for the combined inbox. Its offline answers are kept
+     * apart from the active account's.
+     */
+    fun apiFor(login: String): GitHubApi = synchronized(others) {
+        if (login == session.active.value) return api
+        others.getOrPut(login) {
+            GitHubApi({ session.tokenFor(login) }, http, ResponseStore(File(context.filesDir, "responses-" + login.filter { it.isLetterOrDigit() || it == '-' })))
+        }
+    }
+
+    private val switched = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+    /** Emits the new login after a switch; the activity then starts over with fresh screens. */
+    val accountSwitched: kotlinx.coroutines.flow.SharedFlow<String> = switched
+
+    /**
+     * Switches to another signed-in account. Refused (false) while changes of the current one
+     * still wait to be sent: they would otherwise go out under the new account.
+     */
+    fun switchAccount(login: String): Boolean {
+        if (outbox.state.value.isNotEmpty()) return false
+        if (!session.switchTo(login)) return false
+        clearForSwitch()
+        return true
+    }
+
+    /** After the active account changed: drop what was loaded for the previous one, start over. */
+    fun clearForSwitch() {
+        val login = session.active.value ?: return
+        store.clear()
+        io.github.professorengineergit.tentako.features.pulls.PullsStore.clear()
+        io.github.professorengineergit.tentako.features.issues.IssuesStore.clear()
+        runCatching { http.cache?.evictAll() }
+        BackgroundSync.forgetAccount(context)
+        BackgroundSync.schedule(context, settings.value, signedIn = true)
+        scope.launch { Widgets.refreshAll(context) }
+        switched.tryEmit(login)
+    }
+
+    /**
+     * Everything of the account that just signed out goes, including cached answers. With
+     * [othersLeft] another account took over, and the app starts over for it.
+     */
+    fun clearAccountData(othersLeft: Boolean = false) {
         outbox.clear()
         drafts.clearAll()
         store.clear()
         io.github.professorengineergit.tentako.features.pulls.PullsStore.clear()
+        io.github.professorengineergit.tentako.features.issues.IssuesStore.clear()
         runCatching { http.cache?.evictAll() }
-        BackgroundSync.schedule(context, settings.value, signedIn = false)
+        if (othersLeft) BackgroundSync.forgetAccount(context)
+        BackgroundSync.schedule(context, settings.value, signedIn = othersLeft)
         scope.launch { Widgets.refreshAll(context) }
+        session.active.value?.takeIf { othersLeft }?.let { switched.tryEmit(it) }
     }
 
     fun cacheBytes(): Long = runCatching { http.cache?.size() ?: 0L }.getOrDefault(0L)

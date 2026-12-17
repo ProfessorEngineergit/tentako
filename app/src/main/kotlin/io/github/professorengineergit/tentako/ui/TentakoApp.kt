@@ -116,6 +116,8 @@ fun TentakoApp(main: MainViewModel) {
             if (main.arranging) TabArranger(main)
             if (main.layoutSheet) LayoutSheet(main)
             LinkMenuSheet(main)
+            AccountSheet(main)
+            AddAccountScreen(main)
         }
     }
 }

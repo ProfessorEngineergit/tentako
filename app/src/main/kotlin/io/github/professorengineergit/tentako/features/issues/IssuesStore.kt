@@ -42,6 +42,14 @@ object IssuesStore {
     val viewer: StateFlow<String?> = viewerLogin.asStateFlow()
     @Volatile private var viewerLoading = false
 
+    /** Forgets who is signed in and what was learned about them, after an account change. */
+    fun clear() {
+        viewerLogin.value = null
+        prefs.edit { remove("viewer") }
+        synchronized(permissions) { permissions.clear() }
+        metas.value = emptyMap()
+    }
+
     fun loadViewer() {
         if (viewerLogin.value != null || viewerLoading) return
         if (demo) {

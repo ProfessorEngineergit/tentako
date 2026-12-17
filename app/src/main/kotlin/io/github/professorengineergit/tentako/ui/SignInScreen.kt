@@ -35,7 +35,7 @@ import io.github.professorengineergit.tentako.R
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SignInScreen(main: MainViewModel, modifier: Modifier = Modifier) {
+fun SignInScreen(main: MainViewModel, modifier: Modifier = Modifier, adding: Boolean = false) {
     // Deliberately not saved across process death: the token stays out of the saved state.
     var token by remember { mutableStateOf("") }
     Column(
@@ -86,7 +86,7 @@ fun SignInScreen(main: MainViewModel, modifier: Modifier = Modifier) {
         }
         if (main.signingIn) LoadingIndicator()
         main.signInError?.let { Text(it.message(), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
-        TextButton(onClick = main::startDemo) { Text(stringResource(R.string.try_demo)) }
+        if (!adding) TextButton(onClick = main::startDemo) { Text(stringResource(R.string.try_demo)) }
     }
 }
 

@@ -247,4 +247,10 @@
     <string name="copilot_chat">Copilot chat</string>
     <string name="copilot_snack_assigned">Copilot is on it. Its pull request will show up here.</string>
     <string name="copilot_snack_review">Copilot will review this pull request</string>
+    <string name="accounts_title">Accounts</string>
+    <string name="accounts_active">Active</string>
+    <string name="accounts_unknown">Your account</string>
+    <string name="accounts_add">Add account</string>
+    <string name="accounts_note">Each account’s token stays encrypted on this device. Switching starts the app over for that account.</string>
+    <string name="accounts_wait_for_outbox">Changes are still being sent. Switch once they are out.</string>
 </resources>

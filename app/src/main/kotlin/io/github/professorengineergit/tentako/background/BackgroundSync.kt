@@ -23,6 +23,12 @@ object BackgroundSync {
      * Called whenever settings or the session change. WorkManager is only touched when what matters
      * for the schedule changed, so unrelated settings do not push the next check further away.
      */
+    /** The account changed: what was notified for the previous one goes, the next check seeds afresh. */
+    fun forgetAccount(context: Context) {
+        Notifier(context).cancelAll()
+        BackgroundState(context).clear()
+    }
+
     fun schedule(context: Context, settings: Settings, signedIn: Boolean) {
         val minutes = settings.backgroundMinutes
         val key = if (!signedIn || minutes <= 0) OFF else "${minutes.coerceAtLeast(15)}:${settings.onlyUnmetered}"
