@@ -46,6 +46,7 @@ import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
 import com.mikepenz.markdown.model.ImageTransformer
+import com.mikepenz.markdown.model.markdownDimens
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.Images
 import io.github.professorengineergit.tentako.data.AppGraph
@@ -95,6 +96,8 @@ private fun PlainMarkdown(content: String, modifier: Modifier = Modifier) {
         content = content,
         imageTransformer = CssPixelImages,
         typography = markdownTypography(h1 = type.titleLarge, h2 = type.titleMedium, h3 = type.titleSmall),
+        // Narrower cells than the library's, so three or four columns fit a phone; wider tables scroll.
+        dimens = markdownDimens(tableCellWidth = 104.dp, tableCellPadding = 12.dp),
         modifier = modifier.fillMaxWidth(),
     )
 }

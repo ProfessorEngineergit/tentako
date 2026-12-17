@@ -13,19 +13,13 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.toShape
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,11 +36,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Create
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Create
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
@@ -55,15 +51,21 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +79,7 @@ import io.github.professorengineergit.tentako.data.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /**
@@ -125,8 +128,11 @@ private val TIPS = listOf(
 
 private const val PAGES = 2
 
-/** Two short pages before the sign-in: what you can do, and how to make it yours. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * Two short pages before the sign-in: what you can do, and how to make it yours. Behind them
+ * a field of strokes to play with, which the finger pushes around (see [FlowField]).
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun WelcomeScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
     val pager = rememberPagerState { PAGES }
@@ -136,90 +142,93 @@ fun WelcomeScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.drop(1).collect { haptics.performHapticFeedback(HapticFeedbackType.ContextClick) }
     }
-    Column(modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); onDone() }) { Text(stringResource(R.string.onb_skip)) }
-        }
-        HorizontalPager(pager, Modifier.weight(1f)) { index ->
-            val visible = pager.currentPage == index
-            Column(
-                Modifier.fillMaxSize().widthIn(max = 480.dp).graphicsLayer {
-                    val offset = (pager.currentPage - index) + pager.currentPageOffsetFraction
-                    alpha = 1f - kotlin.math.abs(offset).coerceIn(0f, 1f) * 0.6f
-                    translationX = -offset * 60f
-                },
-                verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Hero(index, visible)
+    Box(modifier.fillMaxSize()) {
+        FlowField(Modifier.fillMaxSize())
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(if (index == 0) R.string.onb_1_title else R.string.onb_2_title),
-                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                    stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f),
                 )
-                if (index == 0) {
-                    Text(stringResource(R.string.onb_1_text), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FeatureGrid(visible)
-                } else {
-                    TipList(visible)
-                }
+                TextButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); onDone() }) { Text(stringResource(R.string.onb_skip)) }
             }
-        }
-        Row(Modifier.padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat(PAGES) { i ->
-                val on = i == pager.currentPage
-                val width by animateDpAsState(if (on) 28.dp else 8.dp, spring(dampingRatio = 0.6f, stiffness = 500f), label = "dot")
-                Box(
-                    Modifier.size(width = width, height = 8.dp).clip(CircleShape)
-                        .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                )
-            }
-        }
-        Button(
-            onClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                if (last) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-            },
-            modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
-        ) { Text(stringResource(if (last) R.string.onb_start else R.string.onb_next)) }
-    }
-}
-
-/** A slowly turning Material shape with the page's icon, popping in with a spring. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun Hero(index: Int, visible: Boolean) {
-    val pop by animateFloatAsState(if (visible) 1f else 0.7f, spring(dampingRatio = 0.45f, stiffness = 300f), label = "pop")
-    val turn = rememberInfiniteTransition(label = "turn").animateFloat(0f, 360f, infiniteRepeatable(tween(24000, easing = LinearEasing)), label = "angle")
-    val shape = (if (index == 0) MaterialShapes.Cookie9Sided else MaterialShapes.Clover4Leaf).toShape()
-    Box(Modifier.size(132.dp).graphicsLayer { scaleX = pop; scaleY = pop }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(132.dp).graphicsLayer { rotationZ = turn.value }.clip(shape).background(MaterialTheme.colorScheme.primaryContainer))
-        Icon(
-            if (index == 0) Icons.Outlined.Person else Icons.Outlined.Create, null,
-            Modifier.size(52.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
-    }
-}
-
-@Composable
-private fun FeatureGrid(visible: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        FEATURES.chunked(3).forEachIndexed { row, items ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items.forEachIndexed { col, feature ->
-                    val show by animateFloatAsState(
-                        if (visible) 1f else 0f,
-                        spring(dampingRatio = 0.55f, stiffness = 260f), label = "chip",
-                    )
-                    val delayed = ((show - (row * 3 + col) * 0.08f) / (1f - 0.4f)).coerceIn(0f, 1f)
-                    Surface(
-                        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.weight(1f).graphicsLayer { scaleX = 0.7f + 0.3f * delayed; scaleY = 0.7f + 0.3f * delayed; alpha = delayed },
-                    ) {
-                        Column(Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(feature.icon, null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Text(stringResource(feature.label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            // Open space: this is where the strokes are to be played with.
+            Spacer(Modifier.weight(1f))
+            Text(
+                stringResource(R.string.onb_touch), style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp),
+            )
+            Surface(
+                Modifier.fillMaxWidth().widthIn(max = 560.dp),
+                shape = RoundedCornerShape(32.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
+                tonalElevation = 2.dp,
+            ) {
+                Column(Modifier.padding(top = 24.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    HorizontalPager(pager, verticalAlignment = Alignment.Top) { index ->
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 24.dp).graphicsLayer {
+                                val offset = (pager.currentPage - index) + pager.currentPageOffsetFraction
+                                alpha = 1f - kotlin.math.abs(offset).coerceIn(0f, 1f) * 0.7f
+                            },
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Text(
+                                stringResource(if (index == 0) R.string.onb_1_title else R.string.onb_2_title),
+                                style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                            )
+                            if (index == 0) {
+                                Text(stringResource(R.string.onb_1_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                FeatureChips(pager.currentPage == 0)
+                            } else {
+                                TipList(pager.currentPage == 1)
+                            }
                         }
                     }
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            repeat(PAGES) { i ->
+                                val on = i == pager.currentPage
+                                val width by animateDpAsState(if (on) 28.dp else 8.dp, spring(dampingRatio = 0.6f, stiffness = 500f), label = "dot")
+                                Box(
+                                    Modifier.size(width = width, height = 8.dp).clip(CircleShape)
+                                        .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                                )
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                if (last) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                            },
+                            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
+                        ) { Text(stringResource(if (last) R.string.onb_start else R.string.onb_next), style = MaterialTheme.typography.titleMedium) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** What Tentako covers, as small chips that pop in one after another. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FeatureChips(visible: Boolean) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FEATURES.forEachIndexed { i, feature ->
+            val show by animateFloatAsState(if (visible) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 260f), label = "chip")
+            val delayed = ((show - i * 0.07f) / 0.65f).coerceIn(0f, 1f)
+            Surface(
+                shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.graphicsLayer { scaleX = 0.7f + 0.3f * delayed; scaleY = 0.7f + 0.3f * delayed; alpha = delayed },
+            ) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(feature.icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(stringResource(feature.label), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 }
             }
         }

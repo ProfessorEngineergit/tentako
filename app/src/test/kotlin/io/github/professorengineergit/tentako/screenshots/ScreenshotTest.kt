@@ -81,6 +81,14 @@ class ScreenshotTest {
             settle()
             if (!signedIn) {
                 compose.onRoot().captureRoboImage("build/outputs/roborazzi/$variant/welcome.png")
+                // A finger in the field pushes the strokes aside.
+                compose.onRoot().performTouchInput {
+                    down(Offset(width * 0.3f, height * 0.25f))
+                    repeat(12) { moveBy(Offset(width * 0.03f, height * 0.01f)); advanceEventTime(16) }
+                }
+                repeat(6) { shadowOf(Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeBy(32) }
+                compose.onRoot().captureRoboImage("build/outputs/roborazzi/$variant/welcome-touch.png")
+                compose.onRoot().performTouchInput { up() }
                 return
             }
             for ((name, open) in screens) {

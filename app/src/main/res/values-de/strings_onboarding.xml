@@ -44,4 +44,5 @@
     <string name="sign_out_token">Das Token bleibt auf GitHub gültig, bis du es dort löschst.</string>
     <string name="sign_out_revoke">Token auf GitHub löschen</string>
     <string name="sign_out_button_note">Entfernt dein Konto, Entwürfe und gespeicherte Daten von diesem Gerät.</string>
+    <string name="onb_touch">Na los, berühr die Linien</string>
 </resources>
