@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -36,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -149,15 +151,15 @@ private fun NotificationSection(items: List<Notification>, state: InboxState, in
             ) { inbox.load(refresh = true) }
             items.isEmpty() -> EmptyState(TentakoIcons.Done, stringResource(R.string.dash_empty), stringResource(R.string.dash_empty_text))
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                items(items, key = { it.id }) { item ->
+                itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
                     SwipeRow(
                         item = item,
                         onAction = { action -> swipeAction(action, item, inbox, snooze = null) },
                         onOpen = { openNotification(item, inbox, main, settings.openMarksRead) },
                         highlighted = open != null && item.number?.let { Motion.threadKey(item.repository, it) } == open,
-                        modifier = Modifier.animateItem(Motion.itemFade(settings.motion), Motion.itemPlacement(settings.motion), Motion.itemFade(settings.motion)),
+                        modifier = Modifier.animateItem(Motion.itemFade(settings.motion), Motion.itemPlacement(settings.motion), Motion.itemFade(settings.motion))
+                            .padding(horizontal = GroupMargin, vertical = GroupGap / 2).clip(groupShape(index, items.size)),
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,6 +58,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -147,7 +149,7 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
                                     SectionHeader(section.titleRes?.let { stringResource(it) } ?: section.title.orEmpty())
                                 }
                             }
-                            items(section.items, key = { it.id }) { item ->
+                            itemsIndexed(section.items, key = { _, it -> it.id }) { index, item ->
                                 SwipeRow(
                                     item = item,
                                     onAction = { action ->
@@ -158,9 +160,8 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
                                     selection = selection,
                                     modifier = Modifier.animateItem(
                                         Motion.itemFade(settings.motion), Motion.itemPlacement(settings.motion), Motion.itemFade(settings.motion),
-                                    ),
+                                    ).padding(horizontal = GroupMargin, vertical = GroupGap / 2).clip(groupShape(index, section.items.size)),
                                 )
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }
                     }
@@ -304,7 +305,7 @@ private fun NotificationRow(item: Notification, highlighted: Boolean, onOpen: ()
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.containerTransform(item.number?.let { Motion.threadKey(item.repository, it) })
-            .fillMaxWidth().background(if (highlighted || selected) colors.secondaryContainer else colors.surface)
+            .fillMaxWidth().background(if (highlighted || selected) colors.secondaryContainer else colors.surfaceContainerLow)
             .then(if (selection != null) Modifier.selectableRow(selection, item.id, onOpen) else Modifier.clickable(onClick = onOpen))
             .padding(start = 8.dp, end = 16.dp, top = if (compact) 8.dp else 14.dp, bottom = if (compact) 8.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
