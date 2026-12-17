@@ -15,8 +15,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -44,7 +45,7 @@ import kotlin.random.Random
  *
  * Distances are pixels; [unit] is pixels per dp.
  */
-class Swarm(width: Float, height: Float, private val unit: Float, seed: Int = 5) {
+class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, private val unit: Float, seed: Int = 5) {
     enum class Phase { DRIFT, GATHER, HOLD }
 
     val count: Int
@@ -69,9 +70,9 @@ class Swarm(width: Float, height: Float, private val unit: Float, seed: Int = 5)
     private val touched: BooleanArray
     private val random: Random
 
-    var centerX = width / 2f
-    var centerY = height * 0.3f
-    var size = min(width * 0.62f, 270f * unit)
+    var centerX = fieldWidth / 2f
+    var centerY = fieldHeight * 0.3f
+    var size = min(fieldWidth * 0.62f, 270f * unit)
 
     var phase = Phase.DRIFT
         private set
@@ -94,9 +95,10 @@ class Swarm(width: Float, height: Float, private val unit: Float, seed: Int = 5)
 
     init {
         random = Random(seed)
-        val spacing = 38f * unit
-        val cols = max(1, (width / spacing).toInt() + 1)
-        val rows = max(1, (height / spacing).toInt() + 1)
+        // Many small particles, so the symbols come out finely; capped for large screens.
+        val spacing = max(8.5f * unit, sqrt(fieldWidth * fieldHeight / 6000f))
+        val cols = max(1, (fieldWidth / spacing).toInt() + 1)
+        val rows = max(1, (fieldHeight / spacing).toInt() + 1)
         count = cols * rows
         x = FloatArray(count); y = FloatArray(count); angle = FloatArray(count); length = FloatArray(count)
         depth = FloatArray(count); formed = FloatArray(count); vx = FloatArray(count); vy = FloatArray(count)
@@ -109,7 +111,7 @@ class Swarm(width: Float, height: Float, private val unit: Float, seed: Int = 5)
             homeX[i] = (c + 0.5f + if (r % 2 == 0) 0f else 0.5f) * spacing - spacing * 0.25f + (random.nextFloat() - 0.5f) * spacing * 0.5f
             homeY[i] = (r + 0.5f) * spacing + (random.nextFloat() - 0.5f) * spacing * 0.5f
             x[i] = homeX[i]; y[i] = homeY[i]
-            restLength[i] = (12f + random.nextFloat() * 14f) * unit
+            restLength[i] = (2.5f + random.nextFloat() * 3f) * unit
             length[i] = restLength[i]
             depth[i] = 0.55f + random.nextFloat() * 0.45f
             wiggle[i] = random.nextFloat() * 2f * PI.toFloat()
@@ -129,27 +131,65 @@ class Swarm(width: Float, height: Float, private val unit: Float, seed: Int = 5)
         if (settle) for (i in 0 until count) {
             val t = target[i]
             if (t < 0) continue
-            x[i] = targets.x[t]; y[i] = targets.y[t]; angle[i] = targets.angle[t]; length[i] = targets.spacing * 0.42f
+            x[i] = targets.x[t]; y[i] = targets.y[t]; angle[i] = targets.angle[t]; length[i] = targets.spacing * 0.45f
             formed[i] = 1f; wait[i] = 0f
         }
     }
 
     private fun gather(index: Int) {
         shape = index
-        targets = Symbols.targets(index, centerX, centerY, size, 19f * unit, (count * 0.5f).toInt())
+        targets = Symbols.targets(index, centerX, centerY, size, 5.5f * unit, (count * 0.45f).toInt(), lanes = 3, laneGap = 3.6f * unit)
         target.fill(-1)
         arrived.fill(false)
         arrivedCount = 0
-        // Nearest free stroke for each spot, so paths stay short and rarely cross.
+        // Nearest free particle for each spot, so paths stay short and rarely cross. Particles
+        // are sorted into a grid first, so this stays quick with thousands of them.
+        val cell = 24f * unit
+        val gridW = (fieldWidth / cell).toInt() + 3
+        val gridH = (fieldHeight / cell).toInt() + 3
+        fun cellX(v: Float) = ((v / cell).toInt() + 1).coerceIn(0, gridW - 1)
+        fun cellY(v: Float) = ((v / cell).toInt() + 1).coerceIn(0, gridH - 1)
+        val head = IntArray(gridW * gridH) { -1 }
+        val next = IntArray(count)
+        for (i in 0 until count) {
+            val c = cellY(y[i]) * gridW + cellX(x[i])
+            next[i] = head[c]
+            head[c] = i
+        }
         val taken = BooleanArray(count)
+        val order = targets.x.indices.shuffled(random)
         var far = 1f
-        for (t in targets.x.indices) {
+        val maxRing = max(gridW, gridH)
+        for (t in order) {
+            val tx = targets.x[t]
+            val ty = targets.y[t]
+            val cx = cellX(tx)
+            val cy = cellY(ty)
             var best = -1
             var bestD = Float.MAX_VALUE
-            for (i in 0 until count) {
-                if (taken[i]) continue
-                val d = (x[i] - targets.x[t]).let { it * it } + (y[i] - targets.y[t]).let { it * it }
-                if (d < bestD) { bestD = d; best = i }
+            var foundAt = -1
+            var ring = 0
+            while (ring <= maxRing && (foundAt < 0 || ring <= foundAt + 1)) {
+                for (gy in cy - ring..cy + ring) {
+                    if (gy !in 0 until gridH) continue
+                    val edge = gy == cy - ring || gy == cy + ring
+                    var gx = cx - ring
+                    while (gx <= cx + ring) {
+                        if (gx in 0 until gridW) {
+                            var i = head[gy * gridW + gx]
+                            while (i >= 0) {
+                                if (!taken[i]) {
+                                    val d = (x[i] - tx) * (x[i] - tx) + (y[i] - ty) * (y[i] - ty)
+                                    if (d < bestD) { bestD = d; best = i }
+                                }
+                                i = next[i]
+                            }
+                        }
+                        gx += if (edge || ring == 0) 1 else 2 * ring
+                    }
+                }
+                if (best >= 0 && foundAt < 0) foundAt = ring
+                ring++
             }
             if (best < 0) break
             taken[best] = true
@@ -197,7 +237,7 @@ class Swarm(width: Float, height: Float, private val unit: Float, seed: Int = 5)
                 Phase.HOLD -> if (clock > 1.3f) release()
             }
         }
-        val reach = 100f * unit
+        val reach = 70f * unit
         val maxSpeed = 1100f * unit
         for (i in 0 until count) {
             val t = target[i]
@@ -229,8 +269,8 @@ class Swarm(width: Float, height: Float, private val unit: Float, seed: Int = 5)
                     val f = 1f - d / reach
                     push = f * f
                     val side = if (px * fingerVelocity.y - py * fingerVelocity.x >= 0f) 1f else -1f
-                    ax += (px / d * 0.7f - py / d * 0.45f * side) * push * 9000f * unit
-                    ay += (py / d * 0.7f + px / d * 0.45f * side) * push * 9000f * unit
+                    ax += (px / d * 0.7f - py / d * 0.45f * side) * push * 6000f * unit
+                    ay += (py / d * 0.7f + px / d * 0.45f * side) * push * 6000f * unit
                     ax += fingerVelocity.x * f * 1.2f
                     ay += fingerVelocity.y * f * 1.2f
                 }
@@ -258,12 +298,12 @@ class Swarm(width: Float, height: Float, private val unit: Float, seed: Int = 5)
             va[i] += (110f * diff - 15f * va[i]) * dt
             angle[i] += va[i] * dt
 
-            val inPlace = going && dist < 7f * unit
+            val inPlace = going && dist < 3f * unit
             val goal = if (inPlace) 1f else 0f
             formed[i] += (goal - formed[i]) * min(1f, dt * if (inPlace) 6f else 2.5f)
-            val wantLength = if (going && dist < 40f * unit) targets.spacing * 0.42f else restLength[i]
+            val wantLength = if (going && dist < 40f * unit) targets.spacing * 0.45f else restLength[i]
             length[i] += (wantLength - length[i]) * min(1f, dt * 8f)
-            if (going && !arrived[i] && dist < 4f * unit) {
+            if (going && !arrived[i] && dist < 2.5f * unit) {
                 arrived[i] = true
                 arrivedCount++
                 arrivals++
@@ -317,12 +357,12 @@ object Symbols {
 
     /**
      * Spots every [spacing] pixels along symbol [index], drawn [size] pixels wide around
-     * ([cx], [cy]); at most [max] of them, spaced wider if needed.
+     * ([cx], [cy]), in [lanes] lanes [laneGap] apart; at most [max] of them, spaced wider if needed.
      */
-    fun targets(index: Int, cx: Float, cy: Float, size: Float, spacing: Float, max: Int): Targets {
+    fun targets(index: Int, cx: Float, cy: Float, size: Float, spacing: Float, max: Int, lanes: Int = 1, laneGap: Float = 0f): Targets {
         val lines = lines(index).map { line -> line.map { Offset(cx + it.x * size / 2f, cy + it.y * size / 2f) } }
         val total = lines.sumOf { line -> line.zipWithNext { a, b -> (b - a).getDistance().toDouble() }.sum() }.toFloat()
-        val step = max(spacing, total / max)
+        val step = max(spacing, total * lanes / max)
         val xs = ArrayList<Float>(); val ys = ArrayList<Float>(); val angles = ArrayList<Float>()
         for (line in lines) {
             val length = line.zipWithNext { a, b -> (b - a).getDistance() }.sum()
@@ -340,9 +380,15 @@ object Symbols {
                 val b = line[seg + 1]
                 val segLength = max(0.001f, (b - a).getDistance())
                 val f = ((at - walked) / segLength).coerceIn(0f, 1f)
-                xs += a.x + (b.x - a.x) * f
-                ys += a.y + (b.y - a.y) * f
-                angles += atan2(b.y - a.y, b.x - a.x)
+                val nx = -(b.y - a.y) / segLength
+                val ny = (b.x - a.x) / segLength
+                // Several lanes side by side, so a line has some body.
+                for (lane in 0 until lanes) {
+                    val off = (lane - (lanes - 1) / 2f) * laneGap
+                    xs += a.x + (b.x - a.x) * f + nx * off
+                    ys += a.y + (b.y - a.y) * f + ny * off
+                    angles += atan2(b.y - a.y, b.x - a.x)
+                }
                 at += gap
             }
         }
@@ -368,6 +414,7 @@ fun SwarmScene(modifier: Modifier = Modifier, centerFraction: Float = 0.3f, onTo
         }
     }
     val touch = remember { SwarmTouch() }
+    val paint = remember(swarm) { SwarmPaint(swarm?.count ?: 0) }
     var frame by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(swarm) {
@@ -418,30 +465,50 @@ fun SwarmScene(modifier: Modifier = Modifier, centerFraction: Float = 0.3f, onTo
     ) {
         frame // redraw on every step
         val field = swarm ?: return@Canvas
-        val idle = lerp(colors.onSurfaceVariant, colors.background, 0.5f)
-        for (i in 0 until field.count) if (!field.assigned(i)) drawStroke(field, i, idle, colors.primary, density)
-        for (i in 0 until field.count) if (field.assigned(i)) drawStroke(field, i, idle, colors.primary, density)
+        val idle = lerp(colors.onSurfaceVariant, colors.background, 0.55f)
+        // Thousands of particles: grouped by look, each group drawn in one call.
+        for (b in 0 until BUCKETS) paint.counts[b] = 0
+        for (i in 0 until field.count) {
+            val depthBin = ((field.depth[i] - 0.55f) / 0.45f * 2.99f).toInt().coerceIn(0, 2)
+            val formBin = if (field.assigned(i)) (field.formed[i] * 3.99f).toInt().coerceIn(0, 3) else 0
+            val b = depthBin * 4 + formBin
+            val half = field.length[i] / 2f
+            val dx = cos(field.angle[i]) * half
+            val dy = sin(field.angle[i]) * half
+            val line = paint.lines[b]
+            var n = paint.counts[b]
+            if (line.size < (n + 1) * 4) continue
+            line[n * 4] = field.x[i] - dx; line[n * 4 + 1] = field.y[i] - dy
+            line[n * 4 + 2] = field.x[i] + dx; line[n * 4 + 3] = field.y[i] + dy
+            paint.counts[b] = ++n
+        }
+        drawIntoCanvas { canvas ->
+            for (b in 0 until BUCKETS) {
+                val n = paint.counts[b]
+                if (n == 0) continue
+                val z = 0.55f + (b / 4 + 0.5f) / 3f * 0.45f
+                val f = (b % 4) / 3f
+                val p = paint.paints[b]
+                p.color = lerp(idle, colors.primary, f).copy(alpha = (0.4f + 0.45f * z + 0.15f * f).coerceAtMost(1f)).toArgb()
+                p.strokeWidth = (1.5f + 1.3f * z + 0.7f * f) * density
+                canvas.nativeCanvas.drawLines(paint.lines[b], 0, n * 4, p)
+            }
+        }
     }
 }
 
-/** One stroke, lit softly from above: a faint shadow below, the body, a thin sheen on top. */
-private fun DrawScope.drawStroke(field: Swarm, i: Int, idle: Color, lit: Color, density: Float) {
-    val z = field.depth[i]
-    val f = field.formed[i]
-    val half = field.length[i] / 2f
-    val dx = cos(field.angle[i]) * half
-    val dy = sin(field.angle[i]) * half
-    val a = Offset(field.x[i] - dx, field.y[i] - dy)
-    val b = Offset(field.x[i] + dx, field.y[i] + dy)
-    val width = (5f + 4f * z + f * 2f) * density
-    val alpha = 0.35f + 0.45f * z + 0.2f * f
-    val body = lerp(idle, lit, f).copy(alpha = alpha.coerceAtMost(1f))
-    val drop = Offset(0f, (1.5f + z) * density)
-    drawLine(Color.Black.copy(alpha = 0.28f * z), a + drop, b + drop, width + density, StrokeCap.Round)
-    drawLine(body, a, b, width, StrokeCap.Round)
-    val sheen = Offset(0f, -width * 0.2f)
-    val inset = Offset(dx * 0.25f, dy * 0.25f)
-    drawLine(Color.White.copy(alpha = 0.06f + 0.12f * f), a + inset + sheen, b - inset + sheen, width * 0.28f, StrokeCap.Round)
+private const val BUCKETS = 12
+
+/** Reused between frames: one paint and one line buffer per look. */
+private class SwarmPaint(count: Int) {
+    val paints = Array(BUCKETS) {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+        }
+    }
+    val lines = Array(BUCKETS) { FloatArray(count * 4) }
+    val counts = IntArray(BUCKETS)
 }
 
 /** Where the finger is, shared between the touch handler and the frame loop. */
