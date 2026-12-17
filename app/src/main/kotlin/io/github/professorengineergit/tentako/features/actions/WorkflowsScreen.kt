@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
@@ -51,6 +52,7 @@ import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.StaleBanner
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.problem
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -140,15 +142,14 @@ fun WorkflowsScreen(repository: String, main: MainViewModel) {
                     workflows == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
                     workflows.isEmpty() -> EmptyState(ActionsIcons.Workflow, stringResource(R.string.actions_no_workflows), stringResource(R.string.actions_no_workflows_text))
                     else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                        items(workflows, key = { it.id }) { w ->
-                            WorkflowRow(
+                        itemsIndexed(workflows, key = { _, it -> it.id }) { index, w ->
+                            Column(Modifier.grouped(index, workflows.size)) { WorkflowRow(
                                 workflow = w, active = state.isActive(w),
                                 onOpen = { main.navigate(Route.Screen(ActionsFeature.id, listOf(repository, "workflow", w.fileName))) },
                                 onRun = { main.navigate(Route.Screen(ActionsFeature.id, ActionsLinks.dispatch(repository, w.id))) },
                                 onToggle = { if (state.isActive(w)) disabling = w else model.setEnabled(w, true) },
                                 onWeb = { main.webLink = w.webUrl },
-                            )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            ) }
                         }
                     }
                 }

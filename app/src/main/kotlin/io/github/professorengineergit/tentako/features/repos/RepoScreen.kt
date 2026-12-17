@@ -2,6 +2,7 @@ package io.github.professorengineergit.tentako.features.repos
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.ui.GroupCard
 import io.github.professorengineergit.tentako.ui.LocalSettings
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.MarkdownText
@@ -72,7 +74,6 @@ import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.isDark
 import io.github.professorengineergit.tentako.ui.timeText
-import androidx.compose.foundation.isSystemInDarkTheme
 
 private fun <T> now(value: T) = Loaded(value, System.currentTimeMillis(), null)
 
@@ -296,21 +297,22 @@ private fun Entries(r: Repo, main: MainViewModel) {
     val (issues, pulls) = countState.loaded?.value ?: (null to null)
     val repo = r.fullName
     val web = "https://github.com/$repo"
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    Entry(RepoIcons.Code, stringResource(R.string.repos_code), r.defaultBranch) { main.repos(RepoPaths.code(repo, CodeKind.TREE, r.defaultBranch)) }
-    if (r.hasIssues) Entry(TentakoIcons.IssueOpen, stringResource(R.string.repos_issues), issues?.toString()) { main.navigate(Route.Screen("issues", listOf(repo, "issues"))) }
-    Entry(TentakoIcons.PullRequest, stringResource(R.string.repos_pulls), pulls?.toString()) { main.repos(RepoPaths.section(repo, RepoSection.PULLS)) }
-    Entry(TentakoIcons.Checks, stringResource(R.string.repos_actions)) { main.navigate(Route.Screen("actions", listOf(repo))) }
-    Entry(TentakoIcons.Release, stringResource(R.string.repos_releases)) { main.repos(RepoPaths.section(repo, RepoSection.RELEASES)) }
-    if (r.hasDiscussions) Entry(TentakoIcons.Discussion, stringResource(R.string.repos_discussions)) { main.openLink("$web/discussions") }
-    if (r.hasWiki) Entry(RepoIcons.Wiki, stringResource(R.string.repos_wiki)) { main.openLink("$web/wiki") }
-    Entry(TentakoIcons.Commit, stringResource(R.string.repos_commits)) { main.repos(RepoPaths.code(repo, CodeKind.COMMITS, r.defaultBranch)) }
-    Entry(RepoIcons.Branch, stringResource(R.string.repos_branches)) { main.repos(RepoPaths.section(repo, RepoSection.BRANCHES)) }
-    Entry(RepoIcons.Tag, stringResource(R.string.repos_tags)) { main.repos(RepoPaths.section(repo, RepoSection.TAGS)) }
-    Entry(RepoIcons.People, stringResource(R.string.repos_contributors)) { main.repos(RepoPaths.section(repo, RepoSection.CONTRIBUTORS)) }
-    Entry(RepoIcons.Shield, stringResource(R.string.repos_security), web = true) { main.webLink = "$web/security" }
-    Entry(RepoIcons.Graph, stringResource(R.string.repos_insights), web = true) { main.webLink = "$web/pulse" }
-    if (r.isAdmin) Entry(Icons.Outlined.Settings, stringResource(R.string.repos_settings_repo)) { main.repos(listOf(repo, "settings")) }
+    GroupCard {
+        Entry(RepoIcons.Code, stringResource(R.string.repos_code), r.defaultBranch) { main.repos(RepoPaths.code(repo, CodeKind.TREE, r.defaultBranch)) }
+        if (r.hasIssues) Entry(TentakoIcons.IssueOpen, stringResource(R.string.repos_issues), issues?.toString()) { main.navigate(Route.Screen("issues", listOf(repo, "issues"))) }
+        Entry(TentakoIcons.PullRequest, stringResource(R.string.repos_pulls), pulls?.toString()) { main.repos(RepoPaths.section(repo, RepoSection.PULLS)) }
+        Entry(TentakoIcons.Checks, stringResource(R.string.repos_actions)) { main.navigate(Route.Screen("actions", listOf(repo))) }
+        Entry(TentakoIcons.Release, stringResource(R.string.repos_releases)) { main.repos(RepoPaths.section(repo, RepoSection.RELEASES)) }
+        if (r.hasDiscussions) Entry(TentakoIcons.Discussion, stringResource(R.string.repos_discussions)) { main.openLink("$web/discussions") }
+        if (r.hasWiki) Entry(RepoIcons.Wiki, stringResource(R.string.repos_wiki)) { main.openLink("$web/wiki") }
+        Entry(TentakoIcons.Commit, stringResource(R.string.repos_commits)) { main.repos(RepoPaths.code(repo, CodeKind.COMMITS, r.defaultBranch)) }
+        Entry(RepoIcons.Branch, stringResource(R.string.repos_branches)) { main.repos(RepoPaths.section(repo, RepoSection.BRANCHES)) }
+        Entry(RepoIcons.Tag, stringResource(R.string.repos_tags)) { main.repos(RepoPaths.section(repo, RepoSection.TAGS)) }
+        Entry(RepoIcons.People, stringResource(R.string.repos_contributors)) { main.repos(RepoPaths.section(repo, RepoSection.CONTRIBUTORS)) }
+        Entry(RepoIcons.Shield, stringResource(R.string.repos_security), web = true) { main.webLink = "$web/security" }
+        Entry(RepoIcons.Graph, stringResource(R.string.repos_insights), web = true) { main.webLink = "$web/pulse" }
+        if (r.isAdmin) Entry(Icons.Outlined.Settings, stringResource(R.string.repos_settings_repo)) { main.repos(listOf(repo, "settings")) }
+    }
 }
 
 @Composable

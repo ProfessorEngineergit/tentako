@@ -1,7 +1,5 @@
 package io.github.professorengineergit.tentako.features.repos
 
-import androidx.compose.material.icons.outlined.Search
-
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -27,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -66,6 +65,7 @@ import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.StaleBanner
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 import java.util.Locale
 
@@ -140,9 +140,8 @@ fun <T> PagedList(
                     item { Box(Modifier.fillMaxWidth().padding(top = 32.dp)) { EmptyState(TentakoIcons.Done, empty) } }
                 }
                 items(state.items.size, key = key?.let { k -> { i: Int -> k(state.items[i]) } }) { index ->
-                    Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
+                    Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().grouped(index, state.items.size)) {
                         row(state.items[index])
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
                 item {

@@ -117,7 +117,7 @@ private fun FolderScreen(repo: String, ref: String, path: String, model: LoadMod
                     if (entries.isEmpty()) item { Text(stringResource(R.string.repos_empty_folder), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     items(entries.size, key = { entries[it].path }) { i ->
                         val entry = entries[i]
-                        Listed {
+                        Listed(i, entries.size) {
                             Row(
                                 Modifier.fillMaxWidth().clickable {
                                     when (entry.type) {

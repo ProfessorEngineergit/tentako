@@ -175,7 +175,7 @@ fun compact(n: Int): String = when {
 @Composable
 fun RepoRow(repo: RepoSummary, main: MainViewModel) {
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable { main.openLink(repo.url) }
+        Modifier.fillMaxWidth().clickable { main.openLink(repo.url) }
             .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -210,7 +210,7 @@ fun Badge(text: String) {
 @Composable
 fun AccountRow(account: AccountRef, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(account.login, account.avatarUrl, 40.dp)

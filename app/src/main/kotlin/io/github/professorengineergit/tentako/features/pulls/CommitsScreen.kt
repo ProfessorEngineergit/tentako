@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,7 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 
 /** The commits of a pull request, oldest first like on GitHub, each with its check state. */
@@ -67,9 +69,8 @@ fun CommitsScreen(repository: String, number: Int, main: MainViewModel) {
 fun CommitList(commits: List<CommitInfo>, header: @Composable () -> Unit = {}, onOpen: (CommitInfo) -> Unit) {
     LazyColumn(Modifier.fillMaxSize()) {
         item { header() }
-        items(commits, key = { it.sha }) { commit ->
-            CommitRow(commit) { onOpen(commit) }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        itemsIndexed(commits, key = { _, it -> it.sha }) { index, commit ->
+            Column(Modifier.grouped(index, commits.size)) { CommitRow(commit) { onOpen(commit) } }
         }
     }
 }

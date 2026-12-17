@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,7 @@ import io.github.professorengineergit.tentako.ui.EmptyState
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 
 /** Every check of the head commit, failing first. Actions runs open natively if possible. */
@@ -63,14 +65,14 @@ fun ChecksScreen(repository: String, number: Int, main: MainViewModel) {
                         Text(pluralStringResource(R.plurals.pulls_checks_count, counts.total, counts.total), style = MaterialTheme.typography.titleMedium)
                         Hint(stringResource(R.string.pulls_checks_summary, counts.passing, counts.failing, counts.pending) + " · " + pull.headSha.take(7))
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
-                items(checks, key = { it.name + it.url }) { check ->
-                    CheckLine(check) {
-                        val url = check.url ?: return@CheckLine
-                        if (check.isActions) main.openLink(url) else main.webLink = url
+                itemsIndexed(checks, key = { _, it -> it.name + it.url }) { index, check ->
+                    Column(Modifier.grouped(index, checks.size)) {
+                        CheckLine(check) {
+                            val url = check.url ?: return@CheckLine
+                            if (check.isActions) main.openLink(url) else main.webLink = url
+                        }
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }

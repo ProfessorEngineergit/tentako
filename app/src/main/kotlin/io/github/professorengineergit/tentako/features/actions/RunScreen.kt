@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -75,6 +76,7 @@ import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.SectionHeader
 import io.github.professorengineergit.tentako.ui.StaleBanner
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 
 /** A run on its own screen. */
@@ -160,8 +162,8 @@ fun RunDetail(repository: String, runId: Long, attempt: Int?, main: MainViewMode
                         )
                     }
                 }
-                items(state.jobs, key = { "job:${it.id}" }) { job ->
-                    JobRow(
+                itemsIndexed(state.jobs, key = { _, it -> "job:${it.id}" }) { index, job ->
+                    Column(Modifier.grouped(index, state.jobs.size)) { JobRow(
                         job = job,
                         open = job.id in expanded,
                         rerunPending = ActionsWrites.key(Change.RERUN_JOB, job.id) in state.active,
@@ -170,8 +172,7 @@ fun RunDetail(repository: String, runId: Long, attempt: Int?, main: MainViewMode
                         onLog = { main.navigate(Route.Screen(ActionsFeature.id, ActionsLinks.log(repository, job.id))) },
                         onRerun = { if (settings.confirmRerun) confirm = Confirm.Rerun(failedOnly = false, job = job) else model.rerunJob(job, debug = false) },
                         onWeb = { main.webLink = job.webUrl },
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    ) }
                 }
                 if (state.artifacts.isNotEmpty()) {
                     item { SectionHeader(pluralStringResource(R.plurals.actions_artifacts_count, state.artifacts.size, state.artifacts.size)) }

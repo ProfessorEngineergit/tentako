@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.MoreVert
@@ -50,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -59,7 +62,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.foundation.selection.toggleable
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.WorkflowRun
 import io.github.professorengineergit.tentako.ui.EmptyState
@@ -68,6 +70,7 @@ import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.StaleBanner
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -167,9 +170,8 @@ private fun RunsList(state: RunsState, model: RunsViewModel, modifier: Modifier,
                     state.problem?.let { problem ->
                         item { Text(problem.message(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
                     }
-                    items(state.runs, key = { it.id }) { run ->
-                        RunRow(run, state.active, selected == run.id) { onOpen(run) }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    itemsIndexed(state.runs, key = { _, it -> it.id }) { index, run ->
+                        Column(Modifier.grouped(index, state.runs.size)) { RunRow(run, state.active, selected == run.id) { onOpen(run) } }
                     }
                     if (state.loadingMore) {
                         item { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
@@ -201,7 +203,7 @@ fun RunRow(run: WorkflowRun, active: Set<String>, selected: Boolean, onOpen: () 
     val note = pendingNote(run.id, active)
     val stateLabel = stringResource(run.state.label())
     Row(
-        Modifier.fillMaxWidth().background(if (selected) colors.secondaryContainer else colors.surface).clickable(onClick = onOpen)
+        Modifier.fillMaxWidth().background(if (selected) colors.secondaryContainer else Color.Transparent).clickable(onClick = onOpen)
             .semantics { stateDescription = stateLabel }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,

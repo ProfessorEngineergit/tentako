@@ -3,6 +3,7 @@ package io.github.professorengineergit.tentako.features.repos
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,8 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
@@ -55,6 +58,7 @@ import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 
 @Composable
@@ -217,13 +221,14 @@ fun ReleaseScreen(repo: String, tag: String?, main: MainViewModel) {
                         if (r.body.isNotBlank()) MarkdownText(ReadmeLinks.rewrite(r.body, repo, r.tag, "", false), Modifier.padding(top = 8.dp))
                     }
                 }
-                item { Listed { io.github.professorengineergit.tentako.ui.SectionHeader(stringResource(R.string.repos_assets)) } }
+                item { Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) { io.github.professorengineergit.tentako.ui.SectionHeader(stringResource(R.string.repos_assets)) } }
                 val sources = listOf(
                     Asset(zipName, -1, -1, "https://github.com/$repo/archive/refs/tags/${RepoPaths.encodePath(r.tag)}.zip"),
                     Asset(tarName, -1, -1, "https://github.com/$repo/archive/refs/tags/${RepoPaths.encodePath(r.tag)}.tar.gz"),
                 )
-                items(r.assets + sources, key = { it.url }) { asset ->
-                    Listed {
+                val all = r.assets + sources
+                itemsIndexed(all, key = { _, it -> it.url }) { index, asset ->
+                    Listed(index, all.size) {
                         Row(Modifier.fillMaxWidth().clickable { download = asset }.rowPadding(), verticalAlignment = Alignment.CenterVertically) {
                             Icon(RepoIcons.Download, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(14.dp))

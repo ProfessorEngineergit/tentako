@@ -1,6 +1,7 @@
 package io.github.professorengineergit.tentako.features.people
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -25,22 +26,24 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.ui.GroupCard
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.SectionHeader
 import io.github.professorengineergit.tentako.ui.TentakoIcons
-import androidx.compose.foundation.clickable
 
 /** The "You" tab: your profile at a glance and the ways into your own things. */
 @Composable
@@ -94,17 +97,20 @@ fun YouScreen(main: MainViewModel) {
 private fun QuickRows(me: Profile, main: MainViewModel) {
     Column {
         SectionHeader(stringResource(R.string.people_yours))
+        GroupCard {
         QuickRow(R.string.people_your_repositories, TentakoIcons.Storage) { main.navigate(PeopleFeature.screen("repos")) }
         QuickRow(R.string.people_starred, Icons.Outlined.Star) { main.navigate(PeopleFeature.screen("starred")) }
         QuickRow(R.string.people_gists, TentakoIcons.Attach) { main.navigate(PeopleFeature.screen("gists")) }
         QuickRow(R.string.people_organisations, Icons.Outlined.Home) { main.navigate(PeopleFeature.screen("orgs")) }
         QuickRow(R.string.people_discussions, TentakoIcons.Discussion) { main.navigate(PeopleFeature.screen("discussions")) }
         QuickRow(R.string.people_projects, Icons.AutoMirrored.Outlined.List, web = true) { main.webLink = "https://github.com/${me.login}?tab=projects" }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
         SectionHeader(stringResource(R.string.tab_settings))
+        GroupCard {
         QuickRow(R.string.people_app_settings, Icons.Outlined.Settings) { main.navigate(Route.Settings) }
         QuickRow(R.string.people_markdown_settings, TentakoIcons.Palette) { main.navigate(PeopleFeature.screen("settings")) }
         QuickRow(R.string.people_github_settings, TentakoIcons.OpenInNew, web = true) { main.webLink = "https://github.com/settings/profile" }
+        }
     }
 }
 
@@ -114,6 +120,7 @@ private fun QuickRow(@StringRes title: Int, icon: ImageVector, web: Boolean = fa
         headlineContent = { Text(stringResource(title)) },
         leadingContent = { Icon(icon, null) },
         trailingContent = if (web) ({ Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web), Modifier.size(18.dp)) }) else null,
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
     )
 }

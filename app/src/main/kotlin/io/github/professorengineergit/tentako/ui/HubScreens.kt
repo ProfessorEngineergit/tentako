@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
@@ -31,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -124,12 +126,12 @@ fun PullsScreen(model: PullsViewModel, main: MainViewModel) {
                     result == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
                     result.value.isEmpty() -> EmptyState(TentakoIcons.PullRequest, stringResource(R.string.hub_pulls_empty))
                     else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                        items(result.value, key = { "${it.repository}#${it.number}" }) { item ->
+                        itemsIndexed(result.value, key = { _, it -> "${it.repository}#${it.number}" }) { index, item ->
                             PullRow(
                                 item, highlighted = open?.repository == item.repository && open.number == item.number,
-                                modifier = Modifier.animateItem(Motion.itemFade(level), Motion.itemPlacement(level), Motion.itemFade(level)),
+                                modifier = Modifier.animateItem(Motion.itemFade(level), Motion.itemPlacement(level), Motion.itemFade(level))
+                                    .grouped(index, result.value.size),
                             ) { main.navigate(Route.Thread(item.repository, item.number, item.title)) }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                 }
@@ -144,7 +146,7 @@ private fun PullRow(item: WorkItem, highlighted: Boolean, modifier: Modifier, on
     val colors = MaterialTheme.colorScheme
     Row(
         modifier.containerTransform(Motion.threadKey(item.repository, item.number)).fillMaxWidth()
-            .background(if (highlighted) colors.secondaryContainer else colors.surface).clickable(onClick = onOpen)
+            .background(if (highlighted) colors.secondaryContainer else Color.Transparent).clickable(onClick = onOpen)
             .padding(horizontal = 20.dp, vertical = if (compact) 8.dp else 14.dp),
     ) {
         Icon(
@@ -202,11 +204,11 @@ fun ActionsHubScreen(inbox: InboxViewModel, main: MainViewModel) {
                     }
                     if (failing.isNotEmpty()) {
                         item { SectionHeader(stringResource(R.string.actions_hub_failing)) }
-                        items(failing, key = { "f:$it" }) { repo -> RepoRunsRow(repo, failing = true, main) }
+                        itemsIndexed(failing, key = { _, it -> "f:$it" }) { index, repo -> RepoRunsRow(repo, failing = true, main, Modifier.grouped(index, failing.size)) }
                     }
                     if (others.isNotEmpty()) {
                         item { SectionHeader(stringResource(R.string.actions_hub_repos)) }
-                        items(others, key = { "o:$it" }) { repo -> RepoRunsRow(repo, failing = false, main) }
+                        itemsIndexed(others, key = { _, it -> "o:$it" }) { index, repo -> RepoRunsRow(repo, failing = false, main, Modifier.grouped(index, others.size)) }
                     }
                 }
             }
@@ -215,15 +217,14 @@ fun ActionsHubScreen(inbox: InboxViewModel, main: MainViewModel) {
 }
 
 @Composable
-private fun RepoRunsRow(repository: String, failing: Boolean, main: MainViewModel) {
+private fun RepoRunsRow(repository: String, failing: Boolean, main: MainViewModel, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clickable { main.navigate(Route.Screen("actions", listOf(repository))) }.padding(horizontal = 20.dp, vertical = 16.dp),
+        modifier.fillMaxWidth().clickable { main.navigate(Route.Screen("actions", listOf(repository))) }.padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(TentakoIcons.Checks, null, tint = if (failing) LocalStateColors.current.closed else colors.onSurfaceVariant)
         Spacer(Modifier.width(16.dp))
         Text(repository, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    HorizontalDivider(color = colors.outlineVariant)
 }

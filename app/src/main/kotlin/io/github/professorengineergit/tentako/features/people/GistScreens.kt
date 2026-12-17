@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -62,6 +63,7 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 
 /** Your gists and starred gists, or someone else's gists. */
@@ -112,7 +114,7 @@ fun GistsScreen(owner: String?, main: MainViewModel) {
 @Composable
 private fun GistRow(gist: Gist, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -297,9 +299,9 @@ fun GistRevisionsScreen(id: String, main: MainViewModel) {
     ScreenScaffold(stringResource(R.string.people_revisions), main) { padding ->
         LoadedBody(loader, main, "https://gist.github.com/$id/revisions", Modifier.padding(padding)) { revisions ->
             LazyColumn(Modifier.fillMaxSize()) {
-                items(revisions, key = { it.version }) { r ->
+                itemsIndexed(revisions, key = { _, it -> it.version }) { index, r ->
                     Column(
-                        Modifier.fillMaxWidth().clickable { main.navigate(PeopleFeature.screen("gist", id, "rev", r.version)) }
+                        Modifier.fillMaxWidth().grouped(index, revisions.size).clickable { main.navigate(PeopleFeature.screen("gist", id, "rev", r.version)) }
                             .padding(horizontal = 20.dp, vertical = 12.dp),
                     ) {
                         Text(r.version.take(7), style = MaterialTheme.typography.bodyLarge, fontFamily = FontFamily.Monospace)
@@ -308,7 +310,6 @@ fun GistRevisionsScreen(id: String, main: MainViewModel) {
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }

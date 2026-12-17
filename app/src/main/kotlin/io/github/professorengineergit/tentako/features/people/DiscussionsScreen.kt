@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -43,6 +44,7 @@ import io.github.professorengineergit.tentako.ui.LocalStateColors
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 
 /** A repository's discussions by category, or ([repository] null) the discussions you are part of. */
@@ -84,11 +86,12 @@ fun DiscussionsScreen(repository: String?, main: MainViewModel) {
             LoadedBody(loader, main, webUrl) { list ->
                 if (list.isEmpty()) EmptyState(TentakoIcons.Discussion, stringResource(R.string.people_no_discussions))
                 else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
-                    items(list, key = { "${it.repository}#${it.number}" }) { d ->
-                        DiscussionRow(d, showRepository = repository == null) {
-                            main.navigate(PeopleFeature.screen(d.repository, "discussions", d.number.toString()))
+                    itemsIndexed(list, key = { _, it -> "${it.repository}#${it.number}" }) { index, d ->
+                        Column(Modifier.grouped(index, list.size)) {
+                            DiscussionRow(d, showRepository = repository == null) {
+                                main.navigate(PeopleFeature.screen(d.repository, "discussions", d.number.toString()))
+                            }
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -99,7 +102,7 @@ fun DiscussionsScreen(repository: String?, main: MainViewModel) {
 @Composable
 private fun DiscussionRow(d: DiscussionSummary, showRepository: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().background(colors.surface).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp)) {
         if (d.answered) Icon(Icons.Outlined.CheckCircle, stringResource(R.string.people_answered), Modifier.padding(top = 2.dp).size(20.dp), tint = LocalStateColors.current.open)
         else Icon(TentakoIcons.Discussion, null, Modifier.padding(top = 2.dp).size(20.dp), tint = colors.onSurfaceVariant)
         Spacer(Modifier.width(14.dp))

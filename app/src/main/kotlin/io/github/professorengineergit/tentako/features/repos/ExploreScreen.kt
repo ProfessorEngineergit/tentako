@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -59,6 +59,7 @@ import io.github.professorengineergit.tentako.ui.SectionHeader
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.grouped
 
 @StringRes
 fun scopeLabel(scope: SearchScope): Int = when (scope) {
@@ -152,10 +153,10 @@ fun ExploreScreen(main: MainViewModel) {
                 val known = (mineState.loaded?.value.orEmpty() + starredState.loaded?.value.orEmpty()).associateBy { it.fullName }
                 if (history.pinned.isNotEmpty()) {
                     header(R.string.repos_pinned)
-                    items(history.pinned, key = { "p:$it" }) { name ->
+                    itemsIndexed(history.pinned, key = { _, it -> "p:$it" }) { index, name ->
                         val visited = history.visited.firstOrNull { it.fullName == name }
                         val repo = known[name] ?: RepoSummary(name, visited?.description, visited?.language, 0, 0, 0)
-                        Listed { RepoRow(repo.copy(stars = known[name]?.stars ?: 0), pinned = true, onLongClick = { togglePin(name) }) { main.repos(RepoPaths.repo(name)) } }
+                        Listed(index, history.pinned.size) { RepoRow(repo.copy(stars = known[name]?.stars ?: 0), pinned = true, onLongClick = { togglePin(name) }) { main.repos(RepoPaths.repo(name)) } }
                     }
                 }
                 if (session != io.github.professorengineergit.tentako.data.Session.Kind.SIGNED_OUT) {
@@ -164,14 +165,15 @@ fun ExploreScreen(main: MainViewModel) {
                 }
                 if (history.visited.isNotEmpty()) {
                     header(R.string.repos_recently_visited)
-                    items(history.visited.filter { it.fullName !in history.pinned }, key = { "v:${it.fullName}" }) { v ->
+                    val recent = history.visited.filter { it.fullName !in history.pinned }
+                    itemsIndexed(recent, key = { _, it -> "v:${it.fullName}" }) { index, v ->
                         val repo = known[v.fullName] ?: RepoSummary(v.fullName, v.description, v.language, 0, 0, 0)
-                        Listed { RepoRow(repo, onLongClick = { togglePin(v.fullName) }) { main.repos(RepoPaths.repo(v.fullName)) } }
+                        Listed(index, recent.size) { RepoRow(repo, onLongClick = { togglePin(v.fullName) }) { main.repos(RepoPaths.repo(v.fullName)) } }
                     }
                 }
                 header(R.string.repos_discover)
                 if (session != io.github.professorengineergit.tentako.data.Session.Kind.SIGNED_OUT) item(key = "feed") {
-                    Listed {
+                    Listed(0, 2) {
                         Row(
                             Modifier.fillMaxWidth().clickable { main.navigate(io.github.professorengineergit.tentako.ui.Route.Feed) }.rowPadding(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -186,7 +188,8 @@ fun ExploreScreen(main: MainViewModel) {
                     }
                 }
                 item {
-                    Listed {
+                    val signedIn = session != io.github.professorengineergit.tentako.data.Session.Kind.SIGNED_OUT
+                    Listed(if (signedIn) 1 else 0, if (signedIn) 2 else 1) {
                         Row(
                             Modifier.fillMaxWidth().clickable { main.webLink = "https://github.com/explore" }.rowPadding(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -211,12 +214,11 @@ fun ExploreScreen(main: MainViewModel) {
     }
 }
 
-/** A list row at readable width with a divider below. */
+/** A list row at readable width: row [index] of a rounded group of [count]. */
 @Composable
-fun Listed(content: @Composable () -> Unit) {
-    Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
+fun Listed(index: Int = 0, count: Int = 1, content: @Composable () -> Unit) {
+    Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().grouped(index, count)) {
         content()
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -248,8 +250,8 @@ private fun LazyListScope.repoSection(
         loaded.value.isEmpty() -> item(key = "n:$title") {
             Listed { Text(stringResource(R.string.repos_none_yet), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
         }
-        else -> items(loaded.value, key = { "$title:${it.fullName}" }) { repo ->
-            Listed { RepoRow(repo, pinned = repo.fullName in pinned, onLongClick = { togglePin(repo.fullName) }) { main.repos(RepoPaths.repo(repo.fullName)) } }
+        else -> itemsIndexed(loaded.value, key = { _, it -> "$title:${it.fullName}" }) { index, repo ->
+            Listed(index, loaded.value.size) { RepoRow(repo, pinned = repo.fullName in pinned, onLongClick = { togglePin(repo.fullName) }) { main.repos(RepoPaths.repo(repo.fullName)) } }
         }
     }
 }
