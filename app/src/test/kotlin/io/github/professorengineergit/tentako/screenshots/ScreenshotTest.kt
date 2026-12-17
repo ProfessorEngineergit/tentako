@@ -81,18 +81,16 @@ class ScreenshotTest {
             settle()
             if (!signedIn) {
                 compose.onRoot().captureRoboImage("build/outputs/roborazzi/$variant/welcome.png")
-                // A finger in the field pushes the strokes aside.
+                // A few seconds later the strokes have lined up into a symbol.
+                repeat(200) { compose.mainClock.advanceTimeBy(16) }
+                compose.onRoot().captureRoboImage("build/outputs/roborazzi/$variant/welcome-formed.png")
+                // A finger through the symbol stirs the strokes up.
                 compose.onRoot().performTouchInput {
-                    down(Offset(width * 0.3f, height * 0.25f))
-                    repeat(12) { moveBy(Offset(width * 0.03f, height * 0.01f)); advanceEventTime(16) }
+                    down(Offset(width * 0.35f, height * 0.22f))
+                    repeat(12) { moveBy(Offset(width * 0.025f, height * 0.006f)); advanceEventTime(16) }
                 }
-                repeat(6) { shadowOf(Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeBy(32) }
+                repeat(10) { shadowOf(Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeBy(16) }
                 compose.onRoot().captureRoboImage("build/outputs/roborazzi/$variant/welcome-touch.png")
-                compose.onRoot().performTouchInput { up() }
-                // A poke on the body: it squishes and flares its arms.
-                compose.onRoot().performTouchInput { down(Offset(width * 0.5f, height * 0.33f)) }
-                repeat(4) { shadowOf(Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeBy(32) }
-                compose.onRoot().captureRoboImage("build/outputs/roborazzi/$variant/welcome-poke.png")
                 compose.onRoot().performTouchInput { up() }
                 return
             }

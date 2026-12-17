@@ -31,7 +31,7 @@
     <string name="sign_out_token">Das Token bleibt auf GitHub gültig, bis du es dort löschst.</string>
     <string name="sign_out_revoke">Token auf GitHub löschen</string>
     <string name="sign_out_button_note">Entfernt dein Konto, Entwürfe und gespeicherte Daten von diesem Gerät.</string>
-    <string name="onb_touch">Na los, stups es an</string>
+    <string name="onb_touch">Na los, bring sie durcheinander</string>
     <string name="onb_2_text">Kein Ruckeln, kein Copilot-Tab, den du nicht loswirst, kein Tracking. Copilot taucht nur auf, wenn du ihn einschaltest.</string>
     <string name="onb_3_title">Mach sie zu deiner.</string>
     <string name="onb_3_text">Halte die Tab-Leiste gedrückt, um sie umzubauen, oder eine Zeile, um mehrere auszuwählen. Layouts, Widgets, eine echte Inbox: alles da.</string>

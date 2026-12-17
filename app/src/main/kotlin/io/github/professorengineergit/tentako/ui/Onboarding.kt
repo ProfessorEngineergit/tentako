@@ -127,8 +127,8 @@ private val PAGES = listOf(
 )
 
 /**
- * The first thing people see, before signing in: the creature to poke and play with (see
- * [TentacleScene]) and three short pages on why this app exists. Not skippable: it is short,
+ * The first thing people see, before signing in: a swarm of strokes that keeps forming GitHub
+ * symbols and scatters under the finger (see [SwarmScene]), and three short pages on why this app exists. Not skippable: it is short,
  * and it is the app's first impression.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -146,12 +146,12 @@ fun WelcomeScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
     }
     BoxWithConstraints(modifier.fillMaxSize().background(colors.background)) {
         val wide = maxWidth > maxHeight
-        TentacleScene(
+        SwarmScene(
             Modifier.fillMaxSize(),
-            centerFraction = if (wide) 0.42f else 0.3f,
+            centerFraction = if (wide) 0.4f else 0.27f,
             onTouched = { touched = true },
         )
-        // The text sits on a soft fade, so the arms pass behind it without hurting legibility.
+        // The text sits on a soft fade, so the strokes pass behind it without hurting legibility.
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f)
                 .background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to colors.background.copy(alpha = 0.88f), 1f to colors.background)),
