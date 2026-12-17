@@ -1,0 +1,63 @@
+name: Release
+
+# Push a tag like v1.0.0 to build, sign and publish a release with the APK.
+# Needs these repository secrets: SIGNING_KEYSTORE (the .jks file, base64), SIGNING_STORE_PASSWORD,
+# SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD. Optional repository variable: OAUTH_CLIENT_ID, the
+# client ID of the OAuth app for browser sign-in (it is public, not a secret).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to release, e.g. v1.0.0 (made from the chosen branch if it does not exist)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Check the signing secrets
+        env:
+          KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::error::The SIGNING_KEYSTORE secret is missing. See the comment at the top of this workflow."
+            exit 1
+          fi
+      - run: ./gradlew :app:assembleFdroidRelease -Ptentako.githubClientId="${{ vars.OAUTH_CLIENT_ID }}"
+      - name: Sign
+        env:
+          KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE" | base64 -d > release.jks
+          tools=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $tools/zipalign -f 4 app/build/outputs/apk/fdroid/release/app-fdroid-release-unsigned.apk aligned.apk
+          $tools/apksigner sign --ks release.jks --ks-pass env:STORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD \
+            --out "tentako-$TAG.apk" aligned.apk
+          $tools/apksigner verify --print-certs "tentako-$TAG.apk"
+          sha256sum "tentako-$TAG.apk" > "tentako-$TAG.apk.sha256"
+          rm release.jks
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(grep -oP 'versionCode = \K\d+' app/build.gradle.kts)
+          notes=fastlane/metadata/android/en-US/changelogs/$code.txt
+          [ -f "$notes" ] || notes=/dev/null
+          gh release create "$TAG" "tentako-$TAG.apk" "tentako-$TAG.apk.sha256" \
+            --title "Tentako ${TAG#v}" --notes-file "$notes" --target "$GITHUB_SHA"

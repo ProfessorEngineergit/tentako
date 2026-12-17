@@ -1,0 +1,8 @@
+Erste Veröffentlichung.
+
+• Inbox, die zuerst zeigt, was dich braucht, mit Wischen, Mehrfachauswahl, Stummschalten, Snooze und Rückgängig
+• Mehrere Konten und eine Inbox für alle
+• Issues, Pull Requests mit vollem Diff und Reviews, Actions, Code, Discussions, Gists
+• Home-Feed, Suche auch nach Commits und Discussions
+• Eigenes Layout und eigene Tabs, Widgets, Markdown mit SVG, Mermaid und LaTeX
+• Copilot nur, wenn du ihn einschaltest

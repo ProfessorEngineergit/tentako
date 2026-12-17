@@ -1,0 +1,8 @@
+First release.
+
+• Inbox that puts what needs you first, with swipes, multi-select, mute, snooze and undo
+• Several accounts and one inbox for all of them
+• Issues, pull requests with a full diff and reviews, Actions, code, discussions, gists
+• Home feed, search including commits and discussions
+• Your layout and tabs, widgets, Markdown with SVG, Mermaid and LaTeX
+• Copilot only if you turn it on

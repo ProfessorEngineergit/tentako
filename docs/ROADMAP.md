@@ -17,25 +17,26 @@ As of December 2026. ✅ native in the app · 🟡 partly · 🌐 opens the web 
 
 | Area on github.com | State | In the app | Missing |
 |---|---|---|---|
-| Home feed (activity of people and repositories you follow) | ❌ | | Everything |
-| Notifications | ✅ | Inbox with "needs you" first, filters, swipe for done and read, undo, snooze, offline cache, background checks with system notifications | Multi-select, muting a thread from the inbox, push via UnifiedPush |
+| Home feed (activity of people and repositories you follow) | ✅ | Feed of followed people and repositories, as an optional tab | Filters by event type |
+| Notifications | ✅ | Inbox with "needs you" first, filters, swipe for done and read, multi-select, mute, undo, snooze, offline cache, background checks with system notifications and reply, one inbox for all accounts | Push via UnifiedPush; background notifications only for the active account |
 | Issues | ✅ | Lists with GitHub's query syntax, triage queue, issue forms and templates, comments, reactions, labels, assignees, milestone, issue type, close as not planned or duplicate, lock, pin, transfer, delete, hide comments, subscribe | Sub-issues, edit history, managing labels and milestones themselves |
-| Pull requests | ✅ | Header with branches, checks and reviewers, diff with viewed files, file filter, whitespace, side by side when wide; line and multi-line comments, suggestions, reviews, resolving threads, merge, auto-merge, update branch, draft and ready, request reviewers, create from a branch or compare | Expanding context in the diff, dismissing reviews, committing suggestions |
-| Code | ✅ | Repository browser, branches and tags, highlighting, history, edit and create files, delete files, upload | Renaming or moving files, blame, SVG files in the viewer; upload makes one commit per file |
+| Pull requests | ✅ | Header with branches, checks and reviewers, diff with viewed files, file filter, whitespace, side by side when wide; line and multi-line comments, suggestions, reviews, resolving threads, merge, auto-merge, update branch, draft and ready, request reviewers, create from a branch or compare | Dismissing reviews, committing suggestions |
+| Code | ✅ | Repository browser, branches and tags, highlighting, history, edit, create, rename, move and delete files, upload several files in one commit | Blame |
 | Repositories | ✅ | Overview with README, star, watch, fork, create (also from a template), settings and features, topics, collaborators | Branch rules, webhooks, Pages, secrets and deleting open the web page (on purpose) |
-| Releases | 🟡 | List and detail with notes and assets | Creating and editing releases |
+| Releases | ✅ | List and detail with notes and assets, create a release (generated notes, draft, pre-release) | Editing releases, uploading assets |
 | Actions | ✅ | Runs with GitHub's filter text, jobs, logs with ANSI colours and groups, annotations, artifacts, re-run (all, failed, one job, with debug logging), cancel, approve deployments, delete logs and runs, workflows, enable and disable, start with inputs | Environments, variables and secrets (web) |
-| Search | 🟡 | Repositories, issues and pull requests, code, users | Commits, discussions |
+| Search | ✅ | Repositories, issues and pull requests, code, commits, discussions, users | Saved searches across devices |
 | Discussions | ✅ | List, read, comment, reply, mark answer, vote, start a discussion, poll results | |
-| Gists | 🟡 | List, read, create, edit, star, fork, revisions | Comments on gists |
+| Gists | ✅ | List, read, create, edit, star, fork, revisions, comments | |
 | Profiles and organisations | ✅ | Profile with README, pinned and popular repositories, contribution graph, followers, following, organisations and members, follow, edit your profile, status | Achievements, sponsoring |
 | Wiki | 🌐 | | Reading and editing ([146 votes](https://github.com/orgs/community/discussions/9566)) |
 | Projects | 🟡 | Project and status shown on issues and pull requests | Boards and tables themselves |
 | Explore, Trending, Topics | 🟡 | Explore tab with search and your repositories | Trending, topics, collections |
 | Security (Dependabot, code scanning, advisories) | ❌ | | Everything |
 | Insights (traffic, contributors over time) | ❌ | Contributors list | Graphs |
-| Packages, Sponsors, Marketplace, Codespaces, Copilot | ❌ | | Not planned for now; Copilot stays out on purpose |
-| Accounts | 🟡 | One github.com account, token or browser sign-in | Several accounts, GitHub Enterprise Server, later Forgejo and GitLab |
+| Copilot | 🟡 | Off by default. When on: assign an issue to the Copilot agent, request a Copilot review, open Copilot chat; never a tab | Following the agent's session |
+| Packages, Sponsors, Marketplace, Codespaces | ❌ | | Not planned for now |
+| Accounts | ✅ | Several github.com accounts, switch at the top, combined inbox; token or browser sign-in | GitHub Enterprise Server, later Forgejo and GitLab |
 
 ### Beyond github.com
 
@@ -56,37 +57,37 @@ As of December 2026. ✅ native in the app · 🟡 partly · 🌐 opens the web 
 
 - Accounts signed in before December 2026 lack the `user`, `gist` and `workflow` permissions and
   need to sign in again for gists, profile edits, following and workflow files
+- Background notifications come only for the active account; the combined inbox shows all
 - "Ask before sending" and "density" do not apply on every screen yet
 - Images in READMEs of private repositories do not load; light and dark image variants are ignored
 - Widget sizes other than the graph may be too tight at their smallest
-- The transition from a list row into a thread stutters on the emulator
-- Not tested yet: everything that writes to GitHub with a real account, widgets on a real home
-  screen, the light theme, German on a device, TalkBack
-- Surviving being closed in the background (current screen, pending sign-in) is not verified
+- Not tested yet with real accounts: most writes, Copilot assignment, several accounts, browser
+  sign-in with the official client ID
+- Not tested on a real device: widgets on a home screen, TalkBack, surviving being closed in the
+  background (current screen, pending sign-in)
 - Two panes on tablets and foldables exist only in the diff
 
 ## Next
 
-1. Home feed
-2. Test every write with a real account and fix what breaks
-3. Gist comments, expanding diff context, renaming and moving files, one commit for an upload
-4. Inbox multi-select and mute
-5. Wiki, Trending, creating releases
-6. Several accounts and GitHub Enterprise Server
-7. Projects boards, security alerts
-8. UnifiedPush with a self-hostable relay
+1. Test every write with a real account and fix what breaks
+2. Background notifications for every signed-in account
+3. Wiki, Trending and topics
+4. GitHub Enterprise Server
+5. Projects boards, security alerts
+6. UnifiedPush with a self-hostable relay
+7. Two panes on tablets and foldables
 
-## Before a first release
+## Before a release
 
-- App icon and visual identity
-- Signing key, store texts and screenshots
-- Check the licence of the formula library
+- Signing key (kept by the maintainer) and the release workflow's secrets
 - OAuth client ID for browser sign-in in official builds
+- Store texts and screenshots are in `fastlane/metadata/android`; screenshots come from the
+  screenshot tests
 
 ## Principles
 
 - Native for daily work, the real web page (in your browser) for rare and complex settings
-- Nothing you did not ask for in the navigation
+- Nothing you did not ask for in the navigation, Copilot included
 - No tracking
 
 ## Not possible through GitHub's public API
