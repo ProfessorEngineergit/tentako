@@ -112,6 +112,8 @@ data class DiscussionSummary(
     val answered: Boolean,
     val category: String?,
     val categoryEmoji: String?,
+    /** Name and hex colour of each label. */
+    val labels: List<Pair<String, String>> = emptyList(),
 )
 
 data class Reaction(val emoji: String, val count: Int)
@@ -152,6 +154,7 @@ data class Discussion(
     val reactions: List<Reaction>,
     val comments: List<DiscussionComment>,
     val poll: Poll?,
+    val labels: List<Pair<String, String>> = emptyList(),
 ) {
     val url get() = "https://github.com/$repository/discussions/$number"
 }
@@ -271,6 +274,7 @@ object PeopleParse {
                 answered = n.at("isAnswered").b(),
                 category = n.at("category", "name").s(),
                 categoryEmoji = n.at("category", "emoji").s(),
+                labels = labels(n),
             )
         }
     }
@@ -324,8 +328,12 @@ object PeopleParse {
             reactions = reactions(d),
             comments = d.at("comments", "nodes").a().mapNotNull { it.o()?.let(::comment) },
             poll = poll,
+            labels = labels(d),
         )
     }
+
+    private fun labels(node: JsonObject?): List<Pair<String, String>> =
+        node.at("labels", "nodes").a().mapNotNull { it.o() }.mapNotNull { l -> (l.at("name").s() ?: return@mapNotNull null) to (l.at("color").s() ?: "888888") }
 
     private val reactionEmoji = mapOf(
         "THUMBS_UP" to "👍", "THUMBS_DOWN" to "👎", "LAUGH" to "😄", "HOORAY" to "🎉",

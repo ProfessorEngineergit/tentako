@@ -116,6 +116,11 @@ private fun DiscussionBody(d: Discussion, loader: Loader<Discussion>, tag: Strin
                         .joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (d.labels.isNotEmpty()) {
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        d.labels.forEach { (name, color) -> io.github.professorengineergit.tentako.ui.LabelChip(name, color) }
+                    }
+                }
                 if (d.answered) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp), tint = LocalStateColors.current.open)

@@ -113,6 +113,11 @@ private fun DiscussionRow(d: DiscussionSummary, showRepository: Boolean, onClick
                 style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(d.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (d.labels.isNotEmpty()) {
+                androidx.compose.foundation.layout.FlowRow(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    d.labels.take(4).forEach { (name, color) -> io.github.professorengineergit.tentako.ui.LabelChip(name, color) }
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     listOfNotNull(d.author, timeText(d.updatedAt), d.comments.takeIf { it > 0 }?.let { "💬 $it" }, d.upvotes.takeIf { it > 0 }?.let { "▲ $it" })

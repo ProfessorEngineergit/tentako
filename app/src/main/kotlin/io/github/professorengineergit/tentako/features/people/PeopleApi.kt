@@ -133,7 +133,7 @@ object PeopleApi {
     }
 
     private const val SUMMARY = "number title updatedAt upvoteCount isAnswered author { login } comments { totalCount } " +
-        "category { name emoji }"
+        "category { name emoji } labels(first: 10) { nodes { name color } }"
 
     suspend fun discussions(repository: String, categoryId: String?, refresh: Boolean): Loaded<List<DiscussionSummary>> {
         if (demo) return now(PeopleDemo.discussions(repository, categoryId))
@@ -168,7 +168,7 @@ object PeopleApi {
         val page = api.query(
             "query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { " +
                 "discussion(number: \$number) { id number title body createdAt upvoteCount viewerHasUpvoted viewerCanUpvote " +
-                "isAnswered locked author { login } category { name emoji isAnswerable } $REACTIONS " +
+                "isAnswered locked author { login } category { name emoji isAnswerable } labels(first: 20) { nodes { name color } } $REACTIONS " +
                 "poll { question totalVoteCount options(first: 20) { nodes { option totalVoteCount } } } " +
                 "comments(first: 60) { nodes { $COMMENT replies(first: 50) { nodes { $COMMENT } } } } } } }",
             buildJsonObject { put("owner", owner); put("name", name); put("number", number) },

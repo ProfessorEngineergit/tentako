@@ -220,7 +220,7 @@ object PeopleDemo {
 
     fun discussions(repository: String, categoryId: String?): List<DiscussionSummary> {
         val all = listOf(
-            DiscussionSummary(repository, 101, "How do I render Mermaid diagrams offline?", "coral", ago(2), 4, 12, true, "Q&A", ":pray:"),
+            DiscussionSummary(repository, 101, "How do I render Mermaid diagrams offline?", "coral", ago(2), 4, 12, true, "Q&A", ":pray:", labels = listOf("mermaid" to "1f6feb", "offline" to "8250df")),
             DiscussionSummary(repository, 98, "Version 2.0 is out", "drift", ago(30), 9, 40, false, "Announcements", ":mega:"),
             DiscussionSummary(repository, 95, "Idea: dark theme for code blocks", "anemone", ago(60), 2, 7, false, "Ideas", ":bulb:"),
             DiscussionSummary(repository, 90, "Which platform do you use most?", "urchin", ago(200), 15, 3, false, "Polls", ":bar_chart:"),
@@ -259,6 +259,7 @@ object PeopleDemo {
                 DiscussionComment("DC1", "anemone", "Same question here. Did you find a way?", ago(10), upvotes = 1, viewerCanUpvote = true, viewerCanMarkAsAnswer = summary.category == "Q&A"),
                 answer,
             ),
+            labels = summary.labels,
             poll = if (summary.category == "Polls") Poll("Which platform do you use most?", listOf("Android" to 12, "iOS" to 5, "Web" to 9), 26) else null,
         )
     }
