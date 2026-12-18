@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.core.ItemState
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -91,6 +92,44 @@ sealed interface Change {
             buildJsonObject { put("id", nodeId) },
         )
         override fun apply(meta: ThreadMeta) = meta.copy(pinned = pinned)
+    }
+
+    /** Makes [other] a sub-issue of this one ([add]) or takes it out again. */
+    @Serializable @SerialName("subIssue")
+    data class SubIssue(
+        override val repository: String, override val number: Int, val issueId: String,
+        val otherId: String, val otherRepository: String, val otherNumber: Int, val otherTitle: String, val add: Boolean,
+    ) : Change {
+        override fun request() = graphQl(
+            if (add) "mutation(\$id: ID!, \$sub: ID!) { addSubIssue(input: {issueId: \$id, subIssueId: \$sub}) { clientMutationId } }"
+            else "mutation(\$id: ID!, \$sub: ID!) { removeSubIssue(input: {issueId: \$id, subIssueId: \$sub}) { clientMutationId } }",
+            buildJsonObject { put("id", issueId); put("sub", otherId) },
+        )
+        override fun apply(meta: ThreadMeta): ThreadMeta {
+            val r = meta.relations
+            val subs = if (add) r.subIssues.filterNot { it.nodeId == otherId } + RelatedIssue(otherId, otherRepository, otherNumber, otherTitle, ItemState.OPEN)
+            else r.subIssues.filterNot { it.nodeId == otherId }
+            return meta.copy(relations = r.copy(subIssues = subs, subTotal = (r.subTotal + (subs.size - r.subIssues.size)).coerceAtLeast(subs.size)))
+        }
+    }
+
+    /** Marks this issue as blocked by [otherId] ([add]) or not any more. */
+    @Serializable @SerialName("blockedBy")
+    data class BlockedBy(
+        override val repository: String, override val number: Int, val issueId: String,
+        val otherId: String, val otherRepository: String, val otherNumber: Int, val otherTitle: String, val add: Boolean,
+    ) : Change {
+        override fun request() = graphQl(
+            if (add) "mutation(\$id: ID!, \$other: ID!) { addBlockedBy(input: {issueId: \$id, blockingIssueId: \$other}) { clientMutationId } }"
+            else "mutation(\$id: ID!, \$other: ID!) { removeBlockedBy(input: {issueId: \$id, blockingIssueId: \$other}) { clientMutationId } }",
+            buildJsonObject { put("id", issueId); put("other", otherId) },
+        )
+        override fun apply(meta: ThreadMeta): ThreadMeta {
+            val r = meta.relations
+            val list = r.blockedBy.filterNot { it.nodeId == otherId } +
+                (if (add) listOf(RelatedIssue(otherId, otherRepository, otherNumber, otherTitle, ItemState.OPEN)) else emptyList())
+            return meta.copy(relations = r.copy(blockedBy = list))
+        }
     }
 
     /** [commentId] is null for the issue's own description. */

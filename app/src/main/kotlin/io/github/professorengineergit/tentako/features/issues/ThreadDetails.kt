@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -47,6 +49,7 @@ import io.github.professorengineergit.tentako.ui.stateIcon
 import io.github.professorengineergit.tentako.ui.stateText
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.launch
 
 /**
  * The details below an issue or pull request's description: reactions, assignees, labels, type,
@@ -169,6 +172,7 @@ fun ThreadDetails(thread: Thread, main: MainViewModel) {
                 }
             }
         }
+        if (!meta.isPullRequest) Relations(meta, repository, number, edit, main)
         if (meta.participants.isNotEmpty()) {
             MetaRow(IssueIcons.People, androidx.compose.ui.res.pluralStringResource(R.plurals.issues_participants, meta.participantCount, meta.participantCount), false) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -280,4 +284,122 @@ private fun RecentEvents(repository: String, number: Int, thread: Thread, main: 
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.primary)
         }
     }
+}
+
+/** Parent, sub-issues with their progress, and what blocks this issue or is blocked by it. */
+@Composable
+private fun Relations(meta: ThreadMeta, repository: String, number: Int, edit: Boolean, main: MainViewModel) {
+    val r = meta.relations
+    var adding by rememberSaveable { mutableStateOf<String?>(null) }
+    r.parent?.let { parent ->
+        MetaRow(IssueIcons.Link, stringResource(R.string.issues_parent), false) { RelatedLine(parent, repository, main, null) }
+    }
+    if (r.subIssues.isNotEmpty() || edit) {
+        MetaRow(IssueIcons.Triage, stringResource(R.string.issues_sub_issues), false) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (r.subTotal > 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { r.subCompleted / r.subTotal.toFloat() },
+                            modifier = Modifier.weight(1f).height(6.dp),
+                        )
+                        Text(
+                            stringResource(R.string.issues_sub_progress, r.subCompleted, r.subTotal),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+                r.subIssues.forEach { sub ->
+                    RelatedLine(sub, repository, main, if (edit) ({
+                        IssuesStore.change(Change.SubIssue(repository, number, meta.nodeId, sub.nodeId, sub.repository, sub.number, sub.title, add = false), R.string.issues_snack_sub_removed)
+                    }) else null)
+                }
+                if (edit) AddLink(R.string.issues_add_sub_issue) { adding = "sub" }
+            }
+        }
+    }
+    if (r.blockedBy.isNotEmpty() || edit) {
+        MetaRow(IssueIcons.Lock, stringResource(R.string.issues_blocked_by), false) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                r.blockedBy.forEach { other ->
+                    RelatedLine(other, repository, main, if (edit) ({
+                        IssuesStore.change(Change.BlockedBy(repository, number, meta.nodeId, other.nodeId, other.repository, other.number, other.title, add = false), R.string.issues_snack_blocker_removed)
+                    }) else null)
+                }
+                if (r.blockedBy.isEmpty() && !edit) Empty(R.string.issues_none_yet)
+                if (edit) AddLink(R.string.issues_add_blocker) { adding = "blocker" }
+            }
+        }
+    }
+    if (r.blocking.isNotEmpty()) {
+        MetaRow(IssueIcons.Lock, stringResource(R.string.issues_blocking), false) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { r.blocking.forEach { RelatedLine(it, repository, main, null) } }
+        }
+    }
+    adding?.let { kind ->
+        RelateDialog(
+            title = stringResource(if (kind == "sub") R.string.issues_add_sub_issue else R.string.issues_add_blocker),
+            repository = repository,
+            onDismiss = { adding = null },
+            onFound = { other ->
+                adding = null
+                if (kind == "sub") IssuesStore.change(Change.SubIssue(repository, number, meta.nodeId, other.nodeId, other.repository, other.number, other.title, add = true), R.string.issues_snack_sub_added)
+                else IssuesStore.change(Change.BlockedBy(repository, number, meta.nodeId, other.nodeId, other.repository, other.number, other.title, add = true), R.string.issues_snack_blocker_added)
+            },
+        )
+    }
+}
+
+@Composable
+private fun RelatedLine(item: RelatedIssue, repository: String, main: MainViewModel, onRemove: (() -> Unit)?) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { main.navigate(Route.Thread(item.repository, item.number, item.title)) }) {
+        Icon(stateIcon(item.state, false), stringResource(stateText(item.state)), Modifier.size(16.dp), tint = LocalStateColors.current.of(item.state))
+        Text(
+            (if (item.repository == repository || item.repository.isEmpty()) "#${item.number} " else "${item.repository}#${item.number} ") + item.title,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).weight(1f),
+        )
+        if (onRemove != null) {
+            androidx.compose.material3.IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Close, stringResource(R.string.issues_remove_relation), Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddLink(text: Int, onClick: () -> Unit) {
+    Text(stringResource(text), color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 2.dp))
+}
+
+/** Asks for "#12", "owner/repo#12" or a link, looks the issue up and hands it back. */
+@Composable
+private fun RelateDialog(title: String, repository: String, onDismiss: () -> Unit, onFound: (RelatedIssue) -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var notFound by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            androidx.compose.material3.OutlinedTextField(
+                value = text, onValueChange = { text = it; notFound = false }, singleLine = true,
+                label = { Text(stringResource(R.string.issues_relation_hint)) },
+                isError = notFound,
+                supportingText = if (notFound) ({ Text(stringResource(R.string.issues_relation_not_found)) }) else null,
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = text.isNotBlank() && !busy, onClick = {
+                busy = true
+                scope.launch {
+                    val found = IssuesStore.findIssue(repository, text)
+                    busy = false
+                    if (found == null) notFound = true else onFound(found)
+                }
+            }) { Text(stringResource(R.string.issues_relation_add)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }

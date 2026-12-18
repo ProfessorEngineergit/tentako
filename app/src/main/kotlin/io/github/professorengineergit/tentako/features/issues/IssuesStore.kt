@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.core.content.edit
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.GitHubLinks
+import io.github.professorengineergit.tentako.core.ItemState
 import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Outbox
@@ -147,6 +148,9 @@ object IssuesStore {
                 permissions[repository] = meta.permission
                 // Newer or scope-dependent parts: a failure there must not hide the rest.
                 if (!meta.isPullRequest) {
+                    runCatching { graph.api.query(IssuesParsing.RELATIONS_QUERY, vars, "issues:relations:$k") }.getOrNull()?.let { rel ->
+                        runCatching { IssuesParsing.parseRelations(rel.value) }.getOrNull()?.let { meta = meta.copy(relations = it) }
+                    }
                     runCatching { graph.api.query(IssuesParsing.TYPES_QUERY, vars, "issues:types:$k") }.getOrNull()?.let { types ->
                         runCatching { IssuesParsing.parseTypes(types.value) }.getOrNull()?.let { (all, own) -> meta = meta.copy(types = all, type = own) }
                     }
@@ -161,6 +165,18 @@ object IssuesStore {
                 metas.update { it + (k to (it[k] ?: MetaState()).copy(loading = false, failed = true)) }
             }
         }
+    }
+
+    /**
+     * The issue a typed "#12", "owner/repo#12" or link points at, for relating it to [repository]'s
+     * issue. Null when there is no such issue (or it is a pull request).
+     */
+    suspend fun findIssue(repository: String, reference: String): RelatedIssue? {
+        val (repo, number) = IssueReference.parse(reference, repository) ?: return null
+        if (demo) return RelatedIssue("demo-$number", repo, number, "Issue $number", ItemState.OPEN)
+        val (owner, name) = repo.split('/')
+        val vars = buildJsonObject { put("owner", owner); put("name", name); put("number", number) }
+        return runCatching { IssuesParsing.parseFoundIssue(graph.api.query(IssuesParsing.FIND_ISSUE_QUERY, vars, "issues:find:$repo#$number").value) }.getOrNull()
     }
 
     // Repository lists for the pickers; cached by HTTP, so asking again is cheap.

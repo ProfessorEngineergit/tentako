@@ -272,4 +272,19 @@
         <item quantity="one">Close %1$d issue</item>
         <item quantity="other">Close %1$d issues</item>
     </plurals>
+    <string name="issues_parent">Parent</string>
+    <string name="issues_sub_issues">Sub-issues</string>
+    <string name="issues_sub_progress">%1$d of %2$d done</string>
+    <string name="issues_blocked_by">Blocked by</string>
+    <string name="issues_blocking">Blocking</string>
+    <string name="issues_add_sub_issue">Add sub-issue</string>
+    <string name="issues_add_blocker">Add blocking issue</string>
+    <string name="issues_relation_hint">Issue number or link</string>
+    <string name="issues_relation_not_found">No issue found</string>
+    <string name="issues_relation_add">Add</string>
+    <string name="issues_remove_relation">Remove</string>
+    <string name="issues_snack_sub_added">Adding sub-issue…</string>
+    <string name="issues_snack_sub_removed">Removing sub-issue…</string>
+    <string name="issues_snack_blocker_added">Adding blocking issue…</string>
+    <string name="issues_snack_blocker_removed">Removing blocking issue…</string>
 </resources>

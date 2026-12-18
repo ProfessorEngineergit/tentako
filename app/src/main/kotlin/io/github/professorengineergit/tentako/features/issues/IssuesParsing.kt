@@ -105,6 +105,51 @@ object IssuesParsing {
         return types to own
     }
 
+    private const val RELATED = "id number title state stateReason repository { nameWithOwner }"
+
+    /** Sub-issues and dependencies, asked separately because older GitHub servers lack them. */
+    const val RELATIONS_QUERY = "query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { " +
+        "issue(number: \$number) { parent { $RELATED } subIssuesSummary { total completed } " +
+        "subIssues(first: 50) { nodes { $RELATED } } blockedBy(first: 20) { nodes { $RELATED } } blocking(first: 20) { nodes { $RELATED } } } } }"
+
+    /** Finds an issue's node id, title and state, to relate it to another. */
+    const val FIND_ISSUE_QUERY = "query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { " +
+        "issue(number: \$number) { $RELATED } } }"
+
+    fun parseRelations(body: String): Relations {
+        val issue = json.decodeFromString<RelResponse>(body).data?.repository?.issue ?: return Relations()
+        return Relations(
+            parent = issue.parent?.let(::related),
+            subIssues = issue.subIssues?.nodes.orEmpty().map(::related),
+            subTotal = issue.subIssuesSummary?.total ?: 0,
+            subCompleted = issue.subIssuesSummary?.completed ?: 0,
+            blockedBy = issue.blockedBy?.nodes.orEmpty().map(::related),
+            blocking = issue.blocking?.nodes.orEmpty().map(::related),
+        )
+    }
+
+    fun parseFoundIssue(body: String): RelatedIssue? =
+        json.decodeFromString<FoundResponse>(body).data?.repository?.issue?.let(::related)
+
+    private fun related(r: RelIssue) = RelatedIssue(r.id, r.repository?.nameWithOwner.orEmpty(), r.number, r.title, state(r.state, r.stateReason, false, isPull = false))
+
+    @Serializable private data class RelIssue(
+        val id: String = "", val number: Int = 0, val title: String = "", val state: String? = null, val stateReason: String? = null,
+        val repository: GqlRepoName? = null,
+    )
+    @Serializable private data class RelSummary(val total: Int = 0, val completed: Int = 0)
+    @Serializable private data class RelNodes(val nodes: List<RelIssue> = emptyList())
+    @Serializable private data class RelThread(
+        val parent: RelIssue? = null, val subIssuesSummary: RelSummary? = null, val subIssues: RelNodes? = null,
+        val blockedBy: RelNodes? = null, val blocking: RelNodes? = null,
+    )
+    @Serializable private data class RelRepo(val issue: RelThread? = null)
+    @Serializable private data class RelData(val repository: RelRepo? = null)
+    @Serializable private data class RelResponse(val data: RelData? = null)
+    @Serializable private data class FoundRepo(val issue: RelIssue? = null)
+    @Serializable private data class FoundData(val repository: FoundRepo? = null)
+    @Serializable private data class FoundResponse(val data: FoundData? = null)
+
     fun parseProjects(body: String): List<ProjectStatus> =
         json.decodeFromString<GqlResponse>(body).data?.repository?.issueOrPullRequest?.projectItems?.nodes.orEmpty().mapNotNull { node ->
             node.project?.let { ProjectStatus(it.title, node.fieldValueByName?.name, it.url) }

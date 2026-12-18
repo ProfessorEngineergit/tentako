@@ -40,6 +40,19 @@ data class IssueTypeInfo(val name: String, val color: String = "", val descripti
 /** A pull request or issue linked for development ("closes #12"). */
 data class LinkedItem(val repository: String, val number: Int, val title: String, val state: ItemState, val isPullRequest: Boolean)
 
+/** An issue this one is related to: a parent, a sub-issue, or one that blocks or is blocked. */
+data class RelatedIssue(val nodeId: String, val repository: String, val number: Int, val title: String, val state: ItemState)
+
+/** Sub-issues and dependencies. Empty where GitHub has none or does not offer them. */
+data class Relations(
+    val parent: RelatedIssue? = null,
+    val subIssues: List<RelatedIssue> = emptyList(),
+    val subTotal: Int = 0,
+    val subCompleted: Int = 0,
+    val blockedBy: List<RelatedIssue> = emptyList(),
+    val blocking: List<RelatedIssue> = emptyList(),
+)
+
 data class ProjectStatus(val title: String, val status: String?, val url: String)
 
 /** Per comment: what the core thread model does not hold. Keyed by GitHub's comment id. */
@@ -84,6 +97,7 @@ data class ThreadMeta(
     val comments: Map<Long, CommentExtra> = emptyMap(),
     /** The repository's issue types; empty when it uses none. */
     val types: List<IssueTypeInfo> = emptyList(),
+    val relations: Relations = Relations(),
 )
 
 /** One row of an issue list. */
@@ -125,3 +139,17 @@ data class Snippet(val title: String, val body: String, val id: String = "")
 
 /** A repository the viewer can move an issue to. */
 data class RepoChoice(val fullName: String, val nodeId: String, val private: Boolean)
+
+/** Reads what people type to point at an issue: "12", "#12", "owner/repo#12" or an issue link. */
+object IssueReference {
+    private val short = Regex("""^#?(\d+)$""")
+    private val full = Regex("""^([A-Za-z0-9-]+/[A-Za-z0-9._-]+)#(\d+)$""")
+    private val link = Regex("""^https?://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9._-]+)/issues/(\d+)(?:[/?#].*)?$""")
+
+    fun parse(text: String, repository: String): Pair<String, Int>? {
+        val t = text.trim()
+        short.matchEntire(t)?.let { return repository to (it.groupValues[1].toIntOrNull() ?: return null) }
+        (full.matchEntire(t) ?: link.matchEntire(t))?.let { return it.groupValues[1] to (it.groupValues[2].toIntOrNull() ?: return null) }
+        return null
+    }
+}

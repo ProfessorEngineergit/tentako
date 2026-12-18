@@ -49,6 +49,15 @@ object IssuesDemo {
         subscription = Subscription.SUBSCRIBED,
         reactions = Reactions(mapOf(Reaction.THUMBS_UP to 5, Reaction.HOORAY to 2, Reaction.EYES to 1), setOf(Reaction.THUMBS_UP)),
         types = types,
+        relations = if (number == 42 || number == 57) Relations() else Relations(
+            parent = RelatedIssue("demo-p", "example/reef", 9, "Offline mode", ItemState.OPEN),
+            subIssues = listOf(
+                RelatedIssue("demo-s1", "example/reef", 18, "Decode SVG off the main thread", ItemState.CLOSED),
+                RelatedIssue("demo-s2", "example/reef", 19, "Cache decoded images", ItemState.OPEN),
+            ),
+            subTotal = 2, subCompleted = 1,
+            blockedBy = listOf(RelatedIssue("demo-b", "example/ink", 44, "Add SVG decoder", ItemState.OPEN)),
+        ),
     )
 
     fun timeline() = listOf(
