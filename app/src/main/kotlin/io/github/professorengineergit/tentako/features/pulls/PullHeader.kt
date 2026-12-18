@@ -150,6 +150,7 @@ private const val SHEET_REVIEWERS = "reviewers"
 @Composable
 private fun HeaderTop(pull: PullInfo, state: PullState, model: PullModel, main: MainViewModel, onSheet: (String) -> Unit, onConfirm: (String) -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    var revertAsk by remember { mutableStateOf(false) }
     val colors = LocalStateColors.current
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -162,6 +163,15 @@ private fun HeaderTop(pull: PullInfo, state: PullState, model: PullModel, main: 
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(24.dp)) }
         } else {
             IconButton(onClick = { model.load(true) }) { Icon(Icons.Filled.Refresh, stringResource(R.string.pulls_refresh)) }
+        }
+        if (revertAsk) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { revertAsk = false },
+                title = { Text(stringResource(R.string.pulls_revert_title, pull.number)) },
+                text = { Text(stringResource(R.string.pulls_revert_text, pull.baseRef)) },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { revertAsk = false; model.revert() }) { Text(stringResource(R.string.pulls_revert)) } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { revertAsk = false }) { Text(stringResource(R.string.cancel)) } },
+            )
         }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
@@ -181,6 +191,9 @@ private fun HeaderTop(pull: PullInfo, state: PullState, model: PullModel, main: 
                     }
                 }
                 DropdownMenuItem(text = { Text(stringResource(R.string.pulls_request_reviewers)) }, onClick = { menu = false; onSheet(SHEET_REVIEWERS) })
+                if (pull.merged && state.repo?.canPush == true) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.pulls_revert)) }, onClick = { menu = false; revertAsk = true })
+                }
                 if (pull.merged && pull.headRepo != null && state.repo?.canPush == true && state.repo.deleteBranchOnMerge.not()) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.pulls_delete_branch)) }, onClick = { menu = false; onConfirm(pull.headLabel) })
                 }

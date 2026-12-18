@@ -109,6 +109,7 @@ fun FilesScreen(repository: String, number: Int, main: MainViewModel) {
     var filtering by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var hideViewed by rememberSaveable { mutableStateOf(false) }
+    var hiddenTypes by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var fileSheet by remember { mutableStateOf(false) }
     var optionsSheet by remember { mutableStateOf(false) }
     var reviewSheet by remember { mutableStateOf(false) }
@@ -116,8 +117,11 @@ fun FilesScreen(repository: String, number: Int, main: MainViewModel) {
     var composer by remember { mutableStateOf<ComposerTarget?>(null) }
     val scope = rememberCoroutineScope()
     val allViews = state.files?.value.orEmpty()
-    val views = remember(allViews, query, hideViewed, state.localViewed, state.meta) {
-        allViews.filter { (query.isBlank() || it.path.contains(query.trim(), ignoreCase = true)) && (!hideViewed || !state.viewed(it.file)) }
+    val views = remember(allViews, query, hideViewed, hiddenTypes, state.localViewed, state.meta) {
+        allViews.filter {
+            (query.isBlank() || it.path.contains(query.trim(), ignoreCase = true)) && (!hideViewed || !state.viewed(it.file)) &&
+                fileType(it.path) !in hiddenTypes
+        }
     }
     // Viewed files start folded, like on GitHub.
     val pane = remember(state.files != null) { DiffPaneState(allViews.filter { state.viewed(it.file) }.map { it.path }.toSet()) }
@@ -200,7 +204,7 @@ fun FilesScreen(repository: String, number: Int, main: MainViewModel) {
                         onWeb = { v -> main.webLink = v.file.blobUrl ?: web },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     ) {
-                        Summary(state, views, allViews, model.syncsViewed, filtering, query, { query = it }, hideViewed, { hideViewed = it }, model)
+                        Summary(state, views, allViews, model.syncsViewed, filtering, query, { query = it }, hideViewed, { hideViewed = it }, hiddenTypes, { hiddenTypes = it }, model)
                     }
                 }
             }
@@ -254,6 +258,8 @@ private fun Summary(
     onQuery: (String) -> Unit,
     hideViewed: Boolean,
     onHideViewed: (Boolean) -> Unit,
+    hiddenTypes: List<String>,
+    onHiddenTypes: (List<String>) -> Unit,
     model: FilesModel,
 ) {
     val states = LocalStateColors.current
@@ -277,6 +283,21 @@ private fun Summary(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SearchField(query, onQuery, stringResource(R.string.pulls_filter_files))
                 FilterChip(selected = hideViewed, onClick = { onHideViewed(!hideViewed) }, label = { Text(stringResource(R.string.pulls_hide_viewed)) })
+                // One chip per file type; tapping hides that type, as in "lock files and snapshots: later".
+                val types = remember(all) { all.groupingBy { fileType(it.path) }.eachCount().entries.sortedByDescending { it.value } }
+                if (types.size > 1) {
+                    Text(stringResource(R.string.pulls_file_types), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        types.forEach { (type, count) ->
+                            val shown = type !in hiddenTypes
+                            FilterChip(
+                                selected = shown,
+                                onClick = { onHiddenTypes(if (shown) hiddenTypes + type else hiddenTypes - type) },
+                                label = { Text("$type · $count") },
+                            )
+                        }
+                    }
+                }
             }
         }
         if (views.isEmpty() && all.isNotEmpty()) Hint(stringResource(R.string.pulls_no_matching_files))
@@ -362,4 +383,11 @@ private fun ReviewBar(
             }
         }
     }
+}
+
+/** A file's type for filtering: its extension, or its name when it has none (Makefile, Dockerfile). */
+internal fun fileType(path: String): String {
+    val name = path.substringAfterLast('/')
+    val dot = name.lastIndexOf('.')
+    return if (dot > 0 && dot < name.length - 1) "." + name.substring(dot + 1).lowercase() else name
 }

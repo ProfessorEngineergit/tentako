@@ -60,3 +60,12 @@ class GapsTest {
         assertEquals(listOf(1, 2), loaded.filterIsInstance<DiffRow.Expand>().map { it.hunk })
     }
 }
+
+class FileTypeTest {
+    @org.junit.Test fun types() {
+        org.junit.Assert.assertEquals(".kt", fileType("app/src/Main.KT"))
+        org.junit.Assert.assertEquals("Dockerfile", fileType("ops/Dockerfile"))
+        org.junit.Assert.assertEquals(".gitignore", fileType(".gitignore"))
+        org.junit.Assert.assertEquals(".lock", fileType("yarn.lock"))
+    }
+}

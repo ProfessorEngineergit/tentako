@@ -293,4 +293,9 @@
     <string name="pulls_snack_queued">Adding to merge queue…</string>
     <string name="pulls_snack_dequeued">Removing from merge queue…</string>
     <string name="pulls_change_queue">Merge queue</string>
+    <string name="pulls_revert">Revert</string>
+    <string name="pulls_revert_title">Revert #%1$d?</string>
+    <string name="pulls_revert_text">GitHub opens a new pull request into %1$s that undoes these changes. Nothing changes until it is merged.</string>
+    <string name="pulls_snack_reverting">Opening a revert pull request…</string>
+    <string name="pulls_file_types">File types (tap to hide)</string>
 </resources>

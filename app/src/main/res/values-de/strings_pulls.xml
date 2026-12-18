@@ -289,4 +289,9 @@
     <string name="pulls_snack_queued">Wird in die Merge-Queue gestellt …</string>
     <string name="pulls_snack_dequeued">Wird aus der Merge-Queue genommen …</string>
     <string name="pulls_change_queue">Merge-Queue</string>
+    <string name="pulls_revert">Rückgängig machen</string>
+    <string name="pulls_revert_title">#%1$d rückgängig machen?</string>
+    <string name="pulls_revert_text">GitHub öffnet einen neuen Pull Request in %1$s, der diese Änderungen zurücknimmt. Erst wenn er gemergt wird, ändert sich etwas.</string>
+    <string name="pulls_snack_reverting">Revert-Pull-Request wird geöffnet …</string>
+    <string name="pulls_file_types">Dateitypen (tippen zum Ausblenden)</string>
 </resources>

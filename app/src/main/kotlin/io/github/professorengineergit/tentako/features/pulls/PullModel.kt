@@ -199,6 +199,17 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
         )
     }
 
+    /** Opens a pull request that undoes this merged one. */
+    fun revert() {
+        val p = pull ?: return
+        if (demo) return
+        PullsOutbox.send(
+            Change.CREATE, target, "POST", "/graphql",
+            PullsQueries.mutation("revertPullRequest", buildJsonObject { put("pullRequestId", p.nodeId) }),
+            idempotent = false, snack = R.string.pulls_snack_reverting,
+        )
+    }
+
     fun updateBranch() {
         val p = pull ?: return
         if (demo) {
