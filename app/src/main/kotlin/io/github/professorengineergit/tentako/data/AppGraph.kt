@@ -134,6 +134,24 @@ object AppGraph {
         session.active.value?.takeIf { othersLeft }?.let { switched.tryEmit(it) }
     }
 
+    /**
+     * Text from a GitHub-owned host outside the API (raw.githubusercontent.com), with the token
+     * when [signedIn]. Null for 404, so callers can tell "no such page" from trouble.
+     */
+    suspend fun fetchText(url: String, signedIn: Boolean = true): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        require(url.startsWith("https://raw.githubusercontent.com/")) { "Only GitHub's raw host" }
+        val request = okhttp3.Request.Builder().url(url).apply {
+            session.token?.takeIf { signedIn }?.let { header("Authorization", "token $it") }
+        }.build()
+        http.newCall(request).execute().use { r ->
+            when {
+                r.code == 404 -> null
+                !r.isSuccessful -> throw java.io.IOException("HTTP ${r.code}")
+                else -> r.body.string()
+            }
+        }
+    }
+
     fun cacheBytes(): Long = runCatching { http.cache?.size() ?: 0L }.getOrDefault(0L)
 
     fun clearCache() {

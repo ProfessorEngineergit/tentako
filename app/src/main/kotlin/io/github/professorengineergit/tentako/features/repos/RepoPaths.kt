@@ -80,6 +80,7 @@ sealed interface RepoPage {
     data class Release(val repo: String, val tag: String?) : RepoPage
     data class CreateRepo(val owner: String?) : RepoPage
     data class RepoSettings(val repo: String) : RepoPage
+    data class Wiki(val repo: String, val page: String?) : RepoPage
 }
 
 enum class RepoSection(val key: String) {
@@ -115,6 +116,7 @@ object RepoPaths {
             return RepoPage.Code(head, kind, ref?.takeIf { it.isNotEmpty() }, rest, lines)
         }
         if (path[1] == "settings" && path.size == 2) return RepoPage.RepoSettings(head)
+        if (path[1] == "wiki" && path.size <= 3) return RepoPage.Wiki(head, path.getOrNull(2)?.takeIf { it.isNotBlank() && it != "Home" && !it.contains('/') })
         if (path[1] == "releases" && path.size >= 3) {
             return when (path[2]) {
                 LATEST -> RepoPage.Release(head, null)
@@ -166,6 +168,7 @@ object RepoPaths {
                 val lines = if (rest[0] == "blob") anchor else null
                 listOf(repo, rest[0], "") + segments + listOfNotNull(lines?.anchor)
             }
+            rest[0] == "wiki" && rest.size <= 2 && rest.getOrNull(1) !in setOf("_new", "_history", "_compare", "_pages") -> listOfNotNull(repo, "wiki", rest.getOrNull(1))
             rest.size == 1 && rest[0] == "pulls" -> section(repo, RepoSection.PULLS)
             rest.size == 1 && rest[0] == "settings" -> listOf(repo, "settings")
             rest[0] == "releases" -> when {

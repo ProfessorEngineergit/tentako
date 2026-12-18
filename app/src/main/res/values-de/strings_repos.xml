@@ -355,4 +355,7 @@
     <string name="repos_snack_release">Release %1$s wird angelegt …</string>
     <string name="repos_blame">Blame</string>
     <string name="repos_blame_failed">Konnte nicht laden, wer was geändert hat</string>
+    <string name="repos_wiki_of">Wiki · %1$s</string>
+    <string name="repos_wiki_pages">Seiten</string>
+    <string name="repos_wiki_missing">Diese Seite gibt es noch nicht.</string>
 </resources>

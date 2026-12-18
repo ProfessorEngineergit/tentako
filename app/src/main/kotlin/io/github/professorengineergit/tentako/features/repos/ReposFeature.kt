@@ -36,6 +36,7 @@ object ReposFeature : Feature {
             is RepoPage.Release -> ReleaseScreen(page.repo, page.tag, main)
             is RepoPage.CreateRepo -> CreateRepoScreen(page.owner, main)
             is RepoPage.RepoSettings -> RepoSettingsScreen(page.repo, main)
+            is RepoPage.Wiki -> WikiScreen(page.repo, page.page, main)
             null -> ComingSoon(main)
         }
     }
