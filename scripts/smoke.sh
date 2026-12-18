@@ -24,13 +24,26 @@ try:
     root = ET.parse(sys.argv[1]).getroot()
 except Exception:
     sys.exit(0)
-for node in root.iter("node"):
+nodes = list(root.iter("node"))
+# A system "isn't responding" dialog (often the emulator's launcher) covers the app: wait it out.
+if any("isn't responding" in (n.get("text") or "") for n in nodes):
+    for n in nodes:
+        if n.get("text") == "Wait":
+            a = list(map(int, re.findall(r"\d+", n.get("bounds"))))
+            print("dismiss", (a[0] + a[2]) // 2, (a[1] + a[3]) // 2)
+            sys.exit(0)
+for node in nodes:
     if want in (node.get("text"), node.get("content-desc")):
         a = list(map(int, re.findall(r"\d+", node.get("bounds"))))
         print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)
         break
 PY
 )
+    if [ "${point%% *}" = "dismiss" ]; then
+      adb shell input tap ${point#dismiss }
+      sleep 2
+      continue
+    fi
     if [ -n "$point" ]; then
       adb shell input tap $point
       sleep 2
