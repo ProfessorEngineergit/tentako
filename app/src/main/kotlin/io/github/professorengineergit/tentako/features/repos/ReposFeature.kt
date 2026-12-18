@@ -18,6 +18,8 @@ object ReposFeature : Feature {
         when (val page = RepoPaths.decode(path)) {
             RepoPage.Explore -> ExploreScreen(main)
             RepoPage.Settings -> ReposSettingsScreen(main)
+            RepoPage.Stars -> StarsScreen(main)
+            RepoPage.Rising -> RisingScreen(main)
             is RepoPage.Search -> SearchScreen(page, main)
             is RepoPage.Repository -> RepoScreen(page.repo, main)
             is RepoPage.Code -> if (page.ref == null) ResolveScreen(page, main) else when (page.kind) {

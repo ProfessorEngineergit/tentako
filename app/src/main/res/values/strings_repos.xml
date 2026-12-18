@@ -371,4 +371,12 @@
     <string name="repos_insights_views">Views</string>
     <string name="repos_insights_clones">Clones</string>
     <string name="repos_insights_unique">%1$s unique</string>
+    <string name="repos_your_stars">Your stars</string>
+    <string name="repos_stars_all">All</string>
+    <string name="repos_stars_see_all">See all stars and lists</string>
+    <string name="repos_rising">New and rising</string>
+    <string name="repos_rising_why">New repositories with the most stars</string>
+    <string name="repos_rising_today">Today</string>
+    <string name="repos_rising_week">This week</string>
+    <string name="repos_rising_month">This month</string>
 </resources>

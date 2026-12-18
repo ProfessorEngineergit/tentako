@@ -164,6 +164,11 @@ fun ExploreScreen(main: MainViewModel) {
                 if (session != io.github.professorengineergit.tentako.data.Session.Kind.SIGNED_OUT) {
                     repoSection(R.string.repos_your_repositories, mine, mineState, history.pinned, ::togglePin, main)
                     repoSection(R.string.repos_starred, starred, starredState, history.pinned, ::togglePin, main)
+                    item(key = "all-stars") {
+                        Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
+                            TextButton(onClick = { main.repos(listOf("stars")) }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(stringResource(R.string.repos_stars_see_all)) }
+                        }
+                    }
                 }
                 if (history.visited.isNotEmpty()) {
                     header(R.string.repos_recently_visited)
@@ -174,6 +179,21 @@ fun ExploreScreen(main: MainViewModel) {
                     }
                 }
                 header(R.string.repos_discover)
+                item(key = "rising") {
+                    Listed(0, 1) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { main.repos(listOf("rising")) }.rowPadding(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(RepoIcons.Star, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.repos_rising), style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(R.string.repos_rising_why), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
                 if (session != io.github.professorengineergit.tentako.data.Session.Kind.SIGNED_OUT) item(key = "feed") {
                     Listed(0, 2) {
                         Row(

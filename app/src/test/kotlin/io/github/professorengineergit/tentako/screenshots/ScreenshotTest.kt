@@ -66,6 +66,7 @@ class ScreenshotTest {
         "releases" to { m -> m.navigate(Route.Screen("repos", listOf("example/ink", "releases"))) },
         "security" to { m -> m.navigate(Route.Screen("repos", listOf("example/ink", "security"))) },
         "insights" to { m -> m.navigate(Route.Screen("repos", listOf("example/ink", "insights"))) },
+        "stars" to { m -> m.navigate(Route.Screen("repos", listOf("stars"))) },
         "wiki" to { m -> m.navigate(Route.Screen("repos", listOf("example/ink", "wiki"))) },
     )
 

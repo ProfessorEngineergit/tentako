@@ -63,6 +63,8 @@ data class LineRange(val first: Int, val last: Int = first) {
  */
 sealed interface RepoPage {
     data object Explore : RepoPage
+    data object Stars : RepoPage
+    data object Rising : RepoPage
     data object Settings : RepoPage
     data class Search(val scope: SearchScope, val query: String) : RepoPage
     data class Repository(val repo: String) : RepoPage
@@ -102,6 +104,8 @@ object RepoPaths {
         if (path.isEmpty()) return RepoPage.Explore
         val head = path[0]
         if (head == "settings" && path.size == 1) return RepoPage.Settings
+        if (head == "stars" && path.size == 1) return RepoPage.Stars
+        if (head == "rising" && path.size == 1) return RepoPage.Rising
         if (head == NEW) return RepoPage.CreateRepo(path.getOrNull(1)?.takeIf(GitHubLinks::isLogin))
         if (head == "search") {
             val scope = SearchScope.of(path.getOrNull(1)) ?: SearchScope.REPOSITORIES
@@ -157,6 +161,8 @@ object RepoPaths {
             return search(scope, q)
         }
         if (parts == listOf("new")) return listOf(NEW)
+        if (parts == listOf("stars")) return listOf("stars")
+        if (parts.firstOrNull() == "trending" && parts.size <= 2) return listOf("rising")
         if (parts.size == 4 && parts[0] == "organizations" && parts[2] == "repositories" && parts[3] == "new" && GitHubLinks.isLogin(parts[1])) return listOf(NEW, parts[1])
         if (parts.size < 2 || parts[0].lowercase() in reserved) return null
         val repo = "${parts[0]}/${parts[1].removeSuffix(".git")}"
