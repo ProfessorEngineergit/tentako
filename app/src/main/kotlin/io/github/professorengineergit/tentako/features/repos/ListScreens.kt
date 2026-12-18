@@ -270,7 +270,14 @@ fun ReleaseScreen(repo: String, tag: String?, main: MainViewModel) {
             onDismissRequest = { download = null },
             title = { Text(stringResource(R.string.repos_download_title, asset.name)) },
             text = { Text(if (asset.size >= 0) stringResource(R.string.repos_download_text_size, fileSize(context, asset.size)) else stringResource(R.string.repos_download_text)) },
-            confirmButton = { TextButton(onClick = { download = null; main.webLink = asset.url }) { Text(stringResource(R.string.repos_download)) } },
+            confirmButton = {
+                TextButton(onClick = {
+                    download = null
+                    if (Downloads.enqueue(context, asset.url, asset.name)) {
+                        io.github.professorengineergit.tentako.ui.Snacks.show(io.github.professorengineergit.tentako.ui.Snack(R.string.repos_snack_downloading, listOf(asset.name)))
+                    } else main.webLink = asset.url
+                }) { Text(stringResource(R.string.repos_download)) }
+            },
             dismissButton = { TextButton(onClick = { download = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }

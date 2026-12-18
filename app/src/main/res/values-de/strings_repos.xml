@@ -379,4 +379,6 @@
     <string name="repos_rising_today">Heute</string>
     <string name="repos_rising_week">Diese Woche</string>
     <string name="repos_rising_month">Dieser Monat</string>
+    <string name="repos_download_zip">ZIP herunterladen</string>
+    <string name="repos_snack_downloading">%1$s wird heruntergeladen …</string>
 </resources>

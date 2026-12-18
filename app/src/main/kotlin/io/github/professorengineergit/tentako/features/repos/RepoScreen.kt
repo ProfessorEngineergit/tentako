@@ -131,6 +131,15 @@ fun RepoScreen(repo: String, main: MainViewModel) {
                     menu = false
                     copyText(context, "link", "https://github.com/$repo")
                 })
+                loaded?.defaultBranch?.let { branch ->
+                    DropdownMenuItem(text = { Text(stringResource(R.string.repos_download_zip)) }, onClick = {
+                        menu = false
+                        val name = repo.substringAfter('/') + "-" + branch + ".zip"
+                        if (Downloads.enqueue(context, Downloads.repoZip(repo, branch), name)) {
+                            io.github.professorengineergit.tentako.ui.Snacks.show(io.github.professorengineergit.tentako.ui.Snack(R.string.repos_snack_downloading, listOf(name)))
+                        } else main.webLink = "https://github.com/$repo/archive/refs/heads/$branch.zip"
+                    })
+                }
                 if (loaded?.isAdmin == true) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.repos_settings_repo)) }, leadingIcon = { Icon(Icons.Outlined.Settings, null) }, onClick = {
                         menu = false
