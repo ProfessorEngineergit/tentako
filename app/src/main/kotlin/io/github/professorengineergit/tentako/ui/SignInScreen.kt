@@ -90,4 +90,4 @@ fun SignInScreen(main: MainViewModel, modifier: Modifier = Modifier, adding: Boo
     }
 }
 
-private const val NEW_TOKEN = "https://github.com/settings/tokens/new?description=Tentako&scopes=notifications,repo,read:org,user,gist,workflow,security_events"
+private const val NEW_TOKEN = "https://github.com/settings/tokens/new?description=Tentako&scopes=notifications,repo,read:org,user,gist,workflow,security_events,project"

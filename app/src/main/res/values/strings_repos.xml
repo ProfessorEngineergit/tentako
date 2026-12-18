@@ -381,4 +381,9 @@
     <string name="repos_rising_month">This month</string>
     <string name="repos_download_zip">Download ZIP</string>
     <string name="repos_snack_downloading">Downloading %1$s…</string>
+    <string name="repos_projects_none">No projects yet. If you have some, sign in again so Tentako may read them.</string>
+    <string name="repos_projects_no_status">No status</string>
+    <string name="repos_projects_draft">Draft</string>
+    <string name="repos_projects_move">Move to</string>
+    <string name="repos_projects_move_failed">Could not move the card</string>
 </resources>

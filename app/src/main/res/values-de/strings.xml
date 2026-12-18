@@ -257,4 +257,5 @@
     <string name="copy_text">Text kopieren</string>
     <string name="lock_title">Tentako ist gesperrt</string>
     <string name="lock_unlock">Entsperren</string>
+    <string name="copilot_work">Pull Requests von Copilot</string>
 </resources>

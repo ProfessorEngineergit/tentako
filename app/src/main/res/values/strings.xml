@@ -258,4 +258,5 @@
     <string name="copy_text">Copy text</string>
     <string name="lock_title">Tentako is locked</string>
     <string name="lock_unlock">Unlock</string>
+    <string name="copilot_work">Copilot\'s pull requests</string>
 </resources>

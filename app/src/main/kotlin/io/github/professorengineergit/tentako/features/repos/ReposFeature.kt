@@ -20,6 +20,8 @@ object ReposFeature : Feature {
             RepoPage.Settings -> ReposSettingsScreen(main)
             RepoPage.Stars -> StarsScreen(main)
             RepoPage.Rising -> RisingScreen(main)
+            RepoPage.Projects -> ProjectsScreen(main)
+            is RepoPage.Project -> ProjectBoardScreen(page.id, main)
             is RepoPage.Search -> SearchScreen(page, main)
             is RepoPage.Repository -> RepoScreen(page.repo, main)
             is RepoPage.Code -> if (page.ref == null) ResolveScreen(page, main) else when (page.kind) {

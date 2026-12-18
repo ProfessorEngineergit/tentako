@@ -65,6 +65,8 @@ sealed interface RepoPage {
     data object Explore : RepoPage
     data object Stars : RepoPage
     data object Rising : RepoPage
+    data object Projects : RepoPage
+    data class Project(val id: String) : RepoPage
     data object Settings : RepoPage
     data class Search(val scope: SearchScope, val query: String) : RepoPage
     data class Repository(val repo: String) : RepoPage
@@ -106,6 +108,8 @@ object RepoPaths {
         if (head == "settings" && path.size == 1) return RepoPage.Settings
         if (head == "stars" && path.size == 1) return RepoPage.Stars
         if (head == "rising" && path.size == 1) return RepoPage.Rising
+        if (head == "projects" && path.size == 1) return RepoPage.Projects
+        if (head == "project" && path.size == 2 && path[1].matches(Regex("[A-Za-z0-9_=-]+"))) return RepoPage.Project(path[1])
         if (head == NEW) return RepoPage.CreateRepo(path.getOrNull(1)?.takeIf(GitHubLinks::isLogin))
         if (head == "search") {
             val scope = SearchScope.of(path.getOrNull(1)) ?: SearchScope.REPOSITORIES
