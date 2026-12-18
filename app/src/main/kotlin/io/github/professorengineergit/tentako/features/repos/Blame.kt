@@ -1,0 +1,195 @@
+package io.github.professorengineergit.tentako.features.repos
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.ui.MainViewModel
+import io.github.professorengineergit.tentako.ui.timeText
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/** Who last changed lines [start]..[end] (1-based, inclusive), in which commit. [age] is 1 (newest) to 10. */
+data class BlameRange(val start: Int, val end: Int, val age: Int, val sha: String, val headline: String, val author: String, val date: Long)
+
+object BlameSource {
+    private val json = Json { ignoreUnknownKeys = true }
+    private const val QUERY = "query(\$o: String!, \$n: String!, \$ref: String!, \$path: String!) { repository(owner: \$o, name: \$n) { " +
+        "object(expression: \$ref) { ... on Commit { blame(path: \$path) { ranges { startingLine endingLine age " +
+        "commit { oid messageHeadline committedDate author { name user { login } } } } } } } } }"
+
+    suspend fun load(repo: String, ref: String, path: String): List<BlameRange> {
+        if (AppGraph.session.demo) return demo()
+        val (owner, name) = repo.split('/')
+        val vars = buildJsonObject { put("o", owner); put("n", name); put("ref", ref); put("path", path) }
+        return parse(AppGraph.api.query(QUERY, vars, "repos:blame:$repo:$ref:$path").value)
+    }
+
+    fun parse(body: String): List<BlameRange> =
+        json.decodeFromString<Response>(body).data?.repository?.`object`?.blame?.ranges.orEmpty().map { r ->
+            BlameRange(
+                r.startingLine, r.endingLine, r.age, r.commit.oid, r.commit.messageHeadline,
+                r.commit.author?.user?.login ?: r.commit.author?.name.orEmpty(),
+                runCatching { java.time.Instant.parse(r.commit.committedDate).toEpochMilli() }.getOrDefault(0L),
+            )
+        }
+
+    private fun demo(): List<BlameRange> {
+        val now = System.currentTimeMillis()
+        val day = 86_400_000L
+        return listOf(
+            BlameRange(1, 6, 9, "a1b2c3d", "Start the renderer", "coral", now - 400 * day),
+            BlameRange(7, 14, 4, "d4e5f6a", "Decode SVG off the main thread", "drift", now - 30 * day),
+            BlameRange(15, 999, 1, "b7c8d9e", "Cache decoded images", "tide", now - 2 * day),
+        )
+    }
+
+    @Serializable private data class User(val login: String? = null)
+    @Serializable private data class Author(val name: String? = null, val user: User? = null)
+    @Serializable private data class Commit(val oid: String = "", val messageHeadline: String = "", val committedDate: String = "", val author: Author? = null)
+    @Serializable private data class Range(val startingLine: Int, val endingLine: Int, val age: Int = 5, val commit: Commit)
+    @Serializable private data class BlameDto(val ranges: List<Range> = emptyList())
+    @Serializable private data class Obj(val blame: BlameDto? = null)
+    @Serializable private data class Repo(val `object`: Obj? = null)
+    @Serializable private data class Data(val repository: Repo? = null)
+    @Serializable private data class Response(val data: Data? = null)
+}
+
+/**
+ * The file with, above each block of lines, who changed it last and in which commit. A coloured
+ * bar on the left shows the age: warm for recent changes, cool for old ones, like on github.com.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BlameView(repo: String, ref: String, path: String, lines: List<String>, main: MainViewModel, onDismiss: () -> Unit) {
+    var ranges by remember { mutableStateOf<List<BlameRange>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var attempt by remember { mutableStateOf(0) }
+    LaunchedEffect(attempt) {
+        failed = false
+        ranges = try {
+            BlameSource.load(repo, ref, path)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
+            null
+        }
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Column { Text(stringResource(R.string.repos_blame)); Text(path.substringAfterLast('/'), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                    navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } },
+                )
+            },
+        ) { padding ->
+            val loaded = ranges
+            when {
+                failed -> Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.repos_blame_failed), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.retry)) }
+                }
+                loaded == null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.CircularProgressIndicator()
+                }
+                else -> {
+                    val scroll = rememberScrollState()
+                    val blocks = remember(loaded, lines) {
+                        loaded.filter { it.start <= lines.size }.map { r -> r to lines.subList(r.start - 1, minOf(r.end, lines.size)) }
+                    }
+                    LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+                        items(blocks, key = { it.first.start }) { (range, code) ->
+                            BlameBlock(range, code, scroll) { main.openLink("https://github.com/$repo/commit/${range.sha}"); onDismiss() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BlameBlock(range: BlameRange, code: List<String>, scroll: androidx.compose.foundation.ScrollState, onCommit: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    // Age 1 is the newest: blend from the tertiary (warm) to the outline colour (cool).
+    val ageColor = lerp(colors.tertiary, colors.outlineVariant, ((range.age - 1) / 9f).coerceIn(0f, 1f))
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onCommit).background(colors.surfaceContainer).padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(8.dp).background(ageColor, RoundedCornerShape(4.dp)))
+            Text(
+                range.headline, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 8.dp).weight(1f),
+            )
+            Text(
+                "${range.author} · ${timeText(range.date)}", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant,
+                maxLines = 1, modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Box(Modifier.width(3.dp).fillMaxHeight().background(ageColor))
+            Column(Modifier.padding(start = 6.dp).horizontalScroll(scroll)) {
+                code.forEachIndexed { i, line ->
+                    Row {
+                        Text(
+                            (range.start + i).toString().padStart(4), fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                            color = colors.onSurfaceVariant.copy(alpha = 0.7f), modifier = Modifier.width(40.dp),
+                        )
+                        Text(line.ifEmpty { " " }, fontFamily = FontFamily.Monospace, fontSize = 12.sp, softWrap = false)
+                    }
+                }
+            }
+        }
+    }
+}
+

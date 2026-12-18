@@ -126,6 +126,7 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
     var refSheet by rememberSaveable { mutableStateOf(false) }
     var deleteDialog by rememberSaveable { mutableStateOf(false) }
     var renameDialog by remember { mutableStateOf(false) }
+    var blame by rememberSaveable { mutableStateOf(false) }
     var loadLarge by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
@@ -148,6 +149,8 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
 
     fun link(r: String = ref, range: LineRange? = selection) = RepoPaths.webUrl(repo, CodeKind.BLOB, r, path, range)
 
+    if (blame && text != null) BlameView(repo, ref, path, remember(text) { text.lines() }, main) { blame = false }
+
     ScreenScaffold(
         blob.name, main, subtitle = "$repo · $ref",
         actions = {
@@ -162,6 +165,7 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
                     ReposMenuItem(R.string.repos_font_bigger) { ReposSettings.update { it.copy(fontSize = it.fontSize + 1) } }
                     ReposMenuItem(R.string.repos_font_smaller) { ReposSettings.update { it.copy(fontSize = it.fontSize - 1) } }
                 }
+                if (text != null && (kind == CodeText.Kind.TEXT || kind == CodeText.Kind.MARKDOWN || kind == CodeText.Kind.SVG)) ReposMenuItem(R.string.repos_blame) { close(); blame = true }
                 ReposMenuItem(R.string.repos_copy_permalink) {
                     close()
                     scope.launch { copyText(context, "link", link(ReposSource.commitSha(repo, ref) ?: ref)) }

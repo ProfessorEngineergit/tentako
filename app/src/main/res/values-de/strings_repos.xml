@@ -353,4 +353,6 @@
     <string name="repos_release_publish">Veröffentlichen</string>
     <string name="repos_release_save_draft">Entwurf speichern</string>
     <string name="repos_snack_release">Release %1$s wird angelegt …</string>
+    <string name="repos_blame">Blame</string>
+    <string name="repos_blame_failed">Konnte nicht laden, wer was geändert hat</string>
 </resources>
