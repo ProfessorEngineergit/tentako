@@ -81,6 +81,8 @@ sealed interface RepoPage {
     data class CreateRepo(val owner: String?) : RepoPage
     data class RepoSettings(val repo: String) : RepoPage
     data class Wiki(val repo: String, val page: String?) : RepoPage
+    data class Security(val repo: String) : RepoPage
+    data class Insights(val repo: String) : RepoPage
 }
 
 enum class RepoSection(val key: String) {
@@ -116,6 +118,8 @@ object RepoPaths {
             return RepoPage.Code(head, kind, ref?.takeIf { it.isNotEmpty() }, rest, lines)
         }
         if (path[1] == "settings" && path.size == 2) return RepoPage.RepoSettings(head)
+        if (path[1] == "security" && path.size == 2) return RepoPage.Security(head)
+        if (path[1] == "insights" && path.size == 2) return RepoPage.Insights(head)
         if (path[1] == "wiki" && path.size <= 3) return RepoPage.Wiki(head, path.getOrNull(2)?.takeIf { it.isNotBlank() && it != "Home" && !it.contains('/') })
         if (path[1] == "releases" && path.size >= 3) {
             return when (path[2]) {
@@ -169,6 +173,8 @@ object RepoPaths {
                 listOf(repo, rest[0], "") + segments + listOfNotNull(lines?.anchor)
             }
             rest[0] == "wiki" && rest.size <= 2 && rest.getOrNull(1) !in setOf("_new", "_history", "_compare", "_pages") -> listOfNotNull(repo, "wiki", rest.getOrNull(1))
+            rest.size == 1 && rest[0] == "security" -> listOf(repo, "security")
+            rest.size == 1 && rest[0] == "pulse" -> listOf(repo, "insights")
             rest.size == 1 && rest[0] == "pulls" -> section(repo, RepoSection.PULLS)
             rest.size == 1 && rest[0] == "settings" -> listOf(repo, "settings")
             rest[0] == "releases" -> when {

@@ -309,8 +309,8 @@ private fun Entries(r: Repo, main: MainViewModel) {
         Entry(RepoIcons.Branch, stringResource(R.string.repos_branches)) { main.repos(RepoPaths.section(repo, RepoSection.BRANCHES)) }
         Entry(RepoIcons.Tag, stringResource(R.string.repos_tags)) { main.repos(RepoPaths.section(repo, RepoSection.TAGS)) }
         Entry(RepoIcons.People, stringResource(R.string.repos_contributors)) { main.repos(RepoPaths.section(repo, RepoSection.CONTRIBUTORS)) }
-        Entry(RepoIcons.Shield, stringResource(R.string.repos_security), web = true) { main.webLink = "$web/security" }
-        Entry(RepoIcons.Graph, stringResource(R.string.repos_insights), web = true) { main.webLink = "$web/pulse" }
+        Entry(RepoIcons.Shield, stringResource(R.string.repos_security)) { main.repos(listOf(repo, "security")) }
+        Entry(RepoIcons.Graph, stringResource(R.string.repos_insights)) { main.repos(listOf(repo, "insights")) }
         if (r.isAdmin) Entry(Icons.Outlined.Settings, stringResource(R.string.repos_settings_repo)) { main.repos(listOf(repo, "settings")) }
     }
 }

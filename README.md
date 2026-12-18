@@ -43,8 +43,9 @@ See the [roadmap](docs/ROADMAP.md) for what is missing compared to github.com.
 
 ## Sign in
 
-Sign in with your browser, or paste a classic personal access token with the `notifications`, `repo`, `read:org`, `user`, `gist`
-and `workflow` scopes. Tentako does not ask for `delete_repo`: deleting a repository opens GitHub's
+Sign in with your browser, or paste a classic personal access token with the `notifications`, `repo`, `read:org`, `user`, `gist`,
+`workflow` and `security_events` scopes (the last one lets the Security screen list alerts of private
+repositories). Tentako does not ask for `delete_repo`: deleting a repository opens GitHub's
 settings page.
 The token is encrypted with a key from the Android Keystore and sent to GitHub only.
 

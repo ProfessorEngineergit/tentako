@@ -37,6 +37,8 @@ object ReposFeature : Feature {
             is RepoPage.CreateRepo -> CreateRepoScreen(page.owner, main)
             is RepoPage.RepoSettings -> RepoSettingsScreen(page.repo, main)
             is RepoPage.Wiki -> WikiScreen(page.repo, page.page, main)
+            is RepoPage.Security -> SecurityScreen(page.repo, main)
+            is RepoPage.Insights -> InsightsScreen(page.repo, main)
             null -> ComingSoon(main)
         }
     }

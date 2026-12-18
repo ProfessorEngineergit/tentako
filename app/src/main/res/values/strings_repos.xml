@@ -358,4 +358,17 @@
     <string name="repos_wiki_of">Wiki · %1$s</string>
     <string name="repos_wiki_pages">Pages</string>
     <string name="repos_wiki_missing">This page does not exist yet.</string>
+    <string name="repos_security_dependabot">Vulnerable dependencies</string>
+    <string name="repos_security_code">Code scanning</string>
+    <string name="repos_security_secrets">Leaked secrets</string>
+    <string name="repos_security_unavailable">Not turned on, or your access does not show it.</string>
+    <string name="repos_security_none">No open alerts</string>
+    <string name="repos_security_hint">Tap an alert to fix or dismiss it on github.com.</string>
+    <string name="repos_insights_commits">Commits</string>
+    <string name="repos_insights_commits_year">%1$d commits in the last year</string>
+    <string name="repos_insights_computing">GitHub is still counting. Pull down to try again in a moment.</string>
+    <string name="repos_insights_traffic">Traffic, last 14 days</string>
+    <string name="repos_insights_views">Views</string>
+    <string name="repos_insights_clones">Clones</string>
+    <string name="repos_insights_unique">%1$s unique</string>
 </resources>
