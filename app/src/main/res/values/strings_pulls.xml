@@ -285,4 +285,12 @@
         <item quantity="one">Show %d more line</item>
         <item quantity="other">Show %d more lines</item>
     </plurals>
+    <string name="pulls_queue_text">This branch uses a merge queue. GitHub merges the pull request once its checks pass in the queue.</string>
+    <string name="pulls_enqueue">Add to merge queue</string>
+    <string name="pulls_dequeue">Remove from merge queue</string>
+    <string name="pulls_queue_position">In the merge queue, position %1$d</string>
+    <string name="pulls_queue_in">In the merge queue</string>
+    <string name="pulls_snack_queued">Adding to merge queue…</string>
+    <string name="pulls_snack_dequeued">Removing from merge queue…</string>
+    <string name="pulls_change_queue">Merge queue</string>
 </resources>

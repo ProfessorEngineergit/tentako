@@ -251,6 +251,9 @@ private fun StatusRow(pull: PullInfo, state: PullState) {
             Text(stringResource(title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Hint(stringResource(text))
             if (pull.autoMerge && pull.open) Hint(stringResource(R.string.pulls_auto_merge_on_text))
+            state.queue?.takeIf { it.inQueue && pull.open }?.let { q ->
+                Hint(q.position?.let { stringResource(R.string.pulls_queue_position, it) } ?: stringResource(R.string.pulls_queue_in))
+            }
         }
     }
 }

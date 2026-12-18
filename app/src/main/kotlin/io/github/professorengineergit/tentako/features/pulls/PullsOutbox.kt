@@ -18,6 +18,7 @@ enum class Change(@StringRes val label: Int, val undoable: Boolean) {
     VIEWED(R.string.pulls_change_viewed, false),
     MERGE(R.string.pulls_change_merge, true),
     AUTO_MERGE(R.string.pulls_change_auto_merge, true),
+    QUEUE(R.string.pulls_change_queue, true),
     UPDATE_BRANCH(R.string.pulls_change_update_branch, true),
     DRAFT(R.string.pulls_change_draft, true),
     REVIEWERS(R.string.pulls_change_reviewers, true),

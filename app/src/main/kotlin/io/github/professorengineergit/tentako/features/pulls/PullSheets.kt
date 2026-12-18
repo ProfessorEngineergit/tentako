@@ -127,7 +127,15 @@ fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
                 pull.headRepo != null -> CheckRow(stringResource(R.string.pulls_delete_branch_after, pull.headRef), deleteBranch) { deleteBranch = it }
             }
             if (!ready) Text(stringResource(R.string.pulls_merge_not_ready), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            val queue = state.queue
+            if (queue != null) {
+                // This branch merges through a queue: GitHub merges once the queue's checks pass.
+                Hint(stringResource(R.string.pulls_queue_text))
+                Button(
+                    onClick = { model.queue(!queue.inQueue); onDismiss() }, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = mergedColor(), contentColor = Color.White),
+                ) { Text(stringResource(if (queue.inQueue) R.string.pulls_dequeue else R.string.pulls_enqueue)) }
+            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 if (canAuto) {
                     OutlinedButton(onClick = { model.autoMerge(method, title, message); onDismiss() }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.pulls_auto_merge_on), maxLines = 2)

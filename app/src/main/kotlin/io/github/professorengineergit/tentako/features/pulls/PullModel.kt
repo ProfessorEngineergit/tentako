@@ -19,6 +19,9 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+/** A branch that merges through a queue, and where this pull request stands in it. */
+data class MergeQueueInfo(val inQueue: Boolean, val position: Int?)
+
 data class PullState(
     val pull: Loaded<PullInfo>? = null,
     val repo: RepoInfo? = null,
@@ -30,6 +33,8 @@ data class PullState(
     /** Changes of this pull request that are not on GitHub yet. */
     val pending: List<Outbox.Pending> = emptyList(),
     val draft: ReviewDraft? = null,
+    /** The base branch's merge queue; null when it has none (or GitHub did not say). */
+    val queue: MergeQueueInfo? = null,
 ) {
     /** The pull request as it will be once the pending changes are sent. */
     val shown: PullInfo?
@@ -86,13 +91,14 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
                 val repo = async { runCatching { PullsData.repository(repository, refresh).value }.getOrNull() }
                 val reviews = async { runCatching { PullsData.reviews(repository, number, refresh).value }.getOrNull() }
                 val viewer = async { PullsData.viewer() }
+                val queue = async { runCatching { mergeQueue() }.getOrNull() }
                 val pull = PullsData.pull(repository, number, refresh)
                 local.update { it.copy(pull = pull) }
                 val checks = runCatching { PullsData.checks(repository, pull.value.headSha, refresh).value }.getOrNull()
                 local.update {
                     it.copy(
                         repo = repo.await() ?: it.repo, reviews = reviews.await() ?: it.reviews, checks = checks ?: it.checks,
-                        viewer = viewer.await() ?: it.viewer, loading = false,
+                        viewer = viewer.await() ?: it.viewer, queue = queue.await(), loading = false,
                     )
                 }
                 afterLoad(pull.value)
@@ -149,6 +155,47 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
         PullsOutbox.send(
             Change.AUTO_MERGE, target, "POST", "/graphql", PullsQueries.autoMerge(p.nodeId, method, title, message), idempotent = true,
             snack = if (method != null) R.string.pulls_snack_auto_merge_on else R.string.pulls_snack_auto_merge_off,
+        )
+    }
+
+    private suspend fun mergeQueue(): MergeQueueInfo? {
+        if (demo) return null
+        val (owner, name) = repository.split('/')
+        val answer = io.github.professorengineergit.tentako.data.AppGraph.api.query(
+            "query(\$o: String!, \$n: String!, \$num: Int!) { repository(owner: \$o, name: \$n) { pullRequest(number: \$num) { " +
+                "isInMergeQueue mergeQueueEntry { position } baseRef { name } } } }",
+            buildJsonObject { put("o", owner); put("n", name); put("num", number) },
+            "pulls:queue-entry:$target",
+        ).value
+        val pr = kotlinx.serialization.json.Json.parseToJsonElement(answer).let { it as? kotlinx.serialization.json.JsonObject }
+            ?.get("data")?.let { it as? kotlinx.serialization.json.JsonObject }
+            ?.get("repository")?.let { it as? kotlinx.serialization.json.JsonObject }
+            ?.get("pullRequest") as? kotlinx.serialization.json.JsonObject ?: return null
+        val base = (pr["baseRef"] as? kotlinx.serialization.json.JsonObject)?.get("name")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } ?: return null
+        val inQueue = (pr["isInMergeQueue"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true"
+        val position = ((pr["mergeQueueEntry"] as? kotlinx.serialization.json.JsonObject)?.get("position") as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
+        // Whether the base branch has a queue at all: asked separately, older servers do not know the field.
+        val queued = inQueue || runCatching {
+            val q = io.github.professorengineergit.tentako.data.AppGraph.api.query(
+                "query(\$o: String!, \$n: String!, \$b: String!) { repository(owner: \$o, name: \$n) { mergeQueue(branch: \$b) { id } } }",
+                buildJsonObject { put("o", owner); put("n", name); put("b", base) },
+                "pulls:queue:$repository:$base",
+            ).value
+            q.contains("\"mergeQueue\":{")
+        }.getOrDefault(false)
+        return if (queued) MergeQueueInfo(inQueue, position) else null
+    }
+
+    /** Adds the pull request to the base branch's merge queue, or takes it out ([add] false). */
+    fun queue(add: Boolean) {
+        val p = pull ?: return
+        if (demo) return
+        PullsOutbox.send(
+            Change.QUEUE, target, "POST", "/graphql",
+            if (add) PullsQueries.mutation("enqueuePullRequest", buildJsonObject { put("pullRequestId", p.nodeId) })
+            else PullsQueries.mutation("dequeuePullRequest", buildJsonObject { put("id", p.nodeId) }),
+            idempotent = true,
+            snack = if (add) R.string.pulls_snack_queued else R.string.pulls_snack_dequeued,
         )
     }
 
