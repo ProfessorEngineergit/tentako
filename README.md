@@ -3,7 +3,7 @@
 The free and open source alternative to the GitHub mobile app: fast, no forced Copilot tab, no
 tracking, and the things people have asked GitHub for over the years.
 
-**Status: 1.0, the first release.** Writing to GitHub has had little testing with real accounts so
+**Status: 1.1.** Writing to GitHub has had little testing with real accounts so
 far, so please report what breaks.
 
 <p>
@@ -19,17 +19,21 @@ far, so please report what breaks.
 - **Several accounts:** switch at the top of the You tab, and one inbox for all of them
 - **Home feed:** activity of the people and repositories you follow, as its own optional tab
 - **Issues:** lists with GitHub's search syntax, a triage queue, issue forms, comments, reactions,
-  labels, assignees, milestones, close, lock, pin, transfer
+  labels, assignees, milestones, sub-issues and blocking, close, lock, pin, transfer
 - **Pull requests:** diff with viewed files, side by side view and expandable context, line
-  comments and suggestions, reviews, merge and auto-merge, draft and ready, create a pull request
+  comments and suggestions, reviews, merge, auto-merge and merge queue, revert, draft and ready, create a pull request
 - **Code and repositories:** browse, edit, rename, move and upload files (several in one commit),
-  branches, tags, history, create releases, star, watch, fork, create a repository, settings
+  branches, tags, history, blame, download as ZIP, create releases, star, watch, fork, create a repository, settings
 - **Search:** repositories, issues and pull requests, code, commits, discussions and people
 - **Actions:** runs, logs, re-run, cancel, approve deployments, start workflows with inputs
 - **Discussions, gists, profiles:** read and write discussions, create and edit gists and comment
   on them, edit your profile, follow people
+- **Wiki, projects, security, insights:** read wikis, move cards on project boards, see
+  Dependabot, code scanning and secret alerts, commit activity and traffic
+- **Stars:** your stars and star lists, new and rising repositories by language
+- **App lock** with fingerprint, face or screen lock
 - **Copilot, only if you want it:** off by default; when on, hand an issue to the Copilot agent,
-  ask Copilot for a review, open Copilot chat. It never gets a tab
+  ask Copilot for a review, open Copilot chat, see its pull requests. It never gets a tab
 - **Markdown** with SVG images, Mermaid and LaTeX; relative or exact dates
 - **Your layout:** default, maintainer or minimal layout; long press the tab bar to drag tabs
   around, add or remove them; settings with search
@@ -44,8 +48,8 @@ See the [roadmap](docs/ROADMAP.md) for what is missing compared to github.com.
 ## Sign in
 
 Sign in with your browser, or paste a classic personal access token with the `notifications`, `repo`, `read:org`, `user`, `gist`,
-`workflow` and `security_events` scopes (the last one lets the Security screen list alerts of private
-repositories). Tentako does not ask for `delete_repo`: deleting a repository opens GitHub's
+`workflow`, `security_events` and `project` scopes (`security_events` lets the Security screen list
+alerts of private repositories, `project` lets you move cards on project boards). Tentako does not ask for `delete_repo`: deleting a repository opens GitHub's
 settings page.
 The token is encrypted with a key from the Android Keystore and sent to GitHub only.
 

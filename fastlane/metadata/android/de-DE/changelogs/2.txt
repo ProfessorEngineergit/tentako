@@ -1,0 +1,8 @@
+• Benachrichtigungen im Hintergrund für jedes angemeldete Konto
+• Unter-Issues und Blockierungen, Merge-Queue, Pull Request zurücknehmen, Dateien nach Typ filtern
+• Blame, Repository oder Release-Datei herunterladen
+• Wiki-Seiten, Projekt-Boards, Sicherheitswarnungen, Insights
+• Deine Sterne und Listen, neue und aufstrebende Repositories
+• App-Sperre mit Fingerabdruck oder Displaysperre
+• Copilots Pull Requests
+Melde dich einmal neu an für Sicherheitswarnungen und Projekte.

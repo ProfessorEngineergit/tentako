@@ -1,0 +1,8 @@
+• Notifications in the background for every signed-in account
+• Sub-issues and blocking, merge queue, revert a pull request, filter files by type
+• Blame, download a repository or release asset
+• Wiki pages, project boards, security alerts, insights
+• Your stars and lists, new and rising repositories
+• App lock with fingerprint or screen lock
+• Copilot's pull requests
+Sign in again once for security alerts and projects.
