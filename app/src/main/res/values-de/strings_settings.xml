@@ -137,4 +137,8 @@
     <string name="set_status_check_text">Sucht einmal nach neuer Aktivität, sobald eine Verbindung da ist</string>
     <string name="set_status_checking">Wird geprüft …</string>
     <string name="set_status_test">Test-Benachrichtigung senden</string>
+    <string name="settings_header_privacy">Privatsphäre</string>
+    <string name="set_app_lock">App-Sperre</string>
+    <string name="set_app_lock_summary">Fingerabdruck, Gesicht oder PIN abfragen, wenn Tentako öffnet</string>
+    <string name="set_app_lock_unavailable">Richte zuerst eine Displaysperre auf dem Gerät ein</string>
 </resources>

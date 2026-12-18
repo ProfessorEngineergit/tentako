@@ -78,6 +78,8 @@ dependencies {
     implementation(libs.coil.svg)
     // Animated GIFs in READMEs (banners, demos); found by Coil on its own.
     implementation(libs.coil.gif)
+    // App lock with fingerprint, face or the device PIN.
+    implementation(libs.biometric)
     implementation(libs.markdown.m3)
     implementation(libs.markdown.coil)
     implementation(libs.compose.icons.core)

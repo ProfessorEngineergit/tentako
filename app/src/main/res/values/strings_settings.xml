@@ -137,4 +137,8 @@
     <string name="set_status_check_text">Looks for new activity once, as soon as there is a connection</string>
     <string name="set_status_checking">Checking…</string>
     <string name="set_status_test">Send a test notification</string>
+    <string name="settings_header_privacy">Privacy</string>
+    <string name="set_app_lock">App lock</string>
+    <string name="set_app_lock_summary">Ask for your fingerprint, face or PIN when Tentako opens</string>
+    <string name="set_app_lock_unavailable">Set up a screen lock on this device first</string>
 </resources>

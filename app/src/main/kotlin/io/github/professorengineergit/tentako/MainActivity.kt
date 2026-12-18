@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.professorengineergit.tentako.core.GitHubLinks
@@ -20,7 +21,7 @@ import io.github.professorengineergit.tentako.ui.TentakoApp
 import io.github.professorengineergit.tentako.ui.isDark
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val model: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,8 +44,26 @@ class MainActivity : ComponentActivity() {
                 val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 enableEdgeToEdge(style, style)
             }
-            TentakoApp(model)
+            if (locked) io.github.professorengineergit.tentako.ui.TentakoTheme(settings) { io.github.professorengineergit.tentako.ui.LockScreen { unlock() } }
+            else TentakoApp(model)
         }
+    }
+
+    private var locked by androidx.compose.runtime.mutableStateOf(false)
+
+    private fun unlock() = io.github.professorengineergit.tentako.ui.AppLock.prompt(this) { locked = false }
+
+    override fun onStart() {
+        super.onStart()
+        if (io.github.professorengineergit.tentako.ui.AppLock.needed(AppGraph.settings.value.appLock, this)) {
+            locked = true
+            unlock()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) io.github.professorengineergit.tentako.ui.AppLock.left()
     }
 
     override fun onNewIntent(intent: Intent) {

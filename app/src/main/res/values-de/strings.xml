@@ -255,4 +255,6 @@
     <string name="set_combined_inbox">Alle Konten in einer Inbox</string>
     <string name="set_combined_inbox_summary">Bei mehr als einem Konto. Ein Thread eines anderen Kontos öffnet sich nach dem Wechsel zu diesem Konto.</string>
     <string name="copy_text">Text kopieren</string>
+    <string name="lock_title">Tentako ist gesperrt</string>
+    <string name="lock_unlock">Entsperren</string>
 </resources>

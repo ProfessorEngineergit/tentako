@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Widget layouts are RemoteViews, which only know android:tint; the check comes with AppCompat (pulled in by androidx.biometric). -->
+    <issue id="UseAppTint">
+        <ignore path="src/main/res/layout/widget_*.xml" />
+    </issue>
+</lint>

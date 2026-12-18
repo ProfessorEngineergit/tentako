@@ -67,6 +67,8 @@ data class Settings(
     val confirmBulk: Boolean = true,
     /** Ask once more before a comment, review or issue is sent. */
     val confirmSend: Boolean = false,
+    /** Ask for the fingerprint, face or device PIN when the app opens or comes back after a while. */
+    val appLock: Boolean = false,
 )
 
 class SettingsStore(context: Context) {
@@ -125,6 +127,7 @@ class SettingsStore(context: Context) {
             accent = enum("accent", d.accent),
             confirmBulk = prefs.getBoolean("confirmBulk", d.confirmBulk),
             confirmSend = prefs.getBoolean("confirmSend", d.confirmSend),
+            appLock = prefs.getBoolean("appLock", d.appLock),
         )
     }
 
@@ -161,5 +164,6 @@ class SettingsStore(context: Context) {
         putString("accent", s.accent.name)
         putBoolean("confirmBulk", s.confirmBulk)
         putBoolean("confirmSend", s.confirmSend)
+        putBoolean("appLock", s.appLock)
     }
 }

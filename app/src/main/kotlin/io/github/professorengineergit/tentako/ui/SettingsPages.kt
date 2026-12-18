@@ -177,6 +177,17 @@ internal fun GeneralPage(main: MainViewModel) {
         }
         row("undo") { UndoRow(s, set) }
     }
+    SettingsGroup(title = stringResource(R.string.settings_header_privacy)) {
+        row("appLock") {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val available = androidx.compose.runtime.remember { AppLock.available(context) }
+            ToggleRow(
+                stringResource(R.string.set_app_lock),
+                stringResource(if (available) R.string.set_app_lock_summary else R.string.set_app_lock_unavailable),
+                s.appLock && available,
+            ) { v -> if (available) set { it.copy(appLock = v) } }
+        }
+    }
     SettingsNote(stringResource(R.string.set_confirm_note))
     SettingsGroup(title = stringResource(R.string.settings_header_copilot)) {
         row("copilot") {
