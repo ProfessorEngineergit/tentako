@@ -23,10 +23,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Every widget at the sizes a phone launcher gives them, the way the launcher would: a
- * responsive widget is drawn for the largest of its sizes that fits and then centred.
- */
+// launcher sizes; responsive widgets draw at the largest size that fits, centred
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-night-xxhdpi", application = TestApplication::class)
@@ -34,7 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 class WidgetScreenshotTest {
     @Before fun onlyWhenAsked() = assumeTrue(System.getProperty("tentako.screenshots") == "true")
 
-    /** Cells of a typical 5 by 5 phone grid: about 80 by 100 dp each. */
+    /** typical 5x5 phone grid, ~80x100 dp per cell */
     private val cells = listOf(1 to 1, 2 to 1, 3 to 1, 4 to 1, 5 to 1, 2 to 2, 3 to 2, 4 to 2, 5 to 2, 4 to 3, 5 to 4)
 
     private fun size(cols: Int, rows: Int) = DpSize((cols * 80 - 16).dp, (rows * 100 - 16).dp)
@@ -46,7 +43,7 @@ class WidgetScreenshotTest {
         }
     }
 
-    /** What Glance does on a launcher: the largest responsive size that fits, else the smallest. */
+    /** largest responsive size that fits, else the smallest */
     private fun drawnSize(widget: TentakoWidget, cell: DpSize): DpSize = when (val mode = widget.sizeMode) {
         is SizeMode.Responsive -> mode.sizes.filter { it.width <= cell.width && it.height <= cell.height }
             .maxByOrNull { it.width.value * it.height.value } ?: mode.sizes.minBy { it.width.value * it.height.value }

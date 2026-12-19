@@ -2,7 +2,7 @@ package io.github.professorengineergit.tentako.features.issues
 
 import io.github.professorengineergit.tentako.core.ItemState
 
-/** Sample data for demo mode. Changes made in the demo only change this. */
+/** demo changes only touch this */
 object IssuesDemo {
     const val VIEWER = "coral"
     private const val HOUR = 3_600_000L
@@ -78,7 +78,7 @@ object IssuesDemo {
 
     fun titleOf(number: Int) = titles[number % titles.size]
 
-    /** Demo issues; triage rows lose their place once handled. */
+    // handled triage rows drop out
     private val handled = mutableSetOf<Int>()
 
     fun apply(change: Change) {

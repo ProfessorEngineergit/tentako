@@ -3,12 +3,11 @@ package io.github.professorengineergit.tentako.features.repos
 import io.github.professorengineergit.tentako.core.GitHubLinks
 import java.net.URLDecoder
 
-/** What kind of code page: a folder, a file, or the history of either. */
 enum class CodeKind(val key: String) {
     TREE("tree"), BLOB("blob"), COMMITS("commits"),
-    /** Edit a file; its path is the file. */
+    /** path is the file */
     EDIT("edit"),
-    /** Add a file; its path is the folder. */
+    /** path is the folder */
     NEW("new");
 
     companion object {
@@ -16,7 +15,7 @@ enum class CodeKind(val key: String) {
     }
 }
 
-/** Where to search. The keys match github.com's `type=` values. */
+/** keys = github.com's `type=` values */
 enum class SearchScope(val key: String) {
     REPOSITORIES("repositories"), ISSUES("issues"), CODE("code"), COMMITS("commits"), DISCUSSIONS("discussions"), USERS("users");
 
@@ -29,7 +28,7 @@ enum class SearchScope(val key: String) {
     }
 }
 
-/** A line or range of lines in a file, as in `#L12` or `#L12-L20`. */
+/** `#L12` or `#L12-L20` */
 data class LineRange(val first: Int, val last: Int = first) {
     val anchor: String get() = if (first == last) "#L$first" else "#L$first-L$last"
 
@@ -47,19 +46,14 @@ data class LineRange(val first: Int, val last: Int = first) {
 }
 
 /**
- * The screens of the repositories feature and their addresses. A screen's path is a list of
- * strings, saved with the back stack:
+ * Paths, saved with the back stack:
+ * - `[]` explore, `["settings"]`, `["search", scope, query]`, `["new"]`, `["new", org]`
+ * - `["owner/repo"]`, `["owner/repo", "settings"]`, `["owner/repo", section]`, `["owner/repo", "releases", "tag", tag]`
+ * - `["owner/repo", kind, ref, ...path]` for code (tree, blob, commits, edit, new)
  *
- * - `[]` the Explore tab, `["settings"]`, `["search", scope, query]`, `["new"]` or
- *   `["new", org]` to create a repository
- * - `["owner/repo"]`, `["owner/repo", "settings"]` and `["owner/repo", section]` for pulls, releases, branches, tags,
- *   contributors, forks and stargazers; `["owner/repo", "releases", "tag", tag]`
- * - `["owner/repo", kind, ref, ...path]` for code, where kind is tree, blob, commits,
- *   edit or new (a new file in that folder).
- *   A ref may contain slashes, so inside the app it is always one element. An empty ref means
- *   "not known yet": it came from a github.com link, where ref and path cannot be told apart
- *   without asking GitHub, and the screen works it out with [splitRef].
- *   A file's path may end with an element like `#L12` or `#L12-L20`.
+ * A ref can contain slashes, so it's always one element. Empty ref = not known yet: from a
+ * github.com link ref and path can't be told apart without asking GitHub, see [splitRef].
+ * File paths may end with `#L12` / `#L12-L20`.
  */
 sealed interface RepoPage {
     data object Explore : RepoPage
@@ -73,7 +67,7 @@ sealed interface RepoPage {
     data class Code(
         val repo: String,
         val kind: CodeKind,
-        /** Null while unknown; then [segments] hold ref and path together. Empty means the default branch. */
+        /** null = unknown, then [segments] hold ref + path. "" = default branch */
         val ref: String?,
         val segments: List<String>,
         val lines: LineRange? = null,
@@ -144,11 +138,11 @@ object RepoPaths {
     fun release(repo: String, tag: String?) = if (tag == null) listOf(repo, "releases", LATEST) else listOf(repo, "releases", "tag", tag)
     fun search(scope: SearchScope, query: String) = listOf("search", scope.key, query)
 
-    /** A code page with a known ref. [path] uses slashes; empty is the root. */
+    /** [path] slash-separated, "" = root */
     fun code(repo: String, kind: CodeKind, ref: String, path: String = "", lines: LineRange? = null): List<String> =
         listOf(repo, kind.key, ref) + path.split('/').filter { it.isNotEmpty() } + listOfNotNull(lines?.anchor)
 
-    /** Names that are github.com pages, not users, in the first part of a link. */
+    // github.com pages, not users
     private val reserved = setOf(
         "about", "account", "apps", "codespaces", "collections", "contact", "customer-stories", "dashboard",
         "enterprise", "events", "explore", "features", "gist", "github", "issues", "join", "login", "marketplace",
@@ -156,7 +150,6 @@ object RepoPaths {
         "settings", "site", "sponsors", "stars", "team", "topics", "trending", "users", "watching",
     )
 
-    /** The screen for a github.com link, or null when this feature has none. */
     fun route(parts: List<String>, query: Map<String, String>): List<String>? {
         if (parts.isEmpty()) return null
         if (parts.size == 1 && parts[0] == "search") {
@@ -210,11 +203,7 @@ object RepoPaths {
 
     fun looksLikeSha(text: String) = sha.matches(text)
 
-    /**
-     * Splits a link's `ref/path` segments into the ref and the path. [refs] are branch and tag
-     * names that may match (GitHub's matching-refs answer); the longest one that fits wins, as
-     * on github.com. Without a match, the first segment is the ref.
-     */
+    /** Longest matching ref in [refs] wins, same as github.com. No match: first segment. */
     fun splitRef(segments: List<String>, refs: Collection<String>): Pair<String, List<String>> {
         if (segments.isEmpty()) return "" to emptyList()
         val best = refs
@@ -230,14 +219,13 @@ object RepoPaths {
         return segments[0] to segments.drop(1)
     }
 
-    /** Ref and path of a github.com page for a code page. */
     fun webUrl(repo: String, kind: CodeKind, ref: String, path: String, lines: LineRange? = null): String {
         val base = "https://github.com/$repo/${kind.key}/${encodePath(ref)}"
         val tail = if (path.isEmpty()) "" else "/" + encodePath(path)
         return base + tail + (lines?.anchor.orEmpty())
     }
 
-    /** Escapes each path segment for a URL, keeping the slashes. */
+    // per segment, keeps the slashes
     fun encodePath(path: String): String = path.split('/').joinToString("/") { segment ->
         java.net.URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
     }

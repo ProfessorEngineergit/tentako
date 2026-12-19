@@ -2,20 +2,19 @@ package io.github.professorengineergit.tentako.core
 
 import java.net.URI
 
-/** Where a github.com link should go: a native screen, or the web. */
 sealed interface Destination {
     data class Thread(val repository: String, val number: Int) : Destination
     data class Web(val url: String) : Destination
 }
 
-/** Routes links. Everything without a native screen stays reachable in the browser. */
+/** no native screen -> browser */
 object GitHubLinks {
     private val owner = Regex("[A-Za-z0-9-]{1,39}")
     private val name = Regex("[A-Za-z0-9._-]{1,100}")
 
     fun isLogin(login: String): Boolean = owner.matches(login)
 
-    /** Guards API paths: anything else could point a signed-in request somewhere unintended. */
+    /** anything else could send a signed-in request somewhere unintended */
     fun isRepository(repository: String): Boolean {
         val parts = repository.split('/')
         return parts.size == 2 && owner.matches(parts[0]) && name.matches(parts[1]) && parts[1] != "." && parts[1] != ".."
@@ -32,7 +31,7 @@ object GitHubLinks {
         return if (isRepository(repository)) Destination.Thread(repository, number) else web
     }
 
-    /** First https://github.com link inside shared text. */
+    /** first github.com link in shared text */
     fun findIn(text: String): String? =
         Regex("""https://(www\.)?github\.com/[^\s<>"')\]]+""").find(text)?.value?.trimEnd('.', ',', ';', ':', '!', '?')
 }

@@ -19,7 +19,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** A branch that merges through a queue, and where this pull request stands in it. */
 data class MergeQueueInfo(val inQueue: Boolean, val position: Int?)
 
 data class PullState(
@@ -30,13 +29,13 @@ data class PullState(
     val viewer: String? = null,
     val loading: Boolean = false,
     val failure: Failure? = null,
-    /** Changes of this pull request that are not on GitHub yet. */
+    /** not on GitHub yet */
     val pending: List<Outbox.Pending> = emptyList(),
     val draft: ReviewDraft? = null,
-    /** The base branch's merge queue; null when it has none (or GitHub did not say). */
+    /** null if none (or GitHub didn't say) */
     val queue: MergeQueueInfo? = null,
 ) {
-    /** The pull request as it will be once the pending changes are sent. */
+    /** as it'll be once pending changes are sent */
     val shown: PullInfo?
         get() {
             var p = pull?.value ?: return null
@@ -56,7 +55,6 @@ data class PullState(
     val isAuthor: Boolean get() = viewer != null && viewer == pull?.value?.author
 }
 
-/** Everything the pull request header shows and does. */
 class PullModel(val repository: String, val number: Int) : ViewModel() {
     private val target = "$repository#$number"
     private val local = MutableStateFlow(PullState())
@@ -67,12 +65,12 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
         l.copy(pending = pending, draft = drafts[PullsStore.key(repository, number)])
     }.stateIn(viewModelScope, SharingStarted.Eagerly, PullState())
 
-    /** The identity of the last thread object the issue screen showed; a new one means it reloaded. */
+    /** identity of the last thread object the issue screen showed; changes on reload */
     var seenThread: Int? = null
 
     init {
         load(false)
-        // Once one of our changes has reached GitHub, show GitHub's version.
+        // once one of our changes reached GitHub, show GitHub's version
         viewModelScope.launch {
             var before = emptySet<String>()
             PullsOutbox.pending(target).collect { items ->
@@ -110,7 +108,7 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
         }
     }
 
-    /** Deletes the head branch once a merge that asked for it has gone through. */
+    /** after a merge that asked for it */
     private fun afterLoad(pull: PullInfo) {
         val branch = PullsStore.deleteAfterMerge(repository, number) ?: return
         when {
@@ -174,7 +172,7 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
         val base = (pr["baseRef"] as? kotlinx.serialization.json.JsonObject)?.get("name")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } ?: return null
         val inQueue = (pr["isInMergeQueue"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true"
         val position = ((pr["mergeQueueEntry"] as? kotlinx.serialization.json.JsonObject)?.get("position") as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
-        // Whether the base branch has a queue at all: asked separately, older servers do not know the field.
+        // asked separately, older servers don't know the field
         val queued = inQueue || runCatching {
             val q = io.github.professorengineergit.tentako.data.AppGraph.api.query(
                 "query(\$o: String!, \$n: String!, \$b: String!) { repository(owner: \$o, name: \$n) { mergeQueue(branch: \$b) { id } } }",
@@ -186,7 +184,7 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
         return if (queued) MergeQueueInfo(inQueue, position) else null
     }
 
-    /** Adds the pull request to the base branch's merge queue, or takes it out ([add] false). */
+    /** [add] false takes it out */
     fun queue(add: Boolean) {
         val p = pull ?: return
         if (demo) return
@@ -199,7 +197,7 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
         )
     }
 
-    /** Opens a pull request that undoes this merged one. */
+    /** revert PR */
     fun revert() {
         val p = pull ?: return
         if (demo) return
@@ -272,7 +270,7 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
         )
     }
 
-    /** Sends the pending review. Undo or a refusal puts it back as a draft. */
+    /** Undo or a refusal puts it back as a draft */
     fun submitReview(event: ReviewEvent, summary: String) {
         val p = pull ?: return
         val draft = (PullsStore.review(repository, number) ?: ReviewDraft(repository, number, p.headSha)).copy(summary = summary)

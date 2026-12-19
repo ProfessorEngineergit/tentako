@@ -68,14 +68,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Why loading failed; [forbidden] means SSO or a missing token scope, where the web helps. */
+/** [forbidden]: SSO or missing token scope, the web page helps there */
 class Failure(val problem: Problem, val forbidden: Boolean)
 
 fun Throwable.failure(): Failure = Failure(problem(AppGraph.context), this is GitHubException && code == 403)
 
 data class LoadState<T>(val loaded: Loaded<T>? = null, val loading: Boolean = false, val failure: Failure? = null)
 
-/** Loads one thing, keeps the last good answer and lets demo mode change it locally. */
+/** keeps the last good answer; demo mode edits it locally */
 class Loader<T>(private val fetch: suspend (refresh: Boolean) -> Loaded<T>) : ViewModel() {
     private val current = MutableStateFlow(LoadState<T>())
     val state: StateFlow<LoadState<T>> = current.asStateFlow()
@@ -105,10 +105,7 @@ class Loader<T>(private val fetch: suspend (refresh: Boolean) -> Loaded<T>) : Vi
 fun <T> rememberLoader(key: String, fetch: suspend (refresh: Boolean) -> Loaded<T>): Loader<T> =
     viewModel(key = "pulls:$key") { Loader(fetch) }
 
-/**
- * The frame of every list in this feature: pull to refresh, the saved-copy banner, and an empty
- * state with Try again (or the web page, when GitHub refused access) only if nothing was loaded.
- */
+/** pull to refresh, saved-copy banner, empty state only when nothing loaded */
 @Composable
 fun <T> LoadedContent(
     state: LoadState<T>,
@@ -138,7 +135,6 @@ fun <T> LoadedContent(
     }
 }
 
-/** GitHub's check colours: green, red, amber, grey. */
 @Composable
 fun checkColor(state: CheckState): Color {
     val states = LocalStateColors.current
@@ -201,7 +197,6 @@ fun reviewColor(state: ReviewState): Color {
 @Composable
 fun darkTheme(): Boolean = isDark(LocalSettings.current, isSystemInDarkTheme())
 
-/** Merged purple, for the merge button and merged state. */
 @Composable
 fun mergedColor(): Color = LocalStateColors.current.of(ItemState.MERGED)
 
@@ -210,7 +205,7 @@ fun copy(context: Context, text: String) {
     Snacks.show(Snack(R.string.pulls_copied))
 }
 
-/** This feature's changes that are waiting or were refused, with Retry and Discard. */
+/** waiting or refused, with Retry/Discard */
 @Composable
 fun PendingChanges(items: List<Outbox.Pending>, onDiscard: (Outbox.Pending) -> Unit, modifier: Modifier = Modifier) {
     val online by AppGraph.connectivity.state.collectAsStateWithLifecycle()
@@ -245,7 +240,6 @@ fun PendingChanges(items: List<Outbox.Pending>, onDiscard: (Outbox.Pending) -> U
     }
 }
 
-/** A short line of secondary text. */
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier) = Text(
     text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier,
@@ -260,7 +254,6 @@ fun durationText(context: Context, millis: Long): String {
     }
 }
 
-/** A pill-shaped search field, like the search bars elsewhere in the app. */
 @Composable
 fun SearchField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
     androidx.compose.material3.TextField(

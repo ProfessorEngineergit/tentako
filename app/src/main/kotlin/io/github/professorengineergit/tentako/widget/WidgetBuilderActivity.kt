@@ -67,10 +67,7 @@ import io.github.professorengineergit.tentako.ui.TentakoTheme
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
-/**
- * The widget builder: one screen for every kind of widget, with a live preview at the top that
- * is the real widget, drawn by Glance, and redrawn on every change.
- */
+// preview at the top is the real Glance widget, redrawn on every change
 class WidgetBuilderActivity : ComponentActivity() {
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var bound = false
@@ -79,10 +76,9 @@ class WidgetBuilderActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         appWidgetId = intent.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        // Leaving without saving must not leave a half set up widget on the home screen.
+        // leaving without saving must not leave a half set up widget on the home screen
         setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
-        // The kind comes from Android for a placed widget. An id Android does not know (a widget
-        // being removed, or a preview started by hand) may name it, but is never placed by saving.
+        // Android knows the kind for placed widgets. unknown id (being removed, or a preview started by hand) can name it but never gets placed
         val placedKind = Widgets.kindOf(this, appWidgetId)
         bound = placedKind != null
         val kind = placedKind
@@ -133,17 +129,16 @@ class WidgetBuilderActivity : ComponentActivity() {
     }
 
     companion object {
-        /** The kind to build, for an id Android does not know. */
+        /** for ids Android doesn't know */
         const val EXTRA_KIND = "io.github.professorengineergit.tentako.extra.WIDGET_KIND"
     }
 }
 
-/** Preview sizes, in home screen cells, plus the widget's own size once it is placed. */
+/** in home screen cells, plus the placed widget's own size */
 private val cellSizes = listOf(1 to 1, 2 to 1, 2 to 2, 4 to 1, 4 to 2, 3 to 3, 4 to 4)
 
 internal fun cellSize(columns: Int, rows: Int) = DpSize((74 * columns - 14).dp, (90 * rows - 20).dp)
 
-/** A size that suits each kind, for the first look. */
 private fun naturalCells(kind: WidgetKind): Pair<Int, Int> = when (kind) {
     WidgetKind.BADGE -> 1 to 1
     WidgetKind.ACTIONS -> 4 to 1
@@ -165,7 +160,7 @@ private fun BuilderScreen(
     onSave: (WidgetConfig, GraphConfig) -> Unit,
     onCancel: () -> Unit,
 ) {
-    // Kept as JSON so turning the phone keeps every change.
+    // JSON so rotation keeps every change
     var configText by rememberSaveable { mutableStateOf(saver.encodeToString(WidgetConfig.serializer(), start)) }
     var graphText by rememberSaveable { mutableStateOf(saver.encodeToString(GraphConfig.serializer(), startGraph)) }
     val config = remember(configText) { saver.decodeFromString(WidgetConfig.serializer(), configText) }
@@ -233,7 +228,7 @@ private fun BuilderScreen(
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    // The preview stays in view while the options scroll beneath it.
+                    // preview stays put while options scroll under it
                     preview(full)
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { options() }
                 }
@@ -242,7 +237,7 @@ private fun BuilderScreen(
     }
 }
 
-/** The real widget, drawn by Glance exactly as the home screen will show it, with sample or saved data. */
+// rendered by Glance exactly like on the home screen
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 @Composable
 private fun PreviewPane(kind: WidgetKind, config: WidgetConfig, graph: GraphConfig, size: DpSize, available: Dp) {

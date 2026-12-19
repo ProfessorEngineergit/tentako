@@ -88,10 +88,10 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** Shares at most this much text; Android refuses larger shares. */
+/** Android refuses larger shares */
 private const val SHARE_LIMIT = 400_000
 
-/** Longest line, in characters, that the unwrapped view makes room for. */
+/** chars, unwrapped view */
 private const val MAX_COLUMNS = 1_500
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -118,7 +118,7 @@ fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
     val rows = remember(log, openSections, openGroups) { if (log == null) emptyList() else LogRows.visible(log, openSections.orEmpty(), openGroups) }
     val list = rememberLazyListState()
 
-    /** Opens what hides a line, then scrolls to it once the rows are there. */
+    /** expands what hides the line, then scrolls once rows exist */
     fun reveal(line: Int) {
         val place = places[line] ?: return
         openSections = openSections.orEmpty() + place.section
@@ -352,7 +352,7 @@ private fun LogList(
     if (settings.wrapLines) {
         content(Modifier.fillMaxSize())
     } else {
-        // Unwrapped, the whole list scrolls sideways together, like a terminal.
+        // unwrapped: everything scrolls sideways together, like a terminal
         val columns = (gutterChars + longest.coerceAtMost(MAX_COLUMNS) + (if (settings.timestamps) 9 else 0) + 4)
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxOf(maxWidth, charWidth * columns + 32.dp)
@@ -383,7 +383,6 @@ private fun SectionRow(row: LogRow.Section, onToggle: (Int) -> Unit) {
     }
 }
 
-/** Colours for log text: the 16 ANSI colours for light or dark, and line highlights. */
 class LogPalette(val ansi: List<Color>, val errorBackground: Color, val warningBackground: Color, val error: Color, val warning: Color, val command: Color, val debug: Color, val notice: Color, val match: Color, val currentMatch: Color)
 
 @Composable
@@ -415,7 +414,6 @@ private fun AnsiColor.toColor(palette: LogPalette): Color = when (this) {
     is AnsiColor.Rgb -> Color(0xFF000000L or rgb.toLong())
 }
 
-/** A line with its ANSI colours, its kind's colour and search hits. */
 @Composable
 private fun lineText(line: LogLine, palette: LogPalette, query: String, current: Boolean): AnnotatedString {
     val errorLabel = stringResource(R.string.actions_log_error_prefix)

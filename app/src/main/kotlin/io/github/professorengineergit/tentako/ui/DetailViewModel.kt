@@ -26,9 +26,9 @@ data class DetailState(
     val loaded: Loaded<Thread>? = null,
     val loading: Boolean = false,
     val problem: Problem? = null,
-    /** Comments and state changes for this thread that are not on GitHub yet. */
+    /** not on GitHub yet */
     val pending: List<Outbox.Pending> = emptyList(),
-    /** What the state will be once pending changes are sent. */
+    /** after pending changes are sent */
     val state: ItemState? = null,
 )
 
@@ -60,7 +60,7 @@ class DetailViewModel(val repository: String, val number: Int, val title: String
 
     init {
         load(refresh = false)
-        // Once something of ours has reached GitHub, show GitHub's version of it.
+        // once our change is on GitHub, show GitHub's version
         viewModelScope.launch {
             var before = emptySet<String>()
             mine.collect { items ->
@@ -128,7 +128,7 @@ class DetailViewModel(val repository: String, val number: Int, val title: String
 
     fun retry(id: String) = graph.outbox.retry(id)
 
-    /** Puts a comment that could not be sent back into the composer. */
+    /** back into the composer */
     fun discard(item: Outbox.Pending) {
         graph.outbox.cancel(item.id)
         if (item.kind == Outbox.Kind.COMMENT && graph.drafts.get(draftKey).isBlank()) graph.drafts.put(draftKey, item.body.orEmpty())

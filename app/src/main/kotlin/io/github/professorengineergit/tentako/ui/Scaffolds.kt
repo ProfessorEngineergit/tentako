@@ -26,10 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.professorengineergit.tentako.R
 
-/**
- * The standard frame of a screen: a title, a back arrow when there is somewhere to go back to,
- * and optional actions. Use it so every screen looks and behaves the same.
- */
+// title, back arrow when there's somewhere to go, actions. use everywhere
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScreenScaffold(
@@ -42,13 +39,13 @@ fun ScreenScaffold(
     selectionBar: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    // The root of a tab gets a large title that shrinks away on scrolling; deeper screens a compact bar.
+    // tab root: large title that collapses on scroll; deeper screens: compact bar
     val root = main.stack.size == 1
     val scroll = if (root) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            // While rows are selected the selection bar takes the top bar's place.
+            // selection bar replaces the top bar while selecting
             if (selectionBar != null) selectionBar()
             else if (root) RootTopBar(
                 title = title, subtitle = subtitle, scroll = scroll,
@@ -79,7 +76,7 @@ fun ScreenScaffold(
                 },
                 actions = {
                     actions()
-                    // The root of a tab offers the layout switcher, like the inbox does.
+                    // same layout switcher as the inbox
                     if (main.stack.size == 1 && main.stack.first().isTab) LayoutButton(main)
                 },
                 scrollBehavior = scroll,
@@ -91,10 +88,7 @@ fun ScreenScaffold(
     )
 }
 
-/**
- * The top bar of a tab's first screen, in the Material 3 Expressive way: a large, bold title
- * (and an optional line below it) that shrinks into a compact bar as the content scrolls.
- */
+// M3 Expressive large title, collapses into a compact bar on scroll
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RootTopBar(
@@ -113,7 +107,7 @@ fun RootTopBar(
     )
 }
 
-/** Placeholder for an area that is not built yet: says so and offers the website. */
+// for unfinished areas, links to the website
 @Composable
 fun ComingSoon(main: MainViewModel) {
     ScreenScaffold(stringResource(R.string.app_name), main) { padding ->

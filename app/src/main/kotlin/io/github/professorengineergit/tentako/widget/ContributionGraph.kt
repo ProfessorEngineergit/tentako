@@ -13,17 +13,14 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /**
- * Draws contribution graphs for widgets.
- *
- * A widget cannot draw by itself, so the squares are drawn into bitmaps. To follow light and
- * dark mode and the wallpaper colours without being redrawn, each bitmap is only a mask (alpha)
- * and the widget tints it with a theme colour. Levels that share a colour share one mask.
+ * Widgets can't draw, so the squares go into bitmaps. Each one is only an alpha mask the
+ * widget tints, so light/dark and wallpaper colours need no redraw. Same colour = same mask.
  */
 internal object ContributionGraph {
-    /** One tinted mask: its colour, and the opacity of each level 0 to 4 (0 = not in this mask). */
+    /** alphas: opacity for levels 0..4, 0 = not in this mask */
     class Layer(val color: ColorProvider, val alphas: FloatArray)
 
-    // GitHub's own level colours, light and dark.
+    // GitHub's level colours, light and dark
     private val githubLight = listOf(0xFFEFF2F5, 0xFFACEEBB, 0xFF4AC26B, 0xFF2DA44E, 0xFF116329)
     private val githubDark = listOf(0xFF151B23, 0xFF033A16, 0xFF196C2E, 0xFF2EA043, 0xFF56D364)
 
@@ -41,24 +38,19 @@ internal object ContributionGraph {
         GraphColors.MONOCHROME -> listOf(Layer(theme.onSurface, floatArrayOf(0.1f, 0.3f, 0.5f, 0.72f, 1f)))
     }
 
-    /** The last [count] weeks; partial weeks at both ends are kept as GitHub shows them. */
+    /** partial weeks at both ends kept, like GitHub */
     fun lastWeeks(weeks: List<List<StoredDay>>, count: Int): List<List<StoredDay>> = weeks.takeLast(count)
 
-    /** Widths the graph snaps to, so a widget shows whole steps and needs few bitmaps. */
+    // snap widths: whole steps, fewer bitmaps
     private val steps = listOf(4, 8, 12, 16, 20, 26, 39, 53)
 
-    /** How many weeks fit into [widthDp] with squares no smaller than [minPitchDp]. */
     fun weeksThatFit(widthDp: Float, wanted: Int, minPitchDp: Float = 5.5f): Int {
         val fit = (widthDp / minPitchDp).toInt()
         if (wanted <= fit) return wanted
         return steps.lastOrNull { it <= fit } ?: 4
     }
 
-    /**
-     * How many strips stacked on top of each other give the largest squares in [widthDp] by
-     * [heightDp]. A tall widget then shows the year as two or three rows of months instead of
-     * one thin band. More strips only when the squares grow noticeably.
-     */
+    /** Tall widgets get the year as 2-3 rows, but only if the squares grow noticeably. */
     fun strips(widthDp: Float, heightDp: Float, weeks: Int, max: Int = 4): Int {
         fun pitch(s: Int): Float {
             val columns = ((weeks + s - 1) / s).coerceAtLeast(1)
@@ -67,31 +59,25 @@ internal object ContributionGraph {
             return minOf(byWidth, byHeight, MAX_PITCH)
         }
         var best = 1
-        // A strip shorter than a quarter is no longer a graph; tiny widgets keep one row.
+        // less than a quarter per strip isn't a graph anymore
         for (s in 2..max) if (weeks / s >= 13 && pitch(s) > pitch(best) * 1.15f) best = s
         return best
     }
 
-    /**
-     * [weeks] cut into [strips] runs of equal length, oldest first. The oldest week or two that
-     * do not fill a whole run are left out, so the strips line up.
-     */
+    /** Oldest leftover weeks get dropped so the strips line up. */
     fun split(weeks: List<List<StoredDay>>, strips: Int): List<List<List<StoredDay>>> {
         if (strips <= 1 || weeks.size < strips) return listOf(weeks)
         val per = weeks.size / strips
         return weeks.takeLast(per * strips).chunked(per)
     }
 
-    /** Space between strips, in dp. */
+    // dp
     const val STRIP_GAP = 8f
 
-    /** Squares no larger than this, so a short period on a wide widget stays a graph and not tiles. */
+    // cap, otherwise a short period on a wide widget turns into tiles
     const val MAX_PITCH = 24f
 
-    /**
-     * The graph split into a few stretches of weeks for tapping, each as its first and last day.
-     * About a month each, at most six, so the tap targets stay large enough for a finger.
-     */
+    /** Tap regions, ~a month each, max six so they stay finger-sized. */
     fun segments(weeks: List<List<StoredDay>>): List<Pair<LocalDate, LocalDate>> {
         if (weeks.isEmpty()) return emptyList()
         val count = ((weeks.size + 3) / 4).coerceIn(1, 6)
@@ -102,20 +88,17 @@ internal object ContributionGraph {
         }
     }
 
-    /** Pixels per square in the bitmap; about 1000 pixels wide, enough to stay sharp on any widget. */
+    // ~1000px wide, sharp on any widget
     fun pitchPx(columns: Int): Int = (1000 / columns.coerceAtLeast(1)).coerceIn(16, 64)
 
-    /** The gap between squares as a part of the pitch; the same in the bitmap and on screen. */
+    // fraction of the pitch, same in bitmap and on screen
     const val GAP = 0.2f
 
     private val cache = object : LinkedHashMap<String, Bitmap>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>) = size > 48
     }
 
-    /**
-     * The same bitmap object for the same input. Responsive widgets lay out several sizes at
-     * once, and RemoteViews sends a bitmap used in several places only once.
-     */
+    // same instance for same input: RemoteViews sends a bitmap used at several sizes only once
     @Synchronized
     fun mask(key: String, weeks: List<List<StoredDay>>, alphas: FloatArray): Bitmap =
         cache.getOrPut(key + alphas.joinToString(",")) { draw(weeks, alphas) }

@@ -7,14 +7,13 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** A label as the widget draws it: name and hex colour without '#'. */
+/** colour as hex without '#' */
 @Serializable
 data class RowLabel(val name: String, val color: String)
 
 @Serializable
 enum class RowKind { ISSUE, PULL, REPO }
 
-/** One issue, pull request or repository found by a search, saved for the widgets. */
 @Serializable
 data class ListRow(
     val kind: RowKind,
@@ -27,17 +26,16 @@ data class ListRow(
     val updatedAt: Long = 0,
     val labels: List<RowLabel> = emptyList(),
     val comments: Int = 0,
-    /** Repositories only. */
+    /** repos only */
     val description: String? = null,
     val stars: Int = 0,
     val language: String? = null,
 )
 
-/** Why a widget's data could not be loaded. */
 @Serializable
 enum class LoadProblem { NOT_FOUND, SIGN_IN, INVALID, UNAVAILABLE }
 
-/** The answer to one search, shared by every widget that asks the same. */
+// shared by every widget asking the same
 @Serializable
 data class ListEntry(
     val total: Int = 0,
@@ -48,7 +46,6 @@ data class ListEntry(
     val attemptedAt: Long = 0,
 )
 
-/** The state of a workflow run, in GitHub's colours. */
 @Serializable
 enum class CiState { SUCCESS, FAILURE, RUNNING, QUEUED, CANCELLED, SKIPPED, NEUTRAL }
 
@@ -65,7 +62,6 @@ data class RunInfo(
     val url: String,
 )
 
-/** The latest workflow run of one repository. */
 @Serializable
 data class RunsEntry(
     val run: RunInfo? = null,
@@ -75,7 +71,7 @@ data class RunsEntry(
     val attemptedAt: Long = 0,
 )
 
-/** Pure parsing and query building for the widgets' own requests. */
+// no Android, just parsing and query building
 object WidgetApi {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
@@ -88,7 +84,7 @@ object WidgetApi {
         PullsScope.ASSIGNED -> "is:open is:pr archived:false assignee:@me"
     }
 
-    /** One key per distinct request, so widgets asking the same share one answer. */
+    // widgets asking the same share one answer
     fun key(type: SearchType, query: String): String = "${type.name.lowercase()}:${query.trim()}"
 
     fun typeOf(key: String): SearchType = if (key.startsWith("repositories:")) SearchType.REPOSITORIES else SearchType.ISSUES
@@ -104,13 +100,11 @@ object WidgetApi {
 
     fun runsPath(repository: String): String = "/repos/$repository/actions/runs?per_page=1&exclude_pull_requests=true"
 
-    /** The answer of /search/issues. */
     fun parseIssues(body: String): ListEntry {
         val dto = json.decodeFromString<IssueSearch>(body)
         return ListEntry(total = dto.totalCount, items = dto.items.map { it.row() })
     }
 
-    /** The answer of /search/repositories. */
     fun parseRepositories(body: String): ListEntry {
         val dto = json.decodeFromString<RepoSearch>(body)
         return ListEntry(
@@ -125,7 +119,7 @@ object WidgetApi {
         )
     }
 
-    /** The newest run of /repos/{repo}/actions/runs, or null when the repository has none. */
+    /** null if the repo has no runs */
     fun parseLatestRun(body: String): RunInfo? = json.decodeFromString<Runs>(body).runs.firstOrNull()?.let {
         RunInfo(
             id = it.id, name = it.displayTitle ?: it.name ?: "", branch = it.headBranch,
@@ -134,7 +128,6 @@ object WidgetApi {
         )
     }
 
-    /** GitHub's status and conclusion folded into what the widget shows. */
     fun ciState(status: String?, conclusion: String?): CiState = when (status) {
         "completed" -> when (conclusion) {
             "success" -> CiState.SUCCESS
@@ -187,7 +180,7 @@ object WidgetApi {
                 stateReason == "not_planned" -> ItemState.NOT_PLANNED
                 else -> ItemState.CLOSED
             }
-            // Pull requests open in their native screen through the /pull/ path.
+            // /pull/ path so PRs open in the native screen
             val url = if (pull && repository.isNotEmpty()) "https://github.com/$repository/pull/$number" else htmlUrl
             return ListRow(
                 kind = if (pull) RowKind.PULL else RowKind.ISSUE, repository = repository, title = title, url = url,

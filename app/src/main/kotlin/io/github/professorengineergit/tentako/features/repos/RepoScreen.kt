@@ -77,7 +77,6 @@ import io.github.professorengineergit.tentako.ui.timeText
 
 private fun <T> now(value: T) = Loaded(value, System.currentTimeMillis(), null)
 
-/** A repository: header, actions, entries to its parts, and the README. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RepoScreen(repo: String, main: MainViewModel) {
@@ -193,7 +192,7 @@ private fun RepoHeader(r: Repo, starred: Boolean?, watching: WatchState?, main: 
     val colors = MaterialTheme.colorScheme
     val loadedStar = remember(r.fullName) { mutableStateOf<Boolean?>(null) }
     if (loadedStar.value == null && starred != null) loadedStar.value = starred
-    // The count follows a star given or taken here right away.
+    // reflect a star toggled here right away
     val stars = r.stars + when {
         starred == null || loadedStar.value == null || starred == loadedStar.value -> 0
         starred -> 1
@@ -271,7 +270,7 @@ private fun StatLink(icon: ImageVector, text: String, onClick: () -> Unit) {
     }
 }
 
-/** The languages of the repository as one bar, like github.com. */
+// one bar like github.com
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LanguageBar(repo: String) {
@@ -388,7 +387,7 @@ private fun WatchSheet(repo: String, current: WatchState, main: MainViewModel, o
     }
 }
 
-/** Asks first, forks, waits until GitHub has made the copy, then opens it. */
+// waits until GitHub finished the copy, then opens it
 @Composable
 private fun ForkDialog(repo: String, main: MainViewModel, onDismiss: () -> Unit) {
     var sending by remember { mutableStateOf<String?>(null) }

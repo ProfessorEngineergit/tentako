@@ -60,7 +60,6 @@ import io.github.professorengineergit.tentako.data.LayoutMode
 import io.github.professorengineergit.tentako.data.TabId
 import io.github.professorengineergit.tentako.data.TabLabels
 
-/** A tab as shown: where it goes, its name, icon and unread count. */
 class TabSpec(val id: TabId, @StringRes val label: Int, val icon: ImageVector, val badge: Int = 0) {
     val route: Route get() = Route.of(id)
 }
@@ -91,7 +90,6 @@ fun tabIcon(id: TabId): ImageVector = when (id) {
 fun tabSpecs(ids: List<TabId>, unread: Int): List<TabSpec> =
     ids.map { TabSpec(it, tabLabel(it), tabIcon(it), if (it == TabId.INBOX) unread else 0) }
 
-/** Icons only the layout parts need. */
 object LayoutIcons {
     private fun lines(name: String, vararg d: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
         d.forEach {
@@ -112,13 +110,10 @@ object LayoutIcons {
     )
 }
 
-/** Arranging takes a longer hold than selecting, so a long press meant for something else never starts it. */
+/** longer hold than selecting so a stray long press doesn't start arranging */
 const val ARRANGE_HOLD = 1.5f
 
-/**
- * Calls [onLongPress] when the finger rests on this area, even over the tabs inside it, and then
- * swallows the rest of that touch so the tab under the finger is not selected as well.
- */
+/** fires even over the tabs inside, then eats the rest of the touch so the tab doesn't get selected too */
 fun Modifier.longPressAnywhere(holdFactor: Float = 1f, onLongPress: () -> Unit): Modifier = pointerInput(holdFactor) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -150,7 +145,7 @@ private fun TabIcon(tab: TabSpec, selected: Boolean) {
 private fun labelFor(labels: TabLabels, tab: TabSpec): (@Composable () -> Unit)? =
     if (labels == TabLabels.NEVER) null else ({ TabText(stringResource(tab.label)) })
 
-/** A tab label that shrinks a little rather than being cut off when many tabs share the bar. */
+// shrinks a bit instead of getting cut off with many tabs
 @Composable
 private fun TabText(text: String) {
     val style = LocalTextStyle.current
@@ -185,7 +180,7 @@ fun TabRail(tabs: List<TabSpec>, selected: TabId?, labels: TabLabels, onSelect: 
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
             .longPressAnywhere(ARRANGE_HOLD) { longPress() },
     ) {
-        // Scrolls when many tabs meet a short landscape window.
+        // scroll for many tabs in a short landscape window
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
             Spacer(Modifier.height(8.dp))
             tabs.forEach { tab ->
@@ -249,13 +244,12 @@ fun DrawerTabs(tabs: List<TabSpec>, selected: TabId?, onSelect: (TabSpec) -> Uni
     }
 }
 
-/** Top bar button that opens the layout switcher. */
 @Composable
 fun LayoutButton(main: MainViewModel) {
     IconButton(onClick = { main.layoutSheet = true }) { Icon(LayoutIcons.Layout, stringResource(R.string.layout_switch)) }
 }
 
-/** Menu button of the minimal layout, on screens at the root of a tab. */
+// minimal layout, tab roots only
 @Composable
 fun DrawerButton(main: MainViewModel) {
     if (LocalSettings.current.layout != LayoutMode.MINIMAL || main.stack.size > 1) return

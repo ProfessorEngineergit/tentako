@@ -13,18 +13,14 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
 
-/**
- * Copilot, only for people who switch it on in Settings (off by default, never a tab of its
- * own): hand an open issue to the Copilot coding agent, ask Copilot to review a pull request,
- * and open Copilot chat on the web. The agent's pull request then shows up like anyone's.
- */
+// opt-in via Settings, never its own tab. assign issues to the coding agent, request reviews, open chat on the web
 object CopilotFeature : Feature {
     override val id = "copilot"
 
-    /** GitHub's Copilot chat; there is no API for it, so it opens in the in-app tab. */
+    /** no API for chat, opens in the in-app tab */
     const val CHAT = "https://github.com/copilot"
 
-    /** The logins GitHub gives Copilot as an assignee and as a reviewer. */
+    /** GitHub's login for Copilot as assignee and reviewer */
     const val AGENT = "copilot-swe-agent[bot]"
     const val REVIEWER = "copilot-pull-request-reviewer[bot]"
 
@@ -69,7 +65,7 @@ object CopilotFeature : Feature {
     }
 }
 
-/** Request bodies, apart so they can be tested. */
+// separate so they can be tested
 object CopilotBodies {
     private fun quote(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
     fun assignees(login: String) = "{\"assignees\":[${quote(login)}]}"

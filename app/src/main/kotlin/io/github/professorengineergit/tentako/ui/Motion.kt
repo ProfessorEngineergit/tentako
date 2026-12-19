@@ -29,22 +29,16 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.data.MotionLevel
 
-/**
- * Motion in one place, so every screen moves alike and the animation setting is honoured
- * everywhere: [MotionLevel.FULL] uses springy, expressive movement; [MotionLevel.REDUCED]
- * only short fades; [MotionLevel.OFF] nothing at all. Still GitHub-like: quick and calm,
- * no bounce on content that people read.
- */
+/** FULL = springs, REDUCED = short fades, OFF = nothing. No bounce on content people read */
 object Motion {
-    /** Movement of whole screens: lively but settles fast. */
+    /** lively but settles fast */
     private val screenSpring = spring<IntOffset>(dampingRatio = 1f, stiffness = 500f)
     private val fadeSpring = spring<Float>(stiffness = Spring.StiffnessMediumLow)
     private val scaleSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 420f)
     private val quickFade = tween<Float>(140)
-    /** Bars and panels growing or shrinking. */
     val sizeSpring = spring(dampingRatio = 0.9f, stiffness = 500f, visibilityThreshold = IntSize.VisibilityThreshold)
 
-    /** Shared axis along X between tabs: [forward] when the new tab is further right. */
+    /** [forward] = new tab is further right */
     fun tabs(level: MotionLevel, forward: Boolean): ContentTransform = when (level) {
         MotionLevel.OFF -> none()
         MotionLevel.REDUCED -> fadeIn(quickFade) togetherWith fadeOut(quickFade)
@@ -55,10 +49,7 @@ object Motion {
         }
     }
 
-    /**
-     * Opening a screen on top. With a shared element (a row growing into its thread) the
-     * container transform does the work, so the screens only fade.
-     */
+    /** with a shared element the container transform does the work, screens just fade */
     fun push(level: MotionLevel, shared: Boolean): ContentTransform = when (level) {
         MotionLevel.OFF -> none()
         MotionLevel.REDUCED -> fadeIn(quickFade) togetherWith fadeOut(quickFade)
@@ -81,7 +72,6 @@ object Motion {
         }
     }
 
-    /** Swapping content in place (a pane, a layout): a soft crossfade. */
     fun swap(level: MotionLevel): ContentTransform = when (level) {
         MotionLevel.OFF -> none()
         MotionLevel.REDUCED -> fadeIn(quickFade) togetherWith fadeOut(quickFade)
@@ -90,7 +80,6 @@ object Motion {
 
     private fun none() = EnterTransition.None togetherWith ExitTransition.None
 
-    /** Specs for animateItem: list rows slide into their new places when others leave. */
     fun itemPlacement(level: MotionLevel): FiniteAnimationSpec<IntOffset>? = when (level) {
         MotionLevel.FULL -> spring(dampingRatio = 0.8f, stiffness = 500f, visibilityThreshold = IntOffset(1, 1))
         MotionLevel.REDUCED -> tween(150)
@@ -103,14 +92,13 @@ object Motion {
         MotionLevel.OFF -> null
     }
 
-    /** Springs for small things (icons, chips) that may overshoot a little. */
+    /** may overshoot a little */
     fun <T> bouncy(level: MotionLevel): FiniteAnimationSpec<T> = when (level) {
         MotionLevel.FULL -> spring(dampingRatio = 0.5f, stiffness = 600f)
         MotionLevel.REDUCED -> tween(120)
         MotionLevel.OFF -> tween(0)
     }
 
-    /** Keys for the container transform from a row to its thread. */
     fun threadKey(repository: String, number: Int) = "thread:$repository#$number"
 }
 
@@ -119,17 +107,13 @@ private object ContainerBounds : BoundsTransform {
         spring(dampingRatio = 0.9f, stiffness = 380f, visibilityThreshold = Rect.VisibilityThreshold)
 }
 
-/** Scopes for shared elements, present only while the screens are animated as a whole. */
+/** only present while screens animate as a whole */
 @OptIn(ExperimentalSharedTransitionApi::class)
 class SharedScopes(val transition: SharedTransitionScope, val visibility: AnimatedVisibilityScope)
 
 val LocalSharedScopes = compositionLocalOf<SharedScopes?> { null }
 
-/**
- * Lets a row grow into the screen it opens (and shrink back), the container transform of
- * Material motion. Does nothing without shared scopes, for example in two panes or with
- * reduced motion.
- */
+/** row -> screen container transform. No-op without shared scopes (two panes, reduced motion) */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun Modifier.containerTransform(key: String?): Modifier {

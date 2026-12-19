@@ -9,10 +9,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-/**
- * Every read of this feature. In demo mode the answers come from [PullsDemo]; otherwise from
- * GitHub with the app's cache, offline copies and rate limit handling.
- */
+// demo answers from [PullsDemo], otherwise GitHub via the shared cache
 object PullsData {
     private val api: GitHubApi get() = AppGraph.api
     val demo: Boolean get() = AppGraph.session.demo
@@ -34,7 +31,7 @@ object PullsData {
         if (demo) now(PullsDemo.reviews())
         else api.readAll("/repos/${repo(repository)}/pulls/$number/reviews?per_page=100", refresh, 3, parse = PullParse::reviews)
 
-    /** Check runs and commit statuses of a commit, as one list. */
+    /** check runs + commit statuses merged */
     suspend fun checks(repository: String, sha: String, refresh: Boolean): Loaded<List<CheckItem>> {
         if (demo) return now(PullsDemo.checks())
         repo(repository)
@@ -48,7 +45,7 @@ object PullsData {
         }
     }
 
-    /** The changed files with their patches. GitHub lists at most 3000. */
+    /** GitHub lists at most 3000 */
     suspend fun files(repository: String, number: Int, refresh: Boolean): Loaded<List<FileChange>> =
         if (demo) now(PullsDemo.files())
         else api.readAll("/repos/${repo(repository)}/pulls/$number/files?per_page=100", refresh, 30, parse = PullParse::files)
@@ -57,7 +54,7 @@ object PullsData {
         if (demo) now(PullsDemo.comments())
         else api.readAll("/repos/${repo(repository)}/pulls/$number/comments?per_page=100", refresh, 10, parse = PullParse::comments)
 
-    /** Thread resolution and viewed files. Null when GraphQL is not available (token, network). */
+    /** thread resolution + viewed files. null without GraphQL (token, network) */
     suspend fun meta(repository: String, number: Int): Loaded<PullMeta>? {
         if (demo) return now(PullsDemo.meta())
         return quietly {
@@ -69,7 +66,7 @@ object PullsData {
     suspend fun commits(repository: String, number: Int, refresh: Boolean): Loaded<List<CommitInfo>> {
         if (demo) return now(PullsDemo.commits())
         val list = api.readAll("/repos/${repo(repository)}/pulls/$number/commits?per_page=100", refresh, 3, parse = PullParse::commits)
-        // One GraphQL request adds every commit's check state; without it the list still works.
+        // one GraphQL request for every commit's check state; list works without it
         val states = quietly {
             PullParse.rollup(api.query(PullsQueries.ROLLUP, PullsQueries.variables(repository, number), "pulls:rollup:$repository#$number").value)
         }.orEmpty()
@@ -95,7 +92,7 @@ object PullsData {
         if (demo) now(PullsDemo.labels())
         else api.readAll("/repos/${repo(repository)}/labels?per_page=100", refresh, 3, parse = PullParse::labels)
 
-    /** People who can be asked to review. Needs push access; null when GitHub refuses. */
+    /** needs push access, null when GitHub refuses */
     suspend fun collaborators(repository: String): List<String>? =
         if (demo) PullsDemo.collaborators()
         else quietly { api.readAll("/repos/${repo(repository)}/collaborators?per_page=100", false, 3, parse = PullParse::logins).value }
@@ -104,7 +101,7 @@ object PullsData {
         if (demo) PullsDemo.teams()
         else quietly { api.readAll("/repos/${repo(repository)}/teams?per_page=100", false, 2, parse = PullParse::teams).value }.orEmpty()
 
-    /** The repository's pull request template, if it has one in a usual place. */
+    /** null if not in one of the usual places */
     suspend fun template(repository: String): String? {
         if (demo) return PullsDemo.TEMPLATE
         for (path in listOf(".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE.md", "pull_request_template.md", "docs/pull_request_template.md")) {
@@ -117,7 +114,6 @@ object PullsData {
         return null
     }
 
-    /** The open pull request from [head] into [base], once it was created. */
     suspend fun findPull(repository: String, base: String, head: String): Int? {
         val owner = if (':' in head) head.substringBefore(':') else repository.substringBefore('/')
         val branch = head.substringAfter(':')

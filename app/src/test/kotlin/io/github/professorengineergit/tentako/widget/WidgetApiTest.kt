@@ -89,7 +89,7 @@ class WidgetApiTest {
         assertEquals("/search/issues?q=is%3Aopen+label%3A%22good+first+issue%22&sort=updated&order=desc&per_page=30",
             WidgetApi.searchPath(SearchType.ISSUES, "is:open label:\"good first issue\""))
         assertEquals("/repos/octo/ink/actions/runs?per_page=1&exclude_pull_requests=true", WidgetApi.runsPath("octo/ink"))
-        // The reviews widget and a pull request widget for review requests share one request.
+        // reviews widget and review-requested PR widget share one request
         assertEquals(WidgetApi.REVIEWS_QUERY, WidgetApi.pullsQuery(PullsScope.REVIEW_REQUESTED))
     }
 

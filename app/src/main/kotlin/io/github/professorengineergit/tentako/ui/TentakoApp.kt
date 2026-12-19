@@ -89,7 +89,7 @@ fun TentakoApp(main: MainViewModel) {
                 if (result == SnackbarResult.ActionPerformed) snack.onAction?.invoke()
             }
         }
-        // Links inside Markdown go through the same router as every other link.
+        // markdown links use the same router
         val links = remember(main) {
             object : UriHandler {
                 override fun openUri(uri: String) = main.openLink(uri)
@@ -122,13 +122,10 @@ fun TentakoApp(main: MainViewModel) {
     }
 }
 
-/** View models of the main tabs, created once and shared by the layouts. */
+/** created once, shared by all layouts */
 private class TabModels(val inbox: InboxViewModel, val work: WorkViewModel, val pulls: PullsViewModel)
 
-/**
- * The frame around the screens: tabs in a bar, rail, top row or drawer depending on the layout
- * and window, and one or two panes of content.
- */
+/** Tabs as bar, rail, top row or drawer depending on layout and window, plus one or two panes. */
 @Composable
 private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
     val settings = LocalSettings.current
@@ -141,7 +138,7 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
     val window = LocalWindowInfo.current.containerSize
     val (width, height) = with(LocalDensity.current) { window.width.toDp().value.toInt() to window.height.toDp().value.toInt() }
     val nav = Tabs.navigation(settings.layout, width, height)
-    // The rail takes about 80dp; two panes need room beyond that.
+    // rail is ~80dp, two panes need room beyond that
     val twoPane = Tabs.twoPane(width - if (nav == NavKind.RAIL) 80 else 0)
     SideEffect { main.twoPane = twoPane }
 
@@ -165,7 +162,7 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
                 }
             },
         ) { padding ->
-            // Bars added here already cover the system bars; screens inside must not pad again.
+            // these bars already cover the system bars, screens inside must not pad again
             Row(Modifier.padding(padding).consumeWindowInsets(padding)) {
                 if (nav == NavKind.RAIL) TabRail(tabs, selected, settings.tabLabels, select, openSheet)
                 val content = if (nav == NavKind.RAIL) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier
@@ -192,7 +189,7 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
     }
 }
 
-/** Tab bars slide away when a screen opens on top and come back with the tab. */
+/** hides while a screen is on top, comes back with the tab */
 @Composable
 private fun BarVisibility(visible: Boolean, fromTop: Boolean, content: @Composable () -> Unit) {
     val level = LocalSettings.current.motion
@@ -208,10 +205,7 @@ private fun BarVisibility(visible: Boolean, fromTop: Boolean, content: @Composab
     ) { content() }
 }
 
-/**
- * The screens, animated as they change: shared axis between tabs, a container transform from a
- * row into its thread, and list and thread side by side when there is room.
- */
+/** Shared axis between tabs, container transform from row into thread, side by side when there's room. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun Screens(main: MainViewModel, models: TabModels, twoPane: Boolean, tabOrder: List<io.github.professorengineergit.tentako.data.TabId>) {
@@ -253,7 +247,7 @@ private fun Screens(main: MainViewModel, models: TabModels, twoPane: Boolean, ta
     }
 }
 
-/** Rows of these lists carry the keys a thread can grow out of. */
+/** rows here carry the shared-element keys threads grow out of */
 private fun hasSharedRows(route: Route) = route == Route.Inbox || route == Route.Dashboard || route == Route.Pulls
 
 private fun AnimatedContentTransitionScope<List<Route>>.screenTransition(

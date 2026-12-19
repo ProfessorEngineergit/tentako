@@ -36,7 +36,7 @@ import io.github.professorengineergit.tentako.R
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SignInScreen(main: MainViewModel, modifier: Modifier = Modifier, adding: Boolean = false) {
-    // Deliberately not saved across process death: the token stays out of the saved state.
+    // not saved across process death on purpose: keeps the token out of saved state
     var token by remember { mutableStateOf("") }
     Column(
         modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),

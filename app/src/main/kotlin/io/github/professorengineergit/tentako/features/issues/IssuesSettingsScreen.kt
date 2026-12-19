@@ -46,7 +46,6 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import java.util.UUID
 
-/** Settings of the issue area: default list, triage, timeline and snippets. Path `["settings"]`. */
 @Composable
 fun IssuesSettingsScreen(main: MainViewModel) {
     val prefs by IssuesSettings.state.collectAsState()
@@ -152,7 +151,6 @@ private fun SwitchRow(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-/** The start screen: open a repository's issues, recent repositories, and settings. */
 @Composable
 fun IssuesHub(main: MainViewModel) {
     val prefs by IssuesSettings.state.collectAsState()

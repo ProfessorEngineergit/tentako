@@ -1,13 +1,9 @@
 package io.github.professorengineergit.tentako.core
 
-/** Image handling for Markdown from GitHub. */
 object Images {
     private val imgTag = Regex("<img\\s[^>]*>", RegexOption.IGNORE_CASE)
 
-    /**
-     * Swaps image addresses in [markdown] for the ones in GitHub's rendered [html]. Those go
-     * through GitHub's image proxy, so the image's host does not learn who reads the text.
-     */
+    /** use the rendered [html]'s image URLs: they go through GitHub's proxy, so image hosts don't see the reader */
     fun proxied(markdown: String, html: String?): String {
         if (html.isNullOrEmpty()) return markdown
         var out = markdown
@@ -23,7 +19,7 @@ object Images {
 
     private val markdownImage = Regex("!\\[([^\\]]*)]\\(([^)\\s]+)[^)]*\\)")
 
-    /** Replaces images by plain links, for "do not load images". */
+    /** for "do not load images" */
     fun asLinks(markdown: String): String =
         markdownImage.replace(markdown) { "[\uD83D\uDDBC ${it.groupValues[1].ifBlank { "image" }}](${it.groupValues[2]})" }
             .replace(imgTag) { tag ->

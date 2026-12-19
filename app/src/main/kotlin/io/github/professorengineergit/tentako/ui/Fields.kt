@@ -10,10 +10,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
-/**
- * Pill-shaped search and filter field in the current Material 3 style: a filled, fully rounded
- * container without an outline or underline.
- */
+/** Filled, fully rounded, no outline or underline. */
 @Composable
 fun PillField(
     value: String,
@@ -41,7 +38,6 @@ fun PillField(
     )
 }
 
-/** Colours for filled, rounded text fields without an outline or underline. */
 @Composable
 fun softFieldColors() = TextFieldDefaults.colors(
     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,

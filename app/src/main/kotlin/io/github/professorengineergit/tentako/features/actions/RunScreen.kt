@@ -79,7 +79,6 @@ import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 
-/** A run on its own screen. */
 @Composable
 fun RunScreen(repository: String, runId: Long, attempt: Int?, main: MainViewModel) {
     val context = LocalContext.current
@@ -109,7 +108,7 @@ private sealed interface Confirm {
     data object Deployments : Confirm
 }
 
-/** The run's content, used on its own screen and next to the list on wide screens. */
+/** also used next to the list on wide screens */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RunDetail(repository: String, runId: Long, attempt: Int?, main: MainViewModel, modifier: Modifier = Modifier, onDeleted: () -> Unit = {}) {
@@ -120,7 +119,7 @@ fun RunDetail(repository: String, runId: Long, attempt: Int?, main: MainViewMode
     var autoExpanded by rememberSaveable { mutableStateOf(false) }
     val settings by ActionsSettingsStore.state.collectAsStateWithLifecycle()
     val run = state.run?.value
-    // Failed jobs start opened, once, like on the website.
+    // failed jobs start expanded, once, like the website
     LaunchedEffect(state.jobs) {
         if (!autoExpanded && state.jobs.isNotEmpty()) {
             expanded = expanded + state.jobs.filter { it.state.isFailure }.map { it.id }
@@ -260,7 +259,7 @@ private fun Summary(run: WorkflowRun, attempt: Int?, main: MainViewModel) {
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
             )
         }
-        // The commit: its sha opens the commit, the message gives context.
+        // sha opens the commit, message is just context
         Row(
             Modifier.fillMaxWidth().clickable { main.openLink("https://github.com/${run.repository}/commit/${run.sha}") }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -295,7 +294,6 @@ private fun Summary(run: WorkflowRun, attempt: Int?, main: MainViewModel) {
     }
 }
 
-/** Re-run and cancel as buttons, the rest in a menu. */
 @Composable
 private fun RunActions(run: WorkflowRun, state: RunDetailState, attempt: Int?, onRerunNow: (Boolean) -> Unit, onConfirm: (Confirm) -> Unit) {
     val settings by ActionsSettingsStore.state.collectAsStateWithLifecycle()
@@ -304,7 +302,7 @@ private fun RunActions(run: WorkflowRun, state: RunDetailState, attempt: Int?, o
     var rerunMenu by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     val anyFailed = state.jobs.any { it.state.isFailure || it.state == RunState.CANCELLED } || run.state.isFailure
-    // Without confirmation a re-run is sent right away, without debug logging; the last menu entry asks.
+    // plain re-run goes out right away without debug logging; the last menu entry asks first
     fun rerun(failedOnly: Boolean) {
         rerunMenu = false
         if (settings.confirmRerun) onConfirm(Confirm.Rerun(failedOnly)) else onRerunNow(failedOnly)

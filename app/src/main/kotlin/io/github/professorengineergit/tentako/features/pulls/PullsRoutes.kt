@@ -3,7 +3,7 @@ package io.github.professorengineergit.tentako.features.pulls
 import io.github.professorengineergit.tentako.core.GitHubLinks
 
 /**
- * The screens of this feature and their paths:
+ * Paths:
  * - `["settings"]`
  * - `["owner/repo", "12", "files" | "commits" | "checks"]`
  * - `["owner/repo", "commit", "<sha>"]`
@@ -35,7 +35,7 @@ object PullsRoutes {
 
     fun isSha(value: String) = sha.matches(value)
 
-    /** Branch names as git allows them, minus anything that could leave an API path. */
+    /** git-valid branch names, minus anything that could escape an API path */
     fun isBranch(value: String): Boolean {
         val name = value.substringAfter(':')
         if (value.count { it == ':' } > 1) return false
@@ -45,7 +45,7 @@ object PullsRoutes {
             name.none { it.isWhitespace() || it in "~^?*[\\" } && ".." !in name
     }
 
-    /** Reads a screen path; null for anything unknown or unsafe. */
+    /** null for unknown or unsafe paths */
     fun parse(path: List<String>): PullsPath? {
         if (path == listOf("settings")) return PullsPath.Settings
         if (path.size < 2) return null
@@ -77,7 +77,7 @@ object PullsRoutes {
         }
     }
 
-    /** "main...feature" or "main..feature" into base and head. */
+    /** "main...feature" or "main..feature" */
     fun splitRange(range: String): Pair<String, String>? {
         val separator = if ("..." in range) "..." else if (".." in range) ".." else return null
         val base = range.substringBefore(separator)
@@ -85,10 +85,7 @@ object PullsRoutes {
         return if (isBranch(base) && isBranch(head)) base to head else null
     }
 
-    /**
-     * github.com links this feature opens natively. [parts] are the link's path segments. The
-     * plain pull request page stays with the issue and pull request screen.
-     */
+    /** plain PR page stays with the issue/PR screen */
     fun route(parts: List<String>, query: Map<String, String>): List<String>? {
         if (parts.size < 3) return null
         val repository = "${parts[0]}/${parts[1]}"
@@ -126,7 +123,7 @@ object PullsRoutes {
         return target?.parts()
     }
 
-    /** A branch name inside an API path: slashes stay, everything else unusual is encoded. */
+    /** slashes stay, anything else unusual gets encoded */
     fun encodeRef(ref: String): String =
         java.net.URLEncoder.encode(ref, "UTF-8").replace("+", "%20").replace("%2F", "/").replace("%3A", ":")
 

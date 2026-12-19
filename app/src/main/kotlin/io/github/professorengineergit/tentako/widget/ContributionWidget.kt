@@ -31,10 +31,8 @@ import java.text.NumberFormat
 import kotlin.math.max
 import kotlin.math.min
 
-/** GitHub's contribution graph of one or several people, stacked. */
 class ContributionWidget : TentakoWidget(WidgetKind.GRAPH) {
-    // Exact, not responsive: the graph works out its squares from the real size, and a
-    // responsive widget is drawn for the next smaller size and left with an empty border.
+    // exact sizing: responsive widgets get drawn one size smaller and leave an empty border
     override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(300.dp, 120.dp)))
 
@@ -48,7 +46,7 @@ class ContributionWidgetReceiver : TentakoWidgetReceiver() {
     override val glanceAppWidget = ContributionWidget()
 }
 
-/** The whole widget. Also drawn by the builder as its live preview. */
+/** also the builder's live preview */
 @Composable
 internal fun GraphWidgetContent(state: WidgetState) {
     val context = LocalContext.current
@@ -77,13 +75,13 @@ internal fun GraphWidgetContent(state: WidgetState) {
         val footer = updatedText(context, oldest, stale.any { it.stale })
         val wantsHeader = (config.showLogin || config.showTotal || settings.showRefresh) && settings.style.showHeader
         val rawHeader = if (settings.showRefresh) 38f else HEADER * settings.style.textScale
-        // The footer goes first, then the header, when the graph would otherwise become a few dots.
+        // drop footer, then header, before the graph shrinks to a few dots
         val room = size.height.value - 2 * PADDING
         val showFooter = footer != null && room - FOOTER - (if (wantsHeader) rawHeader else 0f) >= 7 * 8f
         val header = wantsHeader && room - (if (showFooter) FOOTER else 0f) - rawHeader >= 7 * 8f
         val headerHeight = if (!header) 0f else rawHeader
         val available = room - (if (showFooter) FOOTER else 0f)
-        // As many people as fit with squares of at least 4 dp; the rest waits for a larger widget.
+        // as many people as fit with squares >= 4 dp
         val fits = ((available + BETWEEN) / (headerHeight + 7 * 4f + BETWEEN)).toInt()
         val shown = logins.take(max(1, min(logins.size, fits)))
         val blockHeight = (available - BETWEEN * (shown.size - 1)) / shown.size
@@ -119,7 +117,7 @@ private fun GraphBlock(
     val wanted = if (config.weeks >= 52) entry?.weeks?.size ?: 53 else config.weeks
     var strips = ContributionGraph.strips(width, graphHeight, wanted)
     var columns = ContributionGraph.weeksThatFit(width * strips, wanted)
-    // On a tiny widget only a few weeks fit at all; those stay one row.
+    // tiny widget: only a few weeks fit, keep them in one row
     if (columns / strips < 13) {
         strips = 1
         columns = ContributionGraph.weeksThatFit(width, wanted)
@@ -173,7 +171,7 @@ private fun Graph(
     height: Float,
     name: String?,
     columns: Int,
-    /** When set, each stretch of weeks opens that part of the person's contributions on GitHub. */
+    /** when set, stretches of weeks open on GitHub */
     tapLogin: String?,
 ) {
     val context = LocalContext.current
@@ -191,7 +189,7 @@ private fun Graph(
                 if (index > 0) Spacer(GlanceModifier.height(ContributionGraph.STRIP_GAP.dp))
                 val stripWidth = pitch * (weeks.size - gap)
                 val key = "${entry.login}|${weeks.lastOrNull()?.lastOrNull()?.date}|${entry.total}|$columns|$colors|$index/${strips.size}|"
-                // The short, oldest strip sits at the right, so the weeks of all strips line up.
+                // short oldest strip sits right so weeks line up across strips
                 Box(GlanceModifier.size(w.dp, h.dp), contentAlignment = Alignment.CenterEnd) {
                     Box(GlanceModifier.size(stripWidth.dp, h.dp)) {
                         layers.forEachIndexed { layerIndex, layer ->
@@ -204,8 +202,8 @@ private fun Graph(
                             )
                         }
                         if (tapLogin != null) {
-                            // A widget cannot tell where in an image a tap landed, so the graph is covered with
-                            // a few invisible tap targets, each for a stretch of weeks.
+                            // widgets can't tell where in an image a tap landed,
+                            // so a few invisible tap targets cover the graph
                             Row(GlanceModifier.size(stripWidth.dp, h.dp)) {
                                 ContributionGraph.segments(weeks).forEach { (from, to) ->
                                     Box(
@@ -231,7 +229,7 @@ private fun totalText(context: Context, count: Int, weeks: Int, all: Boolean, sh
     }
 }
 
-/** The person's GitHub profile; the demo has none, so it opens the app. */
+/** demo has no profile, opens the app instead */
 private fun profileTarget(entry: CalendarEntry?, kind: Session.Kind): WidgetTarget =
     entry?.login?.takeIf { kind == Session.Kind.ACCOUNT }?.let(WidgetLinks::profile) ?: WidgetTarget.App
 

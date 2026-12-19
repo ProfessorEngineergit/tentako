@@ -84,7 +84,7 @@ fun ReposMenuItem(@StringRes text: Int, checked: Boolean? = null, onClick: () ->
     )
 }
 
-/** Top bar actions shared by folders and files: branch switcher, history and an overflow menu. */
+/** branch switcher, history, overflow */
 @Composable
 fun CodeActions(
     repo: String, ref: String, path: String, isFile: Boolean, main: MainViewModel,
@@ -106,7 +106,6 @@ fun CodeActions(
     }
 }
 
-/** A file: code with colours and line numbers, Markdown, images, or a note for binary files. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: LineRange?, model: LoadModel<Contents>, main: MainViewModel) {
@@ -130,7 +129,7 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
     var loadLarge by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
-    // Text of the file; for files over 1 MB only after the person asks for it.
+    // files over 1 MB only load on request
     val large: LoadModel<String>? = if (blob.bytes == null && loadLarge) viewModel(key = "repos:raw:$repo:$ref:$path") { LoadModel { ReposSource.rawText(repo, ref, path) } } else null
     val largeState = large?.state?.collectAsStateWithLifecycle()?.value
     val text: String? = remember(blob, largeState?.loaded) {
@@ -260,7 +259,7 @@ private fun FindBar(query: String, onQuery: (String) -> Unit, count: Int, curren
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
-/** Shows image bytes; SVG through Coil's SVG decoder, so it renders instead of failing. */
+// SVG via Coil's SVG decoder, otherwise it just fails
 @Composable
 private fun ImageView(bytes: ByteArray, svg: Boolean) {
     val context = LocalContext.current
@@ -301,7 +300,7 @@ private fun DeleteFileDialog(repo: String, ref: String, blob: FileBlob, main: Ma
     )
 }
 
-/** Rename or move: the new path may name other folders. One commit adds it there and removes the old one. */
+// new path may include folders. one commit adds the new and removes the old
 @Composable
 private fun RenameFileDialog(repo: String, ref: String, blob: FileBlob, main: MainViewModel, onDismiss: () -> Unit) {
     var target by rememberSaveable { mutableStateOf(blob.path) }

@@ -9,7 +9,7 @@ import io.github.professorengineergit.tentako.ui.Snacks
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** The kinds of change this feature sends. Their name is part of the outbox tag. */
+/** name is part of the outbox tag */
 enum class Change(@StringRes val label: Int, val undoable: Boolean) {
     REVIEW(R.string.pulls_change_review, true),
     COMMENT(R.string.pulls_change_comment, true),
@@ -27,10 +27,7 @@ enum class Change(@StringRes val label: Int, val undoable: Boolean) {
     LABELS(R.string.pulls_change_labels, false),
 }
 
-/**
- * Sends this feature's changes through the app's outbox: they wait for the undo window, survive
- * the app being closed and are never sent twice when [idempotent] is false.
- */
+/** never resent when [idempotent] is false */
 object PullsOutbox {
     private const val PREFIX = "pulls:"
 
@@ -39,7 +36,7 @@ object PullsOutbox {
     fun change(item: Outbox.Pending): Change? =
         item.tag?.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX)?.substringBefore(':')?.let { n -> Change.entries.firstOrNull { it.name == n } }
 
-    /** Pending changes of one pull request (target "owner/repo#12") or one repository ("owner/repo"). */
+    /** target "owner/repo#12" or "owner/repo" */
     fun pending(target: String): Flow<List<Outbox.Pending>> =
         AppGraph.outbox.state.map { items -> items.filter { val t = it.tag.orEmpty(); t.startsWith(PREFIX) && t.substringAfter(':').substringAfter(':') == target } }
 
@@ -67,7 +64,7 @@ object PullsOutbox {
         return item
     }
 
-    /** GraphQL mutations go to /graphql like any other request. */
+    /** mutations just go to /graphql */
     fun mutation(change: Change, target: String, body: String, @StringRes snack: Int? = null): Outbox.Pending =
         send(change, target, "POST", "/graphql", body, idempotent = true, snack = snack)
 }

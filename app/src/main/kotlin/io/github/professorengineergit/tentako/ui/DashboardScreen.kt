@@ -53,21 +53,21 @@ import io.github.professorengineergit.tentako.core.Notification
 import io.github.professorengineergit.tentako.core.Reason
 import io.github.professorengineergit.tentako.features.issues.TriageList
 
-/** The sections of the maintainer dashboard, in the order a maintainer usually works them. */
+/** in the order maintainers usually work through them */
 enum class DashSection(@StringRes val label: Int, val reason: Reason?) {
     REVIEW(R.string.dash_needs_review, Reason.REVIEW_REQUESTED),
     ASSIGNED(R.string.dash_assigned, Reason.ASSIGN),
     MENTIONS(R.string.dash_mentions, Reason.MENTION),
     CI(R.string.dash_ci, Reason.CI),
-    /** Open issues nobody labelled or assigned yet; loaded by the issues feature's triage list. */
+    /** unlabelled and unassigned; comes from the issues feature's triage list */
     UNTRIAGED(R.string.dash_untriaged, null),
 }
 
-/** Sorts inbox notifications into the dashboard's sections (all but [DashSection.UNTRIAGED]). */
+/** everything except [DashSection.UNTRIAGED] */
 fun dashboardBuckets(items: List<Notification>): Map<DashSection, List<Notification>> =
     DashSection.entries.filter { it.reason != null }.associateWith { section -> items.filter { it.reason == section.reason } }
 
-/** The section to show first: the first with something unread, else the first with anything, else triage. */
+/** first with unread, else first non-empty, else triage */
 fun firstSection(buckets: Map<DashSection, List<Notification>>): DashSection =
     buckets.entries.firstOrNull { (_, list) -> list.any { it.unread } }?.key
         ?: buckets.entries.firstOrNull { (_, list) -> list.isNotEmpty() }?.key
@@ -81,10 +81,7 @@ private fun sectionIcon(section: DashSection): ImageVector = when (section) {
     DashSection.UNTRIAGED -> TentakoIcons.IssueOpen
 }
 
-/**
- * Start screen of the maintainer layout: one tile per kind of work with its count, and the list
- * of the chosen tile below. Uses the inbox's notifications and the issues feature's triage queue.
- */
+/** Maintainer start screen. Built from inbox notifications plus the issues triage queue. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DashboardScreen(inbox: InboxViewModel, main: MainViewModel) {
@@ -93,7 +90,7 @@ fun DashboardScreen(inbox: InboxViewModel, main: MainViewModel) {
     LaunchedEffect(Unit) { inbox.load(refresh = false) }
     val buckets = dashboardBuckets(state.active)
     var chosen by rememberSaveable { mutableStateOf<DashSection?>(null) }
-    // Pick the first section once; reading items must not make the screen jump to another.
+    // only once, otherwise reading items makes the screen jump to another section
     LaunchedEffect(state.loadedOnce) { if (chosen == null && state.loadedOnce) chosen = firstSection(buckets) }
     val section = chosen ?: DashSection.REVIEW
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()

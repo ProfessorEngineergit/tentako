@@ -37,14 +37,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-/**
- * The welcome screen's swarm, kept apart from Compose so it can be tested. Rounded strokes drift
- * over the screen; every few seconds the nearest ones fly together, like a school of fish, and
- * line up into a GitHub symbol, hold it, and let go. A finger stirs up the strokes around it and
- * pauses the cycle; when it lifts, they line up again.
- *
- * Distances are pixels; [unit] is pixels per dp.
- */
+/** Welcome-screen swarm, outside Compose so it's testable. Distances in px, [unit] = px per dp */
 class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, private val unit: Float, seed: Int = 5) {
     enum class Phase { DRIFT, GATHER, HOLD }
 
@@ -53,9 +46,9 @@ class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, priva
     val y: FloatArray
     val angle: FloatArray
     val length: FloatArray
-    /** 0.55 (far) to 1 (near): far strokes are thinner and dimmer. */
+    /** 0.55 far .. 1 near; far strokes thinner and dimmer */
     val depth: FloatArray
-    /** How much each stroke is part of the symbol right now, 0 to 1. */
+    /** 0..1 */
     val formed: FloatArray
     private val vx: FloatArray
     private val vy: FloatArray
@@ -83,7 +76,7 @@ class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, priva
     private var targets = Targets(FloatArray(0), FloatArray(0), FloatArray(0), 0f)
     private var arrivedCount = 0
 
-    /** What happened in the last [step], for haptics. */
+    // for haptics
     var arrivals = 0
         private set
     var completed = false
@@ -95,7 +88,7 @@ class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, priva
 
     init {
         random = Random(seed)
-        // Many small particles, so the symbols come out finely; capped for large screens.
+        // lots of small particles so symbols come out fine; capped on big screens
         val spacing = max(8.5f * unit, sqrt(fieldWidth * fieldHeight / 6000f))
         val cols = max(1, (fieldWidth / spacing).toInt() + 1)
         val rows = max(1, (fieldHeight / spacing).toInt() + 1)
@@ -119,11 +112,10 @@ class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, priva
         }
     }
 
-    /** The drifting field's direction at a point, in radians. */
     fun flow(px: Float, py: Float, t: Float): Float =
         sin(px / unit * 0.010f + t * 0.3f) * 1.2f + cos(py / unit * 0.008f - t * 0.2f) * 1.0f
 
-    /** Lines up into [index] at once and keeps it: for reduced motion, or a still picture. */
+    /** reduced motion / still picture */
     fun hold(index: Int, settle: Boolean) {
         gather(index)
         phase = Phase.HOLD
@@ -142,8 +134,7 @@ class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, priva
         target.fill(-1)
         arrived.fill(false)
         arrivedCount = 0
-        // Nearest free particle for each spot, so paths stay short and rarely cross. Particles
-        // are sorted into a grid first, so this stays quick with thousands of them.
+        // nearest free particle per spot keeps paths short. grid first, otherwise too slow with thousands
         val cell = 24f * unit
         val gridW = (fieldWidth / cell).toInt() + 3
         val gridH = (fieldHeight / cell).toInt() + 3
@@ -196,7 +187,7 @@ class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, priva
             target[best] = t
             far = max(far, sqrt(bestD))
         }
-        // Closer ones set off first, so it starts as a ripple from the symbol outwards.
+        // closer ones go first -> ripple outwards
         for (i in 0 until count) {
             val t = target[i]
             if (t >= 0) wait[i] = hypot(x[i] - targets.x[t], y[i] - targets.y[t]) / far * 0.35f + random.nextFloat() * 0.12f
@@ -210,7 +201,6 @@ class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, priva
         phase = Phase.DRIFT
         clock = 0f
         released = true
-        // A little push outwards, as if the symbol breathed out.
         for (i in 0 until count) {
             if (formed[i] < 0.5f) continue
             val dx = x[i] - centerX
@@ -221,11 +211,7 @@ class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, priva
         }
     }
 
-    /**
-     * Moves everything on by [dt] seconds. [finger] is where the finger is (null when lifted),
-     * [fingerVelocity] how fast it moves, in pixels per second. With [cycle] off the swarm keeps
-     * the symbol it has and only the finger moves strokes.
-     */
+    /** [fingerVelocity] in px/s. cycle=false keeps the current symbol, only the finger moves strokes */
     fun step(dt: Float, finger: Offset?, fingerVelocity: Offset, cycle: Boolean = true) {
         arrivals = 0; completed = false; released = false; stirred = 0
         time += dt
@@ -256,7 +242,6 @@ class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, priva
             }
             var ax = k * (tx - x[i]) - c * vx[i]
             var ay = k * (ty - y[i]) - c * vy[i]
-            // Alive: each stroke wanders a little on its own, less so once it is in place.
             val calm = 1f - formed[i] * 0.85f
             ax += sin(time * 1.7f + wiggle[i] * 3f) * 40f * unit * calm
             ay += cos(time * 1.3f + wiggle[i] * 5f) * 40f * unit * calm
@@ -285,8 +270,7 @@ class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, priva
             y[i] += vy[i] * dt
 
             val dist = if (going) hypot(targets.x[t] - x[i], targets.y[t] - y[i]) else Float.MAX_VALUE
-            // Facing: along the symbol once close, along the way while flying fast, like fish;
-            // otherwise along the drifting field.
+            // along the symbol when close, along the path when fast, else follow the field
             val wanted = when {
                 going && dist < 26f * unit -> targets.angle[t]
                 speed > 70f * unit -> atan2(vy[i], vx[i])
@@ -316,17 +300,12 @@ class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, priva
         }
     }
 
-    /** Whether stroke [i] belongs to the symbol being formed. */
     fun assigned(i: Int) = target[i] >= 0
 }
 
-/** Spots along a symbol: positions and the direction of the line there. */
 class Targets(val x: FloatArray, val y: FloatArray, val angle: FloatArray, val spacing: Float)
 
-/**
- * GitHub's everyday symbols as lines, in a square from -1 to 1 with y pointing down, roughly
- * like the Octicons: an open issue, a pull request, a commit, a check, a star.
- */
+// square -1..1, y down, roughly Octicons
 object Symbols {
     const val COUNT = 5
 
@@ -355,10 +334,6 @@ object Symbols {
         })
     }
 
-    /**
-     * Spots every [spacing] pixels along symbol [index], drawn [size] pixels wide around
-     * ([cx], [cy]), in [lanes] lanes [laneGap] apart; at most [max] of them, spaced wider if needed.
-     */
     fun targets(index: Int, cx: Float, cy: Float, size: Float, spacing: Float, max: Int, lanes: Int = 1, laneGap: Float = 0f): Targets {
         val lines = lines(index).map { line -> line.map { Offset(cx + it.x * size / 2f, cy + it.y * size / 2f) } }
         val total = lines.sumOf { line -> line.zipWithNext { a, b -> (b - a).getDistance().toDouble() }.sum() }.toFloat()
@@ -382,7 +357,6 @@ object Symbols {
                 val f = ((at - walked) / segLength).coerceIn(0f, 1f)
                 val nx = -(b.y - a.y) / segLength
                 val ny = (b.x - a.x) / segLength
-                // Several lanes side by side, so a line has some body.
                 for (lane in 0 until lanes) {
                     val off = (lane - (lanes - 1) / 2f) * laneGap
                     xs += a.x + (b.x - a.x) * f + nx * off
@@ -396,10 +370,7 @@ object Symbols {
     }
 }
 
-/**
- * The swarm on the welcome screen. With reduced motion it keeps one symbol and only the finger
- * moves it; with motion off it is a still picture of that symbol.
- */
+// reduced motion: one symbol, finger only. motion off: still picture
 @Composable
 fun SwarmScene(modifier: Modifier = Modifier, centerFraction: Float = 0.3f, onTouched: () -> Unit = {}) {
     val level = LocalSettings.current.motion
@@ -463,10 +434,10 @@ fun SwarmScene(modifier: Modifier = Modifier, centerFraction: Float = 0.3f, onTo
             }
         },
     ) {
-        frame // redraw on every step
+        frame
         val field = swarm ?: return@Canvas
         val idle = lerp(colors.onSurfaceVariant, colors.background, 0.55f)
-        // Thousands of particles: grouped by look, each group drawn in one call.
+        // one draw call per look bucket, thousands of particles
         for (b in 0 until BUCKETS) paint.counts[b] = 0
         for (i in 0 until field.count) {
             val depthBin = ((field.depth[i] - 0.55f) / 0.45f * 2.99f).toInt().coerceIn(0, 2)
@@ -499,7 +470,6 @@ fun SwarmScene(modifier: Modifier = Modifier, centerFraction: Float = 0.3f, onTo
 
 private const val BUCKETS = 12
 
-/** Reused between frames: one paint and one line buffer per look. */
 private class SwarmPaint(count: Int) {
     val paints = Array(BUCKETS) {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -511,7 +481,7 @@ private class SwarmPaint(count: Int) {
     val counts = IntArray(BUCKETS)
 }
 
-/** Where the finger is, shared between the touch handler and the frame loop. */
+// shared by touch handler and frame loop
 private class SwarmTouch {
     var at: Offset? = null
     var velocity: Offset = Offset.Zero

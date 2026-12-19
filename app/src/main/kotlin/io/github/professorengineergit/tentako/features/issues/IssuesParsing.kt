@@ -5,7 +5,7 @@ import io.github.professorengineergit.tentako.core.ItemState
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Turns GitHub's answers into this feature's models. Pure, so it is tested with real-shaped fixtures. */
+/** Pure, so it's tested against real-shaped fixtures. */
 object IssuesParsing {
     private val json = GitHubApi.decoder
 
@@ -40,7 +40,7 @@ object IssuesParsing {
         "... on PullRequest { id locked activeLockReason viewerSubscription $META_FIELDS " +
         "closingIssuesReferences(first: 10) { nodes { number title state stateReason repository { nameWithOwner } } } } } } }"
 
-    /** Asked separately: needs newer GitHub features or extra token scopes, and may fail alone. */
+    /** separate: needs newer GitHub or extra token scopes, may fail on its own */
     const val TYPES_QUERY = "query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { " +
         "issueTypes(first: 25) { nodes { name color description } } " +
         "issueOrPullRequest(number: \$number) { ... on Issue { issueType { name color description } } } } }"
@@ -97,7 +97,6 @@ object IssuesParsing {
         return Reactions(counts, mine)
     }
 
-    /** The repository's issue types and the issue's own. */
     fun parseTypes(body: String): Pair<List<IssueTypeInfo>, IssueTypeInfo?> {
         val repo = json.decodeFromString<GqlResponse>(body).data?.repository
         val types = repo?.issueTypes?.nodes.orEmpty().map { IssueTypeInfo(it.name, it.color.orEmpty(), it.description.orEmpty()) }
@@ -107,12 +106,12 @@ object IssuesParsing {
 
     private const val RELATED = "id number title state stateReason repository { nameWithOwner }"
 
-    /** Sub-issues and dependencies, asked separately because older GitHub servers lack them. */
+    /** separate, older GitHub servers don't have these */
     const val RELATIONS_QUERY = "query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { " +
         "issue(number: \$number) { parent { $RELATED } subIssuesSummary { total completed } " +
         "subIssues(first: 50) { nodes { $RELATED } } blockedBy(first: 20) { nodes { $RELATED } } blocking(first: 20) { nodes { $RELATED } } } } }"
 
-    /** Finds an issue's node id, title and state, to relate it to another. */
+    /** node id, title, state: for relating it to another issue */
     const val FIND_ISSUE_QUERY = "query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { " +
         "issue(number: \$number) { $RELATED } } }"
 
@@ -165,7 +164,7 @@ object IssuesParsing {
     fun parseMilestones(body: String): List<MilestoneInfo> =
         json.decodeFromString<List<MilestoneDto>>(body).map { MilestoneInfo(it.number, it.title, millis(it.dueOn), it.state == "open") }
 
-    /** Admin, maintain, push (write), triage or pull (read), from `GET /repos/{o}/{r}`. */
+    /** from `GET /repos/{o}/{r}` */
     fun parsePermission(body: String): Permission {
         val p = json.decodeFromString<RepoDto>(body).permissions ?: return Permission.NONE
         return when {
@@ -193,7 +192,7 @@ object IssuesParsing {
         RawComment(it.id, it.user?.login ?: "ghost", it.body.orEmpty(), millis(it.createdAt) ?: 0, it.htmlUrl, it.nodeId)
     }
 
-    /** Created issues by the viewer, newest first; used to find an issue we just created. */
+    /** viewer's issues, newest first. Used to find the one we just created */
     fun parseIssueNumbers(body: String): List<Pair<Int, String>> =
         json.decodeFromString<List<IssueDto>>(body).filter { it.pullRequest == null }.map { it.number to it.title }
 
@@ -217,7 +216,7 @@ object IssuesParsing {
         body = body.orEmpty(),
     )
 
-    /** Files of `.github/ISSUE_TEMPLATE`, from the contents API. */
+    /** `.github/ISSUE_TEMPLATE` via the contents API */
     fun parseDirectory(body: String): List<String> =
         json.decodeFromString<List<ContentDto>>(body).filter { it.type == "file" }.map { it.name }.sorted()
 

@@ -59,7 +59,6 @@ import io.github.professorengineergit.tentako.ui.timeText
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 
-/** Why a maintainer hides a comment; GitHub's names for them. */
 val HideReasons = listOf(
     "OFF_TOPIC" to R.string.issues_hide_off_topic,
     "OUTDATED" to R.string.issues_hide_outdated,
@@ -69,10 +68,7 @@ val HideReasons = listOf(
     "ABUSE" to R.string.issues_hide_abuse,
 )
 
-/**
- * One comment with everything that can be done to it: react, quote, copy, edit or delete your
- * own, and hide it as a maintainer. [ref] is the comment id, or "i<index>" for demo comments.
- */
+/** [ref] = comment id, or "i<index>" for demo comments */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CommentScreen(repository: String, number: Int, ref: String, mode: String?, main: MainViewModel) {
@@ -224,7 +220,7 @@ private fun HideDialog(onDismiss: () -> Unit, onHide: (String) -> Unit) {
     }
 }
 
-/** Editing your own comment: starts from GitHub's text, keeps a draft, saves after the undo window. */
+/** starts from GitHub's text, drafts, saves after the undo window */
 @Composable
 private fun CommentEditor(repository: String, number: Int, comment: IssuesParsing.RawComment, onDone: (saved: Boolean) -> Unit) {
     val key = "issues:edit-comment:${comment.id}"

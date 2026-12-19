@@ -13,10 +13,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-/**
- * Every read of this feature. In demo mode the answers come from [ReposDemo]. All reads go
- * through the shared API client, so they are cached, served offline and respect rate limits.
- */
+// demo answers come from [ReposDemo]. everything goes through the shared client (cache, offline, rate limits)
 object ReposSource {
     const val PAGE = 30
     private val api get() = AppGraph.api
@@ -29,7 +26,7 @@ object ReposSource {
     suspend fun repo(repo: String, refresh: Boolean): Loaded<Repo> =
         if (demo) now(ReposDemo.repo(repo)) else api.read("/repos/$repo", refresh, parse = ReposJson::repo)
 
-    /** Path and Markdown of the README, or null when there is none. */
+    /** (path, markdown), null if no README */
     suspend fun readme(repo: String, refresh: Boolean): Loaded<Pair<String, String>?> {
         if (demo) return now("README.md" to ReposDemo.readme)
         return try {
@@ -42,7 +39,7 @@ object ReposSource {
     suspend fun languages(repo: String, refresh: Boolean): Loaded<List<Pair<String, Long>>> =
         if (demo) now(ReposDemo.languages()) else api.read("/repos/$repo/languages", refresh, parse = ReposJson::languages)
 
-    /** Open issues and pull requests, counted separately. Null when unknown (best effort). */
+    /** (issues, PRs), best effort */
     suspend fun counts(repo: String): Pair<Int, Int>? {
         if (demo) return 23 to 4
         val (owner, name) = repo.split('/')
@@ -56,7 +53,7 @@ object ReposSource {
         }.getOrNull()
     }
 
-    /** GitHub answers 204 when starred and 404 when not. */
+    // 204 = starred, 404 = not
     suspend fun isStarred(repo: String): Boolean {
         if (demo) return repo in ReposDemo.starred
         return try {
@@ -66,7 +63,7 @@ object ReposSource {
         }
     }
 
-    /** Not watching (404) means "participating and @mentions". */
+    // 404 = not watching, i.e. "participating and @mentions"
     suspend fun watchState(repo: String): WatchState {
         if (demo) return ReposDemo.watching[repo] ?: WatchState.PARTICIPATING
         return try {
@@ -82,13 +79,13 @@ object ReposSource {
         return api.read("/repos/$repo/contents$at?ref=${q(ref)}", refresh, parse = ReposJson::contents)
     }
 
-    /** A large text file as it is (the contents API leaves out files over 1 MB). */
+    // contents API leaves out files > 1 MB
     suspend fun rawText(repo: String, ref: String, path: String): Loaded<String> {
         if (demo) return now("")
         return api.read("/repos/$repo/contents/${p(path)}?ref=${q(ref)}", accept = GitHubApi.RAW) { it }
     }
 
-    /** The commit a branch or tag points at, for links that keep working when the branch moves. */
+    // for links that survive the branch moving
     suspend fun commitSha(repo: String, ref: String): String? {
         if (RepoPaths.looksLikeSha(ref) && ref.length == 40) return ref
         if (demo) return ReposDemo.commits().first().sha
@@ -96,10 +93,7 @@ object ReposSource {
             .getOrNull()?.takeIf { RepoPaths.looksLikeSha(it) }
     }
 
-    /**
-     * Ref and path from a link's segments. An empty list means the default branch. Branch and tag
-     * names may contain slashes, so GitHub is asked which names start like the link.
-     */
+    /** branch/tag names can contain slashes, so ask GitHub which names match. empty = default branch */
     suspend fun resolve(repo: String, segments: List<String>): Pair<String, List<String>> {
         if (segments.isEmpty()) return repo(repo, false).value.defaultBranch to emptyList()
         if (segments.size == 1 || RepoPaths.looksLikeSha(segments[0])) return segments[0] to segments.drop(1)
@@ -128,7 +122,7 @@ object ReposSource {
         if (demo) now(if (page == 1) ReposDemo.releases() else emptyList())
         else api.read("/repos/$repo/releases?per_page=$PAGE&page=$page", refresh, parse = ReposJson::releases)
 
-    /** A release by tag, or the latest one when [tag] is null. */
+    /** null tag = latest */
     suspend fun release(repo: String, tag: String?, refresh: Boolean): Loaded<Release> {
         if (demo) return now(ReposDemo.releases().firstOrNull { it.tag == tag } ?: ReposDemo.releases().first())
         val path = if (tag == null) "/repos/$repo/releases/latest" else "/repos/$repo/releases/tags/${p(tag)}"
@@ -160,7 +154,6 @@ object ReposSource {
         if (demo) now(ReposDemo.repos.filter { it.fullName in ReposDemo.starred || it.stars > 1000 })
         else api.read("/user/starred?per_page=10", refresh, parse = ReposJson::repos)
 
-    /** Organisations of the signed-in user, where a repository could be created. */
     suspend fun orgs(refresh: Boolean): Loaded<List<Person>> =
         if (demo) now(listOf(Person("example", null, isOrganization = true)))
         else api.read("/user/orgs?per_page=100", refresh) { body -> ReposJson.people(body).map { it.copy(isOrganization = true) } }
@@ -169,12 +162,11 @@ object ReposSource {
         if (demo) now(listOf("Android", "Gradle", "Java", "Kotlin", "Node", "Python", "Rust"))
         else api.read("/gitignore/templates") { GitHubApi.decoder.decodeFromString<List<String>>(it) }
 
-    /** Licences as (key, name). */
+    /** (key, name) */
     suspend fun licenses(): Loaded<List<Pair<String, String>>> =
         if (demo) now(listOf("mit" to "MIT License", "apache-2.0" to "Apache License 2.0", "gpl-3.0" to "GNU General Public License v3.0"))
         else api.read("/licenses?per_page=100", parse = ReposJson::licenses)
 
-    /** Whether [repo] exists (and is visible to the signed-in user). */
     suspend fun exists(repo: String): Boolean {
         if (demo) return ReposDemo.repos.any { it.fullName.equals(repo, ignoreCase = true) }
         return try {
@@ -184,7 +176,6 @@ object ReposSource {
         }
     }
 
-    /** The repository's JSON as it is, for the settings page. */
     suspend fun repoJson(repo: String, refresh: Boolean): Loaded<kotlinx.serialization.json.JsonObject> =
         if (demo) now(ReposDemo.settingsJson(repo))
         else api.read("/repos/$repo", refresh) { GitHubApi.decoder.parseToJsonElement(it) as kotlinx.serialization.json.JsonObject }
@@ -195,7 +186,6 @@ object ReposSource {
 
     suspend fun viewer(): String? = if (demo) "you" else runCatching { api.viewer() }.getOrNull()
 
-    /** One page of a search. [query] is GitHub's search syntax, filters included. */
     suspend fun search(scope: SearchScope, query: String, sort: String?, page: Int, refresh: Boolean): Loaded<SearchPage<SearchHit>> {
         if (demo) return now(if (page == 1) ReposDemo.search(scope, query) else SearchPage(0, false, emptyList()))
         val order = sort?.substringAfter(':', "desc")
@@ -211,7 +201,7 @@ object ReposSource {
         }
     }
 
-    /** Discussions are only searchable with GraphQL. Pages go by cursor, kept per query. */
+    // discussions only searchable via GraphQL; cursor per query
     private val discussionCursors = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private suspend fun searchDiscussions(query: String, sort: String?, page: Int): Loaded<SearchPage<SearchHit>> {
@@ -232,6 +222,6 @@ object ReposSource {
         return Loaded(SearchPage(total, false, items), answer.fetchedAt, answer.stale)
     }
 
-    /** Asks GitHub to include the matched fragments in code search results. */
+    // adds matched fragments to code search results
     const val TEXT_MATCH = "application/vnd.github.text-match+json"
 }

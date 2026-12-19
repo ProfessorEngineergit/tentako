@@ -13,7 +13,7 @@ import io.github.professorengineergit.tentako.core.WorkItem
 import java.time.LocalDate
 import kotlin.random.Random
 
-/** Made-up data so the app can be tried without an account. Nothing here talks to GitHub. */
+// fake data for trying the app without an account, never hits GitHub
 object Demo {
     private const val HOUR = 3_600_000L
     private fun ago(hours: Int) = System.currentTimeMillis() - hours * HOUR

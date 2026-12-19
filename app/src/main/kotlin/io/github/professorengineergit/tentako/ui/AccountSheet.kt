@@ -32,7 +32,6 @@ import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Session
 import io.github.professorengineergit.tentako.features.repos.Avatar
 
-/** The signed-in accounts: tap one to switch to it, or add another. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountSheet(main: MainViewModel) {
@@ -74,7 +73,6 @@ fun AccountSheet(main: MainViewModel) {
     }
 }
 
-/** Signing in one more account, over the app, with a way back. */
 @Composable
 fun AddAccountScreen(main: MainViewModel) {
     if (!main.addingAccount) return

@@ -54,7 +54,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The pull request searches of the Pulls tab; each matches github.com/pulls. */
+/** each matches github.com/pulls */
 enum class PullsTab(@StringRes val label: Int, val query: String) {
     REVIEW(R.string.hub_pulls_review, "is:open is:pr archived:false review-requested:@me"),
     CREATED(R.string.hub_pulls_created, "is:open is:pr archived:false author:@me"),
@@ -101,7 +101,7 @@ class PullsViewModel : ViewModel() {
     }
 }
 
-/** The Pulls tab: open pull requests that involve you, in all repositories. */
+// open PRs involving you, across all repos
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PullsScreen(model: PullsViewModel, main: MainViewModel) {
@@ -183,17 +183,14 @@ private fun PullRow(item: WorkItem, highlighted: Boolean, selection: Selection, 
     }
 }
 
-/** Repositories for the Actions tab: those with failing checks first, then the rest by activity. */
+/** failing checks first, then by activity */
 fun actionRepositories(inbox: InboxState): Pair<List<String>, List<String>> {
     val failing = inbox.active.filter { it.reason == Reason.CI }.map { it.repository }.distinct()
     val others = inbox.active.map { it.repository }.distinct().filter { it !in failing }
     return failing to others
 }
 
-/**
- * The Actions tab. GitHub has no list of workflow runs across repositories, so this lists the
- * repositories from the inbox (failing checks first); each opens its runs.
- */
+// GitHub has no cross-repo runs list, so this lists inbox repos (failing first) and each opens its runs
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ActionsHubScreen(inbox: InboxViewModel, main: MainViewModel) {

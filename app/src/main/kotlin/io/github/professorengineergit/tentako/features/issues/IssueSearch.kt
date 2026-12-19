@@ -54,10 +54,7 @@ data class SearchState(
     val end: Boolean = false,
 )
 
-/**
- * A paged issue search over [scope] (`repo:o/r`, several repositories, `org:x`...). Pages load
- * when the list nears its end; the search API allows up to 1000 results.
- */
+/** search API caps at 1000 results */
 class IssueSearchModel(val scope: List<String>) : ViewModel() {
     private val current = MutableStateFlow(SearchState())
     val state: StateFlow<SearchState> = current.asStateFlow()
@@ -103,7 +100,6 @@ class IssueSearchModel(val scope: List<String>) : ViewModel() {
     }
 }
 
-/** One issue in a list: state icon, title, labels, and who and when. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun IssueRowItem(

@@ -10,28 +10,24 @@ import java.io.IOException
 import java.time.LocalTime
 import kotlin.coroutines.cancellation.CancellationException
 
-/**
- * One background check. It asks GitHub with the cached ETag, so an unchanged inbox costs nothing.
- * Any trouble (offline, rate limit, an old saved copy) means: do nothing and wait for the next
- * period. A failed check never notifies.
- */
+/** uses the cached ETag, so an unchanged inbox is free. Any trouble = do nothing, wait for the next run. Never notifies on failure */
 class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (AppGraph.session.state.value != Session.Kind.ACCOUNT) return Result.success()
-        // Changes made while offline go first, so a thread marked done is not announced again.
+        // flush offline changes first, so a thread marked done isn't announced again
         try {
             AppGraph.outbox.flush()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // The outbox keeps its items and retries on its own.
+            // outbox retries on its own
         }
         val active = AppGraph.session.active.value
         val accounts = AppGraph.session.accounts.value.ifEmpty { listOfNotNull(active) }
         val notifier = Notifier(applicationContext)
         val force = inputData.getBoolean(FORCE, false)
         for (login in accounts) {
-            // Every signed-in account notifies. A failing one never stops the others.
+            // all accounts notify; one failing doesn't stop the others
             check(login, login == active || active == null, notifier, force)
         }
         return Result.success()
@@ -49,7 +45,7 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
-            // Includes RateLimitException, OfflineException and any other answer from GitHub.
+            // incl. RateLimitException, OfflineException
             return
         }
         if (loaded.stale != null) return
@@ -65,7 +61,7 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             items = items,
             notified = state.notified(),
             reasons = settings.notifyReasons,
-            // Without permission everything is only recorded, so allowing it later brings no flood.
+            // no permission: only record, so granting it later doesn't flood
             firstCheck = state.firstCheck || !notifier.canPost(),
             skip = { it.id in handled || AppGraph.snoozes.isSnoozed(it) },
         )
@@ -80,10 +76,7 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         const val FORCE = "force"
     }
 
-    /**
-     * Who said what, for the newest few threads. One small request each; anything that fails
-     * just leaves that notification without the text.
-     */
+    /** one small request per thread, newest few only. Failures just mean no text */
     private suspend fun previews(api: io.github.professorengineergit.tentako.core.GitHubApi, items: List<io.github.professorengineergit.tentako.core.Notification>): Map<String, io.github.professorengineergit.tentako.core.CommentPreview> {
         val out = HashMap<String, io.github.professorengineergit.tentako.core.CommentPreview>()
         for (item in items.sortedByDescending { it.updatedAt }.take(NotificationRules.MAX_PREVIEWS)) {

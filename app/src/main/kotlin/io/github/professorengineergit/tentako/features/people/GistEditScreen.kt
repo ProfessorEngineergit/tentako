@@ -55,7 +55,6 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** What the gist editor keeps as a draft, so closing the app never loses a gist. */
 @Serializable
 data class GistDraft(val description: String = "", val public: Boolean = false, val files: List<DraftFile> = listOf(DraftFile()))
 
@@ -66,7 +65,7 @@ private val draftJson = Json { ignoreUnknownKeys = true }
 
 private fun draftKey(id: String?) = if (id == null) "gist:new" else "gist:edit:$id"
 
-/** Create a gist ([id] null) or edit one of yours. */
+/** [id] null = new gist */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun GistEditScreen(id: String?, main: MainViewModel) {
@@ -110,7 +109,7 @@ private fun GistForm(gist: Gist?, loader: Loader<Gist>?, main: MainViewModel) {
     val valid = PeopleBodies.canCreateGist(edits)
     val context = LocalContext.current
 
-    // Autosave while typing.
+    // autosave
     LaunchedEffect(current) {
         delay(400)
         AppGraph.drafts.put(key, if (dirty) draftJson.encodeToString(current) else "")

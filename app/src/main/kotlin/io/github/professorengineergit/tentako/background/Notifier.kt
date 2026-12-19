@@ -19,10 +19,7 @@ import io.github.professorengineergit.tentako.core.Notification
 import io.github.professorengineergit.tentako.core.Reason
 import io.github.professorengineergit.tentako.core.SubjectKind
 
-/**
- * Posts and removes system notifications. Each thread is posted with its id as tag, so a new
- * activity replaces the old notification and actions can remove it again.
- */
+/** Thread id is the notification tag, so new activity replaces it and actions can cancel it. */
 internal class Notifier(private val context: Context) {
     private val manager = NotificationManagerCompat.from(context)
 
@@ -35,11 +32,11 @@ internal class Notifier(private val context: Context) {
     fun post(items: List<Notification>, silent: Boolean, previews: Map<String, CommentPreview> = emptyMap()) {
         if (items.isEmpty()) return
         ensureChannels()
-        // Posted oldest first, so the newest ends up on top.
+        // oldest first so the newest ends up on top
         for (item in items.sortedBy { it.updatedAt }) show(item.id, build(item, silent, previews[item.id]))
     }
 
-    /** Takes away notifications of threads that are no longer unread, e.g. read in the app. */
+    /** e.g. read in the app meanwhile */
     fun keepOnly(unread: Set<String>) {
         val gone = threadTags().filter { it !in unread }
         if (gone.isEmpty()) return
@@ -47,7 +44,6 @@ internal class Notifier(private val context: Context) {
         updateSummary(silent = true, removed = gone)
     }
 
-    /** A notification to see that they arrive and how they look. */
     fun test() {
         ensureChannels()
         val n = NotificationCompat.Builder(context, channelId(ReasonGroup.MENTIONS))
@@ -61,7 +57,7 @@ internal class Notifier(private val context: Context) {
         show("test", n)
     }
 
-    /** After a reply: shows it was sent, quietly, until the next check or a tap. */
+    /** quiet "sent" note until the next check or a tap */
     fun replied(threadId: String, title: String?, body: String) {
         ensureChannels()
         val n = NotificationCompat.Builder(context, channelId(ReasonGroup.WATCHING))
@@ -84,13 +80,10 @@ internal class Notifier(private val context: Context) {
         manager.cancel(SUMMARY_ID)
     }
 
-    /**
-     * A summary keeps several threads together in one group. It is posted from two threads on.
-     * Posting and cancelling take effect a moment later, so the caller says what just changed.
-     */
+    /** Summary from two threads on. Post/cancel lag a bit, so the caller passes what just changed. */
     fun updateSummary(silent: Boolean, added: Collection<String> = emptyList(), removed: Collection<String> = emptyList()) {
         val count = (threadTags().toSet() - removed.toSet() + added).size
-        // Cancelling a summary can take its children with it, so it only goes once they are gone.
+        // cancelling the summary can take its children with it, so only once they're gone
         if (count == 0) manager.cancel(SUMMARY_ID)
         if (count < 2) return
         ensureChannels()
@@ -116,7 +109,7 @@ internal class Notifier(private val context: Context) {
         ) {
             return
         }
-        // The permission can still be taken away in between.
+        // permission can be revoked in between
         runCatching { manager.notify(tag, id, notification) }
     }
 
@@ -156,7 +149,7 @@ internal class Notifier(private val context: Context) {
         return builder.build()
     }
 
-    /** "Reply": typed right in the shade, sent as a comment through the outbox. */
+    /** inline reply from the shade, sent as a comment via the outbox */
     private fun replyAction(item: Notification): NotificationCompat.Action {
         val input = RemoteInput.Builder(NotificationActions.EXTRA_REPLY).setLabel(context.getString(R.string.bg_reply_hint)).build()
         val intent = Intent(context, NotificationActions::class.java)
@@ -168,7 +161,7 @@ internal class Notifier(private val context: Context) {
             .putExtra(NotificationActions.EXTRA_PULL, item.kind == SubjectKind.PULL_REQUEST)
             .putExtra(NotificationActions.EXTRA_TITLE, item.title)
             .apply { item.account?.let { putExtra(EXTRA_ACCOUNT, it) } }
-        // Mutable, because the system adds the typed text to it.
+        // mutable, the system adds the typed text
         val pending = PendingIntent.getBroadcast(context, ("r" + item.id).hashCode(), intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Action.Builder(0, context.getString(R.string.bg_action_reply), pending)
             .addRemoteInput(input)
@@ -179,7 +172,7 @@ internal class Notifier(private val context: Context) {
     }
 
     private fun action(name: String, threadId: String, account: String?): PendingIntent {
-        // The data makes each thread's intent distinct, so their extras do not overwrite each other.
+        // distinct data per thread, otherwise the extras overwrite each other
         val intent = Intent(context, NotificationActions::class.java)
             .setAction(name)
             .setData("tentako://thread/$threadId".toUri())
@@ -193,11 +186,10 @@ internal class Notifier(private val context: Context) {
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
-    /** Tags of the thread notifications currently shown. */
     private fun threadTags(): List<String> =
         manager.activeNotifications.filter { it.id == THREAD_ID && it.packageName == context.packageName }.mapNotNull { it.tag }
 
-    /** Creating a channel that exists only updates its name, so this is cheap to repeat. */
+    /** re-creating an existing channel only updates its name, cheap */
     private fun ensureChannels() {
         val channels = ReasonGroup.entries.map { group ->
             val importance = when {
@@ -239,10 +231,9 @@ internal class Notifier(private val context: Context) {
         const val GROUP = "threads"
         const val THREAD_ID = 1
         const val SUMMARY_ID = 2
-        /** Tentako's brand colour. */
         const val BRAND = 0xFF4B3FBF.toInt()
     }
 }
 
-/** The signed-in account a notification belongs to, when it is not the active one. */
+/** only set when it's not the active account */
 const val EXTRA_ACCOUNT = "io.github.professorengineergit.tentako.extra.ACCOUNT"

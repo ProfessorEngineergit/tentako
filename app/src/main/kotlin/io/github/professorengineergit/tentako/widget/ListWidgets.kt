@@ -18,7 +18,6 @@ import io.github.professorengineergit.tentako.core.ItemState
 import java.text.NumberFormat
 
 
-/** Pull requests that wait for the user's review: how many, and which. */
 class ReviewsWidget : TentakoWidget(WidgetKind.REVIEWS) {
     override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(180.dp, 180.dp)))
@@ -33,7 +32,6 @@ class ReviewsWidgetReceiver : TentakoWidgetReceiver() {
     override val glanceAppWidget = ReviewsWidget()
 }
 
-/** The user's own pull requests, review requests or assigned ones, as chosen. */
 class PullsWidget : TentakoWidget(WidgetKind.PULLS) {
     override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(250.dp, 200.dp)))
@@ -52,7 +50,6 @@ class PullsWidgetReceiver : TentakoWidgetReceiver() {
     override val glanceAppWidget = PullsWidget()
 }
 
-/** A saved search of issues, pull requests or repositories. */
 class SearchWidget : TentakoWidget(WidgetKind.SEARCH) {
     override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(250.dp, 200.dp)))
@@ -79,7 +76,7 @@ internal fun pullsTitle(scope: PullsScope): Int = when (scope) {
     PullsScope.ASSIGNED -> R.string.widget_pulls_assigned
 }
 
-/** Header with the total, then one row per result. Shared by every search-based widget. */
+/** shared by every search widget */
 @Composable
 internal fun SearchListContent(state: WidgetState, key: String, icon: Int, defaultTitle: String, natural: WidgetTarget) {
     val context = LocalContext.current
@@ -162,7 +159,7 @@ private fun ResultRow(row: ListRow, config: WidgetConfig, interactive: Boolean) 
     )
 }
 
-/** Only states worth a word; open is the normal case and needs none. */
+/** open is the normal case, no label */
 private fun stateText(context: Context, state: ItemState?, pull: Boolean): String? = when (state) {
     ItemState.DRAFT -> context.getString(R.string.widget_state_draft)
     ItemState.MERGED -> context.getString(R.string.widget_state_merged)

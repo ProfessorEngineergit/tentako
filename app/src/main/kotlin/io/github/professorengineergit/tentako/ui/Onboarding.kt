@@ -93,10 +93,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-/**
- * Remembers whether the first-run screens were seen. People who already used the app before these
- * screens existed (they have a session but no record) skip the set-up.
- */
+/** Whether first-run screens were seen. Users from before these existed (session, no record) skip setup. */
 object Onboarding {
     private lateinit var prefs: android.content.SharedPreferences
     private val welcomedFlow = MutableStateFlow(true)
@@ -114,7 +111,7 @@ object Onboarding {
     fun finishWelcome() { prefs.edit().putBoolean("welcomed", true).apply(); welcomedFlow.value = true }
     fun finishSetup() { prefs.edit().putBoolean("setup", true).apply(); setupFlow.value = true }
 
-    /** After signing out the next person gets the full tour again, but not the welcome pages. */
+    /** next person after sign-out gets the tour again, but not the welcome pages */
     fun resetSetup() { prefs.edit().putBoolean("setup", false).apply(); setupFlow.value = false }
 }
 
@@ -127,9 +124,8 @@ private val PAGES = listOf(
 )
 
 /**
- * The first thing people see, before signing in: a swarm of strokes that keeps forming GitHub
- * symbols and scatters under the finger (see [SwarmScene]), and three short pages on why this app exists. Not skippable: it is short,
- * and it is the app's first impression.
+ * Before sign-in: strokes that keep forming GitHub symbols and scatter under the finger
+ * ([SwarmScene]), plus three short pages. Not skippable on purpose, it's short.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -151,7 +147,7 @@ fun WelcomeScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
             centerFraction = if (wide) 0.4f else 0.27f,
             onTouched = { touched = true },
         )
-        // The text sits on a soft fade, so the strokes pass behind it without hurting legibility.
+        // soft fade behind the text so the strokes don't hurt legibility
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f)
                 .background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to colors.background.copy(alpha = 0.88f), 1f to colors.background)),
@@ -214,7 +210,7 @@ fun WelcomeScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** After the first sign-in (or the demo): look, layout and notifications, each skippable by Done. */
+/** after first sign-in or the demo, each step skippable */
 @Composable
 fun SetupScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
     val settings by AppGraph.settings.state.collectAsState()

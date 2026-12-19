@@ -102,7 +102,6 @@ import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.timeText
 import kotlinx.coroutines.launch
 
-/** How the diff is drawn, from the settings and the screen width. */
 class DiffStyle(val fontSize: Int, val charWidth: Dp, val lineHeight: Dp, val wrap: Boolean, val tabWidth: Int, val split: Boolean, val showWhitespace: Boolean) {
     val text = TextStyle(fontFamily = FontFamily.Monospace, fontSize = fontSize.sp, lineHeight = (fontSize * 1.5).sp)
     fun numberWidth(maxNumber: Int): Dp = charWidth * (maxNumber.toString().length.coerceAtLeast(2) + 1)
@@ -122,7 +121,7 @@ fun rememberDiffStyle(prefs: PullsPrefs, split: Boolean): DiffStyle {
     }
 }
 
-/** A range of lines picked for a comment: [start] where the long press began, [end] the last tap. */
+/** [start] = where the long press began, [end] = last tap */
 data class LineSelection(val path: String, val start: DiffLine, val end: DiffLine) {
     fun covers(path: String, line: DiffLine): Boolean {
         if (path != this.path || line.hunk != start.hunk) return false
@@ -133,7 +132,7 @@ data class LineSelection(val path: String, val start: DiffLine, val end: DiffLin
     val anchor: CommentAnchor? get() = Diff.anchor(start, end)
 }
 
-/** What a reviewer can do in the diff. Read-only diffs (commits, comparisons) pass none. */
+/** read-only diffs (commits, comparisons) pass none */
 class DiffActions(
     val selection: LineSelection?,
     val onLine: (FileView, DiffLine) -> Unit,
@@ -146,8 +145,7 @@ class DiffActions(
     val onDeleteDraft: (DraftComment) -> Unit,
 )
 
-/** Where to load old and new versions of images from. */
-/** The demo has no files behind its diffs: the hunks' lines, and placeholders around them. */
+/** demo diffs have no files behind them: hunk lines + placeholders */
 private fun demoText(file: FileChange): String {
     val known = Diff.parse(file.patch).flatMap { it.lines }.filter { it.newNumber != null }.associate { it.newNumber!! to it.text }
     val last = (known.keys.maxOrNull() ?: 0) + 12
@@ -155,7 +153,7 @@ private fun demoText(file: FileChange): String {
 }
 
 class ImageSource(val oldRepo: String, val oldSha: String, val newRepo: String, val newSha: String) {
-    /** The new version of a file as text, for expanding the context around hunks. */
+    /** for expanding context around hunks */
     suspend fun newText(file: FileChange): String =
         if (AppGraph.session.demo) demoText(file) else AppGraph.api.read("/repos/$newRepo/contents/${PullsRoutes.encodePath(file.filename)}?ref=$newSha", accept = GitHubApi.RAW) { it }.value
 
@@ -164,14 +162,12 @@ class ImageSource(val oldRepo: String, val oldSha: String, val newRepo: String, 
     private fun raw(repo: String, sha: String, path: String) = "https://raw.githubusercontent.com/$repo/$sha/${PullsRoutes.encodePath(path)}"
 }
 
-/** Folding and loading state of a diff, kept while the screen lives. */
 @Stable
 class DiffPaneState(collapsed: Set<String> = emptySet()) {
     var collapsed by mutableStateOf(collapsed)
     var loadedLarge by mutableStateOf(setOf<String>())
-    /** The new version of files whose context was expanded, as lines. */
     var contexts by mutableStateOf(mapOf<String, List<String>>())
-    /** Per file, how many unchanged lines show in each gap. */
+    /** per file: unchanged lines revealed per gap */
     var revealed by mutableStateOf(mapOf<String, Map<Int, Int>>())
     internal var loadingContext by mutableStateOf(setOf<String>())
     val list = LazyListState()
@@ -183,10 +179,9 @@ class DiffPaneState(collapsed: Set<String> = emptySet()) {
         collapsed = if (path in collapsed) collapsed - path else collapsed + path
     }
 
-    /** List index of a file's header (one item of screen header comes first). */
+    /** +1 for the screen header item */
     fun indexOf(file: Int): Int = DiffRows.headerIndex(rows, file).let { if (it < 0) 0 else it + 1 }
 
-    /** The file shown at the top of the list. */
     fun currentFile(): Int {
         val i = list.firstVisibleItemIndex - 1
         return rows.getOrNull(i.coerceAtLeast(0))?.file ?: 0
@@ -197,7 +192,7 @@ class DiffPaneState(collapsed: Set<String> = emptySet()) {
 
 private val IMAGE = Regex(""".*\.(png|jpe?g|gif|webp|bmp|svg|ico)$""", RegexOption.IGNORE_CASE)
 
-/** Colours of added and removed lines, from GitHub's state colours so they work light and dark. */
+/** based on GitHub's state colours so light and dark both work */
 private class DiffColors(val add: Color, val addGutter: Color, val addWord: Color, val del: Color, val delGutter: Color, val delWord: Color, val hunk: Color, val selected: Color, val bar: Color)
 
 @Composable
@@ -213,10 +208,6 @@ private fun diffColors(): DiffColors {
     }
 }
 
-/**
- * The whole diff as one lazy list: sticky file headers, hunks, lines (unified or side by side),
- * and conversations right below the lines they belong to.
- */
 @Composable
 fun DiffPane(
     views: List<FileView>,
@@ -256,7 +247,7 @@ fun DiffPane(
     val colors = diffColors()
     LazyColumn(modifier, state = pane.list, contentPadding = contentPadding) {
         item(key = "top", contentType = "top") { header() }
-        // Rows fade and slide into place when files fold, so the list never jumps.
+        // animate folding so the list doesn't jump
         fun animated(key: String, type: String, content: @Composable () -> Unit) = item(key = key, contentType = type) {
             Box(Modifier.animateItem()) { content() }
         }
@@ -267,7 +258,7 @@ fun DiffPane(
                 is DiffRow.Header -> stickyHeader(key = row.key, contentType = "header") {
                     FileHeader(view, view.path !in pane.collapsed, actions, comments[view.path], onToggle = { pane.toggle(view.path) }, onWeb = { onWeb(view) }) { viewed ->
                         actions?.onViewed?.invoke(view.file, viewed)
-                        // Viewed files fold away, like on GitHub; un-marking opens them again.
+                        // viewed files fold away like on GitHub
                         pane.collapsed = if (viewed) pane.collapsed + view.path else pane.collapsed - view.path
                     }
                 }
@@ -408,7 +399,6 @@ private fun HunkHeader(hunk: Hunk, colors: DiffColors, style: DiffStyle) {
     )
 }
 
-/** The text of a line with tabs expanded and the changed part marked. */
 private fun lineText(line: DiffLine, range: IntRange?, tabWidth: Int, word: Color): AnnotatedString {
     val text = Diff.expandTabs(line.text, tabWidth)
     if (range == null || range.isEmpty()) return AnnotatedString(text)
@@ -441,7 +431,6 @@ private fun Modifier.lineTaps(view: FileView, line: DiffLine?, actions: DiffActi
     )
 }
 
-/** Draws the selection tint and its bar on the left edge. */
 private fun Modifier.selected(selected: Boolean, colors: DiffColors): Modifier = if (!selected) this else drawBehind {
     drawRect(colors.selected)
     drawRect(colors.bar, size = Size(3.dp.toPx(), size.height))
@@ -485,7 +474,7 @@ private fun SplitLine(view: FileView, pair: SplitRow, style: DiffStyle, colors: 
 @Composable
 private fun Half(view: FileView, line: DiffLine?, side: Side, style: DiffStyle, colors: DiffColors, scroll: ScrollState, actions: DiffActions?, modifier: Modifier) {
     val numberWidth = style.numberWidth(view.maxNumber)
-    // Context lines appear on both sides; only the right one starts a comment, like GitHub.
+    // context lines: only the right side starts a comment, same as GitHub
     val shown = if (line?.kind == LineKind.CONTEXT && side == Side.LEFT) null else line
     val selected = shown != null && actions?.selection?.covers(view.path, shown) == true
     val empty = line == null
@@ -515,10 +504,7 @@ private fun Number(number: Int?, width: Dp, style: DiffStyle) {
     )
 }
 
-/**
- * The code itself. Without wrapping, every line of a file shares one horizontal scroll and has
- * the same width, so the whole file moves sideways together.
- */
+/** unwrapped: all lines share one width and one horizontal scroll, so the file moves together */
 @Composable
 private fun Code(text: AnnotatedString, view: FileView, style: DiffStyle, scroll: ScrollState, modifier: Modifier) {
     val color = MaterialTheme.colorScheme.onSurface
@@ -550,7 +536,7 @@ private fun Notice(view: FileView, large: Boolean, images: ImageSource?, onLoad:
     }
 }
 
-/** Old and new image next to each other. Private repositories need the web for now. */
+/** private repos need the web for now */
 @Composable
 private fun ImageDiff(file: FileChange, images: ImageSource) {
     val context = LocalContext.current
@@ -611,7 +597,6 @@ private fun LineComments(threads: List<ReviewThread>, drafts: List<DraftComment>
     }
 }
 
-/** A conversation on a line, folded when resolved. */
 @Composable
 fun ThreadCard(thread: ReviewThread, actions: DiffActions?, showHunk: Boolean) {
     var open by rememberSaveable(thread.root.id) { mutableStateOf(!thread.resolved) }
@@ -668,7 +653,7 @@ fun ThreadCard(thread: ReviewThread, actions: DiffActions?, showHunk: Boolean) {
     }
 }
 
-/** A comment of the pending review: only on this device until the review is submitted. */
+/** pending review comment, device-only until submitted */
 @Composable
 private fun DraftCard(draft: DraftComment, actions: DiffActions?) {
     Surface(
@@ -699,7 +684,7 @@ fun Pill(text: String, color: Color) {
     }
 }
 
-/** A coloured initial; avatars from GitHub would leak nothing but cost requests on long threads. */
+/** initials, not avatars: avatars cost requests on long threads */
 @Composable
 fun Avatar(login: String) {
     val hue = (login.hashCode() and 0xffff) % 360

@@ -60,7 +60,7 @@ class PullsRoutesTest {
         assertNull(PullsRoutes.parse(listOf("../x", "3", "files")))
         assertNull(PullsRoutes.parse(listOf("octo/repo", "0", "files")))
         assertNull(PullsRoutes.parse(listOf("octo/repo", "commit", "zzz")))
-        // Every path the screens create reads back the same.
+        // every generated path must round-trip
         val paths = listOf(
             PullsPath.Commits("o/r", 1), PullsPath.Checks("o/r", 2), PullsPath.Commit("o/r", "abcdef1"),
             PullsPath.New("o/r", "main", null), PullsPath.Compare("o/r", "a", "b/c"),

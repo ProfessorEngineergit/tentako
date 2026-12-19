@@ -71,7 +71,7 @@ import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import kotlinx.coroutines.launch
 
-/** Undo and redo for the editor. Typing in quick succession is one step. */
+/** quick typing is merged into one step */
 class EditHistory {
     private val undo = ArrayDeque<TextFieldValue>()
     private val redo = ArrayDeque<TextFieldValue>()
@@ -93,10 +93,7 @@ class EditHistory {
     fun redo(current: TextFieldValue): TextFieldValue? = redo.removeLastOrNull()?.also { undo.addLast(current) }
 }
 
-/**
- * Edits a file, or writes a new one in [path] (a folder then). The text is kept as a draft
- * until the commit has reached GitHub, so nothing typed is lost.
- */
+/** [path] is a folder for new files. Text stays a draft until the commit reaches GitHub. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EditorScreen(repo: String, ref: String, path: String, isNew: Boolean, main: MainViewModel) {
@@ -125,7 +122,7 @@ fun EditorScreen(repo: String, ref: String, path: String, isNew: Boolean, main: 
 private fun Editor(repo: String, ref: String, path: String, isNew: Boolean, draftKey: String, original: String, sha: String?, main: MainViewModel, reload: () -> Unit) {
     val settings by ReposSettings.state.collectAsStateWithLifecycle()
     val saved = remember { AppGraph.drafts.get(draftKey) }
-    // A new file's draft keeps the name on its first line.
+    // new file drafts keep the name on the first line
     var name by rememberSaveable { mutableStateOf(if (isNew) saved.substringBefore('\n', "") else path.substringAfterLast('/')) }
     var value by remember { mutableStateOf(TextFieldValue(if (isNew) saved.substringAfter('\n', "") else saved.ifEmpty { original })) }
     val history = remember { EditHistory() }
@@ -141,11 +138,11 @@ private fun Editor(repo: String, ref: String, path: String, isNew: Boolean, draf
     val failed = mine.lastOrNull { it.error != null }
     val changed = if (isNew) value.text.isNotEmpty() || name.isNotBlank() else value.text != original
 
-    // Keep the draft; only an unchanged file has none.
+    // unchanged file = no draft
     LaunchedEffect(value.text, name) {
         AppGraph.drafts.put(draftKey, if (isNew) "${name}\n${value.text}".takeIf { name.isNotBlank() || value.text.isNotEmpty() }.orEmpty() else if (changed) value.text else "")
     }
-    // Once the commit has arrived, the draft goes and the editor closes.
+    // commit arrived: drop draft, close
     LaunchedEffect(sent, pending) {
         val id = sent ?: return@LaunchedEffect
         if (pending.none { it.id == id }) {
@@ -276,7 +273,7 @@ private fun Notice(text: String) {
     }
 }
 
-/** A monospace text field with line numbers, following the code settings. */
+/** follows the code settings */
 @Composable
 private fun CodeField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, settings: CodeSettings, modifier: Modifier) {
     val colors = codeColors(settings.theme)
@@ -304,7 +301,7 @@ private fun CodeField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit,
     }
 }
 
-/** Message and target of a commit. Without a branch name the commit goes to [ref]. */
+/** no branch name = commit to [ref] */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommitSheet(defaultMessage: String, ref: String, onDismiss: () -> Unit, onCommit: (message: String, newBranch: String?) -> Unit) {
@@ -350,7 +347,7 @@ fun CommitSheet(defaultMessage: String, ref: String, onDismiss: () -> Unit, onCo
     }
 }
 
-/** Git's rules for branch names, the parts that matter when typing one. */
+/** the parts of git's branch name rules that matter while typing */
 object BranchNames {
     fun isValid(name: String): Boolean {
         if (name.isEmpty() || name.length > 250) return false

@@ -42,7 +42,7 @@ enum class InboxFilter(@StringRes val label: Int, val primary: Boolean) {
     SNOOZED(R.string.filter_snoozed, false),
 }
 
-/** A titled group of rows. [title] is either a string resource or a repository name. */
+/** title is [titleRes] or a repo name */
 data class Section(@StringRes val titleRes: Int?, val title: String?, val items: List<Notification>)
 
 data class InboxState(
@@ -50,7 +50,7 @@ data class InboxState(
     val filter: InboxFilter = InboxFilter.ALL,
     val counts: Map<InboxFilter, Int> = emptyMap(),
     val unread: Int = 0,
-    /** Every shown notification regardless of filter, newest first (for the dashboard). */
+    /** ignores the filter, for the dashboard */
     val active: List<Notification> = emptyList(),
     val fetchedAt: Long? = null,
     val stale: Staleness? = null,
@@ -67,7 +67,7 @@ class InboxViewModel : ViewModel() {
         val filter: InboxFilter = InboxFilter.ALL,
         val loading: Boolean = false,
         val problem: Problem? = null,
-        /** Changed here but maybe not yet on GitHub, or GitHub's cached answer is older. */
+        /** read here, but GitHub may not know yet (or its cached answer is older) */
         val read: Set<String> = emptySet(),
         val done: Set<String> = emptySet(),
     )
@@ -128,7 +128,7 @@ class InboxViewModel : ViewModel() {
                 if (it != Session.Kind.SIGNED_OUT) load(refresh = false)
             }
         }
-        // Back online with an old copy on screen: ask again.
+        // back online with stale data, refetch
         viewModelScope.launch {
             graph.connectivity.state.map { it.online }.distinctUntilChanged().drop(1).filter { it }.collect {
                 if (local.value.loaded?.stale != null || local.value.problem != null) load(refresh = true)
@@ -151,7 +151,7 @@ class InboxViewModel : ViewModel() {
                     val own = graph.api.notifications(includeRead = true, refresh = refresh)
                     val others = otherAccounts()
                     if (others.isEmpty()) own else {
-                        // The other accounts load alongside; one that fails is left out, not the inbox.
+                        // other accounts load in parallel; a failing one is just left out
                         val theirs = others.map { login ->
                             async { runCatching { graph.apiFor(login).notifications(includeRead = true, refresh = refresh).value.map { it.copy(account = login) } }.getOrDefault(emptyList()) }
                         }.awaitAll().flatten()
@@ -159,7 +159,7 @@ class InboxViewModel : ViewModel() {
                     }
                 }
                 graph.snoozes.prune(loaded.value)
-                // Read locally and confirmed by GitHub: no need to remember it any more.
+                // GitHub confirmed it, stop tracking locally
                 val confirmedRead = loaded.value.filter { !it.unread }.map { it.id }.toSet()
                 local.update { it.copy(loaded = loaded, loading = false, read = it.read - confirmedRead) }
                 if (loaded.stale == null) shade()
@@ -171,7 +171,6 @@ class InboxViewModel : ViewModel() {
         }
     }
 
-    /** The other signed-in accounts whose notifications join this inbox. */
     private fun otherAccounts(): List<String> {
         if (!graph.settings.value.combinedInbox) return emptyList()
         val active = graph.session.active.value
@@ -180,10 +179,7 @@ class InboxViewModel : ViewModel() {
 
     private val undoMillis get() = graph.settings.value.undoSeconds * 1000L
 
-    /**
-     * Keeps the notification shade in step with the inbox: a thread read, done, snoozed or muted
-     * here should not wait in the shade until the next background check.
-     */
+    /** keep the notification shade in sync instead of waiting for the next background check */
     private fun shade() {
         if (graph.session.demo) return
         val s = local.value
@@ -196,7 +192,7 @@ class InboxViewModel : ViewModel() {
         local.update { it.copy(done = it.done + item.id) }
         val pending = if (graph.session.demo) null else graph.outbox.add(Outbox.Kind.DONE, undoMillis, threadId = item.id, account = item.account)
         val undo = {
-            // Too late once it has been sent: GitHub cannot bring a thread back from done.
+            // too late once sent, GitHub can't undo done
             if (pending == null || graph.outbox.cancel(pending.id) != null) local.update { it.copy(done = it.done - item.id) }
             else Snacks.show(Snack(R.string.too_late_to_undo))
         }
@@ -207,7 +203,7 @@ class InboxViewModel : ViewModel() {
     fun read(item: Notification) {
         if (!item.unread) return
         local.update { it.copy(read = it.read + item.id) }
-        // GitHub cannot mark a thread unread again, so there is nothing to undo.
+        // GitHub can't mark unread again, nothing to undo
         if (!graph.session.demo) graph.outbox.add(Outbox.Kind.READ, 0, threadId = item.id, account = item.account)
         shade()
     }
@@ -220,7 +216,7 @@ class InboxViewModel : ViewModel() {
 
     fun wake(item: Notification) = graph.snoozes.wake(item.id)
 
-    /** Done for several at once, with one undo for all of them. */
+    /** one undo for all */
     fun done(items: List<Notification>) {
         if (items.isEmpty()) return
         val ids = items.map { it.id }.toSet()
@@ -249,10 +245,7 @@ class InboxViewModel : ViewModel() {
         shade()
     }
 
-    /**
-     * Mute: GitHub stops sending anything about these threads, and they leave the inbox.
-     * It is GitHub's "ignore" subscription, the same as "Unsubscribe" on the website.
-     */
+    /** GitHub's "ignore" subscription (= Unsubscribe on the web). Threads leave the inbox */
     fun mute(items: List<Notification>) {
         if (items.isEmpty()) return
         val ids = items.map { it.id }.toSet()

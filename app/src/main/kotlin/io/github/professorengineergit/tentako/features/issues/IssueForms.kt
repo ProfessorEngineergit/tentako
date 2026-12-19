@@ -1,6 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
-/** One field of a GitHub issue form (a YAML file in `.github/ISSUE_TEMPLATE`). */
+/** one field of an issue form (YAML in `.github/ISSUE_TEMPLATE`) */
 sealed interface FormElement {
     val id: String
     val label: String
@@ -25,7 +25,7 @@ sealed interface FormElement {
 
 data class CheckOption(val label: String, val required: Boolean)
 
-/** A template to start an issue from: a YAML form or a Markdown template. */
+/** YAML form or Markdown template */
 data class IssueTemplate(
     val file: String,
     val name: String,
@@ -34,9 +34,9 @@ data class IssueTemplate(
     val labels: List<String>,
     val assignees: List<String>,
     val type: String?,
-    /** Empty for Markdown templates. */
+    /** empty for Markdown templates */
     val form: List<FormElement>,
-    /** The body of a Markdown template. */
+    /** Markdown templates only */
     val body: String,
 ) {
     val isForm: Boolean get() = form.isNotEmpty()
@@ -46,10 +46,7 @@ data class ContactLink(val name: String, val url: String, val about: String)
 
 data class TemplateConfig(val blankIssuesEnabled: Boolean = true, val contactLinks: List<ContactLink> = emptyList())
 
-/**
- * What the person entered in a form: text for inputs and text areas, the chosen option indexes
- * for dropdowns, and the ticked option indexes for checkboxes.
- */
+/** text for inputs/textareas, chosen index for dropdowns, ticked indexes for checkboxes */
 data class FormValues(
     val text: Map<String, String> = emptyMap(),
     val chosen: Map<String, Set<Int>> = emptyMap(),
@@ -118,7 +115,7 @@ object IssueForms {
         }
     }
 
-    /** A Markdown template: optional front matter between `---` lines, then the body. */
+    /** optional front matter between `---` lines, then the body */
     fun parseMarkdown(file: String, text: String): IssueTemplate {
         val normal = text.replace("\r\n", "\n")
         var meta: Any? = null
@@ -155,7 +152,6 @@ object IssueForms {
         )
     }
 
-    /** The values a form starts with: prefilled text and default choices. */
     fun initialValues(form: List<FormElement>): FormValues = FormValues(
         text = form.mapNotNull {
             when (it) {
@@ -169,7 +165,7 @@ object IssueForms {
         }.toMap(),
     )
 
-    /** Labels of required fields that are still empty, in form order. */
+    /** in form order */
     fun missing(form: List<FormElement>, values: FormValues): List<String> = form.mapNotNull { e ->
         when (e) {
             is FormElement.Input -> e.label.takeIf { e.required && values.text[e.id].isNullOrBlank() }
@@ -183,7 +179,7 @@ object IssueForms {
         }
     }
 
-    /** The issue body the way GitHub writes it for a submitted form. */
+    /** same format GitHub uses for a submitted form */
     fun buildBody(form: List<FormElement>, values: FormValues): String = form.mapNotNull { e ->
         val answer = when (e) {
             is FormElement.Markdown -> return@mapNotNull null

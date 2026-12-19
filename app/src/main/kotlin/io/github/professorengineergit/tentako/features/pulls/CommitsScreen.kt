@@ -48,7 +48,7 @@ import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 
-/** The commits of a pull request, oldest first like on GitHub, each with its check state. */
+/** oldest first, like GitHub */
 @Composable
 fun CommitsScreen(repository: String, number: Int, main: MainViewModel) {
     val loader = rememberLoader("commits:$repository#$number") { PullsData.commits(repository, number, it) }
@@ -89,7 +89,6 @@ private fun CommitRow(commit: CommitInfo, onOpen: () -> Unit) {
     }
 }
 
-/** A read-only diff screen body, for commits and comparisons. */
 @Composable
 fun ReadOnlyDiff(files: List<FileView>, images: ImageSource?, main: MainViewModel, web: String, header: @Composable () -> Unit) {
     val prefs by PullsSettings.state.collectAsStateWithLifecycle()
@@ -100,7 +99,6 @@ fun ReadOnlyDiff(files: List<FileView>, images: ImageSource?, main: MainViewMode
     }
 }
 
-/** One commit: its message and its diff, shown with the same viewer. */
 @Composable
 fun CommitScreen(repository: String, sha: String, main: MainViewModel) {
     val loader = rememberLoader("commit:$repository@$sha") { refresh ->
@@ -138,7 +136,6 @@ fun CommitScreen(repository: String, sha: String, main: MainViewModel) {
     }
 }
 
-/** What a branch has that another has not: commits and the diff. Read only. */
 @Composable
 fun CompareScreen(repository: String, base: String, head: String, main: MainViewModel) {
     val loader = rememberLoader("compare:$repository:$base...$head") { refresh ->

@@ -30,7 +30,7 @@ import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.Reason
 import io.github.professorengineergit.tentako.core.SubjectKind
 
-/** Notifications: how many are unread, and the threads, "Needs you" first. */
+/** "Needs you" first */
 class InboxWidget : TentakoWidget(WidgetKind.INBOX) {
     override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(250.dp, 200.dp)))
@@ -91,7 +91,7 @@ internal fun InboxContent(state: WidgetState) {
     }
 }
 
-/** Mark all as read (two taps) and refresh, as the settings ask. */
+/** mark-all-read needs two taps */
 @Composable
 private fun InboxButtons(state: WidgetState, unread: Int?) {
     val context = LocalContext.current
@@ -120,7 +120,7 @@ private fun InboxRow(item: InboxItem, config: WidgetConfig, interactive: Boolean
     )
 }
 
-/** A big number with an icon: the 1 × 1 look, and narrow widgets. */
+/** 1x1 and narrow widgets */
 @Composable
 internal fun BadgeContent(icon: Int, count: String?, label: String?, onClick: Action?, note: String? = null) {
     val style = LocalWidgetStyle.current

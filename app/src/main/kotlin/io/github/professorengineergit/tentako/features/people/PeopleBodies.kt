@@ -6,7 +6,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-/** The profile fields `PATCH /user` accepts. */
+/** fields `PATCH /user` accepts */
 data class ProfileEdit(
     val name: String = "",
     val bio: String = "",
@@ -26,12 +26,12 @@ data class ProfileEdit(
 
 data class StatusEdit(val emoji: String = "", val message: String = "", val busy: Boolean = false, val expiresAt: Long? = null)
 
-/** One file in the gist editor. [original] is the name it had on GitHub, null for a new file. */
+/** [original] = name on GitHub, null for new files */
 data class GistFileEdit(val filename: String, val content: String, val original: String? = null)
 
-/** Request bodies, built here so they can be tested without a network. */
+// request bodies, kept here so they're testable without network
 object PeopleBodies {
-    /** Only changed fields are sent, so a stale form never overwrites a newer value. */
+    /** only changed fields, so a stale form can't overwrite newer values */
     fun profile(before: ProfileEdit, after: ProfileEdit): String? {
         val body = buildJsonObject {
             if (after.name != before.name) put("name", after.name.trim())
@@ -54,7 +54,7 @@ object PeopleBodies {
 
     fun status(edit: StatusEdit): String = graphql(CHANGE_STATUS, buildJsonObject {
         putJsonObject("input") {
-            // An empty status clears it.
+            // empty status clears it
             if (edit.emoji.isNotBlank()) put("emoji", edit.emoji.trim()) else put("emoji", JsonNull)
             if (edit.message.isNotBlank()) put("message", edit.message.trim()) else put("message", JsonNull)
             put("limitedAvailability", edit.busy)
@@ -62,7 +62,7 @@ object PeopleBodies {
         }
     })
 
-    /** `POST /gists`. Empty files are left out; GitHub refuses them. */
+    /** empty files left out, GitHub rejects them */
     fun newGist(description: String, public: Boolean, files: List<GistFileEdit>): String = buildJsonObject {
         put("description", description.trim())
         put("public", public)
@@ -73,10 +73,7 @@ object PeopleBodies {
         }
     }.toString()
 
-    /**
-     * `PATCH /gists/{id}`: changed and renamed files, new files, and removed files (as null).
-     * Visibility cannot be changed after creation, so it is not sent.
-     */
+    /** Removed files go as null. Visibility can't change after creation, not sent. */
     fun editGist(description: String, before: List<GistFile>, files: List<GistFileEdit>): String = buildJsonObject {
         put("description", description.trim())
         putJsonObject("files") {
@@ -130,6 +127,5 @@ object PeopleBodies {
         }
     })
 
-    /** `POST /gists/{id}/comments`. */
     fun gistComment(body: String): String = buildJsonObject { put("body", body) }.toString()
 }

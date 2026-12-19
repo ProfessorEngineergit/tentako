@@ -8,10 +8,9 @@ import androidx.core.net.toUri
 import io.github.professorengineergit.tentako.data.AppGraph
 
 /**
- * Downloads with Android's download manager, so they show progress in the shade and land in
- * Downloads. API links carry the token, which GitHub swaps for a short-lived link to the file;
- * that is how ZIPs of private repositories work too. Returns false where the app cannot write
- * to Downloads (Android 9 and older), so the caller can open the browser instead.
+ * via DownloadManager (progress in the shade). API links carry the token and GitHub redirects
+ * to a short-lived link - that's how private repo ZIPs work. false on Android <= 9 (can't write
+ * to Downloads), caller falls back to the browser
  */
 object Downloads {
     fun enqueue(context: Context, url: String, fileName: String): Boolean {

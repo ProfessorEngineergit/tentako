@@ -3,19 +3,17 @@ package io.github.professorengineergit.tentako.widget
 import kotlin.math.floor
 import kotlin.math.max
 
-/** How a list widget arranges itself at a given size. */
 enum class ListLayout {
-    /** About one cell: an icon and a number. */
+    /** ~1 cell: icon + number */
     BADGE,
-    /** Short and wide: the header with its count, nothing else. */
+    /** short and wide: header with count only */
     STRIP,
-    /** Narrow and tall: a big number and what it counts. */
+    /** narrow and tall: big number */
     COUNT,
-    /** Room for rows. */
     LIST,
 }
 
-/** Pure layout decisions, kept apart from Glance so they can be tested. */
+/** no Glance in here, so it's testable */
 object WidgetLayout {
     fun listLayout(widthDp: Float, heightDp: Float): ListLayout = when {
         widthDp < 100 && heightDp < 100 -> ListLayout.BADGE
@@ -24,21 +22,18 @@ object WidgetLayout {
         else -> ListLayout.LIST
     }
 
-    /** Vertical padding of a row, by density. */
     fun rowPadding(density: Density): Float = when (density) {
         Density.COMPACT -> 4f
         Density.COMFORTABLE -> 8f
         Density.SPACIOUS -> 12f
     }
 
-    /** Space between rows, by density. */
     fun rowGap(density: Density): Float = when (density) {
         Density.COMPACT -> 2f
         Density.COMFORTABLE -> 4f
         Density.SPACIOUS -> 6f
     }
 
-    /** Roughly how tall one row is: a title line or two, and a line of details if any are shown. */
     fun rowHeight(style: WidgetStyle, fields: Set<Field>, titleLines: Int = 1): Float {
         val title = 19f * style.textScale * titleLines
         val meta = if (fields.any { it != Field.LABELS }) 16f * style.textScale else 0f
@@ -46,32 +41,27 @@ object WidgetLayout {
         return title + meta + labels * 0.5f + 2 * rowPadding(style.density) + rowGap(style.density)
     }
 
-    /** Rows that fit into [availableDp], at least one, capped by the setting (0 = no cap). */
+    /** at least one; setting 0 = no cap */
     fun rowsThatFit(availableDp: Float, rowHeightDp: Float, setting: Int): Int {
         val fit = max(1, floor(availableDp / rowHeightDp).toInt())
         return if (setting > 0) minOf(fit, setting) else fit
     }
 
-    /** Header height including its gap below, scaled with the text. */
     fun headerHeight(style: WidgetStyle): Float = if (style.showHeader) 30f * style.textScale + 6f else 0f
 
-    /** Quick action buttons: columns and rows for [count] buttons in the space given. */
     fun actionGrid(widthDp: Float, heightDp: Float, count: Int): Pair<Int, Int> {
         if (count <= 0) return 1 to 1
         val maxColumns = max(1, (widthDp / 56f).toInt())
         val maxRows = max(1, (heightDp / 56f).toInt())
-        // As few rows as fit, then as few columns as those rows need, so that four
-        // buttons in two rows are two and two rather than three and one.
+        // fewest rows first, then fewest columns: 4 buttons go 2+2, not 3+1
         val rows = minOf(maxRows, (count + maxColumns - 1) / maxColumns)
         val columns = minOf(count, maxColumns, (count + rows - 1) / rows)
         return columns to rows
     }
 
-    /** Buttons get labels under their icons when there is room for them. */
     fun actionLabels(widthDp: Float, heightDp: Float, columns: Int, rows: Int): Boolean =
         widthDp / columns >= 64f && heightDp / rows >= 64f
 
-    /** Age of something for a row: a unit and a number, formatted by the caller. */
     enum class AgeUnit { NOW, MINUTES, HOURS, DAYS, WEEKS, YEARS }
 
     fun age(now: Long, then: Long): Pair<AgeUnit, Long> {
@@ -86,7 +76,7 @@ object WidgetLayout {
         }
     }
 
-    /** The inbox rows a widget shows: unread only or all, limited to its reasons, "needs you" first. */
+    /** "needs you" first */
     fun inboxRows(entry: InboxEntry, config: WidgetConfig, readBefore: Long): List<InboxItem> {
         val reasons = config.filters.map { it.reason }.toSet()
         return entry.items
@@ -96,17 +86,14 @@ object WidgetLayout {
             .sortedWith(compareByDescending<InboxItem> { it.unread }.thenByDescending { it.reason.needsYou }.thenByDescending { it.updatedAt })
     }
 
-    /** Unread threads left after a "mark all as read", for the count in headers and badges. */
+    /** unread left after "mark all as read" */
     fun unreadCount(entry: InboxEntry, readBefore: Long, config: WidgetConfig? = null): Int {
         if (readBefore <= 0 && (config == null || config.filters.isEmpty())) return entry.unread
         val reasons = config?.filters?.map { it.reason }?.toSet().orEmpty()
         return entry.items.count { it.unread && it.updatedAt > readBefore && (reasons.isEmpty() || it.reason in reasons) }
     }
 
-    /**
-     * The details line of a row, with only the chosen fields: "owner/repo #12 · @author · 3 h".
-     * [age] formats a time; [state] is a word like "Draft", shown when the state field is on.
-     */
+    /** e.g. "owner/repo #12 · @author · 3 h" */
     fun metaLine(
         fields: Set<Field>,
         repository: String?,
@@ -127,7 +114,7 @@ object WidgetLayout {
         return parts.joinToString(" · ").ifEmpty { null }
     }
 
-    /** How often the shared refresh runs: as often as the most eager widget wants, but not below Android's limit. */
+    /** most eager widget wins, floored at Android's minimum */
     fun refreshMinutes(settings: Collection<WidgetConfig>): Long =
         (settings.minOfOrNull { it.refreshMinutes } ?: 60).coerceAtLeast(15).toLong()
 }

@@ -2,18 +2,12 @@ package io.github.professorengineergit.tentako.features.people
 
 import io.github.professorengineergit.tentako.core.GitHubLinks
 
-/**
- * Which github.com and gist.github.com links the people feature opens natively, and the paths of
- * its own screens. Pure logic, so it is covered by unit tests.
- */
+// which github.com / gist links open natively. pure logic, unit tested
 object PeopleRoutes {
-    /** Links on gist.github.com arrive with this first segment. */
+    /** gist.github.com links arrive with this first segment */
     const val GIST_HOST = "gist"
 
-    /**
-     * Top-level github.com paths that are GitHub's own pages, not accounts. A link to one of them
-     * must stay on the web even though it looks like a user name.
-     */
+    /** github.com top-level pages that aren't accounts but look like user names */
     val reserved = setOf(
         "settings", "notifications", "explore", "marketplace", "pulls", "issues", "orgs", "organizations",
         "sponsors", "features", "topics", "trending", "collections", "about", "pricing", "login", "logout",
@@ -32,7 +26,7 @@ object PeopleRoutes {
 
     fun isLogin(login: String) = GitHubLinks.isLogin(login) && !login.startsWith('-') && !login.endsWith('-')
 
-    /** The screen path for a link, or null to leave it to other features and the web. */
+    /** null = leave it to other features / the web */
     fun route(parts: List<String>, query: Map<String, String>): List<String>? {
         if (parts.firstOrNull() == GIST_HOST) return gist(parts.drop(1))
         return when (parts.size) {
@@ -56,7 +50,7 @@ object PeopleRoutes {
         }
     }
 
-    /** github.com/<login>, with the profile's ?tab= variants. */
+    /** includes the ?tab= variants */
     private fun profile(login: String, query: Map<String, String>): List<String>? {
         if (login.lowercase() in reserved || !isLogin(login)) return null
         return when (query["tab"]) {
@@ -65,11 +59,11 @@ object PeopleRoutes {
             "stars" -> listOf("starred", login)
             "followers" -> listOf("followers", login)
             "following" -> listOf("following", login)
-            else -> null // projects, packages, sponsoring, achievements: the web has them
+            else -> null // projects, packages, sponsoring, achievements: web only
         }
     }
 
-    /** gist.github.com: "/", "/<id>", "/<user>/<id>", "/<user>/<id>/<revision>", "/<user>/starred", "/<user>". */
+    /** "/", "/<id>", "/<user>/<id>", "/<user>/<id>/<revision>", "/<user>/starred", "/<user>" */
     private fun gist(parts: List<String>): List<String>? = when (parts.size) {
         0 -> listOf("gists")
         1 -> when {

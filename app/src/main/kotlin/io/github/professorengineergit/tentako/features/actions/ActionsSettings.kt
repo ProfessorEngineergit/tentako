@@ -7,15 +7,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Choices for the Actions screens. */
 data class ActionsSettings(
     val logFontSize: Int = 12,
     val wrapLines: Boolean = false,
     val timestamps: Boolean = false,
-    /** How often running runs are asked for again, when the person turned that on. */
+    /** only if auto refresh is on */
     val autoRefreshSeconds: Int = 15,
     val confirmRerun: Boolean = true,
-    /** Logs larger than this are cut off; the rest is on the web. */
+    /** rest is on the web */
     val maxLogMegabytes: Int = 4,
 ) {
     companion object {

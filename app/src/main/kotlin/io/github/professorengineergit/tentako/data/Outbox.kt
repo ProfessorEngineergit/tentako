@@ -29,23 +29,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/**
- * Everything that changes something on GitHub goes through here. Changes wait for the undo
- * window, survive the app being closed, are sent when a connection is back, and a comment is
- * never posted twice: if it is unclear whether a send arrived, GitHub is checked first.
- */
+/** All GitHub writes go here: undo window, survives restarts, retries when online. Unclear sends get checked on GitHub before resending */
 class Outbox(
     private val context: Context,
     private val api: GitHubApi,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
-    /** The API of another signed-in account, for changes made in the combined inbox. */
+    // other signed-in account, for the combined inbox
     private val accountApi: (String) -> GitHubApi = { api },
 ) {
-    /**
-     * [REQUEST] is any other change, described by [Pending.method], [Pending.path] and [Pending.body].
-     * Features use it for their changes (labels, reviews, stars...).
-     */
+    /** REQUEST = anything else, via [Pending.method]/[Pending.path]/[Pending.body] */
     enum class Kind { READ, DONE, COMMENT, CLOSE, CLOSE_NOT_PLANNED, REOPEN, REQUEST }
 
     @Serializable
@@ -59,20 +52,17 @@ class Outbox(
         val body: String? = null,
         val createdAt: Long,
         val notBefore: Long,
-        /** A send may have arrived although no answer came back. */
+        /** may have arrived even though no response came back */
         val uncertain: Boolean = false,
-        /** Set when GitHub refused for good; the user decides whether to retry or discard. */
+        /** permanent refusal; user retries or discards */
         val error: String? = null,
         val method: String? = null,
         val path: String? = null,
-        /**
-         * Safe to send twice (setting labels, starring). If not, and it is unclear whether a send
-         * arrived, it is not sent again on its own: the person checks and decides.
-         */
+        /** safe to send twice (labels, stars). if not and a send is uncertain, no auto-resend, the user decides */
         val idempotent: Boolean = true,
-        /** Lets a feature find its own pending changes, e.g. "labels:owner/repo#12". */
+        /** e.g. "labels:owner/repo#12" */
         val tag: String? = null,
-        /** Sent as this other signed-in account; null for the active one. */
+        /** null = active account */
         val account: String? = null,
     )
 
@@ -83,10 +73,7 @@ class Outbox(
     private val lock = Mutex()
     private val answers = MutableStateFlow<Map<String, String>>(emptyMap())
 
-    /**
-     * GitHub's answers to recently sent [Kind.REQUEST]s, by pending id and by tag (the latest
-     * per tag), so a feature can open what it just created. Kept in memory only, for the last 20.
-     */
+    /** responses to recent REQUESTs, by id and by tag (latest). memory only, last 20 */
     val results: StateFlow<Map<String, String>> = answers.asStateFlow()
     private var timer: Job? = null
 
@@ -114,7 +101,7 @@ class Outbox(
         return item
     }
 
-    /** Undo. Only possible while it has not been sent. */
+    // only before it's sent
     fun cancel(id: String): Pending? {
         val item = current.value.firstOrNull { it.id == id } ?: return null
         save(current.value - item)
@@ -128,7 +115,7 @@ class Outbox(
 
     fun clear() = save(emptyList())
 
-    /** Sends everything that is due. Safe to call often and from anywhere. */
+    // safe to call often
     suspend fun flush() = lock.withLock {
         for (item in current.value.sortedBy { it.createdAt }) {
             if (item.error != null || item.notBefore > clock()) continue
@@ -145,7 +132,7 @@ class Outbox(
                 update(item.id) { it.copy(error = e.message ?: "HTTP ${e.code}") }
             } catch (e: IOException) {
                 if (item.kind == Kind.COMMENT || (item.kind == Kind.REQUEST && !item.idempotent)) update(item.id) { it.copy(uncertain = true) }
-                break // no connection: keep everything for later
+                break // offline, keep everything
             }
         }
         schedule()
@@ -184,7 +171,7 @@ class Outbox(
         }
     }
 
-    /** In the app a timer sends; if the app is closed, WorkManager sends once there is a connection. */
+    // timer while the app is open, WorkManager once there's a connection otherwise
     private fun schedule() {
         timer?.cancel()
         val due = current.value.filter { it.error == null }.minOfOrNull { it.notBefore } ?: return
@@ -214,7 +201,6 @@ class Outbox(
         prefs.getString(KEY, null)?.let { runCatching { json.decodeFromString<List<Pending>>(it) }.getOrNull() }.orEmpty()
 
     companion object {
-        /** Error text of a change that may or may not have reached GitHub. */
         const val UNCLEAR = "It is unclear whether this reached GitHub. Check there before sending it again."
         private const val KEY = "items"
         private const val WORK = "outbox"

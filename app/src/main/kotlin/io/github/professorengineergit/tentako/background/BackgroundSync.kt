@@ -13,30 +13,25 @@ import androidx.work.workDataOf
 import io.github.professorengineergit.tentako.data.Settings
 import java.util.concurrent.TimeUnit
 
-/** Checks the inbox in the background and posts system notifications. */
 object BackgroundSync {
     private const val WORK = "background-check"
     private const val KEY_SCHEDULE = "schedule"
     private const val OFF = "off"
 
-    /**
-     * Called whenever settings or the session change. WorkManager is only touched when what matters
-     * for the schedule changed, so unrelated settings do not push the next check further away.
-     */
-    /** The account changed: what was notified for the previous one goes, the next check seeds afresh. */
-    /** Forgets the notifications of [login] (all accounts when null), for example when it signs out. */
+    /** [login] null = all accounts */
     fun forgetAccount(context: Context, login: String? = null) {
         Notifier(context).cancelAll()
         BackgroundState(context).clear()
         if (login != null) BackgroundState(context, login).clear()
     }
 
+    // only touches WorkManager when the schedule key changed, so unrelated settings don't push the next check back
     fun schedule(context: Context, settings: Settings, signedIn: Boolean) {
         val minutes = settings.backgroundMinutes
         val key = if (!signedIn || minutes <= 0) OFF else "${minutes.coerceAtLeast(15)}:${settings.onlyUnmetered}"
         val state = BackgroundState(context)
         if (!signedIn) {
-            // Threads of a previous account must not stay in the shade or count as notified.
+            // a previous account's threads must not stay in the shade or count as notified
             Notifier(context).cancelAll()
             state.clear()
         }
@@ -58,10 +53,10 @@ object BackgroundSync {
     }
 }
 
-/** Same as above, for one check right away, asked for in the settings. */
+// "check now" from settings
 private const val CHECK_NOW = "background-check-now"
 
-/** One check as soon as there is a connection, without waiting for GitHub's poll interval. */
+/** as soon as there's a connection, ignoring GitHub's poll interval */
 fun BackgroundSync.checkNow(context: Context) {
     val request = OneTimeWorkRequestBuilder<CheckWorker>()
         .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -70,10 +65,10 @@ fun BackgroundSync.checkNow(context: Context) {
     WorkManager.getInstance(context).enqueueUniqueWork(CHECK_NOW, ExistingWorkPolicy.REPLACE, request)
 }
 
-/** What background checks remember between runs. Kept apart from the settings the user sees. */
+/** kept apart from user-visible settings */
 internal class BackgroundState(context: Context, account: String? = null) {
     private val prefs = context.getSharedPreferences("background", Context.MODE_PRIVATE)
-    // Each account keeps its own notified threads and check times; the schedule is shared.
+    // per account: notified threads and check times. schedule is shared
     private val suffix = account?.let { "-" + it.filter { c -> c.isLetterOrDigit() || c == '-' } }.orEmpty()
     private val threads = context.getSharedPreferences("background_notified$suffix", Context.MODE_PRIVATE)
 
@@ -81,20 +76,19 @@ internal class BackgroundState(context: Context, account: String? = null) {
         get() = prefs.getString("schedule", null)
         set(value) = prefs.edit { putString("schedule", value) }
 
-    /** Epoch milliseconds of the last check that reached GitHub, 0 if none. */
+    /** epoch ms, 0 = never */
     var lastCheck: Long
         get() = prefs.getLong("lastCheck$suffix", 0)
         set(value) = prefs.edit { putLong("lastCheck$suffix", value) }
 
-    /** GitHub's X-Poll-Interval from the last check, kept because the process may be new. */
+    /** persisted, the process may be new */
     var pollIntervalSeconds: Int
         get() = prefs.getInt("pollInterval$suffix", 60)
         set(value) = prefs.edit { putInt("pollInterval$suffix", value) }
 
-    /** No check has recorded anything yet. */
     val firstCheck: Boolean get() = !prefs.getBoolean("seeded$suffix", false)
 
-    /** Thread id to the updatedAt that was last notified. */
+    /** thread id -> last notified updatedAt */
     fun notified(): Map<String, Long> = threads.all.mapNotNull { (id, value) -> (value as? Long)?.let { id to it } }.toMap()
 
     fun saveNotified(map: Map<String, Long>) {
@@ -105,7 +99,7 @@ internal class BackgroundState(context: Context, account: String? = null) {
         prefs.edit { putBoolean("seeded$suffix", true) }
     }
 
-    /** Forgets everything about notified threads. The schedule stays as it is. */
+    /** schedule stays */
     fun clear() {
         threads.edit { clear() }
         prefs.edit {

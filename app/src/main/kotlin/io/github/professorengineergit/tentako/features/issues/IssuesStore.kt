@@ -24,11 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/**
- * Loads and caches what the issue screens need beyond the core thread, and sends this feature's
- * changes through the outbox. Pending changes are applied on top of what GitHub said, so the
- * screens show them at once; once sent, the thread details are asked for again.
- */
+/** extra data for the issue screens + outbox changes, overlaid on GitHub's data until sent */
 object IssuesStore {
     private val graph get() = AppGraph
     private val demo get() = graph.session.demo
@@ -37,13 +33,12 @@ object IssuesStore {
 
     // Who is signed in
 
-    // Kept between launches, so comment menus know "own" comments from the first frame.
+    // persisted so comment menus know "own" comments from the first frame
     private val prefs by lazy { graph.context.getSharedPreferences("issues_account", android.content.Context.MODE_PRIVATE) }
     private val viewerLogin = MutableStateFlow(if (graph.session.demo) IssuesDemo.VIEWER else prefs.getString("viewer", null))
     val viewer: StateFlow<String?> = viewerLogin.asStateFlow()
     @Volatile private var viewerLoading = false
 
-    /** Forgets who is signed in and what was learned about them, after an account change. */
     fun clear() {
         viewerLogin.value = null
         prefs.edit { remove("viewer") }
@@ -69,7 +64,7 @@ object IssuesStore {
 
     private val permissions = mutableMapOf<String, Permission>()
 
-    /** The viewer's access to [repository]; NONE when unknown (then nothing is offered to edit). */
+    /** NONE when unknown -> nothing editable */
     suspend fun permission(repository: String, refresh: Boolean = false): Permission {
         if (demo) return Permission.ADMIN
         if (!refresh) permissions[repository]?.let { return it }
@@ -85,7 +80,7 @@ object IssuesStore {
     private val metas = MutableStateFlow<Map<String, MetaState>>(emptyMap())
 
     init {
-        // Another account (or the demo) must not see what was cached for the previous one.
+        // don't show the previous account's (or demo's) cache
         graph.scope.launch {
             graph.session.state.drop(1).collect {
                 prefs.edit { remove("viewer") }
@@ -94,7 +89,7 @@ object IssuesStore {
                 metas.value = emptyMap()
             }
         }
-        // Once one of our changes has reached GitHub, show GitHub's version of that thread.
+        // refetch once one of our changes reached GitHub
         graph.scope.launch {
             var before = emptyMap<String, Change>()
             graph.outbox.state.collect { items ->
@@ -107,18 +102,16 @@ object IssuesStore {
         }
     }
 
-    /** All of this feature's changes waiting in the outbox. */
     val allPending: Flow<List<Pair<Outbox.Pending, Change>>> = graph.outbox.state.map { items ->
         items.mapNotNull { p -> Change.fromTag(p.tag)?.let { p to it } }
     }
 
-    /** This feature's changes waiting in the outbox for one thread (or all with [number] null). */
+    /** [number] null = all threads */
     fun pending(repository: String, number: Int?): Flow<List<Pair<Outbox.Pending, Change>>> = graph.outbox.state.map { items ->
         items.mapNotNull { p -> Change.fromTag(p.tag)?.let { p to it } }
             .filter { (_, c) -> c.repository == repository && (number == null || c.number == number) }
     }
 
-    /** The details with pending changes applied. */
     fun meta(repository: String, number: Int): Flow<MetaState> = combine(metas, pending(repository, number)) { all, pending ->
         val state = all[key(repository, number)] ?: MetaState()
         val loaded = state.loaded ?: return@combine state
@@ -146,7 +139,7 @@ object IssuesStore {
                 val loaded = graph.api.query(IssuesParsing.META_QUERY, vars, "issues:meta:$k")
                 var meta = IssuesParsing.parseMeta(loaded.value, repository)
                 permissions[repository] = meta.permission
-                // Newer or scope-dependent parts: a failure there must not hide the rest.
+                // newer / scope-dependent bits, a failure here mustn't hide the rest
                 if (!meta.isPullRequest) {
                     runCatching { graph.api.query(IssuesParsing.RELATIONS_QUERY, vars, "issues:relations:$k") }.getOrNull()?.let { rel ->
                         runCatching { IssuesParsing.parseRelations(rel.value) }.getOrNull()?.let { meta = meta.copy(relations = it) }
@@ -167,10 +160,7 @@ object IssuesStore {
         }
     }
 
-    /**
-     * The issue a typed "#12", "owner/repo#12" or link points at, for relating it to [repository]'s
-     * issue. Null when there is no such issue (or it is a pull request).
-     */
+    /** "#12", "owner/repo#12" or a link. null if missing or a PR */
     suspend fun findIssue(repository: String, reference: String): RelatedIssue? {
         val (repo, number) = IssueReference.parse(reference, repository) ?: return null
         if (demo) return RelatedIssue("demo-$number", repo, number, "Issue $number", ItemState.OPEN)
@@ -179,7 +169,7 @@ object IssuesStore {
         return runCatching { IssuesParsing.parseFoundIssue(graph.api.query(IssuesParsing.FIND_ISSUE_QUERY, vars, "issues:find:$repo#$number").value) }.getOrNull()
     }
 
-    // Repository lists for the pickers; cached by HTTP, so asking again is cheap.
+    // repo lists for the pickers, HTTP-cached so refetching is cheap
 
     suspend fun labels(repository: String, refresh: Boolean = false): List<LabelInfo> =
         if (demo) IssuesDemo.labels else graph.api.readAll("/repos/$repository/labels?per_page=100", refresh, 5) { IssuesParsing.parseLabels(it) }.value
@@ -204,7 +194,7 @@ object IssuesStore {
         if (demo) Loaded(IssuesDemo.timeline(), System.currentTimeMillis(), null)
         else graph.api.readAll("/repos/$repository/issues/$number/timeline?per_page=100", refresh, 5) { IssuesParsing.parseTimeline(it) }
 
-    /** One page of issues matching [filter] within [scope] (e.g. `repo:o/r`, several repos, `org:x`). */
+    /** scope e.g. `repo:o/r`, several repos, `org:x` */
     suspend fun search(filter: IssueFilter, scope: List<String>, page: Int, refresh: Boolean): Loaded<SearchPage> {
         if (demo) {
             val repository = scope.firstOrNull { it.startsWith("repo:") }?.removePrefix("repo:") ?: "example/reef"
@@ -221,7 +211,7 @@ object IssuesStore {
         return IssuesParsing.parseSavedReplies(graph.api.query(query, key = "issues:savedReplies").value)
     }
 
-    /** The node id and title of issue [number], to confirm a duplicate before using it. */
+    /** node id + title, to confirm a duplicate first */
     suspend fun issueRef(repository: String, number: Int): Pair<String, String>? {
         if (demo) return "demo-$number" to IssuesDemo.titleOf(number)
         val (owner, name) = repository.split('/')
@@ -235,7 +225,7 @@ object IssuesStore {
 
     private val undoMillis get() = graph.settings.value.undoSeconds * 1000L
 
-    /** Demo mode changes only what is shown here. */
+    /** demo: local state only */
     private fun applyDemo(change: Change) {
         val k = key(change.repository, change.number)
         metas.update { all ->
@@ -245,10 +235,7 @@ object IssuesStore {
         IssuesDemo.apply(change)
     }
 
-    /**
-     * Sends [change] after the undo window and says so with [message] and an Undo button.
-     * Returns the outbox item, or null in demo mode.
-     */
+    /** sent after the undo window. null in demo mode */
     fun change(change: Change, @StringRes message: Int, args: List<Any> = emptyList(), undo: Boolean = true): Outbox.Pending? {
         if (demo) {
             applyDemo(change)
@@ -269,7 +256,7 @@ object IssuesStore {
         return pending
     }
 
-    /** Several changes at once (triage), undone together. */
+    /** triage; undone together */
     fun changeAll(changes: List<Change>, @StringRes message: Int, args: List<Any> = emptyList(), onUndo: () -> Unit = {}) {
         if (changes.isEmpty()) return
         if (demo) {
@@ -291,7 +278,7 @@ object IssuesStore {
         })
     }
 
-    /** A comment, e.g. "Duplicate of #12". Comments go through the outbox's own never-twice path. */
+    /** comments go through the outbox's never-twice path */
     fun comment(repository: String, number: Int, body: String, @StringRes message: Int) {
         if (demo) {
             Snacks.show(Snack(message))

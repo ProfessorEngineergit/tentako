@@ -19,7 +19,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-/** Home screen widgets: contribution graph, inbox, badge, reviews, pull requests, CI, search, quick actions. */
 object Widgets {
     private val watching = AtomicBoolean(false)
 
@@ -47,30 +46,26 @@ object Widgets {
         WidgetKind.ACTIONS to ActionsWidgetReceiver::class.java,
     )
 
-    /** Which kind a placed widget is, from the receiver Android has for its id. */
+    /** from the receiver Android has for the id */
     fun kindOf(context: Context, appWidgetId: Int): WidgetKind? {
         val provider = AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId)?.provider ?: return null
         return receivers.entries.firstOrNull { it.value.name == provider.className }?.key
     }
 
-    /**
-     * Loads new data for every widget and redraws them. Each login and search is asked for
-     * once, however many widgets show it.
-     */
+    /** Each login/search is fetched once, however many widgets show it. */
     suspend fun refreshAll(context: Context, force: Boolean = false) {
         watchSession(context)
         WidgetSync.refresh(context.applicationContext, force)
         publishPreviews(context.applicationContext)
     }
 
-    /** A widget was added or the system asked for an update. */
     internal fun onWidgetsChanged(context: Context) {
         watchSession(context)
         WidgetSync.schedule(context)
         WidgetSync.refreshSoon(context)
     }
 
-    /** The last widget of one kind is gone; stop refreshing once there are none at all. */
+    /** stops refreshing once no widgets are left */
     internal fun onWidgetRemoved(context: Context) {
         AppGraph.scope.launch { if (!WidgetSync.anyWidgets(context)) WidgetSync.cancel(context) }
     }
@@ -82,13 +77,12 @@ object Widgets {
         }
     }
 
-    /** Redraws one widget after its settings changed. */
     suspend fun update(context: Context, kind: WidgetKind, appWidgetId: Int) {
         val id = runCatching { GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId) }.getOrNull() ?: return
         widget(kind).update(context, id)
     }
 
-    /** Signing in, out or into the demo changes what every widget shows, right away. */
+    /** sign in/out/demo changes every widget right away */
     private fun watchSession(context: Context) {
         if (!watching.compareAndSet(false, true)) return
         val app = context.applicationContext
@@ -99,7 +93,7 @@ object Widgets {
         }
     }
 
-    /** The widget picker shows real previews from Android 15 on. GitHub data never goes into them. */
+    /** Android 15+ picker previews. Never real GitHub data. */
     private suspend fun publishPreviews(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
         val prefs = context.getSharedPreferences("widgets", Context.MODE_PRIVATE)
@@ -107,24 +101,21 @@ object Widgets {
         if (prefs.getLong("previews", 0) == version) return
         val manager = GlanceAppWidgetManager(context)
         val results = receivers.values.map { runCatching { manager.setWidgetPreviews(it.kotlin) }.getOrNull() }
-        // Android limits how often previews may be set; try again next time if it said no.
+        // Android rate-limits previews, retry next time
         if (results.all { it == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS }) {
             prefs.edit { putLong("previews", version) }
         }
     }
 }
 
-/** The refresh button: asks GitHub again now, within the limits [WidgetSync] keeps. */
+/** still within [WidgetSync]'s limits */
 class RefreshCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         Widgets.refreshAll(context, force = true)
     }
 }
 
-/**
- * "Mark all as read". The first tap only arms it and the widget asks for a second tap, so
- * a stray touch on the home screen never changes anything on GitHub.
- */
+/** First tap only arms it, so a stray touch on the home screen can't change anything on GitHub. */
 class MarkAllReadCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val id = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
@@ -146,10 +137,7 @@ class MarkAllReadCallback : ActionCallback {
     companion object {
         const val CONFIRM_WINDOW = 5_000L
 
-        /**
-         * Marks what the widgets showed as read: everything updated up to the last refresh, so a
-         * thread that arrived since stays unread. In the demo only the local state changes.
-         */
+        /** Only up to the last refresh, threads that arrived since stay unread. Demo: local only. */
         suspend fun markAllRead(context: Context) {
             when (AppGraph.session.state.value) {
                 Session.Kind.DEMO -> WidgetStore.markDemoRead(System.currentTimeMillis())
@@ -170,7 +158,6 @@ class MarkAllReadCallback : ActionCallback {
     }
 }
 
-/** Shared receiver behaviour: refresh on add, forget settings on delete, stop work when the last one goes. */
 abstract class TentakoWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)

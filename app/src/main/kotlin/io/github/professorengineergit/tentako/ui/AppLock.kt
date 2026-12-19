@@ -27,26 +27,22 @@ import androidx.fragment.app.FragmentActivity
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.features.issues.IssueIcons
 
-/**
- * The optional app lock. It asks again after the app was away for [GRACE_MILLIS], so a quick
- * look at another app does not lock you out.
- */
+// re-asks only after [GRACE_MILLIS] away, so a quick app switch doesn't lock you out
 object AppLock {
     const val GRACE_MILLIS = 30_000L
     private const val ALLOWED = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
     private var leftAt = 0L
     private var unlocked = false
 
-    /** Android 9 and later only: older versions need an AppCompat dialog this app does not use. */
+    /** API 28+, older needs an AppCompat dialog we don't use */
     fun available(context: Context): Boolean = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P &&
         BiometricManager.from(context).canAuthenticate(ALLOWED) == BiometricManager.BIOMETRIC_SUCCESS
 
-    /** The app went to the background. */
+    /** app went to background */
     fun left() {
         if (unlocked) leftAt = SystemClock.elapsedRealtime()
     }
 
-    /** Whether the app must be unlocked now. */
     fun needed(enabled: Boolean, context: Context): Boolean {
         if (!enabled || !available(context)) return false
         if (unlocked && SystemClock.elapsedRealtime() - leftAt < GRACE_MILLIS) return false
@@ -70,7 +66,6 @@ object AppLock {
     }
 }
 
-/** Shown instead of the app while it is locked. */
 @Composable
 fun LockScreen(onUnlock: () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {

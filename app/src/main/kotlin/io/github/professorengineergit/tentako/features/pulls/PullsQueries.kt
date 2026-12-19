@@ -4,7 +4,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** GraphQL for what the REST API cannot do: resolving threads, viewed files, drafts, auto-merge. */
+/** stuff REST can't do: resolve threads, viewed files, drafts, auto-merge */
 object PullsQueries {
     val META = """query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}number: Int!) {
   repository(owner: ${'$'}owner, name: ${'$'}name) { pullRequest(number: ${'$'}number) {
@@ -25,7 +25,7 @@ object PullsQueries {
         put("number", number)
     }
 
-    /** A mutation as a request body for the outbox, which posts it to /graphql. */
+    /** body for the outbox, which posts it to /graphql */
     fun mutation(name: String, input: JsonObject): String = buildJsonObject {
         put("query", "mutation(\$input: ${name.replaceFirstChar { it.uppercase() }}Input!) { $name(input: \$input) { clientMutationId } }")
         put("variables", buildJsonObject { put("input", input) })

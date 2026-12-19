@@ -6,10 +6,7 @@ import io.github.professorengineergit.tentako.ui.ComingSoon
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Route
 
-/**
- * Explore (search and your repositories), repositories, code, history, releases and branches.
- * Its empty path is the Explore tab. See [RepoPaths] for all addresses.
- */
+/** empty path = Explore tab. See [RepoPaths] for all addresses */
 object ReposFeature : Feature {
     override val id = "repos"
 
@@ -50,5 +47,4 @@ object ReposFeature : Feature {
     override fun route(parts: List<String>, query: Map<String, String>): List<String>? = RepoPaths.route(parts, query)
 }
 
-/** Opens a screen of this feature. */
 fun MainViewModel.repos(path: List<String>) = navigate(Route.Screen(ReposFeature.id, path))

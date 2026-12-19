@@ -79,15 +79,12 @@ import io.github.professorengineergit.tentako.ui.TentakoIcons
 @Composable
 fun pullModel(repository: String, number: Int): PullModel = viewModel(key = "pulls:pull:$repository#$number") { PullModel(repository, number) }
 
-/**
- * The pull request card under the description: branches, whether it can be merged, checks,
- * reviewers, and the main actions. Secondary details fold away.
- */
+/** Card under the description; secondary details fold away. */
 @Composable
 fun PullHeader(thread: Thread, main: MainViewModel) {
     val model = pullModel(thread.repository, thread.number)
     val state by model.state.collectAsStateWithLifecycle()
-    // The issue screen made a new thread object: it was refreshed, so refresh this card too.
+    // new thread object from the issue screen means it refreshed, refresh the card too
     LaunchedEffect(thread) {
         val id = System.identityHashCode(thread)
         if (model.seenThread != null && model.seenThread != id) model.load(true)
@@ -146,7 +143,6 @@ private const val SHEET_MERGE = "merge"
 private const val SHEET_REVIEW = "review"
 private const val SHEET_REVIEWERS = "reviewers"
 
-/** Size of the change, a refresh and the overflow with the less common actions. */
 @Composable
 private fun HeaderTop(pull: PullInfo, state: PullState, model: PullModel, main: MainViewModel, onSheet: (String) -> Unit, onConfirm: (String) -> Unit) {
     var menu by remember { mutableStateOf(false) }
@@ -206,7 +202,7 @@ private fun HeaderTop(pull: PullInfo, state: PullState, model: PullModel, main: 
     }
 }
 
-/** base ← head, each copied with a tap. */
+/** tap to copy */
 @Composable
 private fun Branches(pull: PullInfo) {
     val context = LocalContext.current
@@ -231,7 +227,7 @@ fun BranchChip(name: String, modifier: Modifier = Modifier, onClick: () -> Unit)
     }
 }
 
-/** One sentence that says whether this can be merged, with the colour GitHub uses for it. */
+/** in GitHub's colour for that state */
 @Composable
 private fun StatusRow(pull: PullInfo, state: PullState) {
     val status = if (state.merging) null else PullLogic.status(pull, state.counts)
@@ -348,7 +344,7 @@ private fun ReviewersRow(state: PullState, model: PullModel, onRequest: () -> Un
     }
 }
 
-/** The main actions, always visible and within thumb reach. */
+/** always visible, within thumb reach */
 @Composable
 private fun Actions(pull: PullInfo, state: PullState, thread: Thread, main: MainViewModel, model: PullModel, onSheet: (String) -> Unit) {
     val drafted = state.draft?.comments?.size ?: 0

@@ -2,11 +2,7 @@ package io.github.professorengineergit.tentako.features.repos
 
 import java.net.URLDecoder
 
-/**
- * Makes a README (or any Markdown file of a repository) readable outside github.com: relative
- * links and images become absolute, `<picture>` picks the light or dark variant, and the bits of
- * HTML that READMEs use for layout become Markdown the renderer understands.
- */
+/** makes READMEs work outside github.com: absolute links/images, `<picture>` by theme, layout HTML -> Markdown */
 object ReadmeLinks {
     private val fence = Regex("^\\s{0,3}(```|~~~)")
     private val picture = Regex("<picture[^>]*>(.*?)</picture>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
@@ -22,10 +18,7 @@ object ReadmeLinks {
     private val markdownLink = Regex("(!?)\\[((?:[^\\[\\]]|\\[[^\\]]*])*)]\\(\\s*<?([^)\\s>]*)>?(\\s+\"[^\"]*\")?\\s*\\)")
     private val reference = Regex("^(\\s{0,3}\\[[^\\]]+]:\\s*)(\\S+)(.*)$")
 
-    /**
-     * [dir] is the folder of the Markdown file inside the repository ("" for the root), [ref] the
-     * branch, tag or commit it was read from.
-     */
+    /** [dir] = folder of the file in the repo ("" for root), [ref] = branch/tag/sha */
     fun rewrite(markdown: String, repo: String, ref: String, dir: String, dark: Boolean): String {
         val out = StringBuilder()
         val prose = StringBuilder()
@@ -74,7 +67,7 @@ object ReadmeLinks {
         return s
     }
 
-    /** Markdown links and images; an image inside a link's text is rewritten too. */
+    // an image inside a link's text gets rewritten too
     private fun links(text: String, repo: String, ref: String, dir: String): String = markdownLink.replace(text) { match ->
         val bang = match.groupValues[1]
         val url = absolute(match.groupValues[3], repo, ref, dir, image = bang.isNotEmpty())
@@ -82,7 +75,6 @@ object ReadmeLinks {
         "$bang[$inner]($url${match.groupValues[4]})"
     }
 
-    /** The `<img>` of a `<picture>`, with the source that suits the theme. */
     private fun choosePicture(inner: String, dark: Boolean): String {
         val fallback = img.find(inner)?.value
         val wanted = if (dark) "dark" else "light"
@@ -103,10 +95,7 @@ object ReadmeLinks {
 
     private val absoluteScheme = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
-    /**
-     * An address in a Markdown file of [repo], made absolute. Images point at the raw file,
-     * links at the file's page on github.com (which Tentako opens natively).
-     */
+    /** images -> raw file, links -> github.com page (opened natively) */
     fun absolute(url: String, repo: String, ref: String, dir: String, image: Boolean): String {
         val trimmed = url.trim()
         if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("//") || absoluteScheme.containsMatchIn(trimmed)) return trimmed
@@ -121,7 +110,7 @@ object ReadmeLinks {
         return "https://github.com/$repo/$kind/${RepoPaths.encodePath(ref)}/${RepoPaths.encodePath(path)}$fragment"
     }
 
-    /** Resolves `.` and `..`; never goes above the repository's root. */
+    /** never goes above the repo root */
     fun normalize(path: String): String {
         val out = ArrayDeque<String>()
         for (part in path.split('/')) {

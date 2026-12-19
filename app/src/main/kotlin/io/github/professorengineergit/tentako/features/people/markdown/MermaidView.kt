@@ -50,7 +50,7 @@ private fun diagramColors(): DiagramColors {
     return DiagramColors(c.surfaceContainerHigh, c.outline, c.onSurface, c.onSurfaceVariant, c.surface)
 }
 
-/** A parsed diagram, drawn natively. Wide diagrams scroll sideways instead of shrinking. */
+// wide diagrams scroll sideways instead of shrinking
 @Composable
 fun MermaidView(diagram: Diagram, description: String, modifier: Modifier = Modifier) {
     val scroll = rememberScrollState()
@@ -94,7 +94,7 @@ private fun Flowchart(chart: Diagram.Flowchart) {
             }
             val layers = positions.entries.groupBy({ it.value.first }, { it.key }).toSortedMap()
             val ordered = layers.values.map { ids -> ids.sortedBy { positions[it]!!.second }.map { placed[it]!! } }
-            // Along a layer: widths (vertical charts) or heights (horizontal ones).
+            // widths for vertical charts, heights for horizontal
             fun along(p: Placed) = if (chart.horizontal) p.rect.height else p.rect.width
             fun across(p: Placed) = if (chart.horizontal) p.rect.width else p.rect.height
             val lengths = ordered.map { l -> l.sumOf { along(it).toDouble() }.toFloat() + gapInLayer * (l.size - 1) }
@@ -166,7 +166,7 @@ private fun DrawScope.drawNode(p: Placed, colors: DiagramColors) {
     drawText(p.text, colors.text, Offset(r.center.x - p.text.size.width / 2f, r.center.y - p.text.size.height / 2f))
 }
 
-/** Where the line from the centre of [r] towards [toward] leaves the box. */
+/** where the line from [r]'s centre towards [toward] leaves the box */
 private fun border(r: Rect, toward: Offset): Offset {
     val dx = toward.x - r.center.x
     val dy = toward.y - r.center.y

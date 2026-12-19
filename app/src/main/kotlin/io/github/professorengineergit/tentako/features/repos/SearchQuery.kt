@@ -1,13 +1,13 @@
 package io.github.professorengineergit.tentako.features.repos
 
-/** Filters of the search sheet. They become GitHub search qualifiers, so github.com shows the same. */
+/** become search qualifiers, so github.com shows the same */
 data class SearchFilters(
-    /** "field:order" as the search API takes it, or null for best match. */
+    /** "field:order"; null = best match */
     val sort: String? = null,
     val language: String = "",
-    /** "open", "closed" or null for both (issues and pull requests only). */
+    /** "open", "closed" or null (issues/PRs only) */
     val state: String? = null,
-    /** "issue", "pr" or null for both. */
+    /** "issue", "pr" or null */
     val type: String? = null,
 ) {
     val count: Int get() = listOf(sort != null, language.isNotBlank(), state != null, type != null).count { it }
@@ -25,10 +25,7 @@ data class SearchFilters(
 }
 
 object SearchQuery {
-    /**
-     * The query sent to GitHub: what was typed plus the filters, unless the typed text already
-     * has that qualifier.
-     */
+    /** typed text plus filters, unless the text already has that qualifier */
     fun build(text: String, scope: SearchScope, filters: SearchFilters): String {
         val parts = mutableListOf(text.trim())
         fun has(qualifier: String) = Regex("(^|\\s)-?$qualifier:", RegexOption.IGNORE_CASE).containsMatchIn(text)
@@ -43,7 +40,7 @@ object SearchQuery {
         return parts.filter { it.isNotEmpty() }.joinToString(" ")
     }
 
-    /** github.com's search page for the same query, for "open on the web". */
+    /** for "open on the web" */
     fun webUrl(query: String, scope: SearchScope): String {
         val type = when (scope) {
             SearchScope.REPOSITORIES -> "repositories"
@@ -57,5 +54,4 @@ object SearchQuery {
     }
 }
 
-/** Searches that take a `language:` qualifier. */
 private val LANGUAGE_SCOPES = setOf(SearchScope.REPOSITORIES, SearchScope.CODE, SearchScope.USERS)

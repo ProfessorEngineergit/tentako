@@ -43,7 +43,7 @@ data class RunDetailState(
     val failed: List<Outbox.Pending> = emptyList(),
 )
 
-/** One run (or one attempt of it) with its jobs, annotations, artifacts and waiting deployments. */
+/** a run or one attempt, with jobs, annotations, artifacts, pending deployments */
 class RunViewModel(val repository: String, val runId: Long, val attempt: Int?) : ViewModel() {
     private data class Local(
         val run: Loaded<WorkflowRun>? = null,
@@ -93,7 +93,7 @@ class RunViewModel(val repository: String, val runId: Long, val attempt: Int?) :
                     }
                     val jobList = jobs.await()
                     local.update { it.copy(jobs = jobList, artifacts = artifacts.await(), deployments = deployments.await()) }
-                    // Annotations cost one request per job: failed jobs first, and not too many.
+                    // annotations cost a request per job: failed first, capped
                     val wanted = jobList.filter { !it.state.isActive && it.state != RunState.SKIPPED }
                         .sortedByDescending { it.state.isFailure }.take(8)
                     val notes = wanted.map { job ->
@@ -138,7 +138,7 @@ class RunViewModel(val repository: String, val runId: Long, val attempt: Int?) :
             put("state", if (approve) "approved" else "rejected")
             put("comment", comment)
         }.toString()
-        // Approving twice is harmless, but GitHub would refuse the second; not sent again on its own.
+        // GitHub refuses a second approval, so never resent automatically
         ActionsWrites.send(
             repository, Change.DEPLOYMENTS, runId, "POST", "$base/pending_deployments", body, idempotent = false,
             snack = if (approve) R.string.actions_snack_deploy_approved else R.string.actions_snack_deploy_rejected,

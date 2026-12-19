@@ -70,21 +70,18 @@ import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.RowDensity
 import kotlinx.coroutines.delay
 
-/*
- * Building blocks of the settings pages: rows sit in large rounded groups, each row its own
- * tonal tile with small gaps between, like Android's own settings.
- */
+// rows sit in large rounded groups, each a tonal tile with small gaps, like Android's settings
 
-/** The setting a search result pointed at; its row scrolls into view and lights up briefly. */
+/** set from search: the row scrolls into view and highlights briefly */
 val LocalSettingFocus = compositionLocalOf<String?> { null }
 
-/** Collects the rows of one group, so the group knows which row is first and last. */
+/** tracks first/last row for the corner shapes */
 class GroupBuilder {
     internal class Item(val key: String?, val content: @Composable () -> Unit)
 
     internal val items = mutableListOf<Item>()
 
-    /** A row. [key] lets search results jump to it. */
+    /** [key] lets search jump here */
     fun row(key: String? = null, content: @Composable () -> Unit) {
         items += Item(key, content)
     }
@@ -93,7 +90,7 @@ class GroupBuilder {
 @Composable
 private fun rowPadding(): Dp = if (LocalSettings.current.density == RowDensity.COMPACT) 10.dp else 16.dp
 
-/** A titled group of rows: outer corners large, inner corners small. */
+/** outer corners large, inner small */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SettingsGroup(modifier: Modifier = Modifier, title: String? = null, build: GroupBuilder.() -> Unit) {
@@ -142,14 +139,13 @@ fun SettingsGroup(modifier: Modifier = Modifier, title: String? = null, build: G
     }
 }
 
-/** Small explanation below a group. */
 @Composable
 fun SettingsNote(text: String) = Text(
     text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
 )
 
-/** A coloured, shaped badge with an icon, one shape per category. */
+/** one shape per category */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun IconBadge(icon: ImageVector, container: Color, content: Color, index: Int, size: Dp = 42.dp) {
@@ -163,7 +159,7 @@ fun IconBadge(icon: ImageVector, container: Color, content: Color, index: Int, s
     }
 }
 
-/** Tonal colour pairs for the badges, taken from the theme so they follow palette and accent. */
+/** from the theme so they follow palette and accent */
 @Composable
 fun badgeColors(index: Int): Pair<Color, Color> {
     val c = MaterialTheme.colorScheme
@@ -180,7 +176,6 @@ private fun RowText(title: String, summary: String?, modifier: Modifier = Modifi
     if (summary != null) Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** A row that opens something: a page, a system screen or a dialog. */
 @Composable
 fun NavRow(
     title: String,
@@ -207,7 +202,7 @@ fun NavRow(
     }
 }
 
-/** An on/off setting. The whole row toggles; the switch shows a tick when on. */
+/** whole row toggles */
 @Composable
 fun ToggleRow(title: String, summary: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val haptics = LocalHapticFeedback.current
@@ -228,7 +223,7 @@ fun ToggleRow(title: String, summary: String?, checked: Boolean, enabled: Boolea
     }
 }
 
-/** A few short options as a connected button group right in the row. */
+/** connected button group inline, for a few short options */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> SegmentRow(
@@ -270,7 +265,7 @@ fun <T> SegmentRow(
     }
 }
 
-/** One row showing the current choice; tapping opens a dialog with all of them. For long lists. */
+/** opens a dialog with all options, for long lists */
 @Composable
 fun <T> ChoiceRow(title: String, value: T, options: List<T>, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -300,7 +295,6 @@ fun <T> ChoiceRow(title: String, value: T, options: List<T>, label: @Composable 
     }
 }
 
-/** A value on a scale, shown as text next to the title. */
 @Composable
 fun SliderRow(
     title: String,
@@ -326,12 +320,11 @@ fun SliderRow(
     }
 }
 
-/** Plain text in a row, for facts that cannot be changed. */
+/** read-only */
 @Composable
 fun InfoRow(text: String, secondary: String? = null) =
     RowText(text, secondary, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = rowPadding()))
 
-/** A colour dot to pick, with a tick when chosen and a label below. */
 @Composable
 fun Swatch(colors: List<Color>, label: String, selected: Boolean, shape: Shape = CircleShape, onClick: () -> Unit) {
     Column(
@@ -343,7 +336,7 @@ fun Swatch(colors: List<Color>, label: String, selected: Boolean, shape: Shape =
                 .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape),
             contentAlignment = Alignment.Center,
         ) {
-            // One colour fills the dot; more split it into a top half and two quarters.
+            // one colour fills the dot, more split it into a top half and two quarters
             Column(Modifier.size(48.dp)) {
                 Box(Modifier.fillMaxWidth().weight(1f).background(colors.first()))
                 if (colors.size > 1) {

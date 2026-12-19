@@ -50,7 +50,7 @@ import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 
-/** Works out ref and path of a github.com link, then shows the page. */
+/** resolves ref/path of a github.com link first */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ResolveScreen(page: RepoPage.Code, main: MainViewModel) {
@@ -78,7 +78,7 @@ fun ResolveScreen(page: RepoPage.Code, main: MainViewModel) {
     }
 }
 
-/** A folder or a file at a ref. GitHub answers both under the same address. */
+/** GitHub answers both on the same URL */
 @Composable
 fun CodeScreen(repo: String, ref: String, path: String, lines: LineRange?, main: MainViewModel) {
     val model: LoadModel<Contents> = viewModel(key = "repos:contents:$repo:$ref:$path") { LoadModel { ReposSource.contents(repo, ref, path, it) } }
@@ -151,7 +151,6 @@ private fun FolderScreen(repo: String, ref: String, path: String, model: LoadMod
     if (upload) UploadSheet(repo, ref, path, onDismiss = { upload = false }) { model.load(true) }
 }
 
-/** The path as tappable parts: repository root, then each folder. */
 @Composable
 fun Breadcrumbs(repo: String, ref: String, path: String, main: MainViewModel) {
     val parts = path.split('/').filter { it.isNotEmpty() }
@@ -182,7 +181,6 @@ fun Breadcrumbs(repo: String, ref: String, path: String, main: MainViewModel) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
-/** Switches between branches and tags, with a filter. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RefSheet(repo: String, current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {

@@ -51,11 +51,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
 
-/**
- * The details below an issue or pull request's description: reactions, assignees, labels, type,
- * milestone, projects, linked work, participants, notifications and lock state. People with
- * triage access can change them right here; everyone else sees them read-only.
- */
+/** editable with triage access, read-only otherwise */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ThreadDetails(thread: Thread, main: MainViewModel) {
@@ -64,7 +60,7 @@ fun ThreadDetails(thread: Thread, main: MainViewModel) {
     var loadedOnce by remember(repository, number) { mutableStateOf(false) }
     LaunchedEffect(thread) {
         IssuesStore.loadViewer()
-        // A new thread value means the screen was refreshed: ask again for the details too.
+        // new thread value = refreshed, reload details too
         IssuesStore.loadMeta(repository, number, refresh = loadedOnce)
         loadedOnce = true
     }
@@ -237,7 +233,6 @@ private fun Empty(text: Int) {
     Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** One line of details: icon and name on the left, the value on the right, editable when allowed. */
 @Composable
 private fun MetaRow(icon: ImageVector, title: String, editable: Boolean, onEdit: () -> Unit = {}, content: @Composable () -> Unit) {
     val modifier = if (editable) Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.issues_edit_field, title), onClick = onEdit) else Modifier
@@ -264,7 +259,6 @@ fun lockReasonText(reason: String): String = when (reason.lowercase().replace('_
     else -> reason
 }
 
-/** The last few events, with a way into the full timeline. */
 @Composable
 private fun RecentEvents(repository: String, number: Int, thread: Thread, main: MainViewModel) {
     val prefs by IssuesSettings.state.collectAsState()
@@ -286,7 +280,6 @@ private fun RecentEvents(repository: String, number: Int, thread: Thread, main: 
     }
 }
 
-/** Parent, sub-issues with their progress, and what blocks this issue or is blocked by it. */
 @Composable
 private fun Relations(meta: ThreadMeta, repository: String, number: Int, edit: Boolean, main: MainViewModel) {
     val r = meta.relations
@@ -372,7 +365,7 @@ private fun AddLink(text: Int, onClick: () -> Unit) {
     Text(stringResource(text), color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 2.dp))
 }
 
-/** Asks for "#12", "owner/repo#12" or a link, looks the issue up and hands it back. */
+/** "#12", "owner/repo#12" or a link */
 @Composable
 private fun RelateDialog(title: String, repository: String, onDismiss: () -> Unit, onFound: (RelatedIssue) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }

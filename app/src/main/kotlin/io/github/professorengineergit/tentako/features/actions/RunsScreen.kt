@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 
-/** Runs of a repository. On wide screens the selected run shows next to the list. */
+/** wide screens show the selected run next to the list */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RunsScreen(repository: String, initialFilter: String?, workflowFile: String?, main: MainViewModel) {
@@ -88,7 +88,7 @@ fun RunsScreen(repository: String, initialFilter: String?, workflowFile: String?
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     var menu by remember { mutableStateOf(false) }
 
-    // Asks again on a timer only while the person turned it on, something runs, and this screen is shown.
+    // polls only while enabled, something is running and the screen is visible
     LaunchedEffect(state.autoRefresh, state.anyRunning, settings.autoRefreshSeconds) {
         if (!state.autoRefresh || !state.anyRunning) return@LaunchedEffect
         while (true) {
@@ -144,7 +144,6 @@ fun RunsScreen(repository: String, initialFilter: String?, workflowFile: String?
 @Composable
 private fun RunsList(state: RunsState, model: RunsViewModel, modifier: Modifier, selected: Long?, onOpen: (WorkflowRun) -> Unit) {
     val list = rememberLazyListState()
-    // Load the next page when the end comes into view.
     LaunchedEffect(list, state.canLoadMore) {
         snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .distinctUntilChanged()
@@ -241,7 +240,7 @@ fun BranchLabel(branch: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** What is happening with a run because of a change of ours. */
+/** what our pending change is doing to this run */
 fun pendingNote(runId: Long, active: Set<String>): Int? = when {
     ActionsWrites.key(Change.CANCEL, runId) in active || ActionsWrites.key(Change.FORCE_CANCEL, runId) in active -> R.string.actions_note_cancelling
     ActionsWrites.key(Change.RERUN, runId) in active || ActionsWrites.key(Change.RERUN_FAILED, runId) in active -> R.string.actions_note_rerun

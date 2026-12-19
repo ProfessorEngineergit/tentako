@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** A line comment that waits in the pending review until the review is submitted. */
+/** waits in the pending review until it's submitted */
 @Serializable
 data class DraftComment(
     val id: String = UUID.randomUUID().toString(),
@@ -24,21 +24,18 @@ data class DraftComment(
     val anchor: CommentAnchor get() = CommentAnchor(line, side, startLine, startSide)
 }
 
-/** A review that is not submitted yet. It lives on this device until it is sent. */
+/** device-only until sent */
 @Serializable
 data class ReviewDraft(
     val repository: String,
     val number: Int,
-    /** The head the comments were written against; GitHub places them on this commit. */
+    /** GitHub places the comments on this commit */
     val commitId: String,
     val comments: List<DraftComment> = emptyList(),
     val summary: String = "",
 )
 
-/**
- * What this feature keeps on the device: pending reviews, files marked as viewed and branches to
- * delete once a merge has gone through. Everything survives closing the app.
- */
+/** pending reviews, viewed files, branches to delete after merge. Survives app restarts */
 object PullsStore {
     private val prefs by lazy { AppGraph.context.getSharedPreferences("pulls_store", Context.MODE_PRIVATE) }
     private val json = Json { ignoreUnknownKeys = true }
@@ -69,7 +66,7 @@ object PullsStore {
     fun encode(draft: ReviewDraft): String = json.encodeToString(draft)
     fun decode(text: String?): ReviewDraft? = text?.let { runCatching { json.decodeFromString<ReviewDraft>(it) }.getOrNull() }
 
-    // Viewed files: path to the blob SHA it had when marked, so a later change un-marks it, like on GitHub.
+    // path -> blob SHA when marked; a later change un-marks it, like GitHub
 
     private val viewedFlow = MutableStateFlow<Map<String, Map<String, String>>>(emptyMap())
     val viewed: StateFlow<Map<String, Map<String, String>>> get() = viewedFlow.asStateFlow()
@@ -82,7 +79,7 @@ object PullsStore {
         return stored
     }
 
-    /** Marked here: the blob SHA when viewed, [UNVIEWED] when un-marked (which beats GitHub's mark). */
+    /** [UNVIEWED] when un-marked here (beats GitHub's mark) */
     fun setViewed(repository: String, number: Int, path: String, sha: String?, viewed: Boolean) {
         val k = key(repository, number)
         val next = viewedFiles(repository, number) + (path to if (viewed) sha.orEmpty() else UNVIEWED)
@@ -90,14 +87,14 @@ object PullsStore {
         prefs.edit { if (next.isEmpty()) remove(VIEWED + k) else putString(VIEWED + k, json.encodeToString(next)) }
     }
 
-    // Branches to delete after a merge, by pull request: "owner/repo:branch".
+    // by PR: "owner/repo:branch"
 
     fun deleteAfterMerge(repository: String, number: Int): String? = prefs.getString(DELETE + key(repository, number), null)
 
     fun setDeleteAfterMerge(repository: String, number: Int, target: String?) =
         prefs.edit { if (target == null) remove(DELETE + key(repository, number)) else putString(DELETE + key(repository, number), target) }
 
-    /** For signing out: nothing of the previous account stays. */
+    /** sign-out: nothing of the previous account stays */
     fun clear() {
         prefs.edit { clear() }
         reviewFlow.value = emptyMap()

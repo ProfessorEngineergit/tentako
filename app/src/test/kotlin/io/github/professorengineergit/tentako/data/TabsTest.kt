@@ -64,7 +64,7 @@ class TabsTest {
 
     @Test
     fun navigationFollowsLayoutAndWindow() {
-        // Phone upright, in landscape, and a tablet.
+        // phone portrait, landscape, tablet
         assertEquals(NavKind.BAR, Tabs.navigation(LayoutMode.DEFAULT, 411, 891))
         assertEquals(NavKind.RAIL, Tabs.navigation(LayoutMode.DEFAULT, 891, 411))
         assertEquals(NavKind.RAIL, Tabs.navigation(LayoutMode.DEFAULT, 800, 1280))

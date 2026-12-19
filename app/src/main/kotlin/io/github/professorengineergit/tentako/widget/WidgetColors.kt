@@ -16,7 +16,6 @@ import androidx.glance.unit.ColorProvider
 import io.github.professorengineergit.tentako.core.ItemState
 import androidx.glance.color.ColorProvider as DayNight
 
-/** Colours of a widget from its [WidgetStyle]: theme mode, accent and background. */
 internal object WidgetColors {
     private val githubLight = lightColorScheme(
         primary = Color(0xFF0969DA), onPrimary = Color.White, primaryContainer = Color(0xFFDDF4FF),
@@ -31,10 +30,10 @@ internal object WidgetColors {
         surfaceVariant = Color(0xFF212830), background = Color(0xFF0D1117), surfaceContainer = Color(0xFF0D1117),
     )
 
-    /** GitHub's neutral colours before Android 12, which has no wallpaper colours. */
+    /** no wallpaper colours before 12 */
     val fallback = ColorProviders(light = githubLight, dark = githubDark)
 
-    /** Accent colours, light and dark, from GitHub's Primer palette. */
+    /** from GitHub's Primer palette */
     fun accentColors(accent: Accent): Pair<Color, Color>? = when (accent) {
         Accent.WALLPAPER, Accent.MONO -> null
         Accent.GITHUB -> Color(0xFF0969DA) to Color(0xFF4493F8)
@@ -58,7 +57,7 @@ internal object WidgetColors {
         )
     }
 
-    /** Both schemes after the accent, for previews in the builder too. */
+    /** also used for builder previews */
     fun schemes(context: Context, style: WidgetStyle): Pair<ColorScheme, ColorScheme> {
         val (light, dark) = base(context)
         return light.withAccent(style.accent, false) to dark.withAccent(style.accent, true)
@@ -80,14 +79,14 @@ internal object WidgetColors {
         Backdrop.TRANSPARENT -> Color.Transparent
     }
 
-    /** The widget's own background, with its opacity; null when there is none. */
+    /** null when there is none */
     fun background(context: Context, style: WidgetStyle): ColorProvider? {
         if (style.backdrop == Backdrop.TRANSPARENT || style.opacity <= 0) return null
         val alpha = style.opacity / 100f
         return pick(context, style) { backdropColor(it, style.backdrop).copy(alpha = alpha) }
     }
 
-    /** Cards for rows: solid on a solid background, a little see-through on a see-through one. */
+    /** solid on solid, slightly translucent on translucent */
     fun card(context: Context, style: WidgetStyle): ColorProvider {
         val alpha = if (style.backdrop == Backdrop.TRANSPARENT || style.opacity < 60) 0.82f else 1f
         return pick(context, style) { (if (style.backdrop == Backdrop.SURFACE) it.surface else it.surfaceContainerLowest).copy(alpha = alpha) }
@@ -102,7 +101,6 @@ internal object WidgetColors {
         }
     }
 
-    /** Primer's state colours: open green, merged and done purple, closed red, draft grey. */
     fun state(state: ItemState?, pull: Boolean): ColorProvider = when (state) {
         ItemState.OPEN -> DayNight(Color(0xFF1A7F37), Color(0xFF3FB950))
         ItemState.MERGED -> DayNight(Color(0xFF8250DF), Color(0xFFAB7DF8))
@@ -117,7 +115,7 @@ internal object WidgetColors {
         CiState.CANCELLED, CiState.SKIPPED, CiState.NEUTRAL -> DayNight(Color(0xFF59636E), Color(0xFF9198A1))
     }
 
-    /** A label's own colour, with black or white text on it as GitHub picks. */
+    /** black or white text, as GitHub picks */
     fun label(hex: String): Pair<ColorProvider, ColorProvider> {
         val color = runCatching { Color(0xFF000000 or hex.removePrefix("#").take(6).toLong(16)) }.getOrDefault(Color.Gray)
         val text = if (color.luminance() > 0.45f) Color(0xFF1F2328) else Color.White

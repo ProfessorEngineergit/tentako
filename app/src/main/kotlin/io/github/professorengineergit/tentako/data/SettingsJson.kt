@@ -14,17 +14,16 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /**
- * Settings as a JSON file, so they can be moved to another phone. No Android in here, so it can
- * be tested on its own; reading and writing the preference files is in [SettingsBackup].
+ * Portable settings file. No Android here, prefs I/O is in [SettingsBackup].
  *
- * Each preference keeps its type, because the preference files tell Int, Long and Float apart:
+ * Types kept, prefs tell Int/Long/Float apart:
  * `{"format": "tentako-settings", "version": 1, "files": {"settings": {"undoSeconds": {"int": 5}}}}`.
  */
 object SettingsJson {
     const val FORMAT = "tentako-settings"
     const val VERSION = 1
 
-    /** Preference files that hold settings, and keys in them that are history rather than choices. */
+    /** pref files with settings; keys listed are history, not choices */
     val FILES: Map<String, Set<String>> = mapOf(
         "settings" to emptySet(),
         "issues" to setOf("recent"),
@@ -38,7 +37,7 @@ object SettingsJson {
 
     private val json = Json { prettyPrint = true }
 
-    /** Keeps only the files and keys that are settings, with values of a type preferences can hold. */
+    /** settings only, with value types prefs can hold */
     fun select(files: Map<String, Map<String, Any?>>, allowed: Map<String, Set<String>> = FILES): Map<String, Map<String, Any>> =
         files.filterKeys { it in allowed }.mapValues { (file, values) ->
             val skip = allowed.getValue(file)
@@ -57,7 +56,7 @@ object SettingsJson {
         return json.encodeToString(JsonObject.serializer(), root)
     }
 
-    /** Reads a file written by [encode]. Unknown files, keys or types are skipped; a foreign file throws [BadFile]. */
+    /** skips unknown files/keys/types; throws [BadFile] for a foreign file */
     fun decode(text: String, allowed: Map<String, Set<String>> = FILES): Map<String, Map<String, Any>> {
         val root = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: throw BadFile("not JSON")
         if ((root["format"] as? JsonPrimitive)?.contentOrNull != FORMAT) throw BadFile("not a settings file")

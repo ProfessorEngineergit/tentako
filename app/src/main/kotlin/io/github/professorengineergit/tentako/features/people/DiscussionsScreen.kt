@@ -47,7 +47,7 @@ import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 
-/** A repository's discussions by category, or ([repository] null) the discussions you are part of. */
+/** [repository] null = discussions you're part of */
 @Composable
 fun DiscussionsScreen(repository: String?, main: MainViewModel) {
     var category by rememberSaveable { mutableStateOf<String?>(null) }

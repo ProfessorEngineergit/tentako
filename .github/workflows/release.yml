@@ -1,9 +1,7 @@
 name: Release
 
-# Push a tag like v1.0.0 to build, sign and publish a release with the APK.
-# Needs these repository secrets: SIGNING_KEYSTORE (the .jks file, base64), SIGNING_STORE_PASSWORD,
-# SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD. Optional repository variable: OAUTH_CLIENT_ID, the
-# client ID of the OAuth app for browser sign-in (it is public, not a secret).
+# tag v* -> signed release APK
+# secrets: SIGNING_KEYSTORE (base64 .jks), SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD
 on:
   push:
     tags: ['v*']

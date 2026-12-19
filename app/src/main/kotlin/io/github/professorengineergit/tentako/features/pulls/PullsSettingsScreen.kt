@@ -37,7 +37,6 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.SectionHeader
 
-/** Settings of pull requests and code review, at ["settings"]. */
 @Composable
 fun PullsSettingsScreen(main: MainViewModel) {
     val prefs by PullsSettings.state.collectAsStateWithLifecycle()
@@ -61,7 +60,7 @@ fun PullsSettingsScreen(main: MainViewModel) {
     }
 }
 
-/** How diffs look, with a live sample. Also offered from the diff screen. */
+/** live sample; also reachable from the diff screen */
 @Composable
 fun DiffOptions() {
     val prefs by PullsSettings.state.collectAsStateWithLifecycle()

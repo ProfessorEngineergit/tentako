@@ -3,7 +3,7 @@ package io.github.professorengineergit.tentako.data
 import android.content.Context
 import androidx.core.content.edit
 
-/** Unsent text survives closing the app, so nothing typed is ever lost. */
+/** unsent text survives closing the app */
 class Drafts(context: Context) {
     private val prefs = context.getSharedPreferences("drafts", Context.MODE_PRIVATE)
 

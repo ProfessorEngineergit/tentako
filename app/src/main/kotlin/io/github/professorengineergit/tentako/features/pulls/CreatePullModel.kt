@@ -27,7 +27,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** The form of a new pull request, saved as a draft while it is written. */
+/** saved as a draft while typing */
 @Serializable
 data class NewPull(
     val base: String = "",
@@ -37,7 +37,7 @@ data class NewPull(
     val draft: Boolean = false,
     val reviewers: Set<String> = emptySet(),
     val labels: Set<String> = emptySet(),
-    /** True once the title was typed, so a new comparison does not overwrite it. */
+    /** so a new comparison doesn't overwrite a typed title */
     val titleEdited: Boolean = false,
 ) {
     val valid: Boolean get() = title.isNotBlank() && PullsRoutes.isBranch(base) && PullsRoutes.isBranch(head) && base != head
@@ -53,13 +53,11 @@ data class CreateState(
     val comparison: Loaded<Comparison>? = null,
     val comparing: Boolean = false,
     val compareFailure: Failure? = null,
-    /** The create request waiting in the outbox. */
     val sending: Outbox.Pending? = null,
-    /** Set once GitHub has the new pull request. */
+    /** PR number once GitHub has it */
     val created: Int? = null,
 )
 
-/** Creating a pull request: pick branches, see the comparison, write, preview, create. */
 class CreatePullModel(val repository: String, base: String?, head: String?) : ViewModel() {
     private val key = "pulls:new:$repository"
     private val json = Json { ignoreUnknownKeys = true }
@@ -103,7 +101,7 @@ class CreatePullModel(val repository: String, base: String?, head: String?) : Vi
         if (next.base != before.base || next.head != before.head) compare()
     }
 
-    /** Compares after a short pause, so typing a branch name does not ask GitHub on every key. */
+    /** debounced so typing a branch name doesn't hit GitHub per key */
     fun compare(refresh: Boolean = false) {
         compareJob?.cancel()
         val form = local.value.form
@@ -148,11 +146,10 @@ class CreatePullModel(val repository: String, base: String?, head: String?) : Vi
         viewModelScope.launch { follow(item.id, form) }
     }
 
-    /** Waits until the create request has left the outbox, then finds the new pull request. */
     private suspend fun follow(id: String, form: NewPull) {
         val gone = AppGraph.outbox.state.first { items -> items.none { it.id == id } || items.any { it.id == id && it.error != null } }
         if (gone.any { it.id == id }) return // refused: the screen shows the reason
-        // GitHub's answer names the new number; search only if it was not kept.
+        // the outbox answer has the new number; only search if it wasn't kept
         val answer = AppGraph.outbox.results.value[id]
         val number = answer?.let { runCatching { json.parseToJsonElement(it).jsonObject["number"]?.jsonPrimitive?.intOrNull }.getOrNull() }
             ?: runCatching { PullsData.findPull(repository, form.base, form.head) }.getOrNull() ?: return

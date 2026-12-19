@@ -3,7 +3,6 @@ package io.github.professorengineergit.tentako.features.repos
 import io.github.professorengineergit.tentako.core.ItemState
 import io.github.professorengineergit.tentako.core.WorkItem
 
-/** A repository in a list: search results, your repositories, starred. */
 data class RepoSummary(
     val fullName: String,
     val description: String?,
@@ -17,7 +16,6 @@ data class RepoSummary(
     val ownerAvatar: String? = null,
 )
 
-/** Everything the repository screen shows in its header. */
 data class Repo(
     val fullName: String,
     val owner: String,
@@ -29,7 +27,7 @@ data class Repo(
     val stars: Int,
     val forks: Int,
     val watchers: Int,
-    /** GitHub counts open pull requests here too. */
+    /** GitHub includes open PRs in this */
     val openIssues: Int,
     val defaultBranch: String,
     val language: String?,
@@ -52,7 +50,7 @@ enum class EntryType { DIR, FILE, SYMLINK, SUBMODULE }
 
 data class Entry(val name: String, val path: String, val type: EntryType, val size: Long, val sha: String)
 
-/** A file's contents. [bytes] is null when the file is too large for the contents API (over 1 MB). */
+/** [bytes] null when over the contents API's 1 MB limit */
 data class FileBlob(
     val name: String,
     val path: String,
@@ -66,7 +64,7 @@ data class FileBlob(
     override fun hashCode() = 31 * sha.hashCode() + path.hashCode()
 }
 
-/** A folder's entries or a file: the contents API answers both under one address. */
+/** the contents API answers both on one URL */
 sealed interface Contents {
     data class Folder(val entries: List<Entry>) : Contents
     data class File(val blob: FileBlob) : Contents
@@ -108,14 +106,14 @@ data class Person(val login: String, val avatar: String?, val isOrganization: Bo
 
 data class PullItem(val number: Int, val title: String, val state: ItemState, val author: String, val updatedAt: Long, val draft: Boolean)
 
-/** A stretch of a file that matched a code search; [matches] are positions inside [text]. */
+/** [matches] are offsets into [text] */
 data class Fragment(val text: String, val matches: List<IntRange>)
 
 data class CodeHit(val repo: String, val path: String, val sha: String, val fragments: List<Fragment>, val ref: String = "HEAD") {
     val name get() = path.substringAfterLast('/')
 }
 
-/** One page of a search. GitHub stops at 1000 results, whatever [total] says. */
+/** GitHub stops at 1000 results, whatever [total] says */
 data class SearchPage<T>(val total: Int, val incomplete: Boolean, val items: List<T>)
 
 sealed interface SearchHit {

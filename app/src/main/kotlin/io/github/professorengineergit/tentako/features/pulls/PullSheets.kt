@@ -71,10 +71,7 @@ fun methodText(method: MergeMethod) = when (method) {
     MergeMethod.REBASE -> R.string.pulls_method_rebase
 }
 
-/**
- * Merging: only the methods the repository allows, an editable commit message, and a final
- * confirmation that names exactly what goes where.
- */
+/** Only methods the repo allows; the confirmation spells out exactly what goes where. */
 @Composable
 fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
     val pull = state.shown ?: return
@@ -129,7 +126,7 @@ fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
             if (!ready) Text(stringResource(R.string.pulls_merge_not_ready), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             val queue = state.queue
             if (queue != null) {
-                // This branch merges through a queue: GitHub merges once the queue's checks pass.
+                // merge queue: GitHub merges once the queue's checks pass
                 Hint(stringResource(R.string.pulls_queue_text))
                 Button(
                     onClick = { model.queue(!queue.inQueue); onDismiss() }, modifier = Modifier.fillMaxWidth(),
@@ -179,7 +176,7 @@ fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
     Text(text, modifier = Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium)
 }
 
-/** Write / Preview switch used by every composer of this feature. */
+/** shared by all composers here */
 @Composable
 fun WritePreview(preview: Boolean, onChange: (Boolean) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -195,7 +192,6 @@ fun MarkdownPreview(text: String) {
     }
 }
 
-/** Finishing a review: a summary, and Comment, Approve or Request changes. */
 @Composable
 fun SubmitReviewSheet(model: PullModel, state: PullState, onDismiss: () -> Unit, onOpenFiles: () -> Unit) {
     val pull = state.shown ?: return
@@ -287,7 +283,7 @@ private fun eventHint(e: ReviewEvent) = when (e) {
     ReviewEvent.REQUEST_CHANGES -> R.string.pulls_event_request_changes_text
 }
 
-/** Asking people and teams for a review. The list needs push access; a login can always be typed. */
+/** list needs push access, typing a login always works */
 @Composable
 fun ReviewersSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
     val pull = state.shown ?: return

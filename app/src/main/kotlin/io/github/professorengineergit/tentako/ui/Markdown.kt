@@ -86,12 +86,7 @@ import io.github.professorengineergit.tentako.features.people.markdown.MermaidVi
 import io.github.professorengineergit.tentako.features.people.markdown.RichMarkdown
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * GitHub-flavoured Markdown with SVG, tables and task lists, following the image setting, plus
- * GitHub's extras: alerts, collapsible `<details>`, Mermaid diagrams and LaTeX math (both drawn
- * offline), footnotes, emoji shortcodes, @mentions and light/dark pictures. With [repository]
- * ("owner/repo"), `#123` links to that repository's issue or pull request.
- */
+/** GFM plus GitHub's extras (alerts, details, Mermaid, math, footnotes, ...). With [repository], `#123` links to its issues/PRs */
 @Composable
 fun MarkdownText(markdown: String, modifier: Modifier = Modifier, repository: String? = null) {
     val settings = LocalSettings.current
@@ -121,7 +116,7 @@ private fun PlainMarkdown(content: String, modifier: Modifier = Modifier) {
         content = content,
         imageTransformer = CssPixelImages,
         typography = markdownTypography(h1 = type.titleLarge, h2 = type.titleMedium, h3 = type.titleSmall),
-        // Narrower cells than the library's, so three or four columns fit a phone; wider tables scroll.
+        // narrower than the library default so 3-4 columns fit a phone; wider tables scroll
         dimens = markdownDimens(tableCellWidth = 104.dp, tableCellPadding = 12.dp),
         modifier = modifier.fillMaxWidth(),
     )
@@ -236,10 +231,7 @@ private fun Details(block: MdBlock.Details, diagramsOnTap: Boolean) {
     }
 }
 
-/**
- * Image sizes on the web are CSS pixels. Read them as dp, or badges shrink to unreadable specks.
- * A long press on an image opens the link menu; a tap still goes to a link around it.
- */
+/** web image sizes are CSS px; treat them as dp or badges turn into specks. Long press opens the link menu */
 private object CssPixelImages : ImageTransformer by Coil3ImageTransformerImpl {
     @Composable
     override fun intrinsicSize(painter: Painter): Size =
@@ -252,7 +244,7 @@ private object CssPixelImages : ImageTransformer by Coil3ImageTransformerImpl {
         return data.copy(modifier = data.modifier.pointerInput(link) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
-                // Taps are left alone, so a link around the image still opens.
+                // leave taps alone so a link around the image still opens
                 val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
                 if (up == null) {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -267,7 +259,7 @@ private object CssPixelImages : ImageTransformer by Coil3ImageTransformerImpl {
     }
 }
 
-/** The menu for a long-pressed link or image: one at a time, shown by the app's frame. */
+/** one at a time, shown by the app frame */
 object LinkMenu {
     var link by mutableStateOf<String?>(null)
         private set
@@ -276,7 +268,6 @@ object LinkMenu {
     fun dismiss() { link = null }
 }
 
-/** Open, open on the web, copy, share: for the link in [LinkMenu]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LinkMenuSheet(main: MainViewModel) {
@@ -303,11 +294,7 @@ fun LinkMenuSheet(main: MainViewModel) {
     }
 }
 
-/**
- * A row of pictures laid out with HTML: centred when the README centres them, at the size it
- * gives (CSS pixels as dp, never wider than the screen), each opening its link. Without a size a
- * picture shows at its own pixel size, like on github.com.
- */
+/** HTML picture rows: CSS px as dp, capped at screen width. Unsized ones use their pixel size, like github.com */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun MarkdownImages(block: io.github.professorengineergit.tentako.features.people.markdown.MdBlock.Images) {

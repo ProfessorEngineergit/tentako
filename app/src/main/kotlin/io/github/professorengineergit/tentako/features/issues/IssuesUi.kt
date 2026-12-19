@@ -67,7 +67,7 @@ import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.problem
 import kotlin.coroutines.cancellation.CancellationException
 
-/** A round avatar; the login's first letter shows while it loads or without images. */
+/** first letter while loading or with images off */
 @Composable
 fun Avatar(person: Person, size: Dp = 24.dp) {
     Box(
@@ -81,7 +81,7 @@ fun Avatar(person: Person, size: Dp = 24.dp) {
 
 fun labelColor(hex: String): Color = runCatching { Color("#$hex".toColorInt()) }.getOrDefault(Color.Gray)
 
-/** Issue type colours are names on GitHub (red, blue...). */
+/** GitHub gives issue type colours as names (red, blue...) */
 fun typeColor(name: String): Color = when (name.lowercase()) {
     "red" -> Color(0xFFCF222E)
     "orange" -> Color(0xFFBC4C00)
@@ -98,7 +98,6 @@ fun copyText(text: String, label: String = "text") {
     Snacks.show(Snack(R.string.issues_copied))
 }
 
-/** Write and preview tabs over a Markdown text field. */
 @Composable
 fun MarkdownEditor(text: String, onText: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, minLines: Int = 8) {
     var preview by rememberSaveable { mutableStateOf(false) }
@@ -125,7 +124,7 @@ fun MarkdownEditor(text: String, onText: (String) -> Unit, placeholder: String, 
     }
 }
 
-/** A change of ours that GitHub refused, or that waits for a connection. */
+/** refused by GitHub, or waiting for a connection */
 @Composable
 fun PendingCard(items: List<Pair<Outbox.Pending, Change>>, modifier: Modifier = Modifier) {
     val failed = items.filter { it.first.error != null }
@@ -150,7 +149,7 @@ fun PendingCard(items: List<Pair<Outbox.Pending, Change>>, modifier: Modifier = 
     }
 }
 
-/** A dialog that names what it is about, for anything big or hard to undo. */
+/** for anything big or hard to undo */
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, enabled: Boolean = true, extra: @Composable () -> Unit = {}) {
     AlertDialog(
@@ -167,10 +166,7 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () ->
     )
 }
 
-/**
- * A bottom sheet to choose one or several items, with a search field. Items load when it opens;
- * with [multi], changes apply with the Apply button, otherwise with a tap.
- */
+/** items load on open. [multi]: apply with the button, otherwise on tap */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> PickerSheet(
@@ -268,7 +264,6 @@ fun <T> PickerSheet(
     }
 }
 
-/** A coloured dot, e.g. for labels and issue types in pickers. */
 @Composable
 fun Dot(color: Color, size: Dp = 14.dp) {
     Box(Modifier.size(size).background(color, CircleShape))

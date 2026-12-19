@@ -11,7 +11,7 @@ import androidx.glance.appwidget.provideContent
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Session
 
-/** Everything one widget needs to draw itself. Also built by the builder for its live preview. */
+/** also built by the builder for its live preview */
 internal class WidgetState(
     val appWidgetId: Int,
     val config: WidgetConfig,
@@ -21,7 +21,7 @@ internal class WidgetState(
     val busy: Boolean = false,
     val armed: Boolean = false,
     val demoReadBefore: Long = 0,
-    /** False in previews: nothing reacts to taps there. */
+    /** false in previews, taps do nothing there */
     val interactive: Boolean = true,
 ) {
     private val account get() = session == Session.Kind.ACCOUNT && snapshot.kind == session
@@ -51,7 +51,7 @@ internal class WidgetState(
     val viewer: String? get() = if (demo) WidgetDemo.LOGIN else if (account) snapshot.viewer else null
 
     companion object {
-        /** Sample data in the given settings, for the widget picker and the builder. */
+        /** sample data, for the picker and the builder */
         fun preview(kind: WidgetKind, config: WidgetConfig = WidgetConfig.defaultFor(kind), graph: GraphConfig = GraphConfig()) =
             WidgetState(
                 appWidgetId = 0,
@@ -64,10 +64,7 @@ internal class WidgetState(
     }
 }
 
-/**
- * The shared part of every Tentako widget: it follows the saved settings, the saved data,
- * the session and the refresh state, and redraws as soon as any of them changes.
- */
+/** redraws when settings, data, session or refresh state change */
 abstract class TentakoWidget internal constructor(internal val widgetKind: WidgetKind) : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         WidgetStore.load(context)

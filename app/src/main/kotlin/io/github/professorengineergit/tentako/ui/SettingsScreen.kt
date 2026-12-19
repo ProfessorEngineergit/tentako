@@ -48,7 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
 
-/** The app's own settings pages. The key is part of the route, so it must stay stable. */
+/** key is part of the route, keep it stable */
 internal enum class Page(val key: String, @StringRes val title: Int, @StringRes val summary: Int) {
     APPEARANCE("appearance", R.string.settings_appearance, R.string.settings_appearance_summary),
     TEXT("text", R.string.settings_text, R.string.settings_text_summary),
@@ -73,7 +73,6 @@ internal fun Page.icon(): ImageVector = when (this) {
     Page.ABOUT -> Icons.Outlined.Info
 }
 
-/** Settings pages that belong to the areas of the app; each area keeps its own. */
 internal enum class AreaSettings(val feature: String, @StringRes val title: Int, @StringRes val summary: Int) {
     ISSUES("issues", R.string.settings_area_issues, R.string.settings_area_issues_summary),
     PULLS("pulls", R.string.settings_area_pulls, R.string.settings_area_pulls_summary),
@@ -93,7 +92,6 @@ internal fun AreaSettings.icon(): ImageVector = when (this) {
     AreaSettings.PEOPLE -> Icons.Outlined.Person
 }
 
-/** The overview groups, in order. */
 private val GROUPS: List<Pair<Int, List<Any>>> = listOf(
     R.string.settings_group_look to listOf(Page.APPEARANCE, Page.TEXT),
     R.string.settings_group_use to listOf(Page.GENERAL, Page.INBOX, Page.READING, Page.NOTIFICATIONS),
@@ -101,7 +99,7 @@ private val GROUPS: List<Pair<Int, List<Any>>> = listOf(
     R.string.settings_group_app to listOf(Page.DATA, Page.ACCOUNT, Page.ABOUT),
 )
 
-/** Page keys in routes may carry the setting to show, as "appearance#textScale". */
+/** e.g. "appearance#textScale" */
 private fun parse(key: String): Pair<Page, String?> {
     val page = Page.entries.firstOrNull { it.key == key.substringBefore('#') } ?: Page.APPEARANCE
     return page to key.substringAfter('#', "").ifEmpty { null }
@@ -110,7 +108,7 @@ private fun parse(key: String): Pair<Page, String?> {
 @Composable
 fun SettingsScreen(main: MainViewModel) {
     var query by rememberSaveable { mutableStateOf("") }
-    // On wide screens the chosen page shows next to the list instead of on its own.
+    // wide screens: page next to the list
     var chosen by rememberSaveable { mutableStateOf(Page.APPEARANCE.key) }
     ScreenScaffold(stringResource(R.string.tab_settings), main) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
@@ -240,7 +238,7 @@ private fun Results(query: String, open: (Page, String?) -> Unit, main: MainView
     Spacer(Modifier.height(8.dp))
 }
 
-/** Every page's content, shared by the single page and the right pane on wide screens. */
+/** shared by single page and the wide-screen right pane */
 @Composable
 internal fun PageContent(page: Page, main: MainViewModel) {
     when (page) {

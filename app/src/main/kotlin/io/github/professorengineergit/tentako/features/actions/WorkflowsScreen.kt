@@ -70,7 +70,7 @@ data class WorkflowsState(
     val active: Set<String> = emptySet(),
     val failed: List<Outbox.Pending> = emptyList(),
 ) {
-    /** Whether a workflow is active, counting changes on their way. */
+    /** counts pending changes */
     fun isActive(w: Workflow): Boolean = when {
         ActionsWrites.key(Change.ENABLE, w.id) in active -> true
         ActionsWrites.key(Change.DISABLE, w.id) in active -> false
@@ -118,7 +118,6 @@ class WorkflowsViewModel(val repository: String) : ViewModel() {
     )
 }
 
-/** The repository's workflows: open their runs, start one, switch one on or off. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WorkflowsScreen(repository: String, main: MainViewModel) {

@@ -1,9 +1,6 @@
 package io.github.professorengineergit.tentako.features.people.markdown
 
-/**
- * GitHub's most used emoji shortcodes. A small table on purpose: the full list is large, and
- * an unknown code simply stays as text, as it would in a plain editor.
- */
+/** most used only on purpose; unknown codes stay as text */
 object Emoji {
     private val table: Map<String, String> = mapOf(
         "+1" to "👍", "thumbsup" to "👍", "-1" to "👎", "thumbsdown" to "👎", "tada" to "🎉", "heart" to "❤️",
@@ -66,7 +63,7 @@ object Emoji {
 
     fun of(name: String): String? = table[name.lowercase()]
 
-    /** Replaces known `:shortcodes:`; leaves unknown ones and times like 10:30:00 alone. */
+    /** leaves unknown ones and times like 10:30:00 alone */
     fun replace(text: String): String {
         if (text.indexOf(':') < 0) return text
         return code.replace(text) { m -> table[m.groupValues[1]] ?: m.value }

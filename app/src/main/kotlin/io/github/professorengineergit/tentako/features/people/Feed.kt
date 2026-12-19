@@ -10,7 +10,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
-/** What happened in one feed entry. The screen turns it into a sentence. */
+/** the screen turns it into a sentence */
 enum class FeedKind {
     STARRED, FORKED, CREATED_REPO, CREATED_BRANCH, CREATED_TAG, DELETED_BRANCH, DELETED_TAG, PUSHED,
     OPENED_ISSUE, CLOSED_ISSUE, REOPENED_ISSUE, COMMENTED_ISSUE, COMMENTED_PULL,
@@ -18,7 +18,6 @@ enum class FeedKind {
     RELEASED, MADE_PUBLIC, ADDED_MEMBER, EDITED_WIKI, COMMENTED_COMMIT, SPONSORED, OTHER,
 }
 
-/** Which entries a feed filter shows. */
 enum class FeedFilter(val kinds: Set<FeedKind>?) {
     ALL(null),
     STARS(setOf(FeedKind.STARRED, FeedKind.FORKED, FeedKind.CREATED_REPO, FeedKind.MADE_PUBLIC)),
@@ -32,11 +31,7 @@ enum class FeedFilter(val kinds: Set<FeedKind>?) {
     fun shows(event: FeedEvent) = kinds == null || event.kind in kinds
 }
 
-/**
- * One entry of the activity feed: [actor] did [kind] in [repo]. [target] is the branch, tag,
- * fork or member the action was about, [title] the issue, pull request or release name and
- * [excerpt] the start of a comment. [url] opens it, natively where the app can.
- */
+/** [target]: branch/tag/fork/member it was about. [excerpt]: start of a comment */
 data class FeedEvent(
     val id: String,
     val kind: FeedKind,
@@ -52,10 +47,7 @@ data class FeedEvent(
     val count: Int = 0,
 )
 
-/**
- * Reads GitHub's events (`/users/{login}/received_events`, `/users/{login}/events`). GitHub has
- * trimmed these payloads over time, so every field beyond actor, repository and type is optional.
- */
+/** GitHub keeps trimming these payloads, so anything past actor/repo/type is optional */
 object FeedParse {
     private fun JsonElement?.o(): JsonObject? = this as? JsonObject
     private fun JsonElement?.s(): String? = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
@@ -72,7 +64,6 @@ object FeedParse {
         return array.mapNotNull { event(it.o() ?: return@mapNotNull null) }
     }
 
-    /** The first line of a comment, shortened for a list row. */
     fun excerpt(text: String?): String? {
         val line = text?.lineSequence()?.map { it.trim() }
             ?.firstOrNull { it.isNotEmpty() && !it.startsWith(">") && !it.startsWith("<!--") } ?: return null
@@ -187,10 +178,7 @@ object FeedParse {
         }
     }
 
-    /**
-     * Several stars or branch pushes in a row by the same person are one entry: what matters is
-     * that coral starred five repositories, not five rows saying so.
-     */
+    /** consecutive stars/pushes by one person collapse into one entry ("starred 5 repos", not 5 rows) */
     fun group(events: List<FeedEvent>): List<FeedGroup> {
         val out = mutableListOf<FeedGroup>()
         for (event in events) {
@@ -207,7 +195,6 @@ object FeedParse {
     private const val GROUP_WINDOW = 6 * 3_600_000L
 }
 
-/** One row of the feed: an event, or several alike in a row. */
 data class FeedGroup(val events: List<FeedEvent>) {
     val first get() = events.first()
     val key get() = first.id

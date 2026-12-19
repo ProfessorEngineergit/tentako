@@ -11,10 +11,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * Keeps access tokens encrypted with a key that never leaves the Android Keystore, one per
- * account under its own [name]. The single token of older versions sits under [LEGACY].
- */
+/** encrypted with a Keystore key, one entry per account. Pre-multi-account token lives under [LEGACY] */
 class TokenStore(context: Context) {
     private val prefs = context.getSharedPreferences("account", Context.MODE_PRIVATE)
 

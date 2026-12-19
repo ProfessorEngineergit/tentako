@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The 512 px icon for store listings, drawn from the launcher icon so the two never differ. */
+/** 512 px store icon, drawn from the launcher icon so they never drift */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w600dp-h600dp-mdpi", application = TestApplication::class)

@@ -118,7 +118,7 @@ internal fun AddLogin(logins: List<String>, onAdd: (String) -> Unit) {
     }
 }
 
-/** A choice with a few squares in its colours, so the difference is visible before choosing. */
+/** shows a few squares in its colours so you see the difference before picking */
 @Composable
 internal fun ColorChoice(option: GraphColors, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val swatch = swatch(LocalContext.current, option, isSystemInDarkTheme(), MaterialTheme.colorScheme.onSurface)

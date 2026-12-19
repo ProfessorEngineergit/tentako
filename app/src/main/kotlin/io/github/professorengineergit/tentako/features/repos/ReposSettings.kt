@@ -9,10 +9,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Colours for code: the app's theme, or GitHub's own light or dark colours. */
 enum class SyntaxTheme { APP, GITHUB_LIGHT, GITHUB_DARK }
 
-/** Options of the code viewer and search. */
 data class CodeSettings(
     val fontSize: Int = 13,
     val tabWidth: Int = 4,
@@ -21,7 +19,7 @@ data class CodeSettings(
     val highlight: Boolean = true,
     val theme: SyntaxTheme = SyntaxTheme.APP,
     val defaultScope: SearchScope = SearchScope.REPOSITORIES,
-    /** Keep recent searches and recently visited repositories on this device. */
+    /** recent searches and visited repos, local only */
     val keepHistory: Boolean = true,
 ) {
     companion object {
@@ -75,10 +73,7 @@ data class RecentSearch(val scope: SearchScope, val query: String)
 @Serializable
 data class VisitedRepo(val fullName: String, val description: String? = null, val language: String? = null, val at: Long = 0)
 
-/**
- * Recent searches, recently visited and pinned repositories. Kept only on this device; GitHub
- * has no place for them.
- */
+// local only, GitHub has nowhere to keep these
 object ReposHistory {
     private const val MAX_SEARCHES = 12
     private const val MAX_VISITED = 20

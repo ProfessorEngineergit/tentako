@@ -37,7 +37,7 @@ import io.github.professorengineergit.tentako.data.Settings
 import io.github.professorengineergit.tentako.data.ThemeMode
 import io.github.professorengineergit.tentako.data.effectiveMotion
 
-/** GitHub's state colours, so open, merged and closed read the same as on the website. */
+/** match the website's open/merged/closed */
 data class StateColors(val open: Color, val merged: Color, val closed: Color, val neutral: Color) {
     fun of(state: ItemState) = when (state) {
         ItemState.OPEN -> open
@@ -101,7 +101,7 @@ fun isDark(settings: Settings, system: Boolean) = when (settings.theme) {
     ThemeMode.DARK -> true
 }
 
-/** The colours of [palette] without the user's accent, also used for the previews in settings. */
+/** no accent; also used for the settings previews */
 @Composable
 fun paletteScheme(palette: Palette, dark: Boolean): ColorScheme {
     val context = LocalContext.current
@@ -113,7 +113,7 @@ fun paletteScheme(palette: Palette, dark: Boolean): ColorScheme {
     }
 }
 
-/** Replaces the main colour with [accent], with readable text on it and a soft container. */
+/** readable text on it, soft container */
 fun ColorScheme.withAccent(accent: Accent, dark: Boolean): ColorScheme {
     if (accent == Accent.PALETTE) return this
     val main = Color(if (dark) accent.dark else accent.light)
@@ -127,7 +127,7 @@ fun ColorScheme.withAccent(accent: Accent, dark: Boolean): ColorScheme {
     )
 }
 
-/** Corner sizes for each style. MEDIUM is Material's own scale. */
+/** MEDIUM is Material's own scale */
 fun shapesFor(style: CornerStyle): Shapes = when (style) {
     CornerStyle.SHARP -> Shapes(
         extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(4.dp), medium = RoundedCornerShape(6.dp),
@@ -140,14 +140,13 @@ fun shapesFor(style: CornerStyle): Shapes = when (style) {
     )
 }
 
-/** Large rounding for grouped cards, following the corner style. */
 fun groupCorner(style: CornerStyle) = when (style) {
     CornerStyle.SHARP -> 8.dp
     CornerStyle.MEDIUM -> 24.dp
     CornerStyle.ROUND -> 32.dp
 }
 
-/** Motion without any movement: everything jumps to its end at once. */
+/** everything jumps to its end */
 private object NoMotion : MotionScheme {
     override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = snap()
     override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = snap()
@@ -157,12 +156,12 @@ private object NoMotion : MotionScheme {
     override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = snap()
 }
 
-/** Swallows haptic feedback when the user turned it off. */
+/** when haptics are off */
 private object NoHaptics : HapticFeedback {
     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
 }
 
-/** Android's animator duration scale; 0 when the user removed animations in accessibility settings. */
+/** 0 when animations are removed in accessibility settings */
 @Composable
 fun systemAnimatorScale(): Float {
     val resolver = LocalContext.current.contentResolver

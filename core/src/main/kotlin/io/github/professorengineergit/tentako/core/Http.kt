@@ -21,15 +21,12 @@ open class GitHubException(val code: Int, message: String) : IOException(message
 
 class OfflineException(cause: IOException? = null) : IOException("No connection", cause)
 
-/** GitHub refuses more requests until [resetAt] (epoch milliseconds). */
+/** [resetAt] in epoch ms */
 class RateLimitException(val resetAt: Long) : GitHubException(429, "Rate limit reached")
 
 data class RateLimit(val resource: String, val limit: Int, val remaining: Int, val resetAt: Long)
 
-/**
- * Reads GitHub's rate limit headers from every answer. Once a limit is used up, requests for
- * that resource are not sent at all until it resets, so the app never makes it worse.
- */
+/** Once a limit is used up, requests for that resource aren't sent until it resets. */
 class RateLimits(
     private val isApi: (HttpUrl) -> Boolean = { it.host == "api.github.com" },
     private val clock: () -> Long = System::currentTimeMillis,
@@ -61,7 +58,7 @@ class RateLimits(
             when {
                 retryAfter != null -> blocked[key] = clock() + retryAfter * 1000
                 remaining == 0 && resetAt != null -> blocked[key] = resetAt
-                // A secondary limit without hints: GitHub asks to wait at least a minute.
+                // secondary limit without hints, GitHub says wait at least a minute
                 response.code == 429 -> blocked[key] = clock() + 60_000
             }
         }
@@ -69,10 +66,7 @@ class RateLimits(
     }
 }
 
-/**
- * When GitHub cannot be asked (no connection, or a used-up rate limit), answers a GET from the
- * HTTP cache instead and marks the answer with [Http.STALE_HEADER].
- */
+/** Offline or rate limited: serve GETs from the HTTP cache, marked with [Http.STALE_HEADER]. */
 internal class CacheFallback(private val limits: RateLimits) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -118,10 +112,7 @@ internal class CacheFallback(private val limits: RateLimits) : Interceptor {
 object Http {
     const val STALE_HEADER = "X-Tentako-Stale"
 
-    /**
-     * One client for the whole app. GitHub answers with ETags, so asking again costs nothing
-     * against the rate limit when nothing changed (HTTP 304).
-     */
+    /** App-wide client. ETags make unchanged refetches free, 304s don't count against the limit. */
     fun client(cacheDir: File?, limits: RateLimits, cacheBytes: Long = 64L * 1024 * 1024): OkHttpClient =
         OkHttpClient.Builder()
             .apply { if (cacheDir != null) cache(Cache(cacheDir, cacheBytes)) }
@@ -132,7 +123,7 @@ object Http {
             .build()
 }
 
-/** Keeps the last answer to requests the HTTP cache cannot keep (GraphQL is POST). */
+/** for what the HTTP cache can't keep (GraphQL is POST) */
 class ResponseStore(private val dir: File) {
     data class Saved(val body: String, val savedAt: Long)
 

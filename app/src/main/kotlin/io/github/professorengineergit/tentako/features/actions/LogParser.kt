@@ -6,10 +6,7 @@ import java.time.Instant
 
 enum class LineKind { NORMAL, ERROR, WARNING, NOTICE, DEBUG, COMMAND, GROUP }
 
-/**
- * One line of a log. [number] counts lines of the downloaded log from 1. [text] is without the
- * timestamp, the `##[...]` marker and escape codes; [spans] colour it.
- */
+/** [number] is 1-based in the downloaded log. [text] has timestamp, `##[...]` marker and escapes stripped */
 data class LogLine(
     val number: Int,
     val time: Long?,
@@ -20,11 +17,11 @@ data class LogLine(
 
 sealed interface LogBlock {
     data class Line(val line: LogLine) : LogBlock
-    /** A `##[group]` with its lines; [id] is unique within the log. */
+    /** [id] unique per log */
     data class Group(val id: Int, val header: LogLine, val lines: List<LogLine>) : LogBlock
 }
 
-/** The part of a log that belongs to one step, or the whole log when steps are unknown. */
+/** whole log when steps are unknown */
 data class LogSection(val id: Int, val stepNumber: Int?, val name: String?, val state: RunState?, val blocks: List<LogBlock>) {
     val lines: List<LogLine> get() = blocks.flatMap { b -> if (b is LogBlock.Group) listOf(b.header) + b.lines else listOf((b as LogBlock.Line).line) }
 }
@@ -33,14 +30,7 @@ data class ParsedLog(val sections: List<LogSection>, val lineCount: Int) {
     val allLines: List<LogLine> get() = sections.flatMap { it.lines }
 }
 
-/**
- * Turns a job log as GitHub sends it into steps, groups and coloured lines.
- *
- * Every line starts with an ISO timestamp (`2026-01-15T10:00:00.1234567Z `). A job log does not
- * mark where a step starts, so lines are given to steps by time: a line belongs to the last step
- * that started before it. GitHub's step times only have whole seconds, so when a step starts in
- * the same second as the line, the step's own `##[group]Run ...` line decides.
- */
+/** Job log -> steps, groups, coloured lines. Logs don't mark step starts, so lines go to the last step started before their timestamp. Step times are whole seconds; on a tie the step's own `##[group]Run ...` line decides */
 object LogParser {
     private val timestamp = Regex("""^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z) ?""")
     private val markers = mapOf(
@@ -53,7 +43,7 @@ object LogParser {
         "section" to LineKind.NORMAL,
     )
 
-    /** One raw line, or null for `##[endgroup]`, which only closes a group. */
+    // null line for `##[endgroup]`
     private class Raw(val line: LogLine?, val endsGroup: Boolean)
 
     fun parseLine(number: Int, raw: String): LogLine? = read(number, raw).line
@@ -87,7 +77,6 @@ object LogParser {
         val lines = raw.mapIndexed { i, s -> read(i + 1, s) }
         val boundaries = steps.filter { it.startedAt != null && it.state != RunState.SKIPPED }.sortedBy { it.number }
 
-        // Split into steps.
         val perStep = mutableListOf<MutableList<Raw>>()
         repeat(boundaries.size.coerceAtLeast(1)) { perStep += mutableListOf<Raw>() }
         var current = 0
@@ -107,7 +96,6 @@ object LogParser {
             perStep[current] += r
         }
 
-        // Within each step, gather groups.
         var groupId = 0
         val sections = perStep.mapIndexedNotNull { index, raws ->
             val blocks = mutableListOf<LogBlock>()

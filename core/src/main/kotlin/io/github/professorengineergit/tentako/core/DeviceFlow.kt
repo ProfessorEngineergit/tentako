@@ -10,7 +10,7 @@ import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-/** OAuth device flow: sign in through the browser, no client secret in the app. */
+/** OAuth device flow, no client secret in the app */
 class DeviceFlow(private val clientId: String, private val client: OkHttpClient = OkHttpClient()) {
     @Serializable
     data class Code(
@@ -28,7 +28,7 @@ class DeviceFlow(private val clientId: String, private val client: OkHttpClient 
         post("https://github.com/login/device/code", "client_id" to clientId, "scope" to SCOPES),
     )
 
-    /** Waits until the user has confirmed the code in the browser. */
+    /** until the user confirms the code in the browser */
     suspend fun await(code: Code): String {
         var interval = code.interval
         var waited = 0

@@ -12,47 +12,31 @@ import io.github.professorengineergit.tentako.features.pulls.PullsFeature
 import io.github.professorengineergit.tentako.features.repos.ReposFeature
 import io.github.professorengineergit.tentako.ui.MainViewModel
 
-/**
- * One area of GitHub (pull requests, repositories, Actions...). Each feature lives in its own
- * package with its own screens, strings, demo data and tests, and plugs in here. That keeps
- * features independent, so people can work on them side by side.
- */
+/** One area of GitHub. Each feature is its own package (screens, strings, demo data, tests) and plugs in here. */
 interface Feature {
-    /** Short and stable; part of saved navigation. */
+    /** part of saved navigation, keep stable */
     val id: String
 
-    /**
-     * A screen of this feature. [path] is the feature's own address, for example
-     * `["owner/repo", "tree", "main", "src"]`. An empty path is the feature's start screen.
-     */
+    /** [path] e.g. `["owner/repo", "tree", "main", "src"]`, empty = start screen */
     @Composable
     fun Screen(path: List<String>, main: MainViewModel)
 
-    /**
-     * The path of a native screen for a github.com link, or null to leave it to others (and
-     * finally the web). [parts] are the link's path segments, already split and decoded.
-     */
+    /** null = leave it to other features or the web. [parts] already split and decoded. */
     fun route(parts: List<String>, query: Map<String, String>): List<String>? = null
 
-    /** Extra content in an issue or pull request, below its description. */
+    /** below the description */
     @Composable
     fun ThreadSection(thread: Thread, main: MainViewModel) {}
 
-    /** Entries for the issue or pull request's overflow menu. */
     fun threadActions(thread: Thread): List<Action> = emptyList()
 
-    /** Entries for a comment's menu. */
     fun commentActions(thread: Thread, comment: Comment): List<Action> = emptyList()
 
-    /** Extra content under a comment, such as reactions. */
     @Composable
     fun CommentFooter(thread: Thread, comment: Comment, main: MainViewModel) {}
 }
 
-/**
- * A menu entry. It either runs at once ([run]) or opens a bottom sheet ([sheet]) that calls
- * `dismiss` when done.
- */
+/** Either runs [run] directly or opens [sheet], which calls `dismiss` when done. */
 class Action(
     @StringRes val label: Int,
     val sheet: (@Composable (dismiss: () -> Unit) -> Unit)? = null,

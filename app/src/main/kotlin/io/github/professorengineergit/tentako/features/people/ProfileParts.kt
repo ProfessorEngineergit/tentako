@@ -41,7 +41,6 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.timeText
 
-/** Avatar, names, pronouns, status and bio: the top of a profile. */
 @Composable
 fun ProfileHeader(p: Profile, main: MainViewModel, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -123,7 +122,6 @@ private fun Facts(p: Profile, main: MainViewModel) {
     }
 }
 
-/** Pinned repositories and gists as cards. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PinnedCards(items: List<PinnedItem>, main: MainViewModel) {
@@ -171,7 +169,6 @@ fun compact(n: Int): String = when {
     else -> n.toString()
 }
 
-/** A repository in a list: name, description, language, stars. Opens the repository. */
 @Composable
 fun RepoRow(repo: RepoSummary, main: MainViewModel) {
     Row(
@@ -206,7 +203,6 @@ fun Badge(text: String) {
     }
 }
 
-/** A person or organisation in a list. */
 @Composable
 fun AccountRow(account: AccountRef, onClick: () -> Unit) {
     Row(

@@ -3,24 +3,18 @@ package io.github.professorengineergit.tentako.ui
 import java.text.Normalizer
 import java.util.Locale
 
-/**
- * Finding a setting by words. No Android in here, so it can be tested on its own; the screen
- * builds the entries from string resources in the user's language.
- */
+/** No Android here so it's testable; the screen builds entries from localized strings. */
 object SettingsSearch {
-    /** One findable setting: [title] is what the row says, [where] the page it is on, [terms] more words that should find it. */
+    /** [where] = page it's on, [terms] = extra words that should find it */
     data class Entry(val id: String, val title: String, val where: String, val terms: String = "")
 
-    /** Lower case without accents, and German umlauts as their base letter, so "farbe" finds "Farbé" and "grosse" finds "Größe". */
+    /** lowercase, no accents, umlauts to base letter: "grosse" finds "Größe" */
     fun normalize(text: String): String {
         val folded = text.lowercase(Locale.ROOT).replace("ß", "ss")
         return Normalizer.normalize(folded, Normalizer.Form.NFD).replace(MARKS, "")
     }
 
-    /**
-     * Entries that contain every word of [query], best first: a title that starts with the query,
-     * then titles with a word starting with it, then the rest. Equal matches keep their order.
-     */
+    /** Must contain every word. Title prefix first, then word prefix, then the rest; stable otherwise. */
     fun search(entries: List<Entry>, query: String): List<Entry> {
         val words = normalize(query).split(SPACES).filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()

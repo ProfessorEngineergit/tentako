@@ -29,10 +29,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.github.professorengineergit.tentako.R
 
-/**
- * The rows picked with a long press, by key. Empty means the list is not in selection
- * mode. See docs/INTERACTION.md for how selection behaves everywhere.
- */
+/** empty = not in selection mode. See docs/INTERACTION.md */
 @Stable
 class Selection(initial: Set<String> = emptySet()) {
     var keys by mutableStateOf(initial)
@@ -45,7 +42,7 @@ class Selection(initial: Set<String> = emptySet()) {
     fun selectAll(all: Collection<String>) { keys = keys + all }
     fun clear() { keys = emptySet() }
 
-    /** Drops keys that are no longer in the list, e.g. after a refresh. */
+    /** e.g. after a refresh */
     fun retain(present: Set<String>) { if (!present.containsAll(keys)) keys = keys intersect present }
 
     companion object {
@@ -56,10 +53,7 @@ class Selection(initial: Set<String> = emptySet()) {
 @Composable
 fun rememberSelection(): Selection = rememberSaveable(saver = Selection.Saver) { Selection() }
 
-/**
- * Selection actions for lists of things with a web address: copy all their links, or share
- * them, one per line. Ends the selection.
- */
+/** copy/share links, one per line; ends the selection */
 @Composable
 fun LinkActions(selection: Selection, links: () -> List<String>) {
     val context = LocalContext.current
@@ -73,10 +67,7 @@ fun LinkActions(selection: Selection, links: () -> List<String>) {
     }) { Icon(TentakoIcons.Share, stringResource(R.string.share)) }
 }
 
-/**
- * A row that opens on tap and is selected with a long press. While anything is
- * selected, a tap adds or removes the row instead of opening it.
- */
+/** while anything is selected, a tap toggles instead of opening */
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.selectableRow(selection: Selection, key: String, onOpen: () -> Unit): Modifier = composed {
     val haptics = LocalHapticFeedback.current
@@ -96,7 +87,7 @@ fun Modifier.selectableRow(selection: Selection, key: String, onOpen: () -> Unit
     )
 }
 
-/** The top bar while selecting: close, how many, select all and the [actions]. Back closes it. */
+/** back closes it */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SelectionBar(selection: Selection, all: () -> Collection<String>, actions: @Composable RowScope.() -> Unit) {

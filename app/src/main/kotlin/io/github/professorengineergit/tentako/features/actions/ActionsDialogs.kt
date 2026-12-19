@@ -38,10 +38,7 @@ fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-/**
- * Asks before something big. [strong] adds a checkbox that must be ticked first, for things
- * that cannot be undone.
- */
+/** [strong] = checkbox must be ticked first, for irreversible stuff */
 @Composable
 fun ConfirmDialog(title: String, text: String, action: String, strong: Boolean = false, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     var sure by remember { mutableStateOf(!strong) }
@@ -81,7 +78,7 @@ fun RerunDialog(target: String, failedOnly: Boolean, onDismiss: () -> Unit, onCo
     )
 }
 
-/** Approve or reject waiting deployments, with the comment GitHub asks for. */
+// GitHub requires a comment
 @Composable
 fun DeploymentsDialog(deployments: List<PendingDeployment>, onDismiss: () -> Unit, onSend: (ids: List<Long>, approve: Boolean, comment: String) -> Unit) {
     val choosable = deployments.filter { it.canApprove }

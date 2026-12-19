@@ -55,7 +55,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Who last changed lines [start]..[end] (1-based, inclusive), in which commit. [age] is 1 (newest) to 10. */
+/** 1-based, inclusive. [age] 1 (newest) to 10 */
 data class BlameRange(val start: Int, val end: Int, val age: Int, val sha: String, val headline: String, val author: String, val date: Long)
 
 object BlameSource {
@@ -101,10 +101,7 @@ object BlameSource {
     @Serializable private data class Response(val data: Data? = null)
 }
 
-/**
- * The file with, above each block of lines, who changed it last and in which commit. A coloured
- * bar on the left shows the age: warm for recent changes, cool for old ones, like on github.com.
- */
+/** age bar on the left: warm = recent, cool = old, like github.com */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BlameView(repo: String, ref: String, path: String, lines: List<String>, main: MainViewModel, onDismiss: () -> Unit) {
@@ -159,7 +156,7 @@ fun BlameView(repo: String, ref: String, path: String, lines: List<String>, main
 @Composable
 private fun BlameBlock(range: BlameRange, code: List<String>, scroll: androidx.compose.foundation.ScrollState, onCommit: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    // Age 1 is the newest: blend from the tertiary (warm) to the outline colour (cool).
+    // 1 = newest: tertiary (warm) -> outline (cool)
     val ageColor = lerp(colors.tertiary, colors.outlineVariant, ((range.age - 1) / 9f).coerceIn(0f, 1f))
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Row(

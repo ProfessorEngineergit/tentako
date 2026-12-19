@@ -1,9 +1,6 @@
 package io.github.professorengineergit.tentako.features.people.markdown
 
-/**
- * Inline TeX (`$x^2$`) as Unicode text, so it flows inside a sentence and stays selectable.
- * Formulas on their own line are drawn properly instead (see [MathBlock]).
- */
+/** Inline TeX (`$x^2$`) as Unicode so it flows with the sentence and stays selectable. Display math: [MathBlock]. */
 object MathText {
     private val symbols = mapOf(
         "alpha" to "α", "beta" to "β", "gamma" to "γ", "delta" to "δ", "epsilon" to "ε", "varepsilon" to "ε",
@@ -30,7 +27,7 @@ object MathText {
         "log" to "log", "ln" to "ln", "sin" to "sin", "cos" to "cos", "tan" to "tan", "exp" to "exp",
         "lim" to "lim", "max" to "max", "min" to "min", "det" to "det", "gcd" to "gcd", "mod" to "mod",
     )
-    /** Relations and operators keep space around them, as TeX sets them. */
+    // spaced like TeX does
     private val spaced = setOf(
         "times", "cdot", "div", "pm", "mp", "leq", "le", "geq", "ge", "neq", "ne", "approx", "equiv", "sim", "propto",
         "to", "rightarrow", "leftarrow", "Rightarrow", "Leftarrow", "leftrightarrow", "Leftrightarrow", "implies", "iff",
@@ -57,7 +54,7 @@ object MathText {
                     if (end == start && end < s.length) end++ // \, \{ ...
                     val name = s.substring(start, end)
                     i = end
-                    // TeX ignores the space that ends a command name.
+                    // TeX eats the space after a command name
                     if (name.firstOrNull()?.isLetter() == true) while (i < s.length && s[i] == ' ') i++
                     when (name) {
                         "frac", "dfrac", "tfrac" -> {
@@ -109,7 +106,6 @@ object MathText {
         return out.toString().replace(Regex(" {2,}"), " ").trim()
     }
 
-    /** A `{group}` or a single character (or command) starting at [from]. */
     private fun group(s: String, from: Int): Pair<String, Int> {
         var i = from
         while (i < s.length && s[i] == ' ') i++

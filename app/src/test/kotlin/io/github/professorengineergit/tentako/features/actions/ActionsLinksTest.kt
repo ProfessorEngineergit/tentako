@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ActionsLinksTest {
-    /** Splits a link the way MainViewModel does before asking the features. */
+    /** same split MainViewModel does */
     private fun route(url: String): List<String>? {
         val uri = java.net.URI(url)
         val parts = uri.path.split('/').filter { it.isNotEmpty() }

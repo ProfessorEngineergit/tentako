@@ -17,13 +17,13 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-/** Made-up Actions data for demo mode. Changes made in the demo are kept here, in memory. */
+/** demo changes live here, in memory */
 object ActionsDemo {
     private const val MINUTE = 60_000L
     private val start = System.currentTimeMillis()
     private fun ago(minutes: Int) = start - minutes * MINUTE
 
-    /** Tags of changes "sent" in the demo; they act like changes GitHub has accepted. */
+    /** act like accepted changes */
     val applied = MutableStateFlow<Set<String>>(emptySet())
     fun apply(tag: String) = applied.update { it + tag }
 
@@ -167,7 +167,7 @@ object ActionsDemo {
 
     private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'0000Z'").withZone(ZoneOffset.UTC)
 
-    /** A log with steps, groups, colours and an error, like a failing Gradle test run. */
+    /** like a failing Gradle test run */
     fun log(job: Job): String {
         val lines = mutableListOf<Pair<Long, String>>()
         val steps = job.steps.filter { it.startedAt != null && it.state != RunState.SKIPPED }

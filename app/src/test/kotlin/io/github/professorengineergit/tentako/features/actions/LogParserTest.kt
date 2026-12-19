@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LogParserTest {
-    /** Shaped like a real job log from `GET /actions/jobs/{id}/logs`. */
+    /** shaped like real `GET /actions/jobs/{id}/logs` output */
     private val log = """
         2026-01-15T10:00:01.1234567Z Current runner version: '2.321.0'
         2026-01-15T10:00:01.1300000Z ##[group]Operating System
@@ -36,7 +36,7 @@ class LogParserTest {
 
     private val steps = listOf(
         Step(1, "Set up job", RunState.SUCCESS, at("2026-01-15T10:00:01Z"), at("2026-01-15T10:00:03Z")),
-        // Checkout starts in the same second as the end of set-up: its "Run" line decides.
+        // checkout starts in the same second set-up ends, its "Run" line decides
         Step(2, "Run actions/checkout@v4", RunState.SUCCESS, at("2026-01-15T10:00:03Z"), at("2026-01-15T10:00:04Z")),
         Step(3, "Upload", RunState.SKIPPED, at("2026-01-15T10:00:04Z"), at("2026-01-15T10:00:04Z")),
         Step(4, "Run ./gradlew test", RunState.FAILURE, at("2026-01-15T10:00:05Z"), at("2026-01-15T10:00:42Z")),
@@ -73,7 +73,7 @@ class LogParserTest {
         assertEquals("Operating System", group.header.text)
         assertEquals(listOf("Ubuntu", "24.04.1"), group.lines.map { it.text })
         assertTrue(parsed.sections[0].blocks[2] is LogBlock.Line)
-        // endgroup lines are not shown, but line numbers still count them.
+        // endgroup lines are hidden but still counted
         assertEquals(6, (parsed.sections[0].blocks[2] as LogBlock.Line).line.number)
     }
 

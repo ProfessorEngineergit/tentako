@@ -1,13 +1,13 @@
 package io.github.professorengineergit.tentako.features.people
 
-/** Made-up people, gists and discussions for demo mode. Nothing here talks to GitHub. */
+/** demo data, never talks to GitHub */
 object PeopleDemo {
     private const val HOUR = 3_600_000L
     private fun ago(hours: Int) = System.currentTimeMillis() - hours * HOUR
 
     const val ME = "you"
 
-    /** A made-up activity feed: others' for received events, the user's own otherwise. */
+    /** received events = others', otherwise the user's own */
     fun feed(path: String): List<FeedEvent> {
         var n = 0
         fun e(kind: FeedKind, actor: String, repo: String, hours: Int, number: Int? = null, title: String? = null, target: String? = null, excerpt: String? = null, count: Int = 0) =

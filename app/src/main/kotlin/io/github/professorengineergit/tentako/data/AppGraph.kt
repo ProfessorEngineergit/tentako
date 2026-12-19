@@ -18,8 +18,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * The app's shared objects, made once per process. Screens, widgets and background work all use
- * the same HTTP cache and rate limit bookkeeping, so they never compete for GitHub's limits.
+ * One per process. Screens, widgets and workers share the HTTP cache and rate limit
+ * bookkeeping so they don't fight over GitHub's limits.
  */
 object AppGraph {
     lateinit var context: Context
@@ -55,7 +55,7 @@ object AppGraph {
         api = GitHubApi({ session.token }, http, store)
         outbox = Outbox(context, api, scope, accountApi = { apiFor(it) })
 
-        // Back online: send what waited.
+        // back online: flush the outbox
         scope.launch {
             connectivity.state.map { it.online }.distinctUntilChanged().drop(1).filter { it }.collect { outbox.flush() }
         }
@@ -63,7 +63,7 @@ object AppGraph {
             kotlinx.coroutines.flow.combine(settings.state, session.state, ::Pair).collect { (s, kind) -> BackgroundSync.schedule(context, s, kind == Session.Kind.ACCOUNT) }
         }
         scope.launch { outbox.flush() }
-        // An old single token: find out whose it is, so it can sit in the account list by name.
+        // legacy single token: look up the login so it shows by name in the account list
         scope.launch {
             if (session.active.value == Session.UNKNOWN && session.token != null) {
                 runCatching { api.viewer() }.onSuccess { session.rename(Session.UNKNOWN, it) }
@@ -73,10 +73,7 @@ object AppGraph {
 
     private val others = HashMap<String, GitHubApi>()
 
-    /**
-     * The API as another signed-in account, for the combined inbox. Its offline answers are kept
-     * apart from the active account's.
-     */
+    /** For the combined inbox. Offline answers kept apart from the active account's. */
     fun apiFor(login: String): GitHubApi = synchronized(others) {
         if (login == session.active.value) return api
         others.getOrPut(login) {
@@ -86,16 +83,13 @@ object AppGraph {
 
     private val switched = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 1)
 
-    /** Emits the new login after a switch; the activity then starts over with fresh screens. */
+    /** activity restarts with fresh screens on this */
     val accountSwitched: kotlinx.coroutines.flow.SharedFlow<String> = switched
 
-    /**
-     * Switches to another signed-in account. Refused (false) while changes of the current one
-     * still wait to be sent: they would otherwise go out under the new account.
-     */
-    /** A link to open once the app has started over for the account switched to. */
+    /** opened once the app has restarted for the new account */
     @Volatile var linkAfterSwitch: String? = null
 
+    // false while the outbox isn't empty, those would go out under the new account
     fun switchAccount(login: String, open: String? = null): Boolean {
         if (outbox.state.value.isNotEmpty()) return false
         if (!session.switchTo(login)) return false
@@ -104,23 +98,20 @@ object AppGraph {
         return true
     }
 
-    /** After the active account changed: drop what was loaded for the previous one, start over. */
+    /** drop what was loaded for the previous account */
     fun clearForSwitch() {
         val login = session.active.value ?: return
         store.clear()
         io.github.professorengineergit.tentako.features.pulls.PullsStore.clear()
         io.github.professorengineergit.tentako.features.issues.IssuesStore.clear()
         runCatching { http.cache?.evictAll() }
-        // Notifications of every account stay: each one opens as its own account.
+        // keep notifications of all accounts, each opens as its own account
         BackgroundSync.schedule(context, settings.value, signedIn = true)
         scope.launch { Widgets.refreshAll(context) }
         switched.tryEmit(login)
     }
 
-    /**
-     * Everything of the account that just signed out goes, including cached answers. With
-     * [othersLeft] another account took over, and the app starts over for it.
-     */
+    /** Wipes the signed-out account, cache included. [othersLeft]: another account takes over. */
     fun clearAccountData(othersLeft: Boolean = false, gone: String? = null) {
         outbox.clear()
         drafts.clearAll()
@@ -134,10 +125,7 @@ object AppGraph {
         session.active.value?.takeIf { othersLeft }?.let { switched.tryEmit(it) }
     }
 
-    /**
-     * Text from a GitHub-owned host outside the API (raw.githubusercontent.com), with the token
-     * when [signedIn]. Null for 404, so callers can tell "no such page" from trouble.
-     */
+    /** For raw.githubusercontent.com and such. Null on 404 so callers can tell missing from broken. */
     suspend fun fetchText(url: String, signedIn: Boolean = true): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         require(url.startsWith("https://raw.githubusercontent.com/")) { "Only GitHub's raw host" }
         val request = okhttp3.Request.Builder().url(url).apply {

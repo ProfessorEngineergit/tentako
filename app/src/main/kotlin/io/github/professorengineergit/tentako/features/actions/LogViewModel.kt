@@ -24,11 +24,11 @@ data class LogState(
     val truncated: Boolean = false,
     val loading: Boolean = false,
     val problem: Problem? = null,
-    /** GitHub has no log for a job that is still running. */
+    /** GitHub has no log until the job finishes */
     val running: Boolean = false,
 )
 
-/** A job's log, downloaded once and parsed off the main thread. */
+/** downloaded once, parsed off the main thread */
 class LogViewModel(val repository: String, val jobId: Long) : ViewModel() {
     private val current = MutableStateFlow(LogState())
     val state: StateFlow<LogState> = current.asStateFlow()

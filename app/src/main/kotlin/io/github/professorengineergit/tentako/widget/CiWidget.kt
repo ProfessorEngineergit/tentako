@@ -24,7 +24,6 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import io.github.professorengineergit.tentako.R
 
-/** The latest workflow run of each chosen repository, with its state. */
 class CiWidget : TentakoWidget(WidgetKind.CI) {
     override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(250.dp, 200.dp)))
@@ -37,7 +36,7 @@ class CiWidgetReceiver : TentakoWidgetReceiver() {
     override val glanceAppWidget = CiWidget()
 }
 
-/** The state that matters most across repositories: a failure beats a running build beats success. */
+/** failure > running > success */
 internal fun worstState(states: List<CiState>): CiState? = states.minByOrNull {
     when (it) {
         CiState.FAILURE -> 0
@@ -148,7 +147,6 @@ private fun RunRow(repo: String, entry: RunsEntry?, config: WidgetConfig, intera
     )
 }
 
-/** GitHub's run state icons: check, cross, dot, slash. */
 internal fun ciIcon(state: CiState): Int = when (state) {
     CiState.SUCCESS -> R.drawable.widget_ic_ci_success
     CiState.FAILURE -> R.drawable.widget_ic_ci_failure

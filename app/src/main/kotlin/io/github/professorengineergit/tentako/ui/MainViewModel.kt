@@ -30,18 +30,16 @@ sealed interface Route {
     @Serializable data object Settings : Route
     @Serializable data class SettingsPage(val page: String) : Route
     @Serializable data class Thread(val repository: String, val number: Int, val title: String? = null) : Route
-    /** A screen of a [io.github.professorengineergit.tentako.features.Feature]. */
     @Serializable data class Screen(val feature: String, val path: List<String> = emptyList()) : Route
-    /** The maintainer layout's start screen. */
+    /** maintainer layout start */
     @Serializable data object Dashboard : Route
-    /** Pull requests that involve the user, across repositories. */
+    /** PRs involving the user, across repos */
     @Serializable data object Pulls : Route
-    /** Shortcut to the Actions runs of the repositories the user works in. */
+    /** Actions runs across the user's repos */
     @Serializable data object ActionsHub : Route
 
     val isTab: Boolean get() = tabId != null
 
-    /** The tab this route is the root of, if any. */
     val tabId: TabId?
         get() = when (this) {
             Inbox -> TabId.INBOX
@@ -55,7 +53,7 @@ sealed interface Route {
             else -> null
         }
 
-    /** A list whose rows open threads; on wide screens it stays beside the open thread. */
+    /** stays next to the open thread on wide screens */
     val isListPane: Boolean
         get() = when (this) {
             Inbox, Work, Dashboard, Pulls -> true
@@ -81,10 +79,7 @@ sealed interface Route {
     }
 }
 
-/**
- * The back stack after opening [route] from [stack]. With two panes, a thread opened while
- * another thread sits beside its list replaces that thread instead of piling up behind it.
- */
+/** Two panes: a thread opened next to another thread replaces it instead of stacking up. */
 fun pushRoute(stack: List<Route>, route: Route, twoPane: Boolean): List<Route> {
     val top = stack.last()
     val below = stack.getOrNull(stack.size - 2)
@@ -92,7 +87,7 @@ fun pushRoute(stack: List<Route>, route: Route, twoPane: Boolean): List<Route> {
     else stack + route
 }
 
-/** The panes for [stack]: a list on the left and the thread beside it, or null for one pane. */
+/** list + thread next to it, or null for one pane */
 fun panesOf(stack: List<Route>, twoPane: Boolean): Pair<Route, Route.Thread?>? {
     if (!twoPane) return null
     val top = stack.last()
@@ -101,10 +96,7 @@ fun panesOf(stack: List<Route>, twoPane: Boolean): Pair<Route, Route.Thread?>? {
     return if (top is Route.Thread && below?.isListPane == true) below to top else null
 }
 
-/**
- * Navigation and sign-in. The back stack and an unfinished browser sign-in are kept in the
- * saved state, so Android closing the app in the background loses neither.
- */
+/** Back stack and a pending browser sign-in live in saved state, so process death loses neither. */
 class MainViewModel(private val handle: SavedStateHandle) : ViewModel() {
     private val graph = AppGraph
     val session = graph.session.state
@@ -116,29 +108,26 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel() {
         private set
     var signInError by mutableStateOf<Problem?>(null)
 
-    /** Signing in another account while one is signed in already. */
     var addingAccount by mutableStateOf(false)
 
-    /** The sheet listing the signed-in accounts, to switch or add one. */
     var accountSheet by mutableStateOf(false)
     var deviceCode by mutableStateOf<DeviceFlow.Code?>(null)
         private set
-    /** A web page for the UI to open (it knows the colours for the toolbar). */
+    /** the UI opens it, it knows the toolbar colours */
     var webLink by mutableStateOf<String?>(null)
-    /** The layout switcher sheet is open. */
     var layoutSheet by mutableStateOf(false)
 
-    /** Arranging the tabs by dragging them; see TabArranger. */
+    /** see TabArranger */
     var arranging by mutableStateOf(false)
-    /** The drawer of the minimal layout is open. */
+    /** minimal layout only */
     var drawerOpen by mutableStateOf(false)
-    /** Set by the UI: the window has room for a list and a thread side by side. */
+    /** set by the UI */
     var twoPane by mutableStateOf(false)
     val canUseBrowserSignIn = BuildConfig.GITHUB_CLIENT_ID.isNotBlank()
     private var auth: Job? = null
 
     init {
-        // Resume a browser sign-in that was interrupted when Android closed the app.
+        // resume a sign-in interrupted by process death
         handle.get<String>(DEVICE)?.let { saved ->
             val code = runCatching { json.decodeFromString<DeviceFlow.Code>(saved) }.getOrNull()
             val started = handle.get<Long>(DEVICE_AT) ?: 0
@@ -165,7 +154,7 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel() {
         replaceStack(listOf(route))
     }
 
-    /** Switches the layout at once and lands on a tab that exists in it. */
+    /** lands on a tab that exists in the new layout */
     fun setLayout(mode: LayoutMode) {
         val before = graph.settings.value.layout
         graph.settings.update { it.copy(layout = mode) }
@@ -177,7 +166,7 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel() {
         }
     }
 
-    /** Saves the chosen tabs; leaves a tab that is no longer shown. */
+    /** leaves the current tab if it's gone */
     fun setTabs(tabs: List<TabId>) {
         graph.settings.update { it.copy(tabs = tabs) }
         val visible = graph.settings.value.let { Tabs.visible(it.layout, it.tabs) }
@@ -191,7 +180,7 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel() {
         return true
     }
 
-    /** github.com links open natively where Tentako has a screen for them, the rest on the web. */
+    /** native screen if some feature has one, otherwise web */
     fun openLink(url: String) {
         if (url.trimEnd('/').let { it == "https://github.com/notifications" || it == "https://www.github.com/notifications" }) {
             selectTab(Route.Inbox)
@@ -204,7 +193,7 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel() {
         }
     }
 
-    /** Where a widget tap lands when it names a section of the app rather than a link. */
+    /** widget taps that name a section instead of a link */
     fun openSection(section: String) {
         when (section) {
             "inbox" -> selectTab(Route.Inbox)
@@ -214,13 +203,12 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel() {
         }
     }
 
-    /** Asks each feature whether it has a native screen for a github.com link. */
     private fun featureRoute(url: String): Route? {
         if (!graph.settings.value.linksInApp) return null
         val uri = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return null
         val host = uri.host?.lowercase()
         if (uri.scheme != "https" || host !in setOf("github.com", "www.github.com", "gist.github.com")) return null
-        // Gists live on their own host; features see them as ["gist", user, id].
+        // gists have their own host, features get ["gist", user, id]
         val parts = (if (host == "gist.github.com") listOf("gist") else emptyList()) +
             uri.path.orEmpty().split('/').filter { it.isNotEmpty() }
         if (parts.any { it == "." || it == ".." }) return null
@@ -260,7 +248,7 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel() {
             throw e
         }
         if (adding && graph.outbox.state.value.isNotEmpty()) {
-            // Waiting changes of the current account must not go out under the new one.
+            // queued changes must not go out under the new account
             graph.session.tryToken(previous)
             throw IllegalStateException(graph.context.getString(R.string.accounts_wait_for_outbox))
         }

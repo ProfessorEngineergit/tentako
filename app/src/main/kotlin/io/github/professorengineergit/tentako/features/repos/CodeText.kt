@@ -1,13 +1,12 @@
 package io.github.professorengineergit.tentako.features.repos
 
-/** Text handling of the code viewer that needs no Android, so it can be tested. */
+// no Android, testable
 object CodeText {
-    /** Files larger than this are shown without colours, to stay quick. */
+    /** no highlighting above this, too slow */
     const val HIGHLIGHT_LIMIT = 1_000_000
-    /** Lines longer than this are always wrapped; a page that wide cannot be scrolled sideways. */
+    /** always wrapped above this, can't scroll that wide */
     const val WIDE_LINE = 2_000
 
-    /** Replaces tabs with spaces up to the next tab stop, like an editor would show them. */
     fun expandTabs(text: String, width: Int): String {
         if ('\t' !in text) return text
         val out = StringBuilder(text.length + 64)
@@ -32,17 +31,17 @@ object CodeText {
         return out.toString()
     }
 
-    /** Start offsets of each line in [text]; there is always at least one line. */
+    /** always at least one line */
     fun lineStarts(text: String): IntArray {
         val starts = ArrayList<Int>()
         starts += 0
         text.forEachIndexed { i, c -> if (c == '\n') starts += i + 1 }
-        // A final newline does not start another line.
+        // trailing newline doesn't start another line
         if (starts.size > 1 && starts.last() == text.length) starts.removeAt(starts.size - 1)
         return starts.toIntArray()
     }
 
-    /** The lines of [text], without a last empty line after a final newline. */
+    /** no empty last line after a trailing newline */
     fun lines(text: String): List<String> {
         val starts = lineStarts(text)
         return starts.indices.map { i ->
@@ -51,7 +50,7 @@ object CodeText {
         }
     }
 
-    /** Where [query] occurs, as (line, start, end) inside the line, ignoring case. */
+    /** (line, start, end), case insensitive */
     fun find(lines: List<String>, query: String): List<Match> {
         if (query.isEmpty()) return emptyList()
         val out = ArrayList<Match>()
@@ -69,7 +68,6 @@ object CodeText {
 
     data class Match(val line: Int, val start: Int, val end: Int)
 
-    /** Splits tokens of the whole text into tokens per line, with offsets inside each line. */
     fun tokensPerLine(text: String, tokens: List<Token>): List<List<Token>> {
         val starts = lineStarts(text)
         val out = List(starts.size) { ArrayList<Token>() }
@@ -89,7 +87,7 @@ object CodeText {
         return out
     }
 
-    /** Whether bytes look like a binary file: a zero byte near the start, as git decides. */
+    // zero byte near the start, same heuristic as git
     fun isBinary(bytes: ByteArray): Boolean {
         val n = minOf(bytes.size, 8000)
         for (i in 0 until n) if (bytes[i] == 0.toByte()) return true

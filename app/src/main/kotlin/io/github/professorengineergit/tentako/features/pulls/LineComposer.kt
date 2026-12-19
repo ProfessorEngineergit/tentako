@@ -50,7 +50,6 @@ import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.LocalStateColors
 import kotlinx.coroutines.delay
 
-/** What a comment is being written for. */
 sealed interface ComposerTarget {
     val draftKey: String
 
@@ -67,10 +66,7 @@ sealed interface ComposerTarget {
     }
 }
 
-/**
- * Writing a line comment, a suggestion or a reply. The text is saved while typing. A new
- * comment either joins the pending review or goes out at once.
- */
+/** Saved while typing. New comments join the pending review or go out right away. */
 @Composable
 fun LineComposer(
     target: ComposerTarget,
@@ -162,7 +158,7 @@ fun LineComposer(
     }
 }
 
-/** The lines a comment is about, small and coloured like the diff. */
+/** coloured like the diff */
 @Composable
 private fun Excerpt(lines: List<DiffLine>) {
     val states = LocalStateColors.current

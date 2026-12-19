@@ -13,13 +13,13 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Route
 
 /**
- * Issues, comments and maintainer tools. Screens (paths of this feature):
- * - `[]` start: recent repositories
+ * Routes:
+ * - `[]` recent repos
  * - `["settings"]`
- * - `["owner/repo", "issues", query?]` issue list, `["owner/repo", "triage"]` triage queue
- * - `["owner/repo", "new", "template=x.yml", "title=..."]` new issue
+ * - `["owner/repo", "issues", query?]`, `["owner/repo", "triage"]`
+ * - `["owner/repo", "new", "template=x.yml", "title=..."]`
  * - `["owner/repo", "<n>", "timeline" | "edit"]`
- * - `["owner/repo", "<n>", "comment", "<id>", mode?]` one comment (mode: edit, delete, hide)
+ * - `["owner/repo", "<n>", "comment", "<id>", mode?]` mode: edit, delete, hide
  * - `["owner/repo", "<n>", "manage", mode]` lock, transfer, duplicate, unduplicate, delete, reply
  */
 object IssuesFeature : Feature {

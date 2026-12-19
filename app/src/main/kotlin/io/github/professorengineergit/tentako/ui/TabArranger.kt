@@ -68,15 +68,10 @@ import io.github.professorengineergit.tentako.data.TabId
 import io.github.professorengineergit.tentako.data.Tabs
 import kotlin.math.roundToInt
 
-/** More tabs than this and a bottom bar gets too crowded to hit. */
+// bottom bar gets too crowded to hit beyond this
 private const val MAX_TABS = 6
 
-/**
- * Arranging the tabs by hand, opened with a long press on the tab bar. Tabs in the bar move
- * with a drag and the others make room; dragging one up out of the bar puts it away, and
- * dragging one down from the tray adds it. Changes apply as soon as a tab is let go.
- * See docs/INTERACTION.md.
- */
+// long press on the tab bar. drag up out of the bar to remove, down from the tray to add, applies on release. see docs/INTERACTION.md
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TabArranger(main: MainViewModel) {
@@ -140,7 +135,7 @@ fun TabArranger(main: MainViewModel) {
                             val hit = chips.entries.firstOrNull { it.value.contains(at) } ?: return@awaitEachGesture
                             val start = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
                             if (start == null) {
-                                // A tap on a tab in the tray adds it at the end.
+                                // tap in the tray appends
                                 if (hit.key !in order && order.size < MAX_TABS) {
                                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                     commit(order + hit.key)
@@ -244,7 +239,7 @@ private fun barActions(tab: TabId, index: Int, order: List<TabId>, commit: (List
     if (order.size > 1) add(CustomAccessibilityAction(remove) { commit(order - tab); true })
 }
 
-/** One tab as a tile: its icon and name. A [ghost] marks where the dragged tab will land. */
+/** [ghost] marks where the dragged tab lands */
 @Composable
 private fun TabTile(tab: TabId, ghost: Boolean, modifier: Modifier = Modifier, inBar: Boolean = false, lifted: Boolean = false) {
     val colors = MaterialTheme.colorScheme

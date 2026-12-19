@@ -19,11 +19,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Comments of one file, placed on the lines of its diff. */
 data class FileComments(
     val threads: Map<Int, List<ReviewThread>> = emptyMap(),
     val drafts: Map<Int, List<DraftComment>> = emptyMap(),
-    /** Conversations whose lines are gone from the current diff. */
+    /** lines no longer in the current diff */
     val outdated: List<ReviewThread> = emptyList(),
 ) {
     val anchored: Set<Int> get() = threads.keys + drafts.keys
@@ -46,7 +45,7 @@ data class FilesState(
         return meta?.viewed?.get(file.filename) == "VIEWED"
     }
 
-    /** Placed once per state, so scrolling never recomputes it. */
+    /** computed once per state, not on scroll */
     val comments: Map<String, FileComments> by lazy {
         val views = files?.value.orEmpty().associateBy { it.path }
         val out = HashMap<String, FileComments>()
@@ -68,7 +67,6 @@ data class FilesState(
     }
 }
 
-/** The "Files changed" screen: files, review comments, viewed marks and the pending review. */
 class FilesModel(val repository: String, val number: Int) : ViewModel() {
     private val target = "$repository#$number"
     private val local = MutableStateFlow(FilesState())
@@ -122,7 +120,7 @@ class FilesModel(val repository: String, val number: Int) : ViewModel() {
         }
     }
 
-    /** Whether viewed marks reach GitHub, for the label on the screen. */
+    /** for the label on screen */
     val syncsViewed: Boolean get() = !demo && PullsSettings.value.syncViewed && local.value.meta != null
 
     fun setViewed(file: FileChange, viewed: Boolean) {
@@ -148,7 +146,7 @@ class FilesModel(val repository: String, val number: Int) : ViewModel() {
     fun deleteDraft(id: String) =
         PullsStore.editReview(repository, number, head) { d -> d.copy(comments = d.comments.filterNot { it.id == id }) }
 
-    // Sent at once
+    // sent immediately
 
     fun comment(path: String, anchor: CommentAnchor, body: String, onUndo: (String) -> Unit) {
         val pull = local.value.pull ?: return

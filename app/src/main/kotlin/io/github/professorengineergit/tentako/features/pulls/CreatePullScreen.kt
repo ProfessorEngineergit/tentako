@@ -71,7 +71,7 @@ import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 
-/** New pull request: branches, comparison, title and description, then an explicit Create. */
+// explicit Create at the end
 @Composable
 fun CreatePullScreen(repository: String, base: String?, head: String?, main: MainViewModel) {
     val model: CreatePullModel = viewModel(key = "pulls:new:$repository:$base:$head") { CreatePullModel(repository, base, head) }
@@ -188,7 +188,7 @@ fun CreatePullScreen(repository: String, base: String?, head: String?, main: Mai
     }
 }
 
-/** A branch name with the repository's branches to pick from; any name (also user:branch) can be typed. */
+// free text allowed, also user:branch
 @Composable
 private fun BranchField(label: String, value: String, branches: List<String>, hint: String? = null, onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }

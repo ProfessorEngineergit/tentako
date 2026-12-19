@@ -42,8 +42,7 @@ import io.github.professorengineergit.tentako.core.SubjectKind
 import io.github.professorengineergit.tentako.data.DateStyle
 import kotlinx.coroutines.flow.MutableSharedFlow
 
-/** A short message at the bottom of the screen, optionally with one action (usually Undo). */
-/** A message at the bottom. With [quantity], [text] is a plurals resource and gets the count first. */
+/** with [quantity], [text] is a plurals resource and gets the count first */
 class Snack(
     @AnyRes val text: Int,
     val args: List<Any> = emptyList(),
@@ -57,7 +56,7 @@ object Snacks {
     fun show(snack: Snack) = flow.tryEmit(snack)
 }
 
-/** Something that went wrong, said in the user's language. */
+/** shown in the user's language */
 class Problem(@StringRes val text: Int, val arg: String? = null) {
     @Composable fun message(): String = if (arg == null) stringResource(text) else stringResource(text, arg)
 }
@@ -93,7 +92,7 @@ fun formatTime(context: Context, millis: Long, style: DateStyle): String {
 @Composable
 fun timeText(millis: Long): String = formatTime(LocalContext.current, millis, LocalSettings.current.dates)
 
-/** Says plainly when what is shown is a saved copy, and why. */
+/** saved copy shown: say so, and why */
 @Composable
 fun StaleBanner(stale: Staleness?, fetchedAt: Long?, modifier: Modifier = Modifier) {
     if (stale == null || fetchedAt == null) return
@@ -171,7 +170,7 @@ fun kindIcon(kind: SubjectKind): ImageVector = when (kind) {
     ItemState.UNKNOWN -> R.string.state_unknown
 }
 
-/** The coloured pill GitHub shows next to a title. Icon and text, so colour is never the only hint. */
+/** icon + text so colour is never the only hint */
 @Composable
 fun StatePill(state: ItemState, isPullRequest: Boolean) {
     val color = LocalStateColors.current.of(state)
@@ -183,7 +182,7 @@ fun StatePill(state: ItemState, isPullRequest: Boolean) {
     }
 }
 
-/** A GitHub label in its own colour, readable on light and dark. */
+/** readable on light and dark */
 @Composable
 fun LabelChip(name: String, hex: String) {
     val base = runCatching { Color("#$hex".toColorInt()) }.getOrDefault(Color.Gray)

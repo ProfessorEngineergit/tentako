@@ -67,12 +67,11 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** A repository's issue templates and template config. */
 data class Templates(val templates: List<IssueTemplate>, val config: TemplateConfig)
 
 private const val TEMPLATE_DIR = ".github/ISSUE_TEMPLATE"
 
-/** Reads `.github/ISSUE_TEMPLATE` through the contents API. No folder means no templates. */
+/** via the contents API; no folder = no templates */
 suspend fun loadTemplates(repository: String): Templates {
     if (AppGraph.session.demo) return IssuesDemo.templates()
     val names = try {
@@ -87,7 +86,7 @@ suspend fun loadTemplates(repository: String): Templates {
     return Templates(templates, config)
 }
 
-/** What has been typed for a new issue, kept as a draft per repository and template. */
+/** draft per repo + template */
 @Serializable
 private data class NewDraft(
     val title: String = "",
@@ -103,11 +102,7 @@ private data class NewDraft(
 
 private val draftJson = Json { ignoreUnknownKeys = true }
 
-/**
- * A new issue: first the repository's templates (forms, Markdown templates, a blank issue if
- * allowed, contact links), then the form with preview. Created only with the Create button, and
- * then the new issue opens.
- */
+/** template picker first, then the form. Nothing is created until Create is tapped */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NewIssueScreen(repository: String, params: Map<String, String>, main: MainViewModel) {
@@ -115,7 +110,7 @@ fun NewIssueScreen(repository: String, params: Map<String, String>, main: MainVi
     var loaded by remember { mutableStateOf<Templates?>(null) }
     var problem by remember { mutableStateOf<Problem?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    // "" is the blank issue; null means the choice is still open.
+    // "" = blank issue, null = not chosen yet
     var chosen by rememberSaveable { mutableStateOf(params["template"]) }
     LaunchedEffect(attempt) {
         problem = null
@@ -273,7 +268,7 @@ private fun IssueEditor(repository: String, template: IssueTemplate?, params: Ma
                     AppGraph.drafts.put(key, "")
                     val pending = IssuesStore.change(change, R.string.issues_snack_creating, undo = false)
                     if (pending == null) {
-                        // Demo mode: pretend it was created.
+                        // demo: pretend it was created
                         main.back()
                         main.navigate(Route.Thread(repository, 100, change.title))
                     } else sending = pending.id
@@ -302,7 +297,6 @@ private fun Field(title: String, onClick: () -> Unit, content: @Composable () ->
     }
 }
 
-/** One field of an issue form as a native control. */
 @Composable
 private fun FormField(element: FormElement, values: FormValues, onChange: (FormValues) -> Unit) {
     @Composable
@@ -369,10 +363,7 @@ private fun FormField(element: FormElement, values: FormValues, onChange: (FormV
     }
 }
 
-/**
- * Waits for the outbox to send the new issue, then finds it and opens it. If GitHub refuses or it
- * is unclear whether it arrived, the person decides: try again, or take the text back to edit.
- */
+/** waits for the outbox, then opens the new issue. Refused/unclear -> user retries or takes the text back */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CreateProgress(repository: String, id: String, title: String, main: MainViewModel, onDiscard: () -> Unit) {

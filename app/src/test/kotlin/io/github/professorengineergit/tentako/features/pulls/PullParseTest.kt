@@ -51,13 +51,13 @@ class PullParseTest {
     fun reviewersShowTheirLatestDecision() {
         val reviews = PullParse.reviews(Fixtures.read("reviews.json"))
         val status = PullLogic.reviewers(reviews, pull).associateBy { it.name }
-        // monalisa approved and commented afterwards: still approved.
+        // monalisa approved, then commented: still approved
         assertEquals(ReviewState.APPROVED, status["monalisa"]?.state)
         assertEquals(ReviewState.CHANGES_REQUESTED, status["spacecat"]?.state)
-        // hubot commented but was asked again: pending.
+        // hubot commented but was re-requested: pending
         assertEquals(ReviewState.PENDING, status["hubot"]?.state)
         assertTrue(status["hubot"]!!.requested)
-        // The author's own answers are not a review.
+        // author's own replies aren't reviews
         assertNull(status["octocat"])
         assertTrue(status["justice-league"]!!.isTeam)
         assertEquals(4, status.size)

@@ -35,7 +35,7 @@ class LayoutRoutesTest {
         assertEquals(listOf(Route.Inbox, b), pushRoute(listOf(Route.Inbox, a), b, twoPane = true))
         assertEquals(listOf(Route.Inbox, a, b), pushRoute(listOf(Route.Inbox, a), b, twoPane = false))
         assertEquals(listOf(Route.Inbox, a), pushRoute(listOf(Route.Inbox), a, twoPane = true))
-        // Deeper in, threads pile up as usual.
+        // deeper in, threads stack as usual
         val deep = listOf(Route.Inbox, a, Route.Screen("pulls", listOf("x")))
         assertEquals(deep + b, pushRoute(deep, b, twoPane = true))
     }

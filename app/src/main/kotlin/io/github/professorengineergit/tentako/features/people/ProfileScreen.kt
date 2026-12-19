@@ -50,7 +50,7 @@ import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.SectionHeader
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 
-/** A user's or an organisation's profile. Which one it is comes from GitHub's answer. */
+/** user or org, decided by GitHub's answer */
 @Composable
 fun ProfileScreen(login: String, main: MainViewModel) {
     val loader = rememberLoader("profile:${login.lowercase()}") { PeopleApi.profile(login, it) }
@@ -74,7 +74,7 @@ fun ProfileScreen(login: String, main: MainViewModel) {
                             menu = false; main.webLink = "https://github.com/${profile.login}?tab=achievements"
                         })
                         if (!profile.isViewer) {
-                            // GitHub has no API for blocking that a phone app may use without admin scopes.
+                            // blocking needs admin scopes via the API, so it's web only
                             DropdownMenuItem(text = { Text(stringResource(R.string.people_block_on_web)) }, onClick = {
                                 menu = false; main.webLink = "https://github.com/settings/blocked_users"
                             })
@@ -173,7 +173,7 @@ private fun Link(text: String, icon: ImageVector, web: Boolean = false, onClick:
     )
 }
 
-/** Follow or unfollow, shown at once; the change waits for the undo window in the outbox. */
+/** optimistic; the change sits in the outbox for the undo window */
 @Composable
 private fun FollowButton(p: Profile, loader: Loader<Profile>) {
     val pending = pendingWith("follow:${p.login}").lastOrNull { it.error == null }

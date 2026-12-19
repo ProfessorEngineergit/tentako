@@ -50,15 +50,15 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** One open security alert: a vulnerable dependency, a code scanning finding or a leaked secret. */
+/** dependency, code scanning or secret alert */
 data class SecurityAlert(val kind: Kind, val title: String, val detail: String, val severity: String, val url: String, val createdAt: Long) {
     enum class Kind { DEPENDENCY, CODE, SECRET }
 }
 
-/** Each list is null when GitHub refused it: not enabled, or no access with this token. */
+/** null = refused (not enabled or no access) */
 data class SecurityAlerts(val dependencies: List<SecurityAlert>?, val code: List<SecurityAlert>?, val secrets: List<SecurityAlert>?)
 
-/** Weekly commits for the last year, the last two weeks' traffic (null without push access) and the top contributors. */
+/** traffic is null without push access */
 data class RepoInsightsData(
     val weeklyCommits: List<Int>?,
     val views: Pair<Int, Int>?, val clones: Pair<Int, Int>?, val dailyViews: List<Int>,
@@ -73,7 +73,7 @@ object InsightsSource {
     private fun JsonElement?.int() = (this as? JsonPrimitive)?.content?.toIntOrNull()
     private fun date(s: String?) = s?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0L
 
-    /** Null when GitHub refuses (403/404): the feature is off or this token may not see it. */
+    /** null on 403/404: feature off or token can't see it */
     private suspend fun <T> orNull(block: suspend () -> T): T? = try {
         block()
     } catch (e: CancellationException) {
@@ -155,7 +155,7 @@ object InsightsSource {
         }
         val api = AppGraph.api
         return coroutineScope {
-            // Statistics are computed on demand: GitHub answers 202 with no data the first time.
+            // stats are computed on demand, first call gets 202 with no data
             val weekly = async { runCatching { api.read("/repos/$repo/stats/commit_activity", refresh, parse = ::weekly).value }.getOrNull() }
             val people = async { runCatching { api.read("/repos/$repo/stats/contributors", refresh, parse = ::contributors).value }.getOrDefault(emptyList()) }
             val views = async { orNull { api.read("/repos/$repo/traffic/views", refresh, parse = ::traffic).value } }

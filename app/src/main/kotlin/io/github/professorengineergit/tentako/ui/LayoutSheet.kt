@@ -74,17 +74,13 @@ private fun layoutText(mode: LayoutMode) = when (mode) {
     LayoutMode.MINIMAL -> R.string.layout_minimal_text
 }
 
-/**
- * The quick layout switcher: a small picture of each layout to switch at once, the tabs to show
- * and their order, when labels show, and how much things move. Opens from a long press on the
- * tab bar or the layout button in the top bar.
- */
+/** opens from a long press on the tab bar or the layout button */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LayoutSheet(main: MainViewModel) {
     val settings = LocalSettings.current
     val level = settings.motion
-    // Chosen tabs in their order first, then the ones that are off.
+    // chosen tabs in order first, then the disabled ones
     val rows = settings.tabs + Tabs.CHOOSABLE.filter { it !in settings.tabs }
     ModalBottomSheet(onDismissRequest = { main.layoutSheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -192,7 +188,7 @@ private fun LayoutChoice(mode: LayoutMode, selected: Boolean, level: MotionLevel
     }
 }
 
-/** A tiny drawing of a phone in [mode], enough to tell the layouts apart. */
+/** just enough to tell layouts apart */
 @Composable
 fun LayoutPreview(mode: LayoutMode, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme

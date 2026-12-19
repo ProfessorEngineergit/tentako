@@ -35,7 +35,7 @@ data class RunsState(
     val loadingMore: Boolean = false,
     val loadedOnce: Boolean = false,
     val problem: Problem? = null,
-    /** Keys of changes on their way ("cancel:123"). */
+    /** e.g. "cancel:123" */
     val active: Set<String> = emptySet(),
     val failed: List<Outbox.Pending> = emptyList(),
     val autoRefresh: Boolean = false,
@@ -44,7 +44,6 @@ data class RunsState(
     val anyRunning: Boolean get() = runs.any { it.state.isActive }
 }
 
-/** Runs of one repository, page by page, with filters. */
 class RunsViewModel(val repository: String, initialFilter: String?, workflowFile: String?) : ViewModel() {
     private val graph = AppGraph
 
@@ -84,7 +83,7 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
             loadWorkflows()
             load(refresh = false)
         }
-        // Something of ours reached GitHub: show GitHub's version.
+        // our change reached GitHub, show their version
         viewModelScope.launch {
             var before = emptySet<String>()
             ActionsWrites.waitingIds(repository).collect { now ->
@@ -110,11 +109,11 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // The filter chips work without the list; the runs say what went wrong.
+            // filter chips work without the list, runs show the error
         }
     }
 
-    /** Page 1 again. [quiet] keeps what is shown (auto-refresh), merging the new first page in. */
+    /** [quiet] keeps what's shown and merges the new first page in (auto-refresh) */
     fun load(refresh: Boolean, quiet: Boolean = false) {
         job?.cancel()
         if (!quiet) local.update { it.copy(loading = true, problem = null) }
@@ -168,6 +167,6 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
 
     fun setAutoRefresh(on: Boolean) = local.update { it.copy(autoRefresh = on) }
 
-    /** Branches seen in the loaded runs, for the branch filter. */
+    /** for the branch filter */
     fun knownBranches(): List<String> = local.value.runs.mapNotNull { it.branch }.distinct().take(20)
 }

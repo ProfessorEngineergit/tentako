@@ -41,7 +41,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Start a discussion: category, title and body, with a preview. Drafts survive closing the app. */
+/** drafts survive closing the app */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NewDiscussionScreen(repository: String, main: MainViewModel) {

@@ -40,7 +40,6 @@ data class PinnedItem(
     val isGist: Boolean,
 )
 
-/** A user or an organisation, as its profile page shows it. */
 data class Profile(
     val login: String,
     val name: String?,
@@ -112,7 +111,7 @@ data class DiscussionSummary(
     val answered: Boolean,
     val category: String?,
     val categoryEmoji: String?,
-    /** Name and hex colour of each label. */
+    /** name -> hex colour */
     val labels: List<Pair<String, String>> = emptyList(),
 )
 
@@ -159,7 +158,7 @@ data class Discussion(
     val url get() = "https://github.com/$repository/discussions/$number"
 }
 
-/** Parsing of GitHub's answers. Lenient: a missing field never breaks a whole screen. */
+/** lenient: a missing field never breaks a screen */
 object PeopleParse {
     private fun JsonElement?.o(): JsonObject? = this as? JsonObject
     private fun JsonElement?.a(): List<JsonElement> = (this as? JsonArray).orEmpty()
@@ -258,7 +257,7 @@ object PeopleParse {
 
     fun repositoryId(body: String): String? = root(body).at("data", "repository", "id").s()
 
-    /** A repository's discussion list, or the search for discussions you are in. */
+    /** discussion list, or search for ones you're in */
     fun discussions(body: String, repository: String?): List<DiscussionSummary> {
         val data = root(body).at("data").o()
         val nodes = data.at("repository", "discussions", "nodes").a().ifEmpty { data.at("search", "nodes").a() }
@@ -409,7 +408,7 @@ object PeopleParse {
         )
     }
 
-    /** The README of `login/login`, decoded from the contents API. */
+    /** README of `login/login` */
     fun readme(body: String): String? {
         val content = root(body).at("content").s() ?: return null
         return runCatching { String(java.util.Base64.getMimeDecoder().decode(content), Charsets.UTF_8) }.getOrNull()

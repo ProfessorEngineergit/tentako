@@ -1,16 +1,11 @@
 package io.github.professorengineergit.tentako.features.repos
 
-/** Kinds of text the code viewer colours. */
 enum class TokenType { KEYWORD, TYPE, STRING, NUMBER, COMMENT, META, TAG, ATTRIBUTE, PROPERTY }
 
-/** A coloured stretch of the text, from [start] (inclusive) to [end] (exclusive). */
+/** [end] exclusive */
 data class Token(val start: Int, val end: Int, val type: TokenType)
 
-/**
- * A small syntax highlighter: keywords, strings, comments, numbers and the like for common
- * languages. It does not parse, so it is fast, has no dependencies, and is right in the vast
- * majority of real code. Unknown languages are shown plain.
- */
+/** regex-ish, no real parsing: fast, no deps, right for nearly all real code. Unknown languages stay plain */
 class Language(
     val name: String,
     val keywords: Set<String> = emptySet(),
@@ -21,7 +16,6 @@ class Language(
     /** `@Annotation`, `#include`, `#[derive]`. */
     val metaPrefix: Char? = null,
     val markup: Boolean = false,
-    /** JSON and YAML keys. */
     val properties: Boolean = false,
     val capitalizedTypes: Boolean = true,
 )
@@ -132,7 +126,7 @@ object Highlighter {
         "rakefile" to languages.getValue("rb"),
     )
 
-    /** The language of a file, from its name; null for plain text. */
+    /** null = plain text */
     fun languageFor(fileName: String): Language? {
         val name = fileName.substringAfterLast('/').lowercase()
         byName[name]?.let { return it }
@@ -228,7 +222,7 @@ object Highlighter {
                     val nameStart = j
                     while (j < n && (isIdent(text[j]) || text[j] in ":-.")) j++
                     out += Token(nameStart, j, TokenType.TAG)
-                    // Attributes until the tag closes.
+                    // attributes until the tag closes
                     while (j < n && text[j] != '>') {
                         val c = text[j]
                         when {

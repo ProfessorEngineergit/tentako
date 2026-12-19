@@ -29,13 +29,10 @@ import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 
-/** A wiki page and its sidebar (empty when the wiki has none). */
+/** sidebar empty if the wiki has none */
 data class WikiPage(val markdown: String, val sidebar: String)
 
-/**
- * GitHub has no API for wikis, but serves their pages as raw Markdown. Links between pages
- * ([[Page]] and relative ones) are turned into wiki links, which open here again.
- */
+/** no wiki API, but pages come as raw Markdown. [[Page]] and relative links get rewritten to open here */
 object Wiki {
     fun slug(page: String) = page.trim().replace(' ', '-')
     fun title(page: String) = page.replace('-', ' ')
@@ -45,10 +42,9 @@ object Wiki {
     private val wikiLink = Regex("""\[\[([^\]|]+)(?:\|([^\]]+))?]]""")
     private val mdLink = Regex("""(!?)\[([^\]]*)]\(([^)\s]+)([^)]*)\)""")
 
-    /** Makes the page's own links work in the app. */
     fun links(markdown: String, repo: String): String {
         val withWiki = wikiLink.replace(markdown) { m ->
-            // GitHub accepts both [[Page]] and [[Text|Page]].
+            // both [[Page]] and [[Text|Page]]
             val (text, page) = m.groupValues[2].takeIf { it.isNotEmpty() }?.let { m.groupValues[1] to it } ?: (m.groupValues[1] to m.groupValues[1])
             if (page.contains('.') && page.substringAfterLast('.').lowercase() in setOf("png", "jpg", "jpeg", "gif", "svg", "webp")) "![$text](${raw(repo, page.trim())})"
             else "[${text.trim()}](${web(repo, page)})"

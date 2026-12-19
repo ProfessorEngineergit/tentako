@@ -1,10 +1,6 @@
 package io.github.professorengineergit.tentako.features.people.markdown
 
-/**
- * A small Mermaid reader for the diagrams people put in issues and READMEs most: flowcharts,
- * sequence diagrams and pie charts. They are drawn natively (see [MermaidView]), offline and
- * without JavaScript. Other diagram types are shown as their source, with a note.
- */
+/** flowcharts, sequence diagrams, pie charts, drawn natively (no JS). Anything else shows as source */
 sealed interface Diagram {
     enum class Shape { BOX, ROUND, STADIUM, CIRCLE, DIAMOND, HEXAGON, DATABASE, FLAG }
     enum class Line { SOLID, DOTTED, THICK, NONE }
@@ -64,7 +60,7 @@ object Mermaid {
             var previous: List<String> = emptyList()
             var pendingEdge: Triple<String?, Diagram.Line, Pair<Boolean, Boolean>>? = null
             while (rest.isNotEmpty()) {
-                // One or more nodes joined by "&".
+                // several nodes joined by "&"
                 val group = mutableListOf<String>()
                 while (true) {
                     val (node, after) = readNode(rest) ?: break
@@ -110,7 +106,7 @@ object Mermaid {
         else -> Diagram.Line.SOLID
     }
 
-    /** Reads `id`, `id[label]`, `id(label)`... at the start of [text]. */
+    /** `id`, `id[label]`, `id(label)`... at the start of [text] */
     private fun readNode(text: String): Pair<Diagram.Node, String>? {
         val id = nodeId.find(text)?.value ?: return null
         val after = text.substring(id.length)
@@ -187,14 +183,14 @@ object Mermaid {
         return Diagram.Pie(title, slices)
     }
 
-    // Layout of flowcharts: layers by longest path, order inside a layer by the parents' order.
+    // layout: layers by longest path, order within a layer follows the parents
 
-    /** For each node id: (layer, position in layer). Cycles are broken by ignoring back edges. */
+    /** id -> (layer, position). Back edges ignored to break cycles */
     fun layers(chart: Diagram.Flowchart): Map<String, Pair<Int, Int>> {
         val ids = chart.nodes.map { it.id }
         val out = ids.associateWith { mutableListOf<String>() }
         val incoming = ids.associateWith { mutableListOf<String>() }
-        // Depth-first search to find back edges, so a loop does not grow layers forever.
+        // DFS for back edges so loops don't grow layers forever
         val state = HashMap<String, Int>()
         val forward = mutableListOf<Pair<String, String>>()
         fun visit(n: String) {

@@ -85,7 +85,6 @@ import io.github.professorengineergit.tentako.ui.timeText
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** Your gists and starred gists, or someone else's gists. */
 @Composable
 fun GistsScreen(owner: String?, main: MainViewModel) {
     val who = owner?.takeIf { it != PeopleDemo.ME || !PeopleApi.demo }
@@ -155,7 +154,7 @@ private fun GistRow(gist: Gist, onClick: () -> Unit) {
     }
 }
 
-/** One gist with its files; [revision] shows an older version. */
+/** [revision] = older version */
 @Composable
 fun GistScreen(id: String, revision: String?, main: MainViewModel) {
     val loader = rememberLoader("gist:$id:${revision.orEmpty()}") { PeopleApi.gist(id, revision, it) }
@@ -284,7 +283,7 @@ private fun GistFileCard(file: GistFile, wrap: Boolean, main: MainViewModel) {
     }
 }
 
-/** Monospace code with line numbers. Very long files show their start; the raw file is on the web. */
+/** very long files only show the start, full raw file is on the web */
 @Composable
 fun CodeView(code: String, wrap: Boolean, maxLines: Int = 3000) {
     val lines = remember(code) { code.removeSuffix("\n").split('\n') }
@@ -310,7 +309,6 @@ fun CodeView(code: String, wrap: Boolean, maxLines: Int = 3000) {
     }
 }
 
-/** The history of a gist; each revision opens as it was then. */
 @Composable
 fun GistRevisionsScreen(id: String, main: MainViewModel) {
     val loader = rememberLoader("gist-revisions:$id") { PeopleApi.revisions(id, it) }
@@ -334,7 +332,7 @@ fun GistRevisionsScreen(id: String, main: MainViewModel) {
     }
 }
 
-/** The comments under a gist, newest last, with a way to add one and delete one's own. */
+/** newest last; can delete your own */
 private fun LazyListScope.gistComments(loader: Loader<List<GistComment>>, id: String, me: String?, compose: () -> Unit) {
     item(key = "comments-header") {
         val list = loader.state.collectAsStateWithLifecycle().value.loaded?.value.orEmpty()

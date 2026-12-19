@@ -7,10 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * GitHub has no snooze, so it is kept on the device. A snoozed thread comes back at the chosen
- * time, or earlier when something new happens in it.
- */
+/** GitHub has no snooze, so it's local. Back at the chosen time, or earlier on new activity. */
 class Snoozes(context: Context, private val clock: () -> Long = System::currentTimeMillis) {
     private data class Entry(val until: Long, val updatedAt: Long)
 
@@ -28,7 +25,7 @@ class Snoozes(context: Context, private val clock: () -> Long = System::currentT
         return entry.until > clock() && item.updatedAt <= entry.updatedAt
     }
 
-    /** Forgets snoozes that are over or belong to threads that are gone. */
+    /** drops expired ones and threads that are gone */
     fun prune(present: Collection<Notification>) {
         val ids = present.map { it.id }.toSet()
         change { map -> map.filter { (id, e) -> id in ids && e.until > clock() } }

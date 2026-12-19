@@ -81,14 +81,14 @@ data class DispatchState(
     val values: Map<String, String> = emptyMap(),
     val loading: Boolean = false,
     val problem: Problem? = null,
-    /** A start of this workflow is in the outbox, so the button waits. */
+    /** dispatch sitting in the outbox, button waits */
     val sending: Boolean = false,
 ) {
     val problems: Map<String, InputProblem> get() = spec?.inputs.orEmpty().mapNotNull { i -> i.problem(values[i.name] ?: i.initial)?.let { i.name to it } }.toMap()
     val canSend: Boolean get() = spec?.supported == true && ref != null && problems.isEmpty() && !sending && !loading
 }
 
-/** What the person filled in, kept as a draft so nothing typed is lost. */
+// draft so nothing typed gets lost
 @Serializable private data class DispatchDraft(val ref: String? = null, val values: Map<String, String> = emptyMap())
 
 class DispatchViewModel(val repository: String, val workflowId: Long) : ViewModel() {
@@ -119,7 +119,7 @@ class DispatchViewModel(val repository: String, val workflowId: Long) : ViewMode
         }
     }
 
-    /** The inputs can differ per branch, so the file is read from the chosen one. */
+    /** inputs can differ per branch, so read the file from the chosen one */
     private fun loadSpec() {
         val workflow = local.value.workflow
         specJob?.cancel()
@@ -156,7 +156,7 @@ class DispatchViewModel(val repository: String, val workflowId: Long) : ViewMode
         AppGraph.drafts.put(draftKey, json.encodeToString(DispatchDraft(l.ref, l.values)))
     }
 
-    /** The values that will be sent: what was typed, else the file's defaults. */
+    /** typed values, else the file's defaults */
     fun effectiveValues(s: DispatchState = state.value): Map<String, String> =
         s.spec?.inputs.orEmpty().associate { it.name to (s.values[it.name] ?: it.initial) }.filterValues { it.isNotEmpty() }
 
@@ -169,7 +169,7 @@ class DispatchViewModel(val repository: String, val workflowId: Long) : ViewMode
             put("ref", ref)
             putJsonObject("inputs") { effectiveValues(s).forEach { (k, v) -> put(k, v) } }
         }.toString()
-        // Starting a workflow twice starts two runs, so it is never sent again on its own.
+        // dispatching twice = two runs, never auto-resend
         ActionsWrites.send(
             repository, Change.DISPATCH, workflowId, "POST", "/repos/$repository/actions/workflows/$workflowId/dispatches", body,
             idempotent = false, snack = R.string.actions_snack_dispatched, snackArgs = listOf(workflow.name, ref),
@@ -297,7 +297,7 @@ private fun InputField(input: DispatchInput, value: String, problem: InputProble
     }
 }
 
-/** Shows exactly what will be sent before the deliberate tap. */
+// shows exactly what gets sent
 @Composable
 private fun Preview(workflow: Workflow?, ref: String?, values: Map<String, String>) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {

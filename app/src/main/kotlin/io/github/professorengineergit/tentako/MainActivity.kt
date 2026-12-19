@@ -27,7 +27,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handle(intent)
-        // Another account took over: start over with fresh screens, nothing of the previous one.
+        // account switched: fresh screens, nothing from the previous one
         lifecycleScope.launch {
             AppGraph.accountSwitched.collect {
                 val restart = Intent(this@MainActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -78,13 +78,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             else -> null
         }
         intent.getStringExtra("io.github.professorengineergit.tentako.extra.SECTION")?.let(model::openSection)
-        // A notification of another signed-in account: switch to it, then open the thread there.
+        // notification for another account: switch first, then open
         val account = intent.getStringExtra(io.github.professorengineergit.tentako.background.EXTRA_ACCOUNT)
         if (account != null && account != AppGraph.session.active.value && account in AppGraph.session.accounts.value) {
             val safe = link?.takeIf { it.startsWith("https://") }
             if (AppGraph.switchAccount(account, safe)) return
         }
-        // Other apps can send anything here, so only web links get through.
+        // any app can send anything here, only let https links through
         link?.takeIf { it.startsWith("https://") }?.let(model::openLink)
     }
 }

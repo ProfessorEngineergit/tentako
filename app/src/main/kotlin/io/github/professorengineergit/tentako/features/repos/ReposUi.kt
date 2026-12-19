@@ -69,10 +69,10 @@ import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 import java.util.Locale
 
-/** Content as wide as reads well on tablets and in landscape; full width on phones. */
+/** readable width on tablets/landscape, full width on phones */
 val ReadableWidth: Dp = 840.dp
 
-/** Shows a [LoadModel]: loading, the saved copy with a banner, or an empty state with Try again. */
+/** loading, saved copy + banner, or empty state with Try again */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> Loadable(model: LoadModel<T>, modifier: Modifier = Modifier, onWeb: (() -> Unit)? = null, content: @Composable (T) -> Unit) {
@@ -90,10 +90,7 @@ fun <T> Loadable(model: LoadModel<T>, modifier: Modifier = Modifier, onWeb: (() 
     }
 }
 
-/**
- * Nothing could be loaded. A refusal (SSO, missing token scope, private) can only be solved on
- * the website, so then the button opens the page there instead of trying again.
- */
+/** refusals (SSO, token scope, private) can only be fixed on the website, so the button opens it there */
 @Composable
 fun ProblemState(problem: Problem, onWeb: (() -> Unit)? = null, onRetry: () -> Unit) {
     val refused = problem.text == R.string.problem_forbidden || problem.text == R.string.problem_not_found
@@ -104,10 +101,7 @@ fun ProblemState(problem: Problem, onWeb: (() -> Unit)? = null, onRetry: () -> U
     }
 }
 
-/**
- * A paged list with pull to refresh. [header] scrolls with the list. The next page loads when
- * the end comes into view.
- */
+/** [header] scrolls with the list; next page loads when the end comes into view */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> PagedList(
@@ -160,14 +154,13 @@ fun <T> PagedList(
     }
 }
 
-/** Rows like the inbox: padding by density, surface background. */
 @Composable
 fun Modifier.rowPadding(): Modifier {
     val compact = LocalSettings.current.density == RowDensity.COMPACT
     return padding(horizontal = 20.dp, vertical = if (compact) 8.dp else 12.dp)
 }
 
-/** Whether pictures may load now, following the image setting. */
+/** follows the image setting */
 @Composable
 fun imagesAllowed(): Boolean {
     val network by AppGraph.connectivity.state.collectAsStateWithLifecycle()
@@ -178,7 +171,7 @@ fun imagesAllowed(): Boolean {
     }
 }
 
-/** A user's or organisation's picture, or their initial when images are off. */
+/** initial when images are off */
 @Composable
 fun Avatar(login: String, url: String?, size: Dp = 32.dp, square: Boolean = false) {
     val shape = if (square) RoundedCornerShape(size / 4) else CircleShape
@@ -189,7 +182,6 @@ fun Avatar(login: String, url: String?, size: Dp = 32.dp, square: Boolean = fals
     }
 }
 
-/** A small icon and text, e.g. stars or forks. */
 @Composable
 fun Stat(icon: ImageVector, text: String, description: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -247,7 +239,6 @@ fun PersonRow(person: Person, detail: String? = null, onClick: () -> Unit) {
     }
 }
 
-/** A small rounded label, e.g. "Default" or "Pre-release". */
 @Composable
 fun Badge(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Surface(shape = CircleShape, color = Color.Transparent, contentColor = color, border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.6f))) {
@@ -255,7 +246,7 @@ fun Badge(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVarian
     }
 }
 
-/** 1234 → "1.2k", like github.com. */
+/** 1234 -> "1.2k" */
 fun compactCount(n: Int): String = when {
     n < 1000 -> n.toString()
     n < 10_000 -> String.format(Locale.ROOT, "%.1fk", n / 1000.0).replace(".0k", "k")
@@ -267,7 +258,7 @@ fun fileSize(context: Context, bytes: Long): String = Formatter.formatShortFileS
 
 fun copyText(context: Context, label: String, text: String) {
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
-    // Android 13 and later show their own confirmation.
+    // Android 13+ shows its own confirmation
     if (android.os.Build.VERSION.SDK_INT < 33) Snacks.show(Snack(R.string.repos_copied))
 }
 
@@ -276,11 +267,11 @@ fun shareText(context: Context, text: String) {
     context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-/** A 403 that is about SSO or a token's scope, which only the website can fix. */
+/** SSO or token-scope 403, only fixable on the website */
 fun Throwable.needsWeb(): Boolean = this is GitHubException && code == 403 &&
     (message.orEmpty().contains("SAML", ignoreCase = true) || message.orEmpty().contains("scope", ignoreCase = true) || message.orEmpty().contains("Resource not accessible", ignoreCase = true))
 
-/** GitHub's colours for common languages (from linguist), so lists look like github.com. */
+/** from linguist */
 object Languages {
     private val colors = mapOf(
         "Kotlin" to 0xFFA97BFF, "Java" to 0xFFB07219, "JavaScript" to 0xFFF1E05A, "TypeScript" to 0xFF3178C6,
@@ -297,13 +288,12 @@ object Languages {
     )
 
     fun color(language: String): Color = colors[language]?.let { Color(it) } ?: run {
-        // Unknown languages still get a stable colour of their own.
+        // unknown languages still get a stable colour
         val hue = (language.hashCode() and 0x7FFFFFFF) % 360
         Color.hsv(hue.toFloat(), 0.45f, 0.75f)
     }
 }
 
-/** A pill-shaped search or find field in the style of Material 3 search bars. */
 @Composable
 fun PillField(
     value: String,

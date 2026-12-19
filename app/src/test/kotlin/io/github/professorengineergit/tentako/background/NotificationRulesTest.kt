@@ -78,7 +78,7 @@ class NotificationRulesTest {
         val items = listOf(item("1", reason = Reason.MENTION), item("2", reason = Reason.SUBSCRIBED))
         val d = NotificationRules.decide(items, emptyMap(), setOf(Reason.MENTION), firstCheck = false)
         assertEquals(listOf("1"), d.post.map { it.id })
-        // The other one counts as seen, so choosing more reasons later does not bring it up.
+        // other one counts as seen, so adding reasons later won't resurface it
         assertEquals(setOf("1", "2"), d.notified.keys)
     }
 

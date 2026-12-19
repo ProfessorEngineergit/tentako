@@ -65,13 +65,13 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
-/** Settings that are waiting to be sent, laid over what GitHub last said, so changes show at once. */
+// pending changes over GitHub's last state, so edits show immediately
 object RepoSettingsLogic {
     fun effective(loaded: JsonObject, pendingBodies: List<String>): JsonObject {
         val out = loaded.toMutableMap()
         for (body in pendingBodies) {
             val patch = runCatching { GitHubApi.decoder.parseToJsonElement(body) as JsonObject }.getOrNull() ?: continue
-            // Topics are sent as "names" but read back as "topics".
+            // sent as "names", read back as "topics"
             patch.forEach { (k, v) -> out[if (k == "names") "topics" else k] = v }
         }
         return JsonObject(out)
@@ -81,7 +81,7 @@ object RepoSettingsLogic {
     fun text(json: JsonObject, key: String) = (json[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
     fun list(json: JsonObject, key: String) = (json[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
 
-    /** Topics as GitHub accepts them: lowercase letters, digits and dashes. */
+    /** lowercase, digits, dashes */
     fun topic(text: String): String = text.trim().lowercase().replace(Regex("[^a-z0-9-]+"), "-").trim('-').take(50)
 }
 
@@ -105,7 +105,7 @@ private fun patch(repo: String, @StringRes text: Int = R.string.repos_snack_savi
 
 private enum class Danger { VISIBILITY, RENAME, ARCHIVE }
 
-/** Settings of a repository for its admins. What has no API opens on the web. */
+// no API for some of it, those open on the web
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RepoSettingsScreen(repo: String, main: MainViewModel) {
@@ -185,7 +185,7 @@ fun RepoSettingsScreen(repo: String, main: MainViewModel) {
                         }
                     }
                 }
-                // Deleting needs the delete_repo permission, which Tentako does not ask for: GitHub's page does it.
+                // needs delete_repo scope, which we don't request, so GitHub's page does it
                 item(key = "delete") {
                     Row(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().clickable { main.webLink = web }.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -369,7 +369,7 @@ private fun DefaultBranchDialog(repo: String, current: String, onDismiss: () -> 
     )
 }
 
-/** Big changes: the person types the repository's name to confirm, as on github.com. */
+// type the repo name to confirm, like github.com
 @Composable
 private fun DangerDialog(repo: String, kind: Danger, isPrivate: Boolean, archived: Boolean, main: MainViewModel, onDismiss: () -> Unit) {
     var typed by rememberSaveable { mutableStateOf("") }

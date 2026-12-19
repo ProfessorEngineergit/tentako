@@ -6,10 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Who is signed in: one or more GitHub accounts, one of them active, or the demo (no account,
- * never talks to GitHub). Every account's token is kept encrypted in a [TokenStore].
- */
+/** Signed-in accounts (one active) or the demo, which never talks to GitHub. Tokens encrypted in [TokenStore]. */
 class Session(context: Context) {
     enum class Kind { SIGNED_OUT, DEMO, ACCOUNT }
 
@@ -19,8 +16,7 @@ class Session(context: Context) {
     private val activeLogin = MutableStateFlow(prefs.getString(ACTIVE, null))
 
     init {
-        // Before several accounts there was one token without a login. Keep it as an account
-        // whose login is found out later (see [rename]).
+        // pre multi-account there was one token without a login. Keep it, login gets filled in later ([rename])
         if (accountList.value.isEmpty()) {
             tokens.load(TokenStore.LEGACY)?.let { legacy ->
                 tokens.save(TokenStore.nameOf(UNKNOWN), legacy)
@@ -42,24 +38,24 @@ class Session(context: Context) {
     val state: StateFlow<Kind> = current.asStateFlow()
     val demo: Boolean get() = current.value == Kind.DEMO
 
-    /** Logins of all signed-in accounts, in the order they were added. */
+    /** in the order added */
     val accounts: StateFlow<List<String>> = accountList.asStateFlow()
-    /** The account everything is shown for; [UNKNOWN] until its login is known. */
+    /** [UNKNOWN] until the login is known */
     val active: StateFlow<String?> = activeLogin.asStateFlow()
 
     fun tokenFor(login: String): String? = if (login == activeLogin.value) token else tokens.load(TokenStore.nameOf(login))
 
-    /** Used while a sign-in is checked, before it is saved. */
+    /** while a sign-in is being checked, before saving */
     fun tryToken(value: String?) {
         token = value
     }
 
-    /** Adds (or renews) an account and makes it the active one. */
+    /** also renews; makes it active */
     fun signIn(value: String, login: String) {
         tokens.save(TokenStore.nameOf(login), value)
         token = value
         prefs.edit { putBoolean("demo", false) }
-        // Signing in again with the old single token just names that account.
+        // signing in again with the old single token just names that account
         val stale = if (UNKNOWN in accountList.value && tokens.load(TokenStore.nameOf(UNKNOWN)) == value) {
             tokens.clear(TokenStore.nameOf(UNKNOWN)); setOf(UNKNOWN)
         } else emptySet()
@@ -67,7 +63,7 @@ class Session(context: Context) {
         current.value = Kind.ACCOUNT
     }
 
-    /** Makes [login] the active account. The caller clears what belonged to the previous one. */
+    /** caller clears what belonged to the previous account */
     fun switchTo(login: String): Boolean {
         if (login !in accountList.value || login == activeLogin.value) return false
         val value = tokens.load(TokenStore.nameOf(login)) ?: return false
@@ -76,7 +72,7 @@ class Session(context: Context) {
         return true
     }
 
-    /** Gives the account of an old single token its real login, once known. */
+    /** names the legacy single-token account once its login is known */
     fun rename(from: String, to: String) {
         if (from !in accountList.value || to.isEmpty()) return
         val value = tokens.load(TokenStore.nameOf(from)) ?: return
@@ -91,10 +87,7 @@ class Session(context: Context) {
         current.value = Kind.DEMO
     }
 
-    /**
-     * Signs the active account out. Another account, if any, becomes active; returns whether
-     * one did.
-     */
+    /** Returns whether another account took over. */
     fun signOut(): Boolean {
         val gone = activeLogin.value
         if (gone != null) tokens.clear(TokenStore.nameOf(gone))
@@ -117,7 +110,7 @@ class Session(context: Context) {
     }
 
     companion object {
-        /** Not a possible GitHub login, so it can stand in for one not known yet. */
+        /** not a valid GitHub login, so it can stand in for an unknown one */
         const val UNKNOWN = "?"
         private const val ACCOUNTS = "accounts"
         private const val ACTIVE = "active"

@@ -209,21 +209,20 @@ private fun FilterRow(state: InboxState, onSelect: (InboxFilter) -> Unit) {
 private fun chipLabel(filter: InboxFilter, count: Int): String =
     stringResource(filter.label) + if (count > 0 && filter != InboxFilter.ALL) " $count" else ""
 
-/** Opens a notification's thread (or its page) and marks it read if the settings say so. */
 fun openNotification(item: Notification, model: InboxViewModel, main: MainViewModel, marksRead: Boolean) {
     if (marksRead) model.read(item)
     item.account?.let { login ->
-        // Another account's thread may be private to it: open it as that account.
+        // may be private to that account, so switch to it
         if (!AppGraph.switchAccount(login, item.webUrl)) Snacks.show(Snack(R.string.accounts_wait_for_outbox))
         return
     }
-    // Seen now, so it need not wait in the shade.
+    // clear it from the shade
     if (!AppGraph.session.demo) Notifier(AppGraph.context).let { it.cancel(item.id); it.updateSummary(silent = true, removed = listOf(item.id)) }
     val number = item.number
     if (number != null) main.navigate(Route.Thread(item.repository, number, item.title)) else main.openLink(item.webUrl)
 }
 
-/** Runs a swipe. Without [snooze] (in the snoozed list) the snooze swipe wakes the item instead. */
+/** without [snooze] (snoozed list) the snooze swipe wakes it instead */
 fun swipeAction(action: SwipeAction, item: Notification, model: InboxViewModel, snooze: ((Notification) -> Unit)?) {
     when (action) {
         SwipeAction.DONE -> model.done(item)
@@ -233,10 +232,7 @@ fun swipeAction(action: SwipeAction, item: Notification, model: InboxViewModel, 
     }
 }
 
-/**
- * A notification row with the swipes from the settings. The colour fills in and the icon pops
- * once the swipe goes far enough to count, with a light tick, so it is clear before letting go.
- */
+/** colour fills and icon pops (with a tick) once the swipe passes the threshold */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwipeRow(
@@ -253,7 +249,7 @@ fun SwipeRow(
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     var width by remember { mutableIntStateOf(0) }
-    // Far enough to count once let go: the same rule the swipe itself uses.
+    // same threshold the swipe itself uses
     val armed by remember {
         derivedStateOf { width > 0 && abs(runCatching { state.requireOffset() }.getOrDefault(0f)) >= width * SWIPE_THRESHOLD }
     }
@@ -322,7 +318,7 @@ private fun NotificationRow(item: Notification, highlighted: Boolean, onOpen: ()
                 if (on) Icon(TentakoIcons.Done, null, Modifier.size(20.dp), tint = colors.onPrimary)
                 else Icon(kindIcon(item.kind), null, Modifier.size(20.dp), tint = if (item.unread) colors.primary else colors.onSurfaceVariant)
             }
-            // In the combined inbox: whose notification it is, as a small badge.
+            // combined inbox: account badge
             item.account?.let { login ->
                 Box(
                     Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp)

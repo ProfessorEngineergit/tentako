@@ -11,20 +11,19 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.contentOrNull
 
-/** A pull request as the header, the diff and merging need it. */
 data class PullInfo(
     val number: Int,
     val title: String,
     val open: Boolean,
     val draft: Boolean,
     val merged: Boolean,
-    /** Null while GitHub is still working it out. */
+    /** null while GitHub is still computing it */
     val mergeable: Boolean?,
-    /** GitHub's mergeable_state: clean, unstable, dirty, blocked, behind, draft, has_hooks, unknown. */
+    /** clean, unstable, dirty, blocked, behind, draft, has_hooks, unknown */
     val mergeableState: String,
     val headRef: String,
     val headSha: String,
-    /** Null when the fork was deleted. */
+    /** null if the fork was deleted */
     val headRepo: String?,
     val headLabel: String,
     val baseRef: String,
@@ -42,7 +41,6 @@ data class PullInfo(
     val htmlUrl: String,
 )
 
-/** What a repository allows for merging, and what the viewer may do. */
 data class RepoInfo(
     val fullName: String,
     val allowMerge: Boolean,
@@ -69,16 +67,15 @@ enum class ReviewState { APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED, PEND
 
 data class ReviewInfo(val id: Long, val author: String, val state: ReviewState, val submittedAt: Long?, val body: String)
 
-/** One person's (or team's) place in the review, as GitHub's reviewer list shows it. */
 data class ReviewerStatus(val name: String, val state: ReviewState, val isTeam: Boolean = false, val requested: Boolean = false)
 
 enum class CheckState { SUCCESS, FAILURE, PENDING, NEUTRAL, SKIPPED, CANCELLED }
 
-/** A check run or a commit status. */
+/** check run or commit status */
 data class CheckItem(
     val name: String,
     val state: CheckState,
-    /** GitHub's own word for the result, e.g. "timed_out", or the status description. */
+    /** raw value like "timed_out", or the status description */
     val detail: String?,
     val startedAt: Long?,
     val completedAt: Long?,
@@ -86,7 +83,7 @@ data class CheckItem(
     val app: String?,
 ) {
     val durationMillis: Long? get() = if (startedAt != null && completedAt != null) (completedAt - startedAt).coerceAtLeast(0) else null
-    /** GitHub Actions runs have a native screen (the Actions feature may claim the link). */
+    /** Actions runs open natively (if the Actions feature claims the link) */
     val isActions: Boolean get() = url?.contains("/actions/runs/") == true
 }
 
@@ -102,9 +99,9 @@ data class FileChange(
     val status: FileStatus,
     val additions: Int,
     val deletions: Int,
-    /** Null for binary files and diffs too large for the API. */
+    /** null for binary files and diffs too large for the API */
     val patch: String?,
-    /** The blob SHA of the new version; changes whenever the file changes. */
+    /** blob SHA of the new version */
     val sha: String?,
     val blobUrl: String?,
 )
@@ -113,7 +110,7 @@ data class ReviewComment(
     val id: Long,
     val nodeId: String,
     val path: String,
-    /** Null when the comment no longer fits the current diff (outdated). */
+    /** null when outdated */
     val line: Int?,
     val originalLine: Int?,
     val startLine: Int?,
@@ -127,11 +124,10 @@ data class ReviewComment(
     val htmlUrl: String,
 )
 
-/** A conversation on a line: the first comment and its replies. */
 data class ReviewThread(
     val root: ReviewComment,
     val replies: List<ReviewComment>,
-    /** GraphQL node id, needed to resolve; null when it could not be loaded. */
+    /** node id, needed to resolve. Null if it couldn't be loaded */
     val threadId: String?,
     val resolved: Boolean,
     val outdated: Boolean,
@@ -143,7 +139,7 @@ data class ReviewThread(
 
 data class ThreadMeta(val id: String, val resolved: Boolean, val outdated: Boolean, val canResolve: Boolean, val firstCommentId: Long?)
 
-/** What only GraphQL knows: thread resolution and the viewer's "viewed" marks. */
+/** GraphQL-only bits: thread resolution, viewed marks */
 data class PullMeta(val threads: List<ThreadMeta>, val viewed: Map<String, String>)
 
 data class CommitInfo(
@@ -164,7 +160,7 @@ data class Comparison(val status: String, val aheadBy: Int, val behindBy: Int, v
 
 data class LabelInfo(val name: String, val color: String)
 
-/** Turns GitHub's JSON into the models above. Kept free of Android so it is tested directly. */
+/** no Android here, tested directly */
 object PullParse {
     private val json = GitHubApi.decoder
 
@@ -269,7 +265,7 @@ object PullParse {
 
     fun pullNumbers(body: String): List<Int> = json.decodeFromString<List<NumberDto>>(body).map { it.number }
 
-    /** The answer of [PullsQueries.META]. */
+    /** [PullsQueries.META] */
     fun meta(body: String): PullMeta {
         val pull = json.parseToJsonElement(body).jsonObject["data"]?.jsonObject
             ?.get("repository")?.jsonObject?.get("pullRequest")?.jsonObject ?: return PullMeta(emptyList(), emptyMap())
@@ -288,7 +284,7 @@ object PullParse {
         return PullMeta(threads, viewed)
     }
 
-    /** Commit SHA to its combined check state, from [PullsQueries.ROLLUP]. */
+    /** SHA -> combined check state, from [PullsQueries.ROLLUP] */
     fun rollup(body: String): Map<String, CheckState> {
         val pull = json.parseToJsonElement(body).jsonObject["data"]?.jsonObject
             ?.get("repository")?.jsonObject?.get("pullRequest")?.jsonObject ?: return emptyMap()
@@ -466,12 +462,9 @@ object PullParse {
     )
 }
 
-/** Small decisions the screens make from the models, kept here so they are tested. */
+/** screen logic, kept here so it's tested */
 object PullLogic {
-    /**
-     * Each reviewer's latest decisive review (approve, request changes, dismissed), else their
-     * latest comment. A reviewer asked again shows as pending, like on GitHub.
-     */
+    /** latest decisive review per reviewer, else latest comment. Re-requested = pending, like GitHub */
     fun reviewers(reviews: List<ReviewInfo>, pull: PullInfo): List<ReviewerStatus> {
         val byUser = linkedMapOf<String, ReviewState>()
         for (review in reviews.filter { it.author != pull.author && it.state != ReviewState.PENDING }) {
@@ -491,7 +484,7 @@ object PullLogic {
         other = checks.count { it.state == CheckState.NEUTRAL || it.state == CheckState.SKIPPED || it.state == CheckState.CANCELLED },
     )
 
-    /** Failing first, then running, then the rest; by name inside each group. */
+    /** failing, running, rest; by name within each */
     fun sorted(checks: List<CheckItem>): List<CheckItem> = checks.sortedWith(
         compareBy<CheckItem> {
             when (it.state) {
@@ -519,7 +512,7 @@ object PullLogic {
         else -> Status.READY
     }
 
-    /** Review comments grouped into threads, oldest first, with what GraphQL knows about them. */
+    /** oldest first */
     fun threads(comments: List<ReviewComment>, meta: PullMeta?): List<ReviewThread> {
         val byId = comments.associateBy { it.id }
         fun rootOf(c: ReviewComment): ReviewComment {
@@ -543,7 +536,7 @@ object PullLogic {
         }.sortedBy { it.root.createdAt }
     }
 
-    /** The default title for a new pull request: the only commit's headline, or the branch name. */
+    /** only commit's headline, else the branch name */
     fun defaultTitle(head: String, commits: List<CommitInfo>): String {
         if (commits.size == 1) return commits.first().headline
         val branch = head.substringAfter(':').substringAfterLast('/')

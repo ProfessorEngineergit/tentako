@@ -55,7 +55,7 @@ class RichMarkdownTest {
         assertEquals(AlertKind.WARNING, alert.kind)
         assertEquals("Careful with **this**.\nSecond line", (alert.blocks.single() as MdBlock.Text).markdown)
         assertEquals(AlertKind.NOTE, (RichMarkdown.parse("> [!note]\n> x").single() as MdBlock.Alert).kind)
-        // A plain quote is not an alert.
+        // plain quote, not an alert
         assertTrue(RichMarkdown.parse("> just a quote").single() is MdBlock.Text)
     }
 

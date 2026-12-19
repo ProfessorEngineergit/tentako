@@ -64,7 +64,7 @@ import java.time.LocalDate
 
 // Previews
 
-/** A made-up inbox row that shows colours, corners, density and dates as they are set. */
+// fake row showing colours, corners, density, dates as currently set
 @Composable
 internal fun AppearancePreview(s: Settings) {
     val context = LocalContext.current
@@ -121,7 +121,7 @@ internal fun AppearancePreview(s: Settings) {
     }
 }
 
-/** A short text in the sizes used in the app, to judge the text size. */
+// sample text at the app's sizes
 @Composable
 internal fun TextPreview() {
     Surface(

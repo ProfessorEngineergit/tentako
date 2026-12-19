@@ -73,7 +73,7 @@ data class PageState<T>(
     val fetchedAt: Long? = null,
 )
 
-/** A REST list read page by page, only as far as it is scrolled. */
+// loads pages only as far as scrolled
 class Pager<T>(private val parse: (String) -> List<T>, private val demo: (String) -> List<T>) : ViewModel() {
     private val current = MutableStateFlow(PageState<T>())
     val state: StateFlow<PageState<T>> = current.asStateFlow()
@@ -127,7 +127,6 @@ class Pager<T>(private val parse: (String) -> List<T>, private val demo: (String
 fun <T> rememberPager(key: String, parse: (String) -> List<T>, demo: (String) -> List<T>): Pager<T> =
     viewModel(key = "people:pager:$key") { Pager(parse, demo) }
 
-/** The list body shared by every paged list: refresh, banner, empty and failure states, more on scroll. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> PagedList(
@@ -200,7 +199,6 @@ private enum class RepoSort(val query: String, @StringRes val label: Int) {
     CREATED("created", R.string.people_sort_created),
 }
 
-/** Your repositories or stars, or someone else's. Each row opens the repository. */
 @Composable
 fun RepoListScreen(kind: RepoList, owner: String?, main: MainViewModel) {
     val who = owner?.takeIf { it != PeopleDemo.ME || !PeopleApi.demo }
@@ -259,7 +257,7 @@ fun RepoListScreen(kind: RepoList, owner: String?, main: MainViewModel) {
                             item { FilterChip(selected = archived, onClick = { archived = !archived }, label = { Text(stringResource(R.string.people_show_archived)) }) }
                         }
                         if (kind == RepoList.STARRED) {
-                            // Star lists have no API yet; the web page has them.
+                            // star lists have no API yet
                             TextButton(onClick = { main.webLink = webUrl }, modifier = Modifier.padding(horizontal = 8.dp)) {
                                 Text(stringResource(R.string.people_star_lists_on_web))
                             }
@@ -274,7 +272,6 @@ fun RepoListScreen(kind: RepoList, owner: String?, main: MainViewModel) {
 
 enum class AccountList { FOLLOWERS, FOLLOWING, ORGS, MEMBERS }
 
-/** Followers, following, organisations or an organisation's public members. */
 @Composable
 fun AccountListScreen(kind: AccountList, owner: String?, main: MainViewModel) {
     val who = owner?.takeIf { it != PeopleDemo.ME || !PeopleApi.demo }

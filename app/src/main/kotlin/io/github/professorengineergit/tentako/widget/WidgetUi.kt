@@ -49,13 +49,9 @@ import androidx.glance.unit.ColorProvider
 import io.github.professorengineergit.tentako.MainActivity
 import io.github.professorengineergit.tentako.R
 
-/** The style of the widget being drawn, for text sizes and densities further down. */
 internal val LocalWidgetStyle = staticCompositionLocalOf { WidgetStyle() }
 
-/**
- * Wallpaper colours where Android has them and nothing else was chosen, so they follow a new
- * wallpaper right away; otherwise the chosen theme and accent. GitHub's colours before Android 12.
- */
+/** wallpaper colours on 12+ unless a theme was picked, so they follow wallpaper changes. GitHub's colours below 12 */
 @Composable
 internal fun WidgetTheme(style: WidgetStyle = WidgetStyle(), content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -69,7 +65,6 @@ internal fun WidgetTheme(style: WidgetStyle = WidgetStyle(), content: @Composabl
     }
 }
 
-/** The widget's rounded background in the chosen colour, opacity and corner radius. */
 @Composable
 internal fun WidgetSurface(
     onClick: Action?,
@@ -110,14 +105,14 @@ internal object WidgetText {
     @Composable fun big(size: Int) = TextStyle(GlanceTheme.colors.onSurface, (size * scale()).sp, FontWeight.Medium)
 }
 
-/** "Updated 2 h ago" when what is shown is a saved copy. Shows nothing for fresh data. */
+/** "Updated 2 h ago" for a saved copy, nothing when fresh */
 @Composable
 internal fun UpdatedLine(fetchedAt: Long?, stale: Boolean, modifier: GlanceModifier = GlanceModifier) {
     val text = updatedText(LocalContext.current, fetchedAt, stale) ?: return
     Text(text, modifier, WidgetText.small(), maxLines = 1)
 }
 
-/** Data counts as old when GitHub could not be asked, or when the last refresh is long ago. */
+/** old = GitHub unreachable, or last refresh too long ago */
 internal fun updatedText(context: Context, fetchedAt: Long?, stale: Boolean): String? {
     if (fetchedAt == null || fetchedAt <= 0) return null
     val age = System.currentTimeMillis() - fetchedAt
@@ -130,10 +125,10 @@ internal fun updatedText(context: Context, fetchedAt: Long?, stale: Boolean): St
     }
 }
 
-/** Hourly refreshes, so anything older than this missed at least two of them. */
+// refresh is hourly, so this means at least two were missed
 private const val OLD_AFTER = 150 * 60_000L
 
-/** "3 h", "2 d": how long ago, as short as a row needs it. */
+/** "3 h", "2 d" */
 internal fun ageText(context: Context, then: Long, now: Long = System.currentTimeMillis()): String {
     val (unit, n) = WidgetLayout.age(now, then)
     val count = n.toInt()
@@ -147,7 +142,6 @@ internal fun ageText(context: Context, then: Long, now: Long = System.currentTim
     }
 }
 
-/** A friendly message in place of content: signed out, nothing yet, all done. */
 @Composable
 internal fun Message(title: String, text: String?, icon: Int?, modifier: GlanceModifier = GlanceModifier) {
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
@@ -169,10 +163,7 @@ internal fun SignedOut() {
     Message(context.getString(R.string.widget_sign_in), context.getString(R.string.widget_sign_in_text), R.drawable.widget_ic_logo)
 }
 
-/**
- * Icon, title, a count in a pill, and small round buttons at the end. The row itself does
- * what the header tap is set to; the buttons do their own thing.
- */
+/** row tap follows the header-tap setting; buttons do their own thing */
 @Composable
 internal fun Header(
     icon: Int,
@@ -196,7 +187,6 @@ internal fun Header(
     }
 }
 
-/** A number on the accent colour. */
 @Composable
 internal fun Pill(text: String) {
     val style = LocalWidgetStyle.current
@@ -207,7 +197,6 @@ internal fun Pill(text: String) {
     }
 }
 
-/** A small round button with an icon, for the header. */
 @Composable
 internal fun RoundButton(icon: Int, description: String, onClick: Action?, busy: Boolean = false) {
     Spacer(GlanceModifier.width(6.dp))
@@ -220,7 +209,7 @@ internal fun RoundButton(icon: Int, description: String, onClick: Action?, busy:
     }
 }
 
-/** "Tap again": the armed state of a button that needs a second tap. */
+/** armed "tap again" state */
 @Composable
 internal fun ConfirmButton(text: String, onClick: Action?) {
     Spacer(GlanceModifier.width(6.dp))
@@ -232,11 +221,10 @@ internal fun ConfirmButton(text: String, onClick: Action?) {
     }
 }
 
-/** The refresh button of a header, turning into a spinner while a refresh runs. */
 @Composable
 internal fun RefreshButton(interactive: Boolean, busy: Boolean) {
     val context = LocalContext.current
-    // A narrow header has no room for it; the widget refreshes on its own anyway.
+    // no room on narrow headers, and it refreshes on its own anyway
     if (LocalSize.current.width.value < 200) return
     RoundButton(
         R.drawable.widget_ic_refresh, context.getString(R.string.widget_refresh),
@@ -244,7 +232,6 @@ internal fun RefreshButton(interactive: Boolean, busy: Boolean) {
     )
 }
 
-/** A label in its own colour. */
 @Composable
 internal fun LabelPill(label: RowLabel) {
     val style = LocalWidgetStyle.current
@@ -254,10 +241,6 @@ internal fun LabelPill(label: RowLabel) {
     Box(modifier) { Text(label.name, style = TextStyle(text, (10 * style.textScale).sp, FontWeight.Medium), maxLines = 1) }
 }
 
-/**
- * One row of a list: an icon in its state colour, the title, a line of details and labels.
- * The whole row is one tap target.
- */
 @Composable
 internal fun ItemRow(
     icon: Int,
@@ -307,7 +290,6 @@ internal fun ItemRow(
     }
 }
 
-/** What a part of a widget does when tapped, per its setting. */
 internal fun tapAction(context: Context, tap: Tap, natural: WidgetTarget, appWidgetId: Int, interactive: Boolean): Action? {
     if (!interactive) return null
     return when (tap) {
@@ -319,7 +301,7 @@ internal fun tapAction(context: Context, tap: Tap, natural: WidgetTarget, appWid
     }
 }
 
-/** Opens the app, a section of it, or a github.com link that the app routes to a native screen or the web. */
+/** github.com links get routed to a native screen where there is one */
 internal fun open(context: Context, target: WidgetTarget): Action = actionStartActivity(openIntent(context, target))
 
 internal fun openApp(context: Context, url: String? = null): Action =
@@ -342,19 +324,15 @@ internal fun openIntent(context: Context, target: WidgetTarget): Intent =
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
-/** The widget builder for one placed widget. */
 internal fun configureIntent(context: Context, appWidgetId: Int): Intent =
     Intent(context, WidgetBuilderActivity::class.java).apply {
         putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-        // Keeps the pending intents of different widgets apart.
+        // unique data, otherwise pending intents of different widgets collide
         data = "tentako-widget://configure/$appWidgetId".toUri()
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
-/**
- * The rows of a list widget. On the home screen a scrolling list; in previews (the picker and
- * the builder) a plain column of the rows that fit, because a scrolling list there stays empty.
- */
+/** lazy list on the home screen; plain column in previews (picker, builder) where a scrolling list stays empty */
 @Composable
 internal fun <T> RowList(
     items: List<T>,

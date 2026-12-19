@@ -9,7 +9,6 @@ import io.github.professorengineergit.tentako.ui.ComingSoon
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Route
 
-/** Pull requests and code review: header, files and diffs, reviews, merging, commits, creating. */
 object PullsFeature : Feature {
     override val id = "pulls"
 

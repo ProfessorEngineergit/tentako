@@ -90,11 +90,7 @@ import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.rememberSelection
 
-/**
- * The issues of a repository: chips for the common filters, a sheet for the rest, a search box
- * that takes GitHub's query syntax, and pages that load while scrolling. On wide screens the
- * chosen issue is previewed beside the list.
- */
+/** Search box takes GitHub's query syntax. Wide screens preview the chosen issue next to the list. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun IssueListScreen(repository: String, query: String?, main: MainViewModel) {
@@ -117,7 +113,7 @@ fun IssueListScreen(repository: String, query: String?, main: MainViewModel) {
     LaunchedEffect(filter) { selection.clear(); handled = emptySet() }
     val picked = { visible.filter { it.selectionKey in selection } }
 
-    /** Closed or reopened issues leave a list that shows one state; they come back on undo. */
+    /** closed/reopened issues drop out of a single-state list, come back on undo */
     fun bulk(targets: List<IssueRow>, changes: List<Change>, message: Int, hides: Boolean, args: List<Any> = emptyList()) {
         val keys = targets.map { it.selectionKey }.toSet()
         if (hides) handled = handled + keys
@@ -326,7 +322,6 @@ private fun Toggle(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-/** The list with paging, pull to refresh, and empty and error states. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ResultList(
@@ -379,7 +374,6 @@ fun ResultList(
     }
 }
 
-/** The chosen issue beside the list on wide screens. */
 @Composable
 private fun IssuePreview(row: IssueRow, main: MainViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -397,10 +391,9 @@ private fun IssuePreview(row: IssueRow, main: MainViewModel) {
     }
 }
 
-/** The key a row has in a selection. */
 val IssueRow.selectionKey get() = "$repository#$number"
 
-/** How to close several issues at once: done or not planned. */
+/** done or not planned */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CloseManySheet(count: Int, onDismiss: () -> Unit, onClose: (String) -> Unit) {

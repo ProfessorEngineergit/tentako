@@ -9,17 +9,15 @@ import okhttp3.Request
 import okhttp3.coroutines.executeAsync
 import okio.Buffer
 
-/** A job's log text, possibly cut off at the size limit. */
+/** may be cut off at the size limit */
 data class JobLog(val text: String, val truncated: Boolean, val totalBytes: Long?)
 
 /**
- * Downloads job logs. The general [GitHubApi.read] reads a whole answer into memory, which is
- * not safe for logs of many megabytes, so this streams and stops at a limit.
+ * Streams logs with a cap; [GitHubApi.read] would buffer the whole body.
  *
- * `GET /repos/{o}/{r}/actions/jobs/{id}/logs` answers with a redirect to a short-lived signed
- * address on another host. OkHttp follows it and, because the host differs, removes the
- * Authorization header on the way (RetryAndFollowUpInterceptor.buildRedirectRequest), so the
- * token is never sent to the storage host. ActionsApiTest checks this.
+ * The logs endpoint redirects to a signed URL on another host. OkHttp drops Authorization on
+ * cross-host redirects (RetryAndFollowUpInterceptor.buildRedirectRequest), so the token never
+ * reaches storage. ActionsApiTest checks this.
  */
 class ActionsApi(
     private val token: () -> String?,
@@ -50,7 +48,7 @@ class ActionsApi(
                 }
                 val truncated = buffer.size >= maxBytes && !source.exhausted()
                 var text = buffer.readUtf8()
-                // Cut at the last full line, so no line (or character) is half there.
+                // cut at the last full line
                 if (truncated) text = text.substring(0, text.lastIndexOf('\n').coerceAtLeast(0))
                 JobLog(text, truncated, length)
             }

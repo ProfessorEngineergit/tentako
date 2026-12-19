@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
 
-/** A reaction with its count; filled when the viewer gave it. */
+/** filled when the viewer gave it */
 @Composable
 fun ReactionChip(reaction: Reaction, count: Int, mine: Boolean, enabled: Boolean, onToggle: () -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -61,10 +61,7 @@ fun reactionName(reaction: Reaction): String = stringResource(
     },
 )
 
-/**
- * The reactions under a description or comment. With [showAll] every reaction is offered as a
- * chip; otherwise only given ones, plus a button that opens the other choices.
- */
+/** [showAll]: every reaction as a chip; otherwise given ones + a picker button */
 @Composable
 fun ReactionBar(reactions: Reactions, enabled: Boolean, showAll: Boolean = false, onToggle: (Reaction, Boolean) -> Unit) {
     var picking by remember { mutableStateOf(false) }

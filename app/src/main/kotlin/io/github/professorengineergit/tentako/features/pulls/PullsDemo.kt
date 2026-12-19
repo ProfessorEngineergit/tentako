@@ -1,6 +1,6 @@
 package io.github.professorengineergit.tentako.features.pulls
 
-/** Made-up pull request data for demo mode. Nothing here talks to GitHub. */
+/** demo mode, never talks to GitHub */
 object PullsDemo {
     private const val HOUR = 3_600_000L
     private fun ago(hours: Double) = System.currentTimeMillis() - (hours * HOUR).toLong()

@@ -83,7 +83,7 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
     val model: PagedModel<SearchHit> = viewModel(key = "repos:search:${scope.key}:$query:${filters.sort}") {
         PagedModel { p, refresh ->
             val loaded = ReposSource.search(scope, query, filters.sort, p, refresh)
-            // GitHub never returns more than 1000 results for a search.
+            // search caps at 1000 results
             val more = loaded.value.items.size >= ReposSource.PAGE && p * ReposSource.PAGE < minOf(loaded.value.total, 1000)
             io.github.professorengineergit.tentako.core.Loaded(Chunk(loaded.value.items, loaded.value.total, more), loaded.fetchedAt, loaded.stale)
         }
@@ -105,7 +105,7 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            // The chosen kind stays in view, also when it starts further right than the screen is wide.
+            // keep the chosen kind in view even if it starts off-screen
             val chips = androidx.compose.foundation.lazy.rememberLazyListState()
             LaunchedEffect(scope) { chips.animateScrollToItem((SearchScope.entries.indexOf(scope) - 1).coerceAtLeast(0)) }
             LazyRow(state = chips, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -10,24 +10,20 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
-/** What kind of change an outbox entry of this feature is. Part of its tag, so keep the names. */
+/** part of the tag, don't rename */
 enum class Change(val key: String) {
     RERUN("rerun"), RERUN_FAILED("rerun-failed"), RERUN_JOB("rerun-job"), CANCEL("cancel"), FORCE_CANCEL("force-cancel"),
     APPROVE("approve"), DEPLOYMENTS("deployments"), DELETE_LOGS("delete-logs"), DELETE_RUN("delete-run"),
     ENABLE("enable"), DISABLE("disable"), DISPATCH("dispatch"),
 }
 
-/**
- * Changes on Actions, all through the outbox: they wait for the undo window, survive closing the
- * app and are not sent twice. Screens find their own pending changes by tag
- * (`actions:owner/repo:cancel:123`). In demo mode a change only marks local state.
- */
+/** all through the outbox (undo window, survives restarts, never twice). Pending ones are found by tag, e.g. `actions:owner/repo:cancel:123` */
 object ActionsWrites {
     private const val PREFIX = "actions:"
 
     fun tag(repo: String, change: Change, id: Long) = "$PREFIX$repo:${change.key}:$id"
 
-    /** "cancel:123" for a tag of [repo], or null for anything else. */
+    /** "cancel:123", or null if the tag isn't for [repo] */
     fun keyOf(repo: String, tag: String?): String? = tag?.takeIf { it.startsWith("$PREFIX$repo:") }?.removePrefix("$PREFIX$repo:")
 
     fun key(change: Change, id: Long) = "${change.key}:$id"
@@ -56,18 +52,17 @@ object ActionsWrites {
         })
     }
 
-    /** Keys ("cancel:123") of changes that are on their way, or in the demo, done. */
+    /** in flight, or done in the demo */
     fun active(repo: String): Flow<Set<String>> = combine(AppGraph.outbox.state, ActionsDemo.applied) { items, demo ->
         val waiting = items.filter { it.error == null }.mapNotNull { keyOf(repo, it.tag) }
         (waiting + demo.mapNotNull { keyOf(repo, it) }).toSet()
     }
 
-    /** Ids of this repository's outbox entries that are still waiting; when one goes, it was sent. */
+    /** once an id disappears it was sent */
     fun waitingIds(repo: String): Flow<Set<String>> = AppGraph.outbox.state.map { items ->
         items.filter { it.error == null && keyOf(repo, it.tag) != null }.map { it.id }.toSet()
     }
 
-    /** Changes GitHub refused, for retry or discard. */
     fun failed(repo: String): Flow<List<Outbox.Pending>> = AppGraph.outbox.state.map { items ->
         items.filter { it.error != null && keyOf(repo, it.tag) != null }
     }

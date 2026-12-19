@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 
-/** What an issue list shows when opened without a query. */
+/** list shown when opened without a query */
 enum class DefaultList(@StringRes val label: Int, val filter: IssueFilter) {
     OPEN(R.string.issues_default_open, IssueFilter()),
     ASSIGNED(R.string.issues_filter_assigned, IssueFilter(assignedToMe = true)),
@@ -19,7 +19,6 @@ enum class DefaultList(@StringRes val label: Int, val filter: IssueFilter) {
     ALL(R.string.issues_default_all, IssueFilter(state = StateFilter.ALL)),
 }
 
-/** What a swipe does in the triage list. */
 enum class TriageSwipe(@StringRes val label: Int) {
     ASSIGN_ME(R.string.issues_swipe_assign_me),
     CLOSE_NOT_PLANNED(R.string.issues_close_not_planned),
@@ -31,20 +30,20 @@ data class IssuesPrefs(
     val defaultList: DefaultList = DefaultList.OPEN,
     val triageUnlabeled: Boolean = true,
     val triageUnassigned: Boolean = true,
-    /** A label that marks issues waiting for triage, e.g. "needs triage". Empty: use "no label". */
+    /** e.g. "needs triage". empty = use "no label" */
     val triageLabel: String = "",
     val swipeRight: TriageSwipe = TriageSwipe.ASSIGN_ME,
     val swipeLeft: TriageSwipe = TriageSwipe.CLOSE_NOT_PLANNED,
-    /** The last few events in the issue screen, below the details. */
+    /** last few events below the details */
     val recentEvents: Boolean = true,
-    /** Mentions and subscriptions in the timeline. */
+    /** mentions and subscriptions */
     val minorEvents: Boolean = false,
     val snippets: List<Snippet> = emptyList(),
-    /** Repositories whose issues were opened lately, newest first. */
+    /** newest first */
     val recent: List<String> = emptyList(),
 )
 
-/** The issue area's own settings, kept apart from the app-wide ones. */
+// separate from the app-wide settings
 object IssuesSettings {
     private val json = Json { ignoreUnknownKeys = true }
     private val prefs by lazy { AppGraph.context.getSharedPreferences("issues", Context.MODE_PRIVATE) }

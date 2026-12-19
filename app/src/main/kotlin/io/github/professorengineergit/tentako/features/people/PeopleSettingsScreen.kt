@@ -23,7 +23,6 @@ import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.SectionHeader
 
-/** Options for Markdown, profiles and gists. Route: `Route.Screen("people", listOf("settings"))`. */
 @Composable
 fun PeopleSettingsScreen(main: MainViewModel) {
     val o by PeopleSettings.state.collectAsStateWithLifecycle()

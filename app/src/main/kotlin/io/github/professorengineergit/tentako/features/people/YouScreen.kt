@@ -47,7 +47,6 @@ import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.SectionHeader
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 
-/** The "You" tab: your profile at a glance and the ways into your own things. */
 @Composable
 fun YouScreen(main: MainViewModel) {
     val loader = rememberLoader("me") { PeopleApi.me(it) }
@@ -111,7 +110,7 @@ private fun QuickRows(me: Profile, main: MainViewModel) {
         QuickRow(R.string.people_projects, Icons.AutoMirrored.Outlined.List) { main.navigate(Route.Screen("repos", listOf("projects"))) }
         if (LocalSettings.current.copilot) {
             QuickRow(R.string.copilot_chat, TentakoIcons.Discussion, web = true) { main.webLink = io.github.professorengineergit.tentako.features.copilot.CopilotFeature.CHAT }
-            // What the coding agent is working on for you: its pull requests you are involved in.
+            // PRs from the coding agent that involve you
             QuickRow(R.string.copilot_work, TentakoIcons.PullRequest) {
                 main.navigate(Route.Screen("repos", listOf("search", "issues", "is:pr is:open author:app/copilot-swe-agent involves:@me")))
             }

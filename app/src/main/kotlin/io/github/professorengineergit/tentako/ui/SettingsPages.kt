@@ -54,7 +54,6 @@ import io.github.professorengineergit.tentako.data.WebMode
 import io.github.professorengineergit.tentako.data.snapTextScale
 import kotlin.math.roundToInt
 
-/** The current settings and a way to change them, for the pages below. */
 @Composable
 private fun settingsState(): Pair<Settings, ((Settings) -> Settings) -> Unit> {
     val settings by AppGraph.settings.state.collectAsStateWithLifecycle()
@@ -268,7 +267,7 @@ internal fun NotificationsPage() {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) Snacks.show(Snack(R.string.permission_denied))
     }
-    // Read again when coming back from the system settings.
+    // re-read when coming back from system settings
     var resumed by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { resumed++; onPauseOrDispose {} }
     val canPost = remember(resumed) { Notifier(context).canPost() }
@@ -351,12 +350,9 @@ internal fun NotificationsPage() {
     }
 }
 
-/**
- * Opens Android's page for one notification channel. Channels exist only after the first
- * notification, so before that the app's notification page opens instead.
- */
+/** channels only exist after the first notification, falls back to the app's notification page */
 private fun openChannel(context: android.content.Context, group: ReasonGroup) {
-    val id = "threads_" + group.name.lowercase() // Same ids as background/Notifier.kt.
+    val id = "threads_" + group.name.lowercase() // same ids as background/Notifier.kt
     val exists = NotificationManagerCompat.from(context).getNotificationChannelCompat(id) != null
     val intent = if (exists) {
         Intent(AndroidSettings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)

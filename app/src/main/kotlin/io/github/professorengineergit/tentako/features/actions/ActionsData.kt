@@ -23,10 +23,7 @@ import kotlinx.coroutines.withContext
 
 data class RunsPage(val runs: List<WorkflowRun>, val total: Int)
 
-/**
- * Every read of the Actions screens, from GitHub or, in demo mode, from [ActionsDemo]. Reads go
- * through the shared API client, so they are cached with ETags and work offline.
- */
+/** GitHub or [ActionsDemo]. Shared client, so ETag-cached and works offline */
 object ActionsData {
     const val PER_PAGE = 30
     private val api get() = AppGraph.api
@@ -34,7 +31,7 @@ object ActionsData {
     private fun now() = System.currentTimeMillis()
     private fun <T> demo(value: T) = Loaded(value, now(), null)
 
-    /** Logs stream through their own client without a disk cache; completed logs are kept in files instead. */
+    /** logs skip the disk cache; finished ones are saved to files instead */
     private val logs by lazy { ActionsApi({ AppGraph.session.token }, Http.client(null, AppGraph.limits)) }
     private var me: String? = null
 
@@ -67,7 +64,7 @@ object ActionsData {
             }
             return demo(RunsPage(if (page == 1) all else emptyList(), all.size))
         }
-        // The API takes a workflow's id or its file name.
+        // API takes the workflow id or its file name
         val workflow = filter.workflowId?.toString() ?: filter.workflowFile?.let { URLEncoder.encode(it, "UTF-8") }
         val base = workflow?.let { "/repos/$repo/actions/workflows/$it/runs" } ?: "/repos/$repo/actions/runs"
         return api.read("$base?${filter.query(page, PER_PAGE)}", refresh) { RunsPage(ActionsJson.runs(it, repo), ActionsJson.runsTotal(it)) }
@@ -129,10 +126,7 @@ object ActionsData {
         return api.read("/repos/$repo/contents/$encoded$query", accept = GitHubApi.RAW) { it }.value
     }
 
-    /**
-     * A completed job's log: from the saved file when there is one, otherwise from GitHub (and
-     * then saved, as a finished log never changes).
-     */
+    /** finished logs never change, so saved after the first download */
     suspend fun log(repo: String, job: Job, refresh: Boolean): JobLog {
         check(repo)
         if (demo) return JobLog(ActionsDemo.log(job), false, null)
@@ -161,7 +155,7 @@ object ActionsData {
         return File(File(AppGraph.context.cacheDir, "actions-logs"), "$hash-$jobId.log")
     }
 
-    /** Keeps the newest logs only, so saved logs never take much space. */
+    /** newest only */
     private fun pruneLogs(dir: File?) {
         val files = dir?.listFiles { f -> f.name.endsWith(".log") }?.sortedByDescending { it.lastModified() } ?: return
         var total = 0L

@@ -67,11 +67,11 @@ data class LoadState<T>(
     val loaded: Loaded<T>? = null,
     val loading: Boolean = false,
     val problem: Problem? = null,
-    /** A 403 that the web may get past (SSO, missing token scope). */
+    /** web might get past it (SSO, token scope) */
     val forbidden: Boolean = false,
 )
 
-/** Loads one thing, keeps it while the app runs, and asks GitHub again only on refresh. */
+/** cached while the app runs, refetched only on refresh */
 class Loader<T>(private val fetch: suspend (Boolean) -> Loaded<T>) : ViewModel() {
     private val current = MutableStateFlow(LoadState<T>())
     val state: StateFlow<LoadState<T>> = current.asStateFlow()
@@ -79,7 +79,7 @@ class Loader<T>(private val fetch: suspend (Boolean) -> Loaded<T>) : ViewModel()
 
     init {
         load(false)
-        // A new account or demo mode: the old answer is someone else's.
+        // new account or demo mode: old answer belongs to someone else
         viewModelScope.launch {
             var first = true
             AppGraph.session.state.collect { if (!first) { current.value = LoadState(); load(false) }; first = false }
@@ -103,7 +103,7 @@ class Loader<T>(private val fetch: suspend (Boolean) -> Loaded<T>) : ViewModel()
         }
     }
 
-    /** Changes the shown value locally (optimistic updates and demo mode). */
+    /** local only (optimistic updates, demo) */
     fun edit(change: (T) -> T) = current.update { s -> s.copy(loaded = s.loaded?.let { it.copy(value = change(it.value)) }) }
 }
 
@@ -111,10 +111,6 @@ class Loader<T>(private val fetch: suspend (Boolean) -> Loaded<T>) : ViewModel()
 fun <T> rememberLoader(key: String, fetch: suspend (Boolean) -> Loaded<T>): Loader<T> =
     viewModel(key = "people:$key") { Loader(fetch) }
 
-/**
- * The standard body of a screen that shows one loaded thing: pull to refresh, the saved-copy
- * banner, a loading indicator the first time, and a friendly empty state when nothing was ever loaded.
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> LoadedBody(loader: Loader<T>, main: MainViewModel, webUrl: String?, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
@@ -148,7 +144,7 @@ fun Failure(problem: Problem, forbidden: Boolean, webUrl: String?, main: MainVie
     }
 }
 
-/** A round avatar; initials when images are off or the picture is missing. */
+/** initials when images are off or missing */
 @Composable
 fun Avatar(login: String, url: String?, size: Dp, modifier: Modifier = Modifier, square: Boolean = false) {
     val settings = LocalSettings.current
@@ -173,14 +169,13 @@ fun Avatar(login: String, url: String?, size: Dp, modifier: Modifier = Modifier,
     }
 }
 
-/** The small coloured dot GitHub shows before a language name. */
 @Composable
 fun LanguageDot(color: String?, modifier: Modifier = Modifier) {
     val c = color?.let { runCatching { Color(it.toColorInt()) }.getOrNull() } ?: MaterialTheme.colorScheme.outline
     Box(modifier.size(10.dp).background(c, CircleShape))
 }
 
-/** One change to GitHub through the outbox, with Undo where it makes sense. */
+/** via the outbox, Undo where it makes sense */
 object PeopleWrites {
     private val undoMillis get() = AppGraph.settings.value.undoSeconds * 1000L
 
@@ -210,14 +205,13 @@ object PeopleWrites {
         send("POST", "/graphql", body, tag, snack, idempotent, undo, onUndo)
 }
 
-/** Our changes with this tag prefix that are not on GitHub yet. */
+/** ours, not on GitHub yet */
 @Composable
 fun pendingWith(prefix: String): List<Outbox.Pending> {
     val all by AppGraph.outbox.state.collectAsStateWithLifecycle()
     return all.filter { it.tag?.startsWith(prefix) == true }
 }
 
-/** Failed changes, with what GitHub said, and Retry or Discard. */
 @Composable
 fun FailedChanges(prefix: String, modifier: Modifier = Modifier) {
     val failed = pendingWith(prefix).filter { it.error != null }
@@ -240,7 +234,7 @@ fun FailedChanges(prefix: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Runs [action] whenever one of our changes with this tag prefix has reached GitHub. */
+/** fires once one of our changes with this prefix reached GitHub */
 @Composable
 fun OnSent(prefix: String, action: () -> Unit) {
     val now = pendingWith(prefix).filter { it.error == null }.map { it.id }.toSet()
@@ -252,10 +246,7 @@ fun OnSent(prefix: String, action: () -> Unit) {
     }
 }
 
-/**
- * The frame of a form: Close asks before throwing changes away (also for the system back
- * gesture), and the primary action ([actionLabel]) is always visible.
- */
+/** Close confirms before discarding (back gesture too); [actionLabel] always visible */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScaffold(

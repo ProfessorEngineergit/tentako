@@ -4,10 +4,7 @@ import io.github.professorengineergit.tentako.core.GitHubLinks
 import java.net.URLEncoder
 import java.time.LocalDate
 
-/**
- * Where a tap goes. A [Url] is a github.com link the app routes to a native screen (or the web);
- * a [Section] is a place in the app that has no link of its own, passed as an extra.
- */
+/** [Url]: github.com link, routed natively or to the web. [Section]: no link of its own, passed as an extra. */
 sealed interface WidgetTarget {
     data class Url(val url: String) : WidgetTarget
     data class Section(val name: String) : WidgetTarget
@@ -18,9 +15,8 @@ sealed interface WidgetTarget {
     }
 }
 
-/** Pure link building for widgets. */
 object WidgetLinks {
-    /** The intent extra MainActivity reads to open a section: inbox, work, search, explore, you. */
+    /** read by MainActivity: inbox, work, search, explore, you */
     const val EXTRA_SECTION = "io.github.professorengineergit.tentako.extra.SECTION"
     const val INBOX = "inbox"
     const val WORK = "work"
@@ -31,7 +27,7 @@ object WidgetLinks {
 
     fun profile(login: String): WidgetTarget = if (GitHubLinks.isLogin(login)) WidgetTarget.Url("https://github.com/$login") else WidgetTarget.App
 
-    /** The profile showing contributions of one stretch of time, like a click on GitHub's graph. */
+    /** like clicking a range on GitHub's graph */
     fun contributions(login: String, from: LocalDate, to: LocalDate): WidgetTarget =
         if (GitHubLinks.isLogin(login)) WidgetTarget.Url("https://github.com/$login?tab=overview&from=$from&to=$to")
         else WidgetTarget.App
@@ -39,7 +35,7 @@ object WidgetLinks {
     fun actions(repository: String): WidgetTarget =
         if (GitHubLinks.isRepository(repository)) WidgetTarget.Url("https://github.com/$repository/actions") else WidgetTarget.App
 
-    /** The search a list widget shows, as GitHub's own search page (which the app routes natively). */
+    /** GitHub's search page, which the app routes natively anyway */
     fun search(type: SearchType, query: String): WidgetTarget {
         if (query.isBlank()) return WidgetTarget.Section(SEARCH)
         val q = URLEncoder.encode(query.trim(), "UTF-8")

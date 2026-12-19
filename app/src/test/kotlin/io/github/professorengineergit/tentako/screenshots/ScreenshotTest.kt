@@ -28,11 +28,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Pictures of the app in demo mode, so a change to a screen can be looked at without a device.
- * Run with `./gradlew :app:testFdroidDebugUnitTest -Pscreenshots --tests '*ScreenshotTest*'`;
- * the images land in app/build/outputs/roborazzi.
- */
+// demo mode screenshots. `./gradlew :app:testFdroidDebugUnitTest -Pscreenshots --tests '*ScreenshotTest*'`, output in app/build/outputs/roborazzi
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-night-xxhdpi", application = TestApplication::class)
@@ -90,10 +86,10 @@ class ScreenshotTest {
             settle()
             if (!signedIn) {
                 compose.onRoot().captureRoboImage("build/outputs/roborazzi/$variant/welcome.png")
-                // A few seconds later the strokes have lined up into a symbol.
+                // strokes have lined up by now
                 repeat(200) { compose.mainClock.advanceTimeBy(16) }
                 compose.onRoot().captureRoboImage("build/outputs/roborazzi/$variant/welcome-formed.png")
-                // A finger through the symbol stirs the strokes up.
+                // finger through the symbol stirs them up
                 compose.onRoot().performTouchInput {
                     down(Offset(width * 0.35f, height * 0.22f))
                     repeat(12) { moveBy(Offset(width * 0.025f, height * 0.006f)); advanceEventTime(16) }
@@ -116,7 +112,7 @@ class ScreenshotTest {
         }
     }
 
-    // Dark first: most people who use GitHub on a phone use it dark.
+    // dark first, most people use GitHub dark on a phone
     @Test fun dark() = shoot("dark")
 
     @Test @Config(qualifiers = "+notnight") fun light() = shoot("light")
@@ -129,7 +125,6 @@ class ScreenshotTest {
 
     @Test fun welcome() = shoot("welcome", signedIn = false)
 
-    /** A long press selects; taps then add more. */
     @Test fun selection() {
         compose.mainClock.autoAdvance = false
         AppGraph.session.startDemo()
@@ -145,7 +140,7 @@ class ScreenshotTest {
         }
     }
 
-    /** A long press on the tab bar opens arranging; a tab dragged down from the tray joins the bar. */
+    // long press on the tab bar to arrange, drag a tab down from the tray into the bar
     @Test fun arranging() {
         compose.mainClock.autoAdvance = false
         AppGraph.session.startDemo()

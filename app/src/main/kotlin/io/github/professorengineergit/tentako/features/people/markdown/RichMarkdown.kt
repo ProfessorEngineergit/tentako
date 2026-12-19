@@ -1,9 +1,7 @@
 package io.github.professorengineergit.tentako.features.people.markdown
 
-/** GitHub's five alert kinds (`> [!NOTE]` ...). */
 enum class AlertKind { NOTE, TIP, IMPORTANT, WARNING, CAUTION }
 
-/** A piece of a Markdown text. Plain Markdown goes to the Markdown renderer; the rest is drawn by Tentako. */
 sealed interface MdBlock {
     data class Text(val markdown: String) : MdBlock
     data class Mermaid(val source: String) : MdBlock
@@ -11,31 +9,23 @@ sealed interface MdBlock {
     data class Alert(val kind: AlertKind, val blocks: List<MdBlock>) : MdBlock
     data class Details(val summary: String, val blocks: List<MdBlock>, val open: Boolean) : MdBlock
     data class Footnotes(val notes: List<Pair<String, String>>) : MdBlock
-    /** A row of HTML pictures, as profile READMEs use for banners, badges and stats cards. */
+    // profile README banners, badges, stats cards
     data class Images(val items: List<MdImage>, val center: Boolean) : MdBlock
 }
 
-/** One picture of [MdBlock.Images]. Sizes are CSS pixels or a share of the width, as written. */
+/** sizes as written: CSS px or share of width */
 data class MdImage(val src: String, val alt: String, val link: String?, val width: Int?, val height: Int?, val widthShare: Float?)
 
-/**
- * What the renderer should do. [repository] ("owner/repo") turns `#123` into a link to that
- * repository; [dark] picks the right picture for light and dark themes.
- */
+/** [repository] = "owner/repo", needed for `#123` links */
 data class MdOptions(
     val repository: String? = null,
     val dark: Boolean = false,
     val mermaid: Boolean = true,
     val math: Boolean = true,
-    /** Emoji shortcodes, mentions and references. */
     val smart: Boolean = true,
 )
 
-/**
- * Turns GitHub-flavoured Markdown into blocks, and does GitHub's extras the Markdown library
- * does not know: alerts, `<details>`, Mermaid and math, footnotes, emoji shortcodes, mentions,
- * issue references and light/dark pictures. Pure text work, so it is unit tested and fast.
- */
+/** GFM -> blocks, plus the GitHub extras the md lib doesn't know (alerts, details, mermaid, math, footnotes, refs...) */
 object RichMarkdown {
     private val fenceOpen = Regex("^ {0,3}(`{3,}|~{3,})\\s*([^`\\s]*)[^`]*$")
     private val alertStart = Regex("^ {0,3}>\\s*\\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)]\\s*$", RegexOption.IGNORE_CASE)
@@ -56,7 +46,7 @@ object RichMarkdown {
         return if (notes.isEmpty()) numbered else numbered + MdBlock.Footnotes(notes)
     }
 
-    /** True when [parse] would give one plain block equal to the input: the fast path for short comments. */
+    // fast path for short comments
     fun isPlain(markdown: String): Boolean =
         markdown.none { it == '$' || it == '<' || it == '@' || it == '#' || it == ':' || it == '[' || it == '`' || it == '~' }
 
@@ -160,28 +150,28 @@ object RichMarkdown {
         return t.length >= marker.length && t.all { it == marker[0] } && line.indexOfFirst { it != ' ' } <= 3
     }
 
-    /** Four spaces after a blank line or after other code: code, where nothing may change. */
+    /** 4 spaces after a blank line or other code */
     private fun isIndentedCode(lines: List<String>, i: Int): Boolean {
         if (!(lines[i].startsWith("    ") || lines[i].startsWith("\t"))) return false
         var j = i - 1
         while (j >= 0 && (lines[j].startsWith("    ") || lines[j].startsWith("\t"))) j--
         if (j < 0) return true
         if (lines[j].isNotBlank()) return false
-        // A blank line before: code, unless it continues a list item.
+        // blank line before = code, unless it continues a list item
         var k = j
         while (k >= 0 && lines[k].isBlank()) k--
         return k < 0 || !Regex("^\\s*([-*+]|\\d+[.)])\\s").containsMatchIn(lines[k])
     }
 
-    // Inline work: only on text outside code spans, links, URLs and HTML tags.
+    // only touch text outside code spans, links, URLs, HTML tags
 
     private val protectedSpans = Regex(
         "(`+)[\\s\\S]*?\\1" + // code spans
-            "|!?\\[[^\\]]*]\\([^)]*\\)" + // links and images
-            "|!?\\[[^\\]]*]\\[[^\\]]*]" + // reference links
-            "|<https?://[^>]+>" + // autolinks
-            "|https?://[^\\s<>()]+" + // bare URLs
-            "|<[^>\\n]+>", // HTML tags
+            "|!?\\[[^\\]]*]\\([^)]*\\)" +
+            "|!?\\[[^\\]]*]\\[[^\\]]*]" +
+            "|<https?://[^>]+>" +
+            "|https?://[^\\s<>()]+" +
+            "|<[^>\\n]+>",
     )
     private val inlineMathDollarCode = Regex("\\\$`([^`]+)`\\\$")
     private val inlineMath = Regex("(?<![\\\\$\\w])\\$(?=\\S)([^$\\n]+?)(?<=\\S)\\$(?![\\w$])")
@@ -189,9 +179,8 @@ object RichMarkdown {
     private val crossRef = Regex("(?<![\\w/.#])([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100})#(\\d{1,7})\\b")
     private val localRef = Regex("(?<![\\w/&#])(?:#|GH-)(\\d{1,7})\\b")
 
-    /** Emoji, inline math, mentions and references on one line of text. */
     fun inline(line: String, options: MdOptions): String {
-        // $`...`$ is GitHub's code-safe math; handle it before code spans hide it.
+        // $`...`$ is GitHub's code-safe math, has to go before code spans hide it
         val withMath = if (options.math && line.contains("\$`")) inlineMathDollarCode.replace(line) { escape(MathText.toUnicode(it.groupValues[1])) } else line
         val out = StringBuilder()
         var last = 0
@@ -233,7 +222,6 @@ object RichMarkdown {
         return t
     }
 
-    /** Applies [change] only outside the matches of [keep]. */
     private fun splitAround(text: String, keep: Regex, change: (String) -> String): String {
         val out = StringBuilder()
         var last = 0
@@ -259,7 +247,7 @@ object RichMarkdown {
 
     fun superscript(n: Int): String = n.toString().map { "⁰¹²³⁴⁵⁶⁷⁸⁹"[it - '0'] }.joinToString("")
 
-    // HTML that READMEs use a lot, turned into Markdown the renderer understands.
+    // HTML READMEs use a lot -> markdown the renderer understands
 
     private val comment = Regex("<!--[\\s\\S]*?-->")
     private val picture = Regex("<picture[^>]*>([\\s\\S]*?)</picture>", RegexOption.IGNORE_CASE)
@@ -274,7 +262,7 @@ object RichMarkdown {
     private val br = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
     private val themed = Regex("(!\\[[^\\]]*]\\()([^)\\s]+?)#gh-(dark|light)-mode-only(\\s[^)]*)?\\)")
 
-    /** HTML pass over everything outside fenced code. */
+    // skips fenced code
     fun html(text: String, dark: Boolean): String {
         if ('<' !in text && "-mode-only" !in text) return text
         val out = StringBuilder()
@@ -351,10 +339,7 @@ object RichMarkdown {
         return t
     }
 
-    /**
-     * Makes relative links and images of a README absolute, so they work outside the repository.
-     * Images point at the raw file, links at the file's page.
-     */
+    /** relative README links -> absolute. images to raw, links to the file page */
     fun absolute(markdown: String, repository: String, branch: String = "HEAD"): String {
         val link = Regex("(!?)\\[([^\\]]*)]\\(([^)\\s]+)([^)]*)\\)")
         val htmlSrc = Regex("(src|href)=\"([^\"]+)\"")
@@ -368,8 +353,6 @@ object RichMarkdown {
         return t
     }
 
-    // Pictures laid out with HTML: rows of badges, centred banners, stats cards in tables.
-
     private const val IMAGES = "\u0000images"
     private val mdImage = Regex("""\[?!\[([^\]]*)]\(([^)\s]+)[^)]*\)(?:]\(([^)\s]+)[^)]*\))?""")
     private val blockOpen = Regex("<(p|div|center|table)\\b", RegexOption.IGNORE_CASE)
@@ -379,7 +362,6 @@ object RichMarkdown {
     private val row = Regex("""<tr[^>]*>([\s\S]*?)</tr>""", RegexOption.IGNORE_CASE)
     private val cell = Regex("""<t[dh][^>]*>([\s\S]*?)</t[dh]>""", RegexOption.IGNORE_CASE)
 
-    /** Paragraphs (blank-line separated, HTML blocks kept whole) that are only pictures become image rows. */
     private fun galleries(text: String, dark: Boolean): String {
         if (!text.contains("<img", ignoreCase = true) && !text.contains("<picture", ignoreCase = true) && !text.contains("<table", ignoreCase = true)) return text
         val pieces = mutableListOf<String>()
@@ -408,7 +390,7 @@ object RichMarkdown {
         return encodeImages(items, center) + "\n"
     }
 
-    /** The pictures of [html] in order, or null when there is anything else than pictures and links. */
+    /** null if there's anything besides images and links */
     private fun images(html: String, dark: Boolean): List<MdImage>? {
         if (leftover.replace(token.replace(html, ""), "").isNotEmpty()) return null
         val out = mutableListOf<MdImage>()
@@ -436,7 +418,6 @@ object RichMarkdown {
         return out.ifEmpty { null }
     }
 
-    /** `#gh-dark-mode-only` pictures show in their theme only. */
     private fun themedSrc(src: String, dark: Boolean): String? = when {
         src.endsWith("#gh-dark-mode-only") -> if (dark) src.removeSuffix("#gh-dark-mode-only") else null
         src.endsWith("#gh-light-mode-only") -> if (!dark) src.removeSuffix("#gh-light-mode-only") else null
@@ -458,7 +439,7 @@ object RichMarkdown {
     private fun unquoted(tag: String, name: String): String? =
         Regex("\\s$name\\s*=\\s*([^\\s\"'>]+)", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1)
 
-    /** HTML tables: rows of pictures become image rows, other tables become Markdown tables. */
+    /** picture rows -> image rows, everything else -> md table */
     private fun table(piece: String, dark: Boolean): String? {
         if (!piece.contains("<table", ignoreCase = true)) return null
         val rows = row.findAll(piece).map { r -> cell.findAll(r.groupValues[1]).map { it.groupValues[1].trim() }.toList() }.filter { it.isNotEmpty() }.toList()

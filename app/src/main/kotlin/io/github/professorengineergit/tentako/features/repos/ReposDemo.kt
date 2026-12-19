@@ -3,12 +3,12 @@ package io.github.professorengineergit.tentako.features.repos
 import io.github.professorengineergit.tentako.core.ItemState
 import io.github.professorengineergit.tentako.core.WorkItem
 
-/** Made-up repositories, code and history for demo mode. Nothing here talks to GitHub. */
+/** demo mode only, never talks to GitHub */
 object ReposDemo {
     private const val HOUR = 3_600_000L
     private fun ago(hours: Int) = System.currentTimeMillis() - hours * HOUR
 
-    /** Changes made in demo mode, kept in memory only. */
+    /** in memory only */
     val starred = mutableSetOf("example/ink")
     val watching = mutableMapOf<String, WatchState>()
     val extraBranches = mutableMapOf<String, MutableList<Branch>>()

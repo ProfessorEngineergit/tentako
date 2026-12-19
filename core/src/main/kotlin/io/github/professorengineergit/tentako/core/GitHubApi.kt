@@ -20,7 +20,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.coroutines.executeAsync
 
-/** GitHub's REST and GraphQL API, as far as the app uses it. Every read says how fresh it is. */
+/** REST + GraphQL. Every read carries its freshness */
 class GitHubApi(
     private val token: () -> String?,
     private val client: OkHttpClient,
@@ -28,7 +28,7 @@ class GitHubApi(
     private val api: String = "https://api.github.com",
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    /** How often GitHub wants the notifications to be asked for, in seconds. */
+    /** poll interval GitHub asks for, seconds */
     @Volatile var pollIntervalSeconds: Int = 60
         private set
 
@@ -43,7 +43,7 @@ class GitHubApi(
     suspend fun markRead(id: String) =
         send(request("$api/notifications/threads/${checkId(id)}").patch(ByteArray(0).toRequestBody()))
 
-    /** "Done" removes the thread from the inbox. GitHub has no way to undo it. */
+    /** removes the thread from the inbox, no undo on GitHub's side */
     suspend fun markDone(id: String) = send(request("$api/notifications/threads/${checkId(id)}").delete())
 
     suspend fun thread(repository: String, number: Int, refresh: Boolean = false): Loaded<Thread> {
@@ -72,7 +72,7 @@ class GitHubApi(
         return Loaded(thread, all.minOf { it.receivedAt }, all.firstNotNullOfOrNull { it.stale })
     }
 
-    /** Issues and pull requests found with GitHub's search syntax, newest first. */
+    /** newest first */
     suspend fun search(query: String, refresh: Boolean = false): Loaded<List<WorkItem>> {
         val url = "$api/search/issues".toHttpUrl().newBuilder()
             .addQueryParameter("q", query)
@@ -96,10 +96,7 @@ class GitHubApi(
         return Loaded(items, page.receivedAt, page.stale)
     }
 
-    /**
-     * The newest comment of a notification's thread, from its latest_comment_url. Null when the
-     * link names the issue itself rather than a comment, or the answer has no text.
-     */
+    /** via latest_comment_url. Null if it points at the issue itself or has no body */
     suspend fun latestComment(url: String): CommentPreview? {
         if (!url.startsWith("$api/")) return null
         val page = read(url) { body -> json.parseToJsonElement(body) as? kotlinx.serialization.json.JsonObject }.value ?: return null
@@ -123,7 +120,7 @@ class GitHubApi(
         }
     }
 
-    /** Closes or reopens. [notPlanned] only applies to issues. */
+    /** [notPlanned] is issues only */
     suspend fun setState(repository: String, number: Int, open: Boolean, isPullRequest: Boolean, notPlanned: Boolean = false) {
         require(GitHubLinks.isRepository(repository)) { "Not a repository: $repository" }
         val payload = buildJsonObject {
@@ -133,10 +130,9 @@ class GitHubApi(
         send(request("$api/repos/$repository/issues/$number").patch(payload.toRequestBody(JSON_MEDIA)))
     }
 
-    /** The signed-in user's login. */
     suspend fun viewer(): String = json.decodeFromString<UserDto>(get("$api/user", false, JSON).body).login
 
-    /** The contribution calendar of [login], or of the signed-in user when it is null. */
+    /** null = signed-in user */
     suspend fun contributions(login: String?): Loaded<ContributionCalendar> {
         if (login != null) require(GitHubLinks.isLogin(login)) { "Not a user name: $login" }
         val page = if (login == null) graphql("query { viewer { ...C } } $CALENDAR", buildJsonObject {}, "contributions:@me")
@@ -150,20 +146,19 @@ class GitHubApi(
         return Loaded(ContributionCalendar(user.login, calendar.totalContributions, weeks), page.receivedAt, page.stale)
     }
 
-    // General access for feature code. Paths are relative to the API ("/repos/o/r/pulls"); the
-    // same caching, offline copies and rate limit handling apply as everywhere else.
+    // generic access for features. Paths relative to the API ("/repos/o/r/pulls"),
+    // same caching/offline/rate limit handling as everything else
 
-    /** One GET, decoded with [parse]. */
     suspend fun <T> read(path: String, refresh: Boolean = false, accept: String = JSON, parse: (String) -> T): Loaded<T> {
         val page = get(url(path), refresh, accept)
         return Loaded(parse(page.body), page.receivedAt, page.stale)
     }
 
-    /** A paged GET (following the Link header), each page decoded with [parse]. */
+    /** follows the Link header */
     suspend fun <T> readAll(path: String, refresh: Boolean = false, maxPages: Int = 5, accept: String = JSON, parse: (String) -> List<T>): Loaded<List<T>> =
         pages(url(path), refresh, maxPages, accept).merge(parse)
 
-    /** Changes something. Returns GitHub's answer (may be empty). Throws [GitHubException] when refused. */
+    /** may return empty. Throws [GitHubException] when refused */
     suspend fun write(method: String, path: String, body: String? = null, accept: String = JSON): String {
         require(method in setOf("POST", "PATCH", "PUT", "DELETE")) { "Not a write: $method" }
         val payload = (body ?: if (method == "DELETE") null else "{}")?.toRequestBody(JSON_MEDIA)
@@ -171,7 +166,7 @@ class GitHubApi(
         return client.newCall(request).executeAsync().use { response ->
             val text = withContext(Dispatchers.IO) { response.body.string() }
             if (!response.isSuccessful) throw failure(response, text)
-            // GraphQL answers 200 even when a mutation fails; the errors are in the body.
+            // GraphQL returns 200 even for failed mutations, errors are in the body
             if (request.url.encodedPath.endsWith("/graphql")) {
                 val errors = runCatching { json.decodeFromString<GraphQlErrors>(text).errors }.getOrNull()
                 if (!errors.isNullOrEmpty()) throw GitHubException(422, errors.first().message)
@@ -180,13 +175,13 @@ class GitHubApi(
         }
     }
 
-    /** A GraphQL query; the last answer is kept under [key] and served when offline or limited. */
+    /** last answer kept under [key], served offline or when rate limited */
     suspend fun query(query: String, variables: JsonObject = buildJsonObject {}, key: String): Loaded<String> {
         val page = graphql(query, variables, key)
         return Loaded(page.body, page.receivedAt, page.stale)
     }
 
-    /** Only API paths: a crafted path must never send the token somewhere else. */
+    /** API paths only, a crafted path must never send the token elsewhere */
     private fun url(path: String): String {
         val absolute = if (path.startsWith("$api/")) path else {
             require(path.startsWith("/") && !path.startsWith("//")) { "Not an API path: $path" }
@@ -236,7 +231,7 @@ class GitHubApi(
 
     private suspend fun get(url: String, refresh: Boolean, accept: String): Page {
         val builder = request(url).header("Accept", accept)
-        // "Ask again" still sends the ETag, so an unchanged answer costs no rate limit.
+        // still sends the ETag, an unchanged answer costs no rate limit
         if (refresh) builder.cacheControl(REVALIDATE)
         return client.newCall(builder.build()).executeAsync().use { response ->
             val body = withContext(Dispatchers.IO) { response.body.string() }
@@ -273,19 +268,16 @@ class GitHubApi(
 
     companion object {
         const val JSON = "application/vnd.github+json"
-        /** Also returns the rendered HTML, which holds GitHub's image proxy addresses. */
+        /** includes rendered HTML (has the image proxy URLs) */
         const val FULL = "application/vnd.github.full+json"
-        /** File contents as they are. */
         const val RAW = "application/vnd.github.raw+json"
-        /** A pull request or commit as a unified diff. */
         const val DIFF = "application/vnd.github.diff"
 
-        /** Lenient decoder for GitHub's JSON, for feature code. */
         val decoder = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
-        /** GitHub's ISO 8601 times as epoch milliseconds. */
+        /** ISO 8601 -> epoch ms */
         fun time(iso: String): Long = Instant.parse(iso).toEpochMilli()
-        /** "no-cache" would skip the cache entirely; max-age=0 makes OkHttp ask with the ETag. */
+        /** "no-cache" skips the cache entirely; max-age=0 makes OkHttp revalidate with the ETag */
         private val REVALIDATE = CacheControl.Builder().maxAge(0, java.util.concurrent.TimeUnit.SECONDS).build()
         private val JSON_MEDIA = "application/json".toMediaType()
         private val json = Json { ignoreUnknownKeys = true }
@@ -305,10 +297,7 @@ class GitHubApi(
             else -> 0
         }
 
-        /**
-         * GitHub gives no run address for CI notifications. The title ("CI workflow run failed for
-         * main branch") names the branch, so at least the runs of that branch open.
-         */
+        /** no run URL for CI notifications, but the title names the branch, so open that branch's runs */
         internal fun actionsUrl(base: String, title: String): String {
             val branch = Regex("""for (\S+) branch$""").find(title.trim())?.groupValues?.get(1)
                 ?: return "$base/actions"

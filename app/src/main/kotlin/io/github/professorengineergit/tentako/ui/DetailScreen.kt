@@ -184,7 +184,7 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel) {
                                 stringResource(R.string.no_description), color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        // Pull request details, assignees, checks... come from the features.
+                        // PR details, assignees, checks etc. come from the features
                         Features.all.forEach { it.ThreadSection(thread, main) }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
@@ -222,7 +222,7 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel) {
     }
 }
 
-/** A comment of ours that is not on GitHub yet, and what is happening with it. */
+/** our comment that isn't on GitHub yet */
 @Composable
 private fun PendingComment(item: Outbox.Pending, model: DetailViewModel) {
     val online by AppGraph.connectivity.state.collectAsStateWithLifecycle()
@@ -247,10 +247,7 @@ private fun PendingComment(item: Outbox.Pending, model: DetailViewModel) {
     }
 }
 
-/**
- * Writing a comment. The text is saved as a draft while typing, so leaving the screen or losing
- * the app never loses it. Sending is one deliberate tap and can be undone for a few seconds.
- */
+/** draft is saved while typing; send is undoable for a few seconds */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Composer(model: DetailViewModel, onDismiss: () -> Unit, onUploadOnWeb: () -> Unit) {
@@ -306,7 +303,7 @@ private fun Composer(model: DetailViewModel, onDismiss: () -> Unit, onUploadOnWe
         }
     }
     if (attach) {
-        // GitHub offers no upload API to apps; say so and offer the two honest ways out.
+        // no upload API for apps, so explain and offer the two workarounds
         AlertDialog(
             onDismissRequest = { attach = false },
             title = { Text(stringResource(R.string.attach_title)) },

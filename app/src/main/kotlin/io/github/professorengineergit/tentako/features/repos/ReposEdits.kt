@@ -16,29 +16,21 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/**
- * Commits made on the phone: edit, add, upload and delete files through the contents API.
- * Each is one commit. They go through the outbox like every other change, and are never sent
- * twice on their own: GitHub would refuse a second commit with the same base anyway (409).
- */
+/** contents API, one commit per change, via the outbox. Never auto-resent (GitHub would 409 on the same base anyway) */
 object ReposEdits {
-    /** The contents API takes files up to this size; larger ones need git on a computer. */
+    /** contents API limit, bigger needs real git */
     const val MAX_BYTES = 1_000_000
 
     private val graph get() = AppGraph
     private val undoMillis get() = graph.settings.value.undoSeconds * 1000L
-    /** Commits undone with the snackbar, so a screen can tell "undone" from "sent". */
+    /** undone via snackbar, to tell "undone" from "sent" */
     val undone: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
 
     fun tag(repo: String, path: String) = "repos:file:$repo:$path"
 
     fun draftKey(repo: String, ref: String, path: String, isNew: Boolean) = "repos:${if (isNew) "new" else "edit"}:$repo@$ref:$path"
 
-    /**
-     * Commits [bytes] to [path]. [sha] is the blob the edit started from (null for a new file).
-     * With [newBranch], the branch is made from [fromSha] first and the commit goes there.
-     * Returns the commit's outbox entry.
-     */
+    /** [sha] = blob the edit started from, null for a new file. With [newBranch], branches off [fromSha] first */
     fun commitFile(
         repo: String, branch: String, path: String, bytes: ByteArray, sha: String?, message: String,
         newBranch: String? = null, fromSha: String? = null, main: MainViewModel? = null, undoText: Int = R.string.repos_snack_committing,
@@ -72,11 +64,7 @@ object ReposEdits {
         return pending
     }
 
-    /**
-     * Several changes as one commit, with GraphQL's `createCommitOnBranch`: [additions] are
-     * written (new or replaced), [deletions] removed. [head] is the commit the branch must still
-     * point at, so nothing that arrived in between is overwritten.
-     */
+    /** one commit via `createCommitOnBranch`. [head] must still be the tip, so nothing pushed in between gets overwritten */
     fun commitChanges(
         repo: String, branch: String, head: String, message: String,
         additions: List<Pair<String, ByteArray>>, deletions: List<String>, undoText: Int, arg: String,
@@ -135,7 +123,7 @@ object ReposEdits {
         undoSnack(R.string.repos_snack_deleting, listOf(pending.id), name)
     }
 
-    /** Once the commit on a new branch has arrived, offers to open a pull request for it. */
+    /** offers a PR once the commit on the new branch landed */
     private fun offerPullRequest(repo: String, base: String, branch: String, id: String, main: MainViewModel) {
         graph.scope.launch {
             val gone = graph.outbox.state.first { items -> items.none { it.id == id && it.error == null } }
@@ -154,7 +142,7 @@ object ReposEdits {
         )
     }
 
-    /** GitHub's answer when the file changed since it was opened. */
+    /** file changed since it was opened */
     fun isConflict(error: String?): Boolean = error != null &&
         (error.contains("does not match", ignoreCase = true) || error.contains("409") || error.contains("conflict", ignoreCase = true))
 }

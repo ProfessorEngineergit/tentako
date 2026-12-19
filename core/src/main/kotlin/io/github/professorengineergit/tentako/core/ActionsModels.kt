@@ -4,10 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/**
- * One state for runs, jobs and steps, combining GitHub's `status` and `conclusion`, so the
- * screens can pick an icon and a colour from a single value.
- */
+/** GitHub's `status` + `conclusion` folded into one value */
 enum class RunState {
     QUEUED, IN_PROGRESS, WAITING, ACTION_REQUIRED, SUCCESS, FAILURE, CANCELLED, SKIPPED, NEUTRAL, TIMED_OUT, STALE, STARTUP_FAILURE;
 
@@ -29,7 +26,7 @@ enum class RunState {
                 "stale" -> STALE
                 "startup_failure" -> STARTUP_FAILURE
                 "neutral" -> NEUTRAL
-                // Completed without a conclusion yet happens briefly; treat it as still running.
+                // completed-without-conclusion happens briefly, treat as running
                 null -> if (status == "completed") NEUTRAL else QUEUED
                 else -> NEUTRAL
             }
@@ -41,9 +38,9 @@ data class WorkflowRun(
     val id: Long,
     val repository: String,
     val workflowId: Long,
-    /** The workflow's name, e.g. "CI". */
+    /** e.g. "CI" */
     val name: String,
-    /** What GitHub shows as the run's title: usually the commit message or PR title. */
+    /** usually the commit message or PR title */
     val title: String,
     val number: Int,
     val attempt: Int,
@@ -59,11 +56,11 @@ data class WorkflowRun(
     val commitMessage: String?,
     val path: String?,
     val pullRequests: List<Int>,
-    /** Where the code came from, when it is a fork. */
+    /** only set for forks */
     val headRepository: String?,
     val webUrl: String,
 ) {
-    /** Time from start to the last update; for running ones up to [now]. */
+    /** running ones count up to [now] */
     fun durationMillis(now: Long): Long = ((if (state.isActive) now else updatedAt) - (startedAt ?: createdAt)).coerceAtLeast(0)
     val isFromFork: Boolean get() = headRepository != null && headRepository != repository
 }
@@ -77,7 +74,7 @@ data class Workflow(
     val webUrl: String,
 ) {
     val active: Boolean get() = state == "active"
-    /** The file name, as GitHub uses it in links (`/actions/workflows/ci.yml`). */
+    /** as GitHub uses it in links (`/actions/workflows/ci.yml`) */
     val fileName: String get() = path.substringAfterLast('/')
 }
 
@@ -133,7 +130,7 @@ data class PendingDeployment(
 
 data class Branch(val name: String, val protected: Boolean)
 
-/** Parsing of GitHub's Actions answers. Unknown fields are ignored, missing ones get defaults. */
+/** unknown fields ignored, missing ones defaulted */
 object ActionsJson {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 

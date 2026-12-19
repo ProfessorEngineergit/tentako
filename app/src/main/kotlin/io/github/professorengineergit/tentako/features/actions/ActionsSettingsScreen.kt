@@ -27,7 +27,6 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.SectionHeader
 
-/** Settings of the Actions screens; reachable as `Route.Screen("actions", ["settings"])`. */
 @Composable
 fun ActionsSettingsScreen(main: MainViewModel) {
     val s by ActionsSettingsStore.state.collectAsStateWithLifecycle()

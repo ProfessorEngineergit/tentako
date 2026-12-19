@@ -39,7 +39,7 @@ import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 
-/** Every check of the head commit, failing first. Actions runs open natively if possible. */
+// failing first; Actions runs open natively when possible
 @Composable
 fun ChecksScreen(repository: String, number: Int, main: MainViewModel) {
     val loader = rememberLoader("checks:$repository#$number") { refresh ->

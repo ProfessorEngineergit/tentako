@@ -8,10 +8,7 @@ import io.github.professorengineergit.tentako.core.GitHubLinks
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Outbox
 
-/**
- * "Done" and "Mark read" on a notification. They go through the outbox, which sends them when
- * there is a connection and retries if needed.
- */
+/** "Done" / "Mark read", sent via the outbox (retries, waits for a connection) */
 class NotificationActions : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val threadId = intent.getStringExtra(EXTRA_THREAD)?.takeIf { id -> id.isNotEmpty() && id.all(Char::isDigit) } ?: return
@@ -34,12 +31,12 @@ class NotificationActions : BroadcastReceiver() {
         val notifier = Notifier(context)
         if (body.isEmpty()) return notifier.cancel(threadId)
         AppGraph.outbox.add(Outbox.Kind.COMMENT, 0, repository = repository, number = number, isPullRequest = intent.getBooleanExtra(EXTRA_PULL, false), body = body, account = account(intent))
-        // Replying means it has been seen.
+        // replying = seen
         AppGraph.outbox.add(Outbox.Kind.READ, 0, threadId = threadId, account = account(intent))
         notifier.replied(threadId, intent.getStringExtra(EXTRA_TITLE), body)
     }
 
-    /** Another signed-in account, or null for the active one. */
+    /** null = active account */
     private fun account(intent: Intent): String? = intent.getStringExtra(EXTRA_ACCOUNT)
         ?.takeIf { it != AppGraph.session.active.value && it in AppGraph.session.accounts.value }
 

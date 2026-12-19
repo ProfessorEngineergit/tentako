@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/** Line icons in the spirit of GitHub's, drawn for Tentako so issues and pull requests look familiar. */
+// GitHub-ish line icons, drawn for Tentako
 object TentakoIcons {
     private sealed interface Part
     private class Line(val d: String) : Part

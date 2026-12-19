@@ -70,7 +70,7 @@ class WidgetLayoutTest {
         val mentions = WidgetLayout.inboxRows(entry, WidgetConfig(filters = setOf(InboxFilter.MENTION, InboxFilter.ASSIGN)), readBefore = 0)
         assertEquals(listOf(2), mentions.map { it.number })
 
-        // Marked read up to three hours ago: only the two newer threads stay unread.
+        // read up to 3h ago: only the two newer threads stay unread
         val readBefore = now - 3 * 3_600_000L
         assertEquals(listOf(3, 1), WidgetLayout.inboxRows(entry, WidgetConfig(), readBefore).map { it.number })
         assertEquals(2, WidgetLayout.unreadCount(entry, readBefore))

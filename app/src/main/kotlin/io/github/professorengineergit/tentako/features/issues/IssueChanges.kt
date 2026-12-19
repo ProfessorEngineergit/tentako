@@ -10,13 +10,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-/** A request to GitHub: method, API path and JSON body. */
 data class Request(val method: String, val path: String, val body: String?, val idempotent: Boolean = true)
 
-/**
- * A change this feature makes. It is stored in the outbox item's tag, so pending changes can be
- * shown in the UI before GitHub has them, and applied straight away in demo mode.
- */
+/** stored in the outbox item's tag, so pending changes show before GitHub has them (and in demo mode) */
 @Serializable
 sealed interface Change {
     val repository: String
@@ -24,7 +20,7 @@ sealed interface Change {
 
     fun request(): Request
 
-    /** How the change looks on the thread before GitHub confirms it. */
+    /** optimistic view before GitHub confirms */
     fun apply(meta: ThreadMeta): ThreadMeta = meta
 
     @Serializable @SerialName("labels")
@@ -94,7 +90,6 @@ sealed interface Change {
         override fun apply(meta: ThreadMeta) = meta.copy(pinned = pinned)
     }
 
-    /** Makes [other] a sub-issue of this one ([add]) or takes it out again. */
     @Serializable @SerialName("subIssue")
     data class SubIssue(
         override val repository: String, override val number: Int, val issueId: String,
@@ -113,7 +108,6 @@ sealed interface Change {
         }
     }
 
-    /** Marks this issue as blocked by [otherId] ([add]) or not any more. */
     @Serializable @SerialName("blockedBy")
     data class BlockedBy(
         override val repository: String, override val number: Int, val issueId: String,
@@ -164,7 +158,7 @@ sealed interface Change {
         override fun request() = Request("DELETE", "/repos/$repository/issues/comments/$commentId", null)
     }
 
-    /** Hides a comment with a [reason] (GitHub's classifier), or shows it again when null. */
+    /** [reason] is GitHub's classifier; null = unhide */
     @Serializable @SerialName("minimize")
     data class Minimize(override val repository: String, override val number: Int, val commentId: Long, val subjectId: String, val reason: String?) : Change {
         override fun request() = if (reason != null) graphQl(
@@ -180,7 +174,7 @@ sealed interface Change {
         }
     }
 
-    /** [reason] is GitHub's state reason: completed, not_planned or duplicate. */
+    /** completed, not_planned or duplicate */
     @Serializable @SerialName("close")
     data class Close(override val repository: String, override val number: Int, val reason: String) : Change {
         override fun request() = Request("PATCH", issue(), buildJsonObject { put("state", "closed"); put("state_reason", reason) }.toString())
@@ -212,7 +206,7 @@ sealed interface Change {
         )
     }
 
-    /** A new issue. Never sent twice: if it is unclear whether it arrived, the person decides. */
+    /** never sent twice; if unclear whether it arrived, the user decides */
     @Serializable @SerialName("create")
     data class Create(
         override val repository: String,

@@ -35,7 +35,6 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import io.github.professorengineergit.tentako.R
 
-/** A strip or grid of shortcuts into the app: new issue, new repository, search, inbox... */
 class ActionsWidget : TentakoWidget(WidgetKind.ACTIONS) {
     override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(280.dp, 90.dp)))
@@ -74,7 +73,7 @@ internal fun ActionsContent(state: WidgetState) {
                         if (index > 0) Spacer(GlanceModifier.width(6.dp))
                         ActionButton(action, state, labels, GlanceModifier.defaultWeight().fillMaxHeight())
                     }
-                    // Keeps buttons of a short last row as wide as the others.
+                    // keep short last-row buttons as wide as the others
                     repeat(columns - chunk.size) {
                         Spacer(GlanceModifier.width(6.dp))
                         Box(GlanceModifier.defaultWeight()) {}

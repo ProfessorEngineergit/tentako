@@ -83,7 +83,7 @@ import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import kotlinx.coroutines.launch
 
-/** Side by side when there is room: the pane is wide, e.g. a tablet or a phone in landscape. */
+/** side by side on wide panes (tablet, landscape) */
 fun splitFor(mode: DiffMode, paneWidth: androidx.compose.ui.unit.Dp) = when (mode) {
     DiffMode.AUTO -> paneWidth >= 720.dp
     DiffMode.UNIFIED -> false
@@ -94,10 +94,7 @@ fun splitFor(mode: DiffMode, paneWidth: androidx.compose.ui.unit.Dp) = when (mod
 fun WebButton(main: MainViewModel, url: String) =
     IconButton(onClick = { main.webLink = url }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) }
 
-/**
- * Files changed: the diff of every file with review comments, viewed marks and the pending
- * review. On wide screens the file list stays on the left.
- */
+/** On wide screens the file list stays on the left. */
 @Composable
 fun FilesScreen(repository: String, number: Int, main: MainViewModel) {
     val model: FilesModel = viewModel(key = "pulls:files:$repository#$number") { FilesModel(repository, number) }
@@ -123,7 +120,7 @@ fun FilesScreen(repository: String, number: Int, main: MainViewModel) {
                 fileType(it.path) !in hiddenTypes
         }
     }
-    // Viewed files start folded, like on GitHub.
+    // viewed files start folded, like GitHub
     val pane = remember(state.files != null) { DiffPaneState(allViews.filter { state.viewed(it.file) }.map { it.path }.toSet()) }
     val current by remember { derivedStateOf { pane.currentFile() } }
 
@@ -283,7 +280,7 @@ private fun Summary(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SearchField(query, onQuery, stringResource(R.string.pulls_filter_files))
                 FilterChip(selected = hideViewed, onClick = { onHideViewed(!hideViewed) }, label = { Text(stringResource(R.string.pulls_hide_viewed)) })
-                // One chip per file type; tapping hides that type, as in "lock files and snapshots: later".
+                // one chip per file type, tap hides it ("lock files and snapshots: later")
                 val types = remember(all) { all.groupingBy { fileType(it.path) }.eachCount().entries.sortedByDescending { it.value } }
                 if (types.size > 1) {
                     Text(stringResource(R.string.pulls_file_types), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -306,7 +303,6 @@ private fun Summary(
     }
 }
 
-/** The files, with their state and a check when viewed. Tapping one jumps to it. */
 @Composable
 private fun FileList(views: List<FileView>, viewed: (FileChange) -> Boolean, current: Int, modifier: Modifier, onPick: (Int) -> Unit) {
     val states = LocalStateColors.current
@@ -352,7 +348,7 @@ private fun SelectionBar(selection: LineSelection?, onCancel: () -> Unit, onComm
     }
 }
 
-/** Previous and next file, the file list, and the review, within thumb reach. */
+/** within thumb reach */
 @Composable
 private fun ReviewBar(
     file: Int,
@@ -385,7 +381,7 @@ private fun ReviewBar(
     }
 }
 
-/** A file's type for filtering: its extension, or its name when it has none (Makefile, Dockerfile). */
+/** extension, or the name if there's none (Makefile, Dockerfile) */
 internal fun fileType(path: String): String {
     val name = path.substringAfterLast('/')
     val dot = name.lastIndexOf('.')

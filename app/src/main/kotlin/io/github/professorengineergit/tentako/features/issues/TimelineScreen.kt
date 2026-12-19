@@ -57,7 +57,6 @@ import io.github.professorengineergit.tentako.ui.stateIcon
 import io.github.professorengineergit.tentako.ui.timeText
 import kotlin.coroutines.cancellation.CancellationException
 
-/** Everything that happened to an issue or pull request, oldest first, compact and readable. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TimelineScreen(repository: String, number: Int, main: MainViewModel) {
@@ -108,7 +107,7 @@ fun TimelineScreen(repository: String, number: Int, main: MainViewModel) {
     }
 }
 
-/** One event: an icon, who did what, and when. Comments show their text in full screen mode. */
+// comments show full text in full screen mode
 @Composable
 fun EventRow(event: TimelineEvent, compact: Boolean, main: MainViewModel) {
     val url = event.url

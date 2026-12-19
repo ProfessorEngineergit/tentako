@@ -21,7 +21,7 @@ android {
 
     flavorDimensions += "store"
     productFlavors {
-        // fdroid stays free of proprietary libraries. Play-only additions go into the play flavor.
+        // fdroid stays free of proprietary libs; Play-only stuff goes in the play flavor
         create("fdroid") { dimension = "store" }
         create("play") { dimension = "store" }
     }
@@ -47,8 +47,8 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
-                // Screenshots of every screen, written to app/build/outputs/roborazzi.
-                // Slow, so only with ./gradlew :app:testFdroidDebugUnitTest -Pscreenshots
+                // screenshots -> app/build/outputs/roborazzi. Slow, only with
+                // ./gradlew :app:testFdroidDebugUnitTest -Pscreenshots
                 it.systemProperty("roborazzi.test.record", "true")
                 it.systemProperty("tentako.screenshots", providers.gradleProperty("screenshots").isPresent.toString())
                 it.maxHeapSize = "3g"
@@ -56,7 +56,7 @@ android {
         }
     }
     dependenciesInfo {
-        // Keeps the Google-encrypted dependency blob out of APKs (F-Droid).
+        // keep the Google-encrypted dependency blob out of APKs (F-Droid)
         includeInApk = false
         includeInBundle = false
     }
@@ -76,14 +76,13 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.coil.svg)
-    // Animated GIFs in READMEs (banners, demos); found by Coil on its own.
+    // animated GIFs in READMEs, Coil picks it up on its own
     implementation(libs.coil.gif)
-    // App lock with fingerprint, face or the device PIN.
     implementation(libs.biometric)
     implementation(libs.markdown.m3)
     implementation(libs.markdown.coil)
     implementation(libs.compose.icons.core)
-    // LaTeX math in Markdown, drawn offline without a WebView.
+    // LaTeX without a WebView
     implementation(libs.jlatexmath)
     implementation(libs.serialization.json)
     implementation(libs.work.runtime)

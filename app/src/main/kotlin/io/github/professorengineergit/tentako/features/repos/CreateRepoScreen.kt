@@ -61,16 +61,15 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Repository names as GitHub takes them. */
 object RepoNames {
     private val invalid = Regex("[^A-Za-z0-9._-]+")
 
-    /** What GitHub makes of a typed name: other characters become a dash. */
+    /** GitHub turns other characters into a dash */
     fun normalize(name: String): String = invalid.replace(name.trim(), "-").take(100)
 
     fun isValid(name: String): Boolean = name.isNotEmpty() && name != "." && name != ".." && GitHubLinks.isRepository("a/$name")
 
-    /** The JSON for `POST /user/repos`, `/orgs/{org}/repos` or a template's `/generate`. */
+    /** for `POST /user/repos`, `/orgs/{org}/repos` or a template's `/generate` */
     fun createBody(
         owner: String, name: String, description: String, visibility: String, fromTemplate: Boolean,
         readme: Boolean, gitignore: String?, license: String?,
@@ -91,7 +90,6 @@ object RepoNames {
 
 private enum class Availability { UNKNOWN, CHECKING, FREE, TAKEN }
 
-/** Creates a repository for you or an organisation, empty, initialised or from a template. */
 @Composable
 fun CreateRepoScreen(preset: String?, main: MainViewModel) {
     val draft = remember { AppGraph.drafts.get(DRAFT) }
@@ -253,7 +251,7 @@ private fun Label(@StringRes text: Int) {
     Text(stringResource(text), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
 }
 
-/** A choice from a long list (templates, licences), or none. */
+/** or none */
 @Composable
 private fun Picker(@StringRes title: Int, current: String?, options: List<Pair<String, String>>, onPick: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }

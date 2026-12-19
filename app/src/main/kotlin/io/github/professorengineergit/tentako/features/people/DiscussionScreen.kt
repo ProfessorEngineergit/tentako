@@ -66,10 +66,9 @@ import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.timeText
 import kotlinx.coroutines.delay
 
-/** Where a reply goes: the discussion itself (null) or a top-level comment. */
+/** null = the discussion itself */
 private data class ReplyTarget(val commentId: String?, val author: String?)
 
-/** One discussion with its comments and threaded replies. */
 @Composable
 fun DiscussionScreen(repository: String, number: Int, main: MainViewModel) {
     val loader = rememberLoader("discussion:$repository#$number") { PeopleApi.discussion(repository, number, it) }
@@ -258,7 +257,7 @@ private fun Reactions(reactions: List<Reaction>) {
     }
 }
 
-/** Polls are read-only here: GitHub's API cannot vote. */
+/** read-only, the API can't vote */
 @Composable
 private fun Poll(poll: Poll, main: MainViewModel, url: String) {
     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
@@ -283,10 +282,7 @@ private fun Poll(poll: Poll, main: MainViewModel, url: String) {
     }
 }
 
-/**
- * Writing a comment or reply. Autosaved as a draft; one deliberate tap sends it, and it can be
- * undone for a few seconds. GitHub would post it twice if sent twice, so it is never resent on its own.
- */
+/** never auto-resent, GitHub would post it twice */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CommentComposer(d: Discussion, target: ReplyTarget, tag: String, loader: Loader<Discussion>, onDismiss: () -> Unit) {

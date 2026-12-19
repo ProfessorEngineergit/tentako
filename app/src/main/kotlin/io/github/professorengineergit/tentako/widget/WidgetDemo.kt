@@ -3,7 +3,7 @@ package io.github.professorengineergit.tentako.widget
 import io.github.professorengineergit.tentako.core.ItemState
 import io.github.professorengineergit.tentako.data.Demo
 
-/** Sample data for the demo and for previews. Never anything from GitHub. */
+/** never real GitHub data */
 object WidgetDemo {
     private const val HOUR = 3_600_000L
     private fun ago(hours: Int, now: Long) = now - hours * HOUR
@@ -56,7 +56,7 @@ object WidgetDemo {
         return ListEntry(total = items.size, items = items, fetchedAt = now, attemptedAt = now)
     }
 
-    /** A different, steady state per repository, so several repositories look like a real mix. */
+    /** steady per repo, so several look like a real mix */
     fun run(repository: String, now: Long = System.currentTimeMillis()): RunsEntry {
         val states = listOf(CiState.SUCCESS, CiState.FAILURE, CiState.RUNNING, CiState.SUCCESS, CiState.QUEUED, CiState.CANCELLED)
         val hash = repository.lowercase().hashCode().let { if (it < 0) -it else it }

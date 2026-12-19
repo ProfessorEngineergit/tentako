@@ -13,7 +13,7 @@ import kotlinx.serialization.json.putJsonArray
 
 enum class ReviewEvent(val api: String) { COMMENT("COMMENT"), APPROVE("APPROVE"), REQUEST_CHANGES("REQUEST_CHANGES") }
 
-/** Request bodies for reviews and review comments, and the way back to a draft if sending fails. */
+/** includes turning a refused review back into a draft */
 object ReviewPayload {
     private fun anchorJson(anchor: CommentAnchor) = buildJsonObject {
         put("line", anchor.line)
@@ -40,7 +40,7 @@ object ReviewPayload {
         }
     }.toString()
 
-    /** POST /repos/{o}/{r}/pulls/{n}/comments, a single comment outside a review. */
+    /** POST /repos/{o}/{r}/pulls/{n}/comments, single comment outside a review */
     fun comment(commitId: String, path: String, anchor: CommentAnchor, body: String): String = buildJsonObject {
         put("body", body)
         put("commit_id", commitId)
@@ -51,7 +51,7 @@ object ReviewPayload {
     /** POST /repos/{o}/{r}/pulls/{n}/comments/{id}/replies */
     fun reply(body: String): String = buildJsonObject { put("body", body) }.toString()
 
-    /** Reads a review body back, so a review GitHub refused becomes a draft again. */
+    /** refused review -> draft again */
     fun draftOf(body: String?, repository: String, number: Int): ReviewDraft? {
         val root = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(body ?: return null).jsonObject }.getOrNull() ?: return null
         val commit = root.text("commit_id") ?: return null
@@ -69,7 +69,7 @@ object ReviewPayload {
         return ReviewDraft(repository, number, commit, comments, root.text("body").orEmpty())
     }
 
-    /** The body of a request reviewers call (POST or DELETE /requested_reviewers). */
+    /** POST or DELETE /requested_reviewers */
     fun reviewers(users: Collection<String>, teams: Collection<String>): String = buildJsonObject {
         put("reviewers", buildJsonArray { users.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
         put("team_reviewers", buildJsonArray { teams.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })

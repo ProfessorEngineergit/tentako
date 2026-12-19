@@ -3,7 +3,7 @@ package io.github.professorengineergit.tentako.features.actions
 import io.github.professorengineergit.tentako.core.GitHubLinks
 
 /**
- * The feature's own addresses, and which github.com links open them.
+ * Routes:
  *
  * - `[repo]` runs of a repository, `[repo, "filter", query]` with GitHub's filter text,
  *   `[repo, "workflow", "ci.yml"]` runs of one workflow
@@ -22,7 +22,7 @@ object ActionsLinks {
     fun workflows(repository: String) = listOf(repository, "workflows")
     fun dispatch(repository: String, workflowId: Long) = listOf(repository, "workflows", workflowId.toString(), "run")
 
-    /** github.com/o/r/actions/... links. Pages without a native screen are left to the web. */
+    /** pages without a native screen go to the web */
     fun route(parts: List<String>, query: Map<String, String>): List<String>? {
         if (parts.size < 3 || parts[2] != "actions") return null
         val repository = "${parts[0]}/${parts[1]}"
@@ -50,14 +50,14 @@ object ActionsLinks {
 
     private fun String.isWorkflowFile() = (endsWith(".yml") || endsWith(".yaml")) && length <= 200 && none { it == '/' || it == '\\' }
 
-    /** Query values arrive decoded, but a + still stands for a space in forms. */
+    /** values arrive decoded but + still means space */
     private fun decodeQuery(value: String) = value.replace('+', ' ')
 }
 
-/** GitHub's runs filter text ("branch:main is:failure actor:me") turned into API filters. */
+/** "branch:main is:failure actor:me" -> API filters */
 data class RunFilter(
     val workflowId: Long? = null,
-    /** A workflow file name from a link; resolved to [workflowId] once workflows are loaded. */
+    /** resolved to [workflowId] once workflows load */
     val workflowFile: String? = null,
     val branch: String? = null,
     val status: String? = null,
@@ -66,7 +66,6 @@ data class RunFilter(
 ) {
     val isEmpty: Boolean get() = this == RunFilter()
 
-    /** Query string for `/actions/runs`. */
     fun query(page: Int, perPage: Int): String = buildList {
         add("per_page=$perPage")
         add("page=$page")

@@ -15,7 +15,6 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Reads GitHub's JSON answers for repositories, code, commits, releases and search. */
 object ReposJson {
     private val json = GitHubApi.decoder
 
@@ -59,7 +58,7 @@ object ReposJson {
     fun languages(body: String): List<Pair<String, Long>> =
         json.decodeFromString<Map<String, Long>>(body).entries.sortedByDescending { it.value }.map { it.key to it.value }
 
-    /** A folder (array) or a single file (object) from the contents API. */
+    /** array = folder, object = single file */
     fun contents(body: String): Contents {
         val element = json.parseToJsonElement(body)
         if (element is JsonArray) {
@@ -75,7 +74,7 @@ object ReposJson {
         return Contents.File(FileBlob(d.name, d.path, d.size, d.sha, bytes, d.downloadUrl, d.htmlUrl))
     }
 
-    /** Folders first, then files, each by name like github.com. */
+    /** folders first, like github.com */
     fun sortEntries(entries: List<Entry>): List<Entry> =
         entries.sortedWith(compareBy<Entry> { if (it.type == EntryType.DIR || it.type == EntryType.SUBMODULE) 0 else 1 }.thenBy { it.name.lowercase() })
 
@@ -86,7 +85,7 @@ object ReposJson {
         else -> EntryType.FILE
     }
 
-    /** The README: its path (for relative links) and Markdown text. */
+    /** path (for relative links) and text */
     fun readme(body: String): Pair<String, String> {
         val d = json.decodeFromString<ContentDto>(body)
         val text = d.content?.let { runCatching { String(Base64.getMimeDecoder().decode(it), Charsets.UTF_8) }.getOrNull() }.orEmpty()
@@ -123,14 +122,14 @@ object ReposJson {
     fun branches(body: String): List<Branch> = json.decodeFromString<List<BranchDto>>(body).map { Branch(it.name, it.commit.sha, it.protected) }
     fun tags(body: String): List<Tag> = json.decodeFromString<List<BranchDto>>(body).map { Tag(it.name, it.commit.sha) }
 
-    /** Ref names from `git/matching-refs`, without `refs/heads/` or `refs/tags/`. */
+    /** `git/matching-refs`, prefixes stripped */
     fun refNames(body: String): List<String> = json.decodeFromString<List<RefDto>>(body).map {
         it.ref.removePrefix("refs/heads/").removePrefix("refs/tags/")
     }
 
     fun people(body: String): List<Person> = json.decodeFromString<List<UserDto>>(body).map(::person)
 
-    /** Forks are repositories; the list shows their owners. */
+    /** list shows the owners */
     fun forks(body: String): List<RepoSummary> = repos(body)
 
     private fun person(d: UserDto) = Person(d.login, d.avatarUrl, d.type == "Organization", d.contributions)
@@ -155,7 +154,6 @@ object ReposJson {
 
     fun searchRepos(body: String): SearchPage<SearchHit> = search(body) { SearchHit.RepoHit(summary(json.decodeFromJsonElement(RepoDto.serializer(), it))) }
 
-    /** Commit results: like a commit list, plus the repository each one is in. */
     fun searchCommits(body: String): SearchPage<SearchHit> = search(body) { element ->
         val o = element.jsonObject
         val d = json.decodeFromJsonElement(CommitDto.serializer(), element)
@@ -189,7 +187,7 @@ object ReposJson {
         )
     }
 
-    /** Code results with `text_matches` (needs the text-match media type). */
+    /** needs the text-match media type */
     fun searchCode(body: String): SearchPage<SearchHit> = search(body) { element ->
         val d = json.decodeFromJsonElement(CodeDto.serializer(), element)
         SearchHit.Code(
@@ -213,7 +211,7 @@ object ReposJson {
 
     fun licenses(body: String): List<Pair<String, String>> = json.decodeFromString<List<LicenseKeyDto>>(body).map { it.key to it.name }
 
-    /** Open issue and pull request counts from GraphQL. */
+    /** open issues and PRs, from GraphQL */
     fun counts(body: String): Pair<Int, Int>? = runCatching {
         val repo = json.parseToJsonElement(body).jsonObject["data"]!!.jsonObject["repository"]!!.jsonObject
         val issues = (repo["issues"] as JsonObject)["totalCount"]!!.jsonPrimitive.intOrNull ?: 0

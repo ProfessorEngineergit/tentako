@@ -7,6 +7,7 @@ tracking, and the things people have asked GitHub for over the years.
 far, so please report what breaks.
 
 <p>
+  <img src="docs/screenshots/arrange.gif" width="260" alt="Dragging tabs into and out of the tab bar">
   <img src="docs/screenshots/inbox.png" width="260" alt="Inbox with unread notifications">
   <img src="docs/screenshots/detail.png" width="260" alt="Pull request with an SVG badge, task list, table and comments">
   <img src="docs/screenshots/diff.png" width="260" alt="Files changed with a review conversation">
@@ -14,6 +15,12 @@ far, so please report what breaks.
 
 ## What currently works
 
+- **Make it yours:** long press the tab bar and drag tabs around, pull new ones in or throw
+  them out. Pick a default, maintainer or minimal layout, bottom bar, rail or drawer
+- **Widgets** you put together yourself: contribution graph, inbox, reviews, pull requests,
+  CI status, any search
+
+  <img src="docs/screenshots/widgets.png" width="300" alt="Contribution graph, inbox and shortcut widgets">
 - **Inbox:** "needs you" first, swipe for done or read, long press to select several, mute,
   filters, undo, snooze, works offline, system notifications with reply and actions
 - **Several accounts:** switch at the top of the You tab, and one inbox for all of them
@@ -35,9 +42,6 @@ far, so please report what breaks.
 - **Copilot, only if you want it:** off by default; when on, hand an issue to the Copilot agent,
   ask Copilot for a review, open Copilot chat, see its pull requests. It never gets a tab
 - **Markdown** with SVG images, Mermaid and LaTeX; relative or exact dates
-- **Your layout:** default, maintainer or minimal layout; long press the tab bar to drag tabs
-  around, add or remove them; settings with search
-- **Widgets:** contribution graph, inbox, reviews, pull requests, CI status, a search, with a builder
 - **Links:** github.com links open in the app (share them or allow Tentako under "Open by default")
 - **Demo mode**, so you can look around without an account
 

@@ -4,7 +4,7 @@ import io.github.professorengineergit.tentako.core.GitHubLinks
 
 enum class StateFilter { OPEN, CLOSED, ALL }
 
-/** Sort orders of GitHub's search, as API parameters and as the `sort:` qualifier of the website. */
+/** API values + the website's `sort:` qualifier */
 enum class IssueSort(val field: String, val order: String, val qualifier: String) {
     NEWEST("created", "desc", "created-desc"),
     OLDEST("created", "asc", "created-asc"),
@@ -13,10 +13,7 @@ enum class IssueSort(val field: String, val order: String, val qualifier: String
     REACTIONS("reactions", "desc", "reactions-desc"),
 }
 
-/**
- * The filters of an issue list. It turns into a GitHub search query, and a query typed by hand
- * (or from a github.com link) turns back into filters; qualifiers it does not know stay in [text].
- */
+/** round-trips with a search query; unknown qualifiers stay in [text] */
 data class IssueFilter(
     val state: StateFilter = StateFilter.OPEN,
     val assignedToMe: Boolean = false,
@@ -29,7 +26,7 @@ data class IssueFilter(
     val sort: IssueSort = IssueSort.NEWEST,
     val text: String = "",
 ) {
-    /** The query without `repo:` and `is:issue`, as shown in the search box. */
+    /** without `repo:` and `is:issue`, as shown in the search box */
     fun visibleQuery(): String = buildList {
         when (state) {
             StateFilter.OPEN -> add("is:open")
@@ -47,13 +44,9 @@ data class IssueFilter(
         if (text.isNotBlank()) add(text.trim())
     }.joinToString(" ")
 
-    /** The `q` parameter of GitHub's search API for issues in [repository]. */
     fun query(repository: String): String = queryIn(listOf("repo:$repository"))
 
-    /**
-     * The `q` parameter for issues anywhere in [scope]: qualifiers such as `repo:a/b`, several
-     * repositories at once, `user:octocat` or `org:github`.
-     */
+    /** [scope] like `repo:a/b`, several repos, `user:octocat`, `org:github` */
     fun queryIn(scope: List<String>): String = buildList {
         addAll(scope)
         add("is:issue")
@@ -67,7 +60,7 @@ data class IssueFilter(
     companion object {
         private fun quoted(value: String) = if (value.any { it == ' ' }) "\"$value\"" else value
 
-        /** Splits a query into words, keeping quoted parts ("good first issue") together. */
+        /** keeps quoted parts ("good first issue") together */
         fun tokens(query: String): List<String> {
             val out = mutableListOf<String>()
             val current = StringBuilder()
@@ -91,7 +84,7 @@ data class IssueFilter(
 
         private fun unquote(value: String) = value.removeSurrounding("\"")
 
-        /** Reads a search query; without `is:open` or `is:closed` it means all states. */
+        /** no `is:open`/`is:closed` means all states */
         fun parse(query: String): IssueFilter {
             var filter = IssueFilter(state = StateFilter.ALL)
             val rest = mutableListOf<String>()
@@ -119,7 +112,7 @@ data class IssueFilter(
             return filter.copy(text = rest.joinToString(" "))
         }
 
-        /** The queue of a maintainer: open issues nobody has looked at yet, oldest first. */
+        /** open issues nobody looked at yet, oldest first */
         fun triage(unlabeled: Boolean, unassigned: Boolean, label: String?): IssueFilter = IssueFilter(
             state = StateFilter.OPEN,
             noLabel = unlabeled && label.isNullOrBlank(),
@@ -130,7 +123,6 @@ data class IssueFilter(
     }
 }
 
-/** The github.com links this feature opens natively, as paths of its screens. */
 object IssueLinks {
     fun route(parts: List<String>, query: Map<String, String>): List<String>? {
         if (parts.size < 3 || parts[2] != "issues") return null
@@ -145,10 +137,9 @@ object IssueLinks {
         }
     }
 
-    /** Query values come decoded except "+", which the website uses for spaces. */
+    /** values come decoded except "+", the website's space */
     private fun decode(value: String) = value.replace('+', ' ')
 
-    /** The parameters of a new issue path, e.g. `template=bug.yml`. */
     fun newIssueParams(path: List<String>): Map<String, String> =
         path.drop(2).filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
 }

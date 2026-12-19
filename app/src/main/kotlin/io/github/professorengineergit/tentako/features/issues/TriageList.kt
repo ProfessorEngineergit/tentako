@@ -57,7 +57,6 @@ import io.github.professorengineergit.tentako.ui.StaleBanner
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import kotlinx.coroutines.launch
 
-/** The triage queue of one repository as a screen. */
 @Composable
 fun TriageScreen(repository: String, main: MainViewModel) {
     ScreenScaffold(stringResource(R.string.issues_triage), main, subtitle = repository) { padding ->
@@ -65,31 +64,21 @@ fun TriageScreen(repository: String, main: MainViewModel) {
     }
 }
 
-/**
- * The search scope of a triage queue: the given repositories, or everything of [owner]
- * (a user or organisation) when [repos] is null or empty.
- */
+/** empty or null [repos] = everything of [owner] (user or org) */
 fun triageScope(repos: List<String>?, owner: String?): List<String> = when {
     !repos.isNullOrEmpty() -> repos.map { "repo:$it" }
     owner != null -> listOf("user:$owner")
     else -> emptyList()
 }
 
-/**
- * The maintainer's daily queue: open issues nobody has labelled or assigned yet, oldest first.
- * Each row has quick actions and swipes; a long press starts selecting several for bulk label,
- * assign or close. Handled issues leave the list at once and come back on Undo.
- *
- * Works for one repository, several ([repos]), or a whole user or organisation ([owner], used
- * when [repos] is null or empty), so it can sit in a dedicated maintainer screen too.
- */
+/** Open issues without labels or assignees, oldest first. Long press for bulk actions, handled ones disappear until Undo */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TriageList(repos: List<String>?, main: MainViewModel, modifier: Modifier = Modifier, owner: String? = null) {
     val prefs by IssuesSettings.state.collectAsState()
     val viewer by IssuesStore.viewer.collectAsState()
     LaunchedEffect(Unit) { IssuesStore.loadViewer() }
-    // Without repositories or an owner, triage everything of the signed-in user.
+    // no repos or owner: everything of the signed-in user
     val scope = triageScope(repos, owner ?: viewer.takeIf { repos.isNullOrEmpty() })
     if (scope.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }

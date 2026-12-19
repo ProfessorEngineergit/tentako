@@ -9,13 +9,12 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class DiffMode { AUTO, UNIFIED, SPLIT }
 
-/** Choices for reviewing and merging. */
 data class PullsPrefs(
     val diffMode: DiffMode = DiffMode.AUTO,
     val fontSize: Int = 12,
     val wrap: Boolean = false,
     val tabWidth: Int = 4,
-    /** Null means "the first the repository allows". */
+    /** null = first the repo allows */
     val mergeMethod: MergeMethod? = null,
     val deleteBranch: Boolean = false,
     val showWhitespace: Boolean = true,
@@ -27,7 +26,7 @@ data class PullsPrefs(
     }
 }
 
-/** Stored like the app's own settings, in SharedPreferences of this feature. */
+/** the feature's own SharedPreferences */
 object PullsSettings {
     private val prefs by lazy { AppGraph.context.getSharedPreferences("pulls_settings", Context.MODE_PRIVATE) }
     private val current by lazy { MutableStateFlow(read()) }

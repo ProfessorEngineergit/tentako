@@ -8,11 +8,7 @@ import io.github.professorengineergit.tentako.ui.Snacks
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/**
- * Changes this feature makes on GitHub. All go through the outbox: they can be undone for a
- * moment, survive the app being closed, and wait for a connection. In demo mode only the local
- * sample data changes.
- */
+/** all via the outbox (undo, survives restarts, waits for network). Demo mode only touches sample data */
 object ReposActions {
     private val graph get() = AppGraph
     private val undoMillis get() = graph.settings.value.undoSeconds * 1000L
@@ -22,7 +18,7 @@ object ReposActions {
     fun forkTag(repo: String) = "repos:fork:$repo"
     fun branchTag(repo: String) = "repos:branch:$repo"
 
-    /** The star state once pending changes are sent, or null when none are pending. */
+    /** after pending changes; null if none */
     fun pendingStar(items: List<Outbox.Pending>, repo: String): Boolean? =
         items.lastOrNull { it.tag == starTag(repo) && it.error == null }?.let { it.method == "PUT" }
 
@@ -40,7 +36,7 @@ object ReposActions {
             if (on) ReposDemo.starred += repo else ReposDemo.starred -= repo
             return
         }
-        // A newer tap replaces an older one that has not been sent yet.
+        // newer tap replaces an unsent older one
         graph.outbox.state.value.filter { it.tag == starTag(repo) && it.error == null }.forEach { graph.outbox.cancel(it.id) }
         val pending = graph.outbox.add(
             Outbox.Kind.REQUEST, undoMillis, method = if (on) "PUT" else "DELETE", path = "/user/starred/$repo", tag = starTag(repo),
@@ -65,7 +61,7 @@ object ReposActions {
         undoSnack(R.string.repos_snack_watch, pending.id)
     }
 
-    /** GitHub returns the existing fork when there is one, so sending twice does no harm. */
+    /** GitHub returns the existing fork, so sending twice is harmless */
     fun fork(repo: String): Outbox.Pending? {
         if (graph.session.demo) return null
         return graph.outbox.add(Outbox.Kind.REQUEST, 0, method = "POST", path = "/repos/$repo/forks", body = "{}", tag = forkTag(repo))
@@ -96,7 +92,7 @@ object ReposActions {
         undoSnack(R.string.repos_snack_branch_deleted, pending.id, name)
     }
 
-    /** Branch names of pending creates (true) and deletes (false), for showing them right away. */
+    /** pending creates (true) / deletes (false), to show them right away */
     fun pendingBranches(items: List<Outbox.Pending>, repo: String): List<Pair<String, Boolean>> =
         items.filter { it.tag == branchTag(repo) && it.error == null }.mapNotNull { item ->
             when (item.method) {

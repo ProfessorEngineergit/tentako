@@ -8,8 +8,7 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Route
 
 /**
- * The "You" tab and everything about people: profiles, organisations, your repositories and
- * stars, gists, discussions, and the options for rich Markdown.
+  * "You" tab and people stuff: profiles, orgs, gists, discussions, rich Markdown options.
  *
  * Paths: `[]` You, `["user", login]`, `["org", login]`, `["edit"]`, `["repos"(, login)]`,
  * `["starred"(, login)]`, `["followers"(, login)]`, `["following"(, login)]`, `["orgs"(, login)]`,

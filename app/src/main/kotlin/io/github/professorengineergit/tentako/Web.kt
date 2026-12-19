@@ -13,10 +13,7 @@ import io.github.professorengineergit.tentako.data.WebMode
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
 
-/**
- * Opens a web page. In-app tabs take Tentako's colours, so they feel part of the app. Offline,
- * nothing opens: a note says why, instead of a browser error page.
- */
+/** custom tabs in app colours. Offline: show a note instead of a browser error page */
 fun openWeb(context: Context, url: String, toolbar: Int, toolbarDark: Int) {
     val uri = url.toUri()
     if (uri.scheme != "https" && uri.scheme != "http") return
@@ -24,7 +21,7 @@ fun openWeb(context: Context, url: String, toolbar: Int, toolbarDark: Int) {
         Snacks.show(Snack(R.string.web_offline))
         return
     }
-    // Ask for browsers with a neutral address, so Tentako itself is never among the answers.
+    // neutral URL so Tentako itself isn't among the results
     val probe = Intent(Intent.ACTION_VIEW, "https://example.com".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
     val browsers = context.packageManager.queryIntentActivities(probe, PackageManager.MATCH_ALL)
         .map { it.activityInfo.packageName }

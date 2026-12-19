@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -20,7 +20,7 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew :app:assembleFdroidDebug :app:assemblePlayDebug
-      # A debug APK to try on a phone: open the run on GitHub and download "tentako-debug".
+      # debug APK, download "tentako-debug" from the run
       - uses: actions/upload-artifact@v7
         with:
           name: tentako-debug
@@ -28,7 +28,7 @@ jobs:
           retention-days: 14
       - run: ./gradlew :core:test :app:testFdroidDebugUnitTest :app:lintFdroidDebug
 
-  # The minified release build on an emulator: R8 problems only show when the app runs.
+  # minified build on an emulator, R8 breakage only shows at runtime
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 40

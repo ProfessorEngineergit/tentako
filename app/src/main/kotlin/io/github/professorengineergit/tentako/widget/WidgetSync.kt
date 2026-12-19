@@ -27,31 +27,27 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Loads what the widgets show. Every login, search and repository is asked for once per
- * refresh, however many widgets show it, and no more often than the most eager of those
- * widgets wants. REST answers go through the HTTP cache, so an unchanged answer (HTTP 304)
- * costs nothing against the rate limit.
+ * each login/search/repo fetched once per refresh, however many widgets use it.
+ * REST goes through the HTTP cache, 304s don't count against the rate limit
  */
 object WidgetSync {
     private val lock = Mutex()
     private val busyState = MutableStateFlow(false)
 
-    /** True while a refresh runs, so the refresh buttons can show it. */
     val busy: StateFlow<Boolean> = busyState.asStateFlow()
 
-    /** Contributions change slowly and GraphQL has no ETags, so they are asked for at most hourly. */
+    /** GraphQL has no ETags -> at most hourly */
     private const val CALENDAR_MAX_AGE = 55 * 60_000L
-    /** A login that does not exist, or a failed attempt, is tried again only after this. */
+    /** retry delay for unknown logins / failed attempts */
     private const val RETRY_AFTER = 6 * 60 * 60_000L
     private const val FAILED_RETRY_AFTER = 15 * 60_000L
-    /** Even the refresh button does not ask again sooner than this. */
+    /** floor, even for the refresh button */
     private const val FORCED_MIN_AGE = 60_000L
-    /** Scheduled runs come a little early or late; this keeps them from skipping a turn. */
+    /** scheduled runs drift a bit, don't skip a turn because of it */
     private const val SLACK = 3 * 60_000L
 
     const val REVIEWS_QUERY = WidgetApi.REVIEWS_QUERY
 
-    /** The widgets on the home screen, by kind, with their settings. */
     private class Placed(val byKind: Map<WidgetKind, List<Int>>) {
         fun ids(kind: WidgetKind) = byKind[kind].orEmpty()
         val isEmpty get() = byKind.values.all { it.isEmpty() }
@@ -74,7 +70,7 @@ object WidgetSync {
         schedule(context, WidgetLayout.refreshMinutes(placed.all()))
         val kind = AppGraph.session.state.value
         if (kind != Session.Kind.ACCOUNT) {
-            // Signed out and demo need nothing from GitHub; demo data is made while drawing.
+            // signed out / demo: nothing to fetch, demo data is built while drawing
             WidgetStore.updateSnapshot { Snapshot(kind = kind) }
             updateWidgets(context)
             return@withLock
@@ -95,7 +91,7 @@ object WidgetSync {
                 else loadInbox(saved, includeRead, force)
             }
 
-            // Every search a widget needs, with the shortest wait any of them asks for.
+            // per search, the shortest max age any widget wants
             val searches = mutableMapOf<String, Long>()
             fun want(key: String, config: WidgetConfig) {
                 val wait = config.refreshMinutes * 60_000L
@@ -116,7 +112,7 @@ object WidgetSync {
             val viewer = start.viewer ?: calendars[GraphConfig.ME]?.login
                 ?: if (wantsViewer) runCatching { AppGraph.api.viewer() }.getOrNull() else null
             WidgetStore.updateSnapshot { current ->
-                // A "mark all as read" during the refresh is kept.
+                // keep a "mark all as read" that happened mid-refresh
                 val readBefore = maxOf(start.readBefore, current.readBefore.takeIf { current.kind == kind } ?: 0)
                 Snapshot(kind, calendars, inbox, null, lists, runs, readBefore, viewer)
             }
@@ -129,10 +125,7 @@ object WidgetSync {
     private fun minutes(configs: List<WidgetConfig>): Long =
         (configs.minOf { it.refreshMinutes } * 60_000L - SLACK).coerceAtLeast(FORCED_MIN_AGE)
 
-    /**
-     * One login's calendar for the configuration screen. Uses the saved copy when it is fresh
-     * enough, and saves what it loads, so the widget then needs no request of its own.
-     */
+    /** for the config screen. Saves what it loads so the widget doesn't need its own request */
     suspend fun calendar(context: Context, login: String): CalendarEntry = lock.withLock {
         WidgetStore.load(context)
         val kind = AppGraph.session.state.value
@@ -181,7 +174,7 @@ object WidgetSync {
         }
     }
 
-    /** A failed request keeps what was there, marked as old, instead of showing an error. */
+    /** on failure keep the old data, marked stale */
     private fun keep(saved: CalendarEntry?, now: Long) =
         if (saved != null && saved.hasData) saved.copy(stale = true, attemptedAt = now)
         else CalendarEntry(problem = GraphProblem.UNAVAILABLE, attemptedAt = now)
@@ -251,7 +244,7 @@ object WidgetSync {
 
     suspend fun anyWidgets(context: Context): Boolean = !placed(context).isEmpty
 
-    /** Runs as often as the most eager widget wants. Keeps the timing when nothing changed. */
+    /** keeps the timing if nothing changed */
     fun schedule(context: Context, minutes: Long = 60) {
         val request = PeriodicWorkRequestBuilder<RefreshWorker>(minutes, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -262,7 +255,7 @@ object WidgetSync {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, policy, request)
     }
 
-    /** A refresh soon, e.g. after a widget was added or changed. Requests that come together run once. */
+    /** debounced, e.g. after a widget was added or changed */
     fun refreshSoon(context: Context) {
         val request = OneTimeWorkRequestBuilder<RefreshWorker>().build()
         WorkManager.getInstance(context).enqueueUniqueWork(ONCE, ExistingWorkPolicy.KEEP, request)

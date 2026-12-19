@@ -35,7 +35,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.LocalDate
 
-/** One of your lists of starred repositories, with what is in it. */
 data class StarList(val name: String, val repos: List<RepoSummary>)
 
 object StarsSource {
@@ -82,7 +81,7 @@ object StarsSource {
         return AppGraph.api.read("/user/starred?per_page=${ReposSource.PAGE}&page=$page", refresh, parse = ReposJson::repos).chunk()
     }
 
-    /** Repositories created in the last [days] days with the most stars: what is new and taking off. */
+    /** created in the last [days] days, most stars first */
     fun risingQuery(days: Long, language: String?, today: LocalDate = LocalDate.now()) =
         "created:>${today.minusDays(days)}" + (language?.let { " language:\"$it\"" } ?: "")
 
@@ -93,7 +92,6 @@ object StarsSource {
     }
 }
 
-/** All your stars, with a chip per star list. */
 @Composable
 fun StarsScreen(main: MainViewModel) {
     var lists by remember { mutableStateOf<List<StarList>>(emptyList()) }
@@ -127,7 +125,6 @@ fun StarsScreen(main: MainViewModel) {
     }
 }
 
-/** New repositories with the most stars this week, month or today, optionally in one language. */
 @Composable
 fun RisingScreen(main: MainViewModel) {
     var days by rememberSaveable { mutableStateOf(7L) }

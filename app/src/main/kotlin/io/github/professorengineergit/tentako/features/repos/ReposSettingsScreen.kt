@@ -37,7 +37,6 @@ import io.github.professorengineergit.tentako.ui.SectionHeader
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
 
-/** Settings of the code viewer and search. Route: `Route.Screen("repos", listOf("settings"))`. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReposSettingsScreen(main: MainViewModel) {

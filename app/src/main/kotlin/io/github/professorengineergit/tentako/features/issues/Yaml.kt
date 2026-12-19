@@ -1,13 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
-/**
- * A small YAML reader for the part of YAML that issue forms and their config use: block mappings
- * and sequences (also sequences at the same indent as their key), block scalars (| and >, with
- * chomping), single and double quoted strings, plain strings over several lines, flow lists
- * ([a, b]) and simple flow maps. Scalars are returned as strings (null for null and ~), mappings
- * as [Map] in file order and sequences as [List]. It never throws on odd input; what it cannot
- * read becomes a plain string.
- */
+/** Tiny YAML reader, just enough for issue forms and their config. Scalars come back as strings, maps keep file order. Never throws; anything it can't read becomes a plain string */
 object Yaml {
     fun parse(text: String): Any? {
         val reader = Reader(text.replace("\r\n", "\n").replace('\t', ' ').lines().toMutableList())
@@ -34,7 +27,6 @@ object Yaml {
             while (at < lines.size && isEmpty(lines[at])) at++
         }
 
-        /** The next value whose lines are indented at least [min]. */
         fun node(min: Int): Any? {
             skipEmpty()
             if (at >= lines.size) return null
@@ -69,7 +61,7 @@ object Yaml {
                     out += node(indent + 1)
                     continue
                 }
-                // "- key: value" starts a mapping; read it as if the dash were a space.
+                // "- key: value" starts a mapping, treat the dash as a space
                 val offset = indent + 1 + (content.length - rest.length)
                 if (isItem(rest) || keyOf(rest) != null) {
                     lines[at] = " ".repeat(offset) + rest
@@ -96,7 +88,7 @@ object Yaml {
                 val rest = split.second.trim()
                 out[key] = if (rest.isEmpty() || rest.startsWith("#")) {
                     skipEmpty()
-                    // A sequence may sit at the same indent as its key.
+                    // sequence may sit at the same indent as its key
                     if (at < lines.size && indentOf(lines[at]) == indent && isItem(lines[at].trim())) sequence(indent)
                     else node(indent + 1)
                 } else {
@@ -106,14 +98,13 @@ object Yaml {
             return out
         }
 
-        /** A value written after "key:" or "- " on the same line. */
         private fun scalarAfter(rest: String, parent: Int): Any? {
             val header = stripComment(rest).trim()
             if (header.startsWith("|") || header.startsWith(">")) return block(header, parent)
             return plain(inline(header), parent)
         }
 
-        /** Plain strings may go on in more indented lines; they are joined with spaces. */
+        /** continuation lines get joined with spaces */
         private fun plain(first: Any?, parent: Int): Any? {
             if (first !is String) return first
             val parts = mutableListOf(first)
@@ -154,7 +145,7 @@ object Yaml {
                 body += line.substring(contentIndent)
                 at++
             }
-            // Trailing blank lines belong to the chomping, not the content.
+            // trailing blank lines belong to chomping, not content
             var trailing = 0
             while (body.isNotEmpty() && body.last().isEmpty()) {
                 body.removeAt(body.lastIndex)
@@ -188,7 +179,7 @@ object Yaml {
         }
     }
 
-    /** Splits "key: value" (or "key:") outside of quotes, or returns null when it is no key. */
+    /** null if not a key */
     internal fun keyOf(text: String): Pair<String, String>? {
         if (text.startsWith("[") || text.startsWith("{") || text.startsWith("#")) return null
         var quote: Char? = null
@@ -220,7 +211,6 @@ object Yaml {
         return text
     }
 
-    /** One value on a single line: quoted, flow list, flow map, null or plain. */
     internal fun inline(raw: String): Any? {
         val text = stripComment(raw).trim()
         return when {
@@ -303,7 +293,6 @@ object Yaml {
     }
 }
 
-/** Reading helpers for the parsed tree. */
 internal fun Any?.str(key: String): String? = (this as? Map<*, *>)?.get(key)?.let { if (it is String) it else null }
 internal fun Any?.map(key: String): Map<*, *>? = (this as? Map<*, *>)?.get(key) as? Map<*, *>
 internal fun Any?.list(key: String): List<*>? = (this as? Map<*, *>)?.get(key) as? List<*>
@@ -314,7 +303,7 @@ internal fun Any?.bool(key: String, default: Boolean = false): Boolean =
         else -> default
     }
 
-/** Labels and assignees may be a list or one comma separated string. */
+// list or comma separated string
 internal fun Any?.names(key: String): List<String> = when (val v = (this as? Map<*, *>)?.get(key)) {
     is List<*> -> v.mapNotNull { it?.toString()?.trim() }.filter { it.isNotEmpty() }
     is String -> v.split(',').map { it.trim() }.filter { it.isNotEmpty() }

@@ -71,7 +71,7 @@ import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Session
 import kotlin.math.roundToInt
 
-/** The option cards of the builder, only those the kind uses. */
+/** only the ones the kind uses */
 @Composable
 internal fun BuilderSections(
     kind: WidgetKind,
@@ -207,7 +207,6 @@ internal fun BuilderSections(
     }
 }
 
-/** A rounded card with a title, the builder's building block. */
 @Composable
 private fun Card(title: Int, content: @Composable ColumnScope.() -> Unit) {
     Surface(
@@ -262,7 +261,6 @@ private fun SliderLine(title: String, value: String, current: Float, range: Clos
     }
 }
 
-/** Pill chips in a wrapping row; one or several can be selected. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> Chips(items: List<T>, selected: (T) -> Boolean, label: @Composable (T) -> String, onClick: (T) -> Unit) {
@@ -280,7 +278,6 @@ private fun <T> Chips(items: List<T>, selected: (T) -> Boolean, label: @Composab
     }
 }
 
-/** One of a few, as connected buttons. */
 @Composable
 private fun <T> Choice(items: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -293,7 +290,7 @@ private fun <T> Choice(items: List<T>, selected: T, label: @Composable (T) -> St
     }
 }
 
-/** Colour dots; the wallpaper dot shows the system's own accent. */
+/** the wallpaper dot shows the system accent */
 @Composable
 private fun AccentRow(selected: Accent, onSelect: (Accent) -> Unit) {
     val context = LocalContext.current
@@ -417,7 +414,6 @@ private fun RepoField(label: Int, value: String, onChange: (String) -> Unit) {
     )
 }
 
-/** People, period, colours and what to show, for the contribution graph. */
 @Composable
 private fun GraphSections(graph: GraphConfig, onGraph: (GraphConfig) -> Unit) {
     val context = LocalContext.current

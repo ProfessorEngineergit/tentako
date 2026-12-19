@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test of an installed Tentako on an emulator: walks through the first start in demo
-# mode, opens the main tabs, takes screenshots and fails on a crash. Used by CI on the
-# minified release build, where R8 problems would only show at runtime.
+# CI smoke test: demo mode, main tabs, screenshots, fail on crash
 set -u
 PKG=io.github.professorengineergit.tentako
 OUT=${1:-smoke}
@@ -12,7 +10,7 @@ W=${size%x*}; H=${size#*x}
 
 crashed() { adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; }
 
-# Taps the first element whose text or content description is "$1"; scrolls down while looking.
+# tap by text or content-desc, scrolling if needed
 tap() {
   for attempt in $(seq 1 15); do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
@@ -25,7 +23,7 @@ try:
 except Exception:
     sys.exit(0)
 nodes = list(root.iter("node"))
-# A system "isn't responding" dialog (often the emulator's launcher) covers the app: wait it out.
+# emulator launcher ANR dialog sometimes covers the app
 if any("isn't responding" in (n.get("text") or "") for n in nodes):
     for n in nodes:
         if n.get("text") == "Wait":
@@ -77,7 +75,7 @@ for tab in "My work" "Explore" "You" "Inbox"; do
   tap "$tab" && shot "0$n-$(echo "$tab" | tr ' A-Z' '-a-z')"
   n=$((n + 1))
 done
-# Open the first thread of the inbox, and back.
+# first inbox thread and back
 adb shell input tap $((W / 2)) $((H / 3)); sleep 3; shot 09-thread
 adb shell input keyevent KEYCODE_BACK; sleep 2
 

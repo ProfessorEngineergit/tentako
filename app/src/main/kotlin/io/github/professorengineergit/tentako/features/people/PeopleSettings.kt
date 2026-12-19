@@ -7,23 +7,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Options for profiles and for rich Markdown. */
 data class PeopleOptions(
-    /** Draw Mermaid diagrams; off shows their source. */
+    /** off = show source */
     val mermaid: Boolean = true,
-    /** Draw LaTeX math; off shows the TeX source. */
+    /** off = show TeX source */
     val math: Boolean = true,
-    /** Draw diagrams only after a tap, for long threads on slow phones. */
+    /** for long threads on slow phones */
     val diagramsOnTap: Boolean = false,
-    /** Turn @mentions, #123 and :emoji: into links and emoji. */
+    /** @mentions, #123, :emoji: */
     val smartText: Boolean = true,
     val showContributions: Boolean = true,
     val showProfileReadme: Boolean = true,
-    /** Gist code wraps long lines instead of scrolling sideways. */
     val wrapCode: Boolean = false,
 )
 
-/** Backed by its own SharedPreferences, so it never touches the app's main settings. */
+/** own SharedPreferences, separate from the main settings */
 object PeopleSettings {
     private var store: Store? = null
 

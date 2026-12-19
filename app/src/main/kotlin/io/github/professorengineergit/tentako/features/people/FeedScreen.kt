@@ -58,7 +58,6 @@ import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 
-/** Whose activity the feed shows. */
 enum class FeedSource(@StringRes val label: Int) {
     FOLLOWING(R.string.feed_source_following),
     MINE(R.string.feed_source_mine),
@@ -70,14 +69,10 @@ enum class FeedSource(@StringRes val label: Int) {
     }
 }
 
-/** GitHub keeps the last 300 events; asking past them is an error. */
+/** GitHub only keeps 300 events, paging past them errors */
 private const val MAX_PAGES = 300 / 50
 
-/**
- * The home feed of github.com: what the people and repositories you follow did, or what you
- * did yourself. Stars and pushes in a row are one entry. A tap opens the thing itself, in the
- * app where it can.
- */
+/** github.com home feed. Consecutive stars/pushes collapse into one entry */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FeedScreen(main: MainViewModel) {
@@ -193,7 +188,7 @@ private fun FeedRow(group: FeedGroup, main: MainViewModel) {
     }
 }
 
-/** "coral starred example/ink", with the person and the repository in bold. */
+/** "coral starred example/ink", person and repo bold */
 @Composable
 private fun sentence(group: FeedGroup): AnnotatedString {
     val e = group.first
@@ -234,7 +229,7 @@ private fun sentence(group: FeedGroup): AnnotatedString {
         FeedKind.SPONSORED -> stringResource(R.string.feed_sponsored, e.actor, e.repo.substringBefore('/'))
         FeedKind.OTHER -> stringResource(R.string.feed_other, e.actor, e.repo)
     }
-    // A review's target is its state ("approved"), which the sentence already says in words.
+    // review target is its state ("approved"), the sentence already says it
     val bold = if (e.kind == FeedKind.REVIEWED_PULL) listOf(e.actor, e.repo) else listOf(e.actor, e.repo, target)
     return bolden(text, bold.filter { it.isNotEmpty() })
 }

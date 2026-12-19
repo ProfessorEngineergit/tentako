@@ -9,7 +9,7 @@ import java.net.URLEncoder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Every read of this feature. In demo mode the sample data answers instead of GitHub. */
+/** demo mode answers with sample data */
 object PeopleApi {
     private val api get() = AppGraph.api
     val demo get() = AppGraph.session.demo
@@ -51,7 +51,7 @@ object PeopleApi {
         return Loaded(PeopleParse.profile(page.value) ?: throw GitHubException(404, "Not found: $login"), page.fetchedAt, page.stale)
     }
 
-    /** The profile README of `login/login`, or null when there is none. */
+    /** `login/login`, null if missing */
     suspend fun readme(login: String, refresh: Boolean): String? {
         if (demo) return PeopleDemo.readme(login)
         return try {
@@ -65,7 +65,7 @@ object PeopleApi {
     suspend fun contributions(login: String?): Loaded<ContributionCalendar> =
         if (demo) now(io.github.professorengineergit.tentako.data.Demo.contributions(login)) else api.contributions(login)
 
-    /** One page (1-based) of a REST list. Pages are asked for only when the list is scrolled to them. */
+    /** 1-based */
     suspend fun <T> page(path: String, page: Int, refresh: Boolean, parse: (String) -> List<T>): Loaded<List<T>> {
         val sep = if ('?' in path) '&' else '?'
         return api.read("$path${sep}per_page=50&page=$page", refresh) { parse(it) }
@@ -101,7 +101,7 @@ object PeopleApi {
         return api.readAll("/gists/${gistId(id)}/comments?per_page=100", refresh, 5, parse = PeopleParse::gistComments)
     }
 
-    /** GitHub answers 204 for a starred gist and 404 otherwise. */
+    /** 204 = starred, 404 = not */
     suspend fun gistStarred(id: String): Boolean {
         if (demo) return PeopleDemo.starredGists.contains(id)
         return try {
@@ -147,7 +147,7 @@ object PeopleApi {
         return Loaded(PeopleParse.discussions(page.value, repository), page.fetchedAt, page.stale)
     }
 
-    /** Discussions you started, commented on or were mentioned in, across GitHub. */
+    /** started, commented on or mentioned in */
     suspend fun myDiscussions(refresh: Boolean): Loaded<List<DiscussionSummary>> {
         if (demo) return now(PeopleDemo.discussions("example/reef", null))
         val page = api.query(
@@ -179,6 +179,6 @@ object PeopleApi {
 
     fun encode(text: String): String = URLEncoder.encode(text, "UTF-8")
 
-    /** A GitHub web page for things without an API. */
+    /** for things without an API */
     fun web(path: String) = "https://github.com$path"
 }

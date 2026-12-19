@@ -8,15 +8,11 @@ import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
 import java.net.URLEncoder
 
-/** Small actions shared by menus and screens. */
 object IssueActions {
-    /** Text as a Markdown quote, the way GitHub's "Quote reply" writes it. */
+    /** like GitHub's "Quote reply" */
     fun quoted(text: String): String = text.trim().lines().joinToString("\n") { if (it.isEmpty()) ">" else "> $it" } + "\n\n"
 
-    /**
-     * Adds text to the thread's comment draft. The comment box belongs to the issue screen, so
-     * the text waits there as a draft, and a message says so.
-     */
+    /** The comment box lives on the issue screen, so the text waits there as a draft (with a message). */
     fun addToDraft(repository: String, number: Int, text: String, @StringRes message: Int) {
         val key = Drafts.comment(repository, number)
         val draft = AppGraph.drafts.get(key)
@@ -33,7 +29,7 @@ object IssueActions {
     fun quote(repository: String, number: Int, body: String) =
         addToDraft(repository, number, quoted(body), R.string.issues_snack_quoted)
 
-    /** GitHub's page to report content; reporting has no API. */
+    /** reporting has no API */
     fun reportUrl(contentUrl: String, author: String): String =
         "https://github.com/contact/report-content?content_url=" + URLEncoder.encode(contentUrl, "UTF-8") +
             "&report=" + URLEncoder.encode("$author (user)", "UTF-8")

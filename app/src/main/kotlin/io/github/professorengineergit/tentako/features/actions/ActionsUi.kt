@@ -37,7 +37,7 @@ import io.github.professorengineergit.tentako.core.RunState
 import io.github.professorengineergit.tentako.data.Outbox
 import io.github.professorengineergit.tentako.ui.LocalStateColors
 
-/** Icons in the style of GitHub's octicons for run states and Actions things. */
+/** octicon-style */
 object ActionsIcons {
     private fun circle(cx: Float, cy: Float, r: Float) = "M${cx - r},$cy a$r,$r 0 1,0 ${2 * r},0 a$r,$r 0 1,0 ${-2 * r},0"
 
@@ -72,7 +72,7 @@ object ActionsIcons {
     val Deploy = icon("deploy", listOf("M12,3 C16,6 17,10 16,15 H8 C7,10 8,6 12,3 Z", "M8,15 L5,19 H9 M16,15 L19,19 H15"), listOf(circle(12f, 9f, 1.6f)))
 }
 
-/** Primer's colours for run states. */
+/** Primer's run state colours */
 data class RunColors(val success: Color, val failure: Color, val attention: Color, val neutral: Color)
 
 @Composable
@@ -120,7 +120,7 @@ fun RunState.icon(): ImageVector = when (this) {
     RunState.NEUTRAL, RunState.STALE -> ActionsIcons.Neutral
 }
 
-/** The state icon in its colour, with the state as its TalkBack label. Running ones spin. */
+/** spins while running; state is the TalkBack label */
 @Composable
 fun RunStateIcon(state: RunState, modifier: Modifier = Modifier, size: Dp = 20.dp) {
     val color = state.color()
@@ -137,7 +137,7 @@ fun RunStateIcon(state: RunState, modifier: Modifier = Modifier, size: Dp = 20.d
     }
 }
 
-/** "1h 4m", "3m 12s" or "8s". */
+/** "1h 4m", "3m 12s", "8s" */
 @Composable
 fun durationText(millis: Long): String {
     val seconds = millis / 1000
@@ -148,10 +148,9 @@ fun durationText(millis: Long): String {
     }
 }
 
-/** GitHub's event names, readable: "pull_request" becomes "pull request". */
 fun eventText(event: String) = event.replace('_', ' ')
 
-/** Changes GitHub refused, with Try again and Discard. */
+/** changes GitHub refused: retry or discard */
 @Composable
 fun FailedChanges(items: List<Outbox.Pending>, modifier: Modifier = Modifier) {
     if (items.isEmpty()) return

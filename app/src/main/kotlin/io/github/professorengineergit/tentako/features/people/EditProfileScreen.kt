@@ -40,7 +40,7 @@ import io.github.professorengineergit.tentako.ui.SectionHeader
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** How long a status stays. GitHub clears it at that time. */
+/** GitHub clears it at that time */
 private enum class Expiry(val label: Int) { NEVER(R.string.people_expiry_never), HOUR(R.string.people_expiry_hour), TODAY(R.string.people_expiry_today), WEEK(R.string.people_expiry_week) }
 
 private fun Expiry.at(): Long? = when (this) {
@@ -50,7 +50,7 @@ private fun Expiry.at(): Long? = when (this) {
     Expiry.WEEK -> LocalDate.now().plusDays(7).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 }
 
-/** Edit your profile and status. Nothing is sent before Save; leaving asks first. */
+// nothing sent before Save, leaving asks first
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EditProfileScreen(main: MainViewModel) {
@@ -99,7 +99,7 @@ private fun EditForm(me: Profile, loader: Loader<Profile>, main: MainViewModel) 
             val status = StatusEdit(emoji, message, busy, expiry.at())
             PeopleWrites.graphql(PeopleBodies.status(status), "profile:status", R.string.people_snack_status_saved, idempotent = true)
         }
-        // Shown at once; GitHub's answer replaces it once the change has been sent.
+        // optimistic, replaced by GitHub's answer once sent
         loader.edit {
             it.copy(
                 name = name.ifBlank { null }, bio = bio.ifBlank { null }, company = company.ifBlank { null },
@@ -137,7 +137,7 @@ private fun EditForm(me: Profile, loader: Loader<Profile>, main: MainViewModel) 
                     }
                     Switch(hireable, { hireable = it })
                 }
-                // Pronouns and social accounts beyond X have no API field yet.
+                // pronouns and socials other than X have no API field yet
                 TextButton(onClick = { main.webLink = "https://github.com/settings/profile" }) { Text(stringResource(R.string.people_more_on_web)) }
             }
             SectionHeader(stringResource(R.string.people_status))

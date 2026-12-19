@@ -1,15 +1,11 @@
 package io.github.professorengineergit.tentako.features.pulls
 
-/** What a line of a diff is. [NOTE] is git's "\ No newline at end of file". */
+/** [NOTE] is git's "\ No newline at end of file" */
 enum class LineKind { CONTEXT, ADDED, DELETED, NOTE }
 
-/** The side of a diff a review comment belongs to, as GitHub names it. */
 enum class Side { LEFT, RIGHT }
 
-/**
- * One line of a file's diff. [index] counts lines across the whole file (hunk headers excluded),
- * [hunk] is the hunk it belongs to. Numbers are null where the line does not exist on that side.
- */
+/** [index] counts across the whole file, hunk headers excluded. Numbers null where the line doesn't exist on that side */
 data class DiffLine(
     val kind: LineKind,
     val text: String,
@@ -18,10 +14,9 @@ data class DiffLine(
     val index: Int,
     val hunk: Int,
 ) {
-    /** The side a comment on this line goes to: removed lines on the left, the rest on the right. */
+    /** removed lines go left, everything else right */
     val side: Side get() = if (kind == LineKind.DELETED) Side.LEFT else Side.RIGHT
 
-    /** The line number on [side]. */
     val number: Int? get() = if (kind == LineKind.DELETED) oldNumber else newNumber
 
     val commentable: Boolean get() = kind != LineKind.NOTE && number != null
@@ -33,11 +28,11 @@ data class Hunk(
     val oldCount: Int,
     val newStart: Int,
     val newCount: Int,
-    /** The function or section name git prints after the second @@, if any. */
+    /** function/section name git prints after the second @@ */
     val section: String,
     val lines: List<DiffLine>,
 ) {
-    /** True when the hunk only changes spaces, tabs or line breaks. */
+    /** whitespace-only change */
     val whitespaceOnly: Boolean
         get() {
             val removed = lines.filter { it.kind == LineKind.DELETED }
@@ -49,22 +44,20 @@ data class Hunk(
     private fun squash(lines: List<DiffLine>) = lines.joinToString("") { line -> line.text.filterNot { it.isWhitespace() } }
 }
 
-/** A row of the side-by-side view: the old line on the left, the new one on the right. */
 data class SplitRow(val left: DiffLine?, val right: DiffLine?)
 
-/** Where a review comment goes, in the terms of GitHub's review comment API. */
 data class CommentAnchor(val line: Int, val side: Side, val startLine: Int? = null, val startSide: Side? = null) {
     val isRange: Boolean get() = startLine != null
 }
 
-/** Reads unified diffs as GitHub returns them in a file's `patch` field. */
+/** parses the per-file `patch` field */
 object Diff {
     private val header = Regex("""^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$""")
 
     fun parse(patch: String?): List<Hunk> {
         if (patch.isNullOrEmpty()) return emptyList()
         val raw = patch.replace("\r\n", "\n").split('\n')
-        // A patch that ends with a line break leaves one empty string behind; it is not a line.
+        // trailing newline leaves an empty last element
         val rows = if (raw.isNotEmpty() && raw.last().isEmpty()) raw.dropLast(1) else raw
         val hunks = mutableListOf<Hunk>()
         var lines = mutableListOf<DiffLine>()
@@ -101,7 +94,7 @@ object Diff {
                 '-' -> DiffLine(LineKind.DELETED, row.substring(1), old++, null, index, hunk)
                 '\\' -> DiffLine(LineKind.NOTE, row.substring(1).trim(), null, null, index, hunk)
                 ' ' -> DiffLine(LineKind.CONTEXT, row.substring(1), old++, new++, index, hunk)
-                // Some tools strip the single space of an empty context line.
+                // some tools strip the single space of an empty context line
                 null -> DiffLine(LineKind.CONTEXT, "", old++, new++, index, hunk)
                 else -> DiffLine(LineKind.CONTEXT, row, old++, new++, index, hunk)
             }
@@ -112,7 +105,6 @@ object Diff {
         return hunks
     }
 
-    /** Pairs removed and added lines of a hunk, the way side-by-side views show them. */
     fun split(hunk: Hunk): List<SplitRow> {
         val rows = mutableListOf<SplitRow>()
         val removed = mutableListOf<DiffLine>()
@@ -140,10 +132,7 @@ object Diff {
         return rows
     }
 
-    /**
-     * The anchor for a comment on the lines from [first] to [last] (in either order). GitHub only
-     * takes ranges inside one hunk, so lines from different hunks give null.
-     */
+    /** GitHub only takes ranges inside one hunk, so null across hunks */
     fun anchor(first: DiffLine, last: DiffLine): CommentAnchor? {
         if (!first.commentable || !last.commentable || first.hunk != last.hunk) return null
         val (start, end) = if (first.index <= last.index) first to last else last to first
@@ -151,7 +140,6 @@ object Diff {
         return CommentAnchor(end.number!!, end.side, start.number!!, start.side)
     }
 
-    /** The line a comment with [side] and [line] points at, or null if it is not in this diff. */
     fun place(hunks: List<Hunk>, side: Side, line: Int): DiffLine? {
         val all = hunks.asSequence().flatMap { it.lines }
         return when (side) {
@@ -161,28 +149,20 @@ object Diff {
         }
     }
 
-    /** The lines an anchor covers, in order. Empty if it does not fit this diff. */
     fun covered(hunks: List<Hunk>, anchor: CommentAnchor): List<DiffLine> {
         val end = place(hunks, anchor.side, anchor.line) ?: return emptyList()
         val start = if (anchor.startLine != null) place(hunks, anchor.startSide ?: anchor.side, anchor.startLine) ?: end else end
         return hunks[end.hunk].lines.filter { it.index in start.index..end.index && it.kind != LineKind.NOTE }
     }
 
-    /**
-     * A ```suggestion block that starts with the current text of the covered lines, as GitHub's
-     * "Add a suggestion" does. Only lines that exist after the change can be replaced.
-     */
+    /** ```suggestion prefilled with the current text, like GitHub. New-side lines only */
     fun suggestion(lines: List<DiffLine>): String? {
         val kept = lines.filter { it.kind != LineKind.DELETED }
         if (kept.isEmpty()) return null
         return "```suggestion\n" + kept.joinToString("\n") { it.text } + "\n```"
     }
 
-    /**
-     * For each removed line paired with an added line (as in [split]), the part that changed:
-     * everything between the common start and the common end. Keyed by line index. Lets the
-     * view mark the changed words more strongly than the rest of the line, like GitHub.
-     */
+    /** changed span (between common prefix and suffix) of each paired removed/added line, by index */
     fun changes(hunks: List<Hunk>): Map<Int, IntRange> {
         val out = HashMap<Int, IntRange>()
         for (hunk in hunks) for (row in split(hunk)) {
@@ -195,7 +175,7 @@ object Diff {
             while (start < a.length && start < b.length && a[start] == b[start]) start++
             var end = 0
             while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] == b[b.length - 1 - end]) end++
-            // Mostly different lines read better without a highlight.
+            // mostly different lines read better without a highlight
             val changedA = a.length - start - end
             val changedB = b.length - start - end
             if (start + end < 3) continue
@@ -205,7 +185,6 @@ object Diff {
         return out
     }
 
-    /** Tabs as spaces, so code lines up with the chosen tab width. */
     fun expandTabs(text: String, width: Int): String {
         if ('\t' !in text) return text
         val out = StringBuilder()

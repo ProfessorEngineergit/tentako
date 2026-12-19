@@ -17,11 +17,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** How the squares of a contribution graph are coloured. */
 @Serializable
 enum class GraphColors { GITHUB, DYNAMIC, MONOCHROME }
 
-/** What one contribution graph widget shows. An empty login stands for the signed-in user. */
+/** empty login = signed-in user */
 @Serializable
 data class GraphConfig(
     val logins: List<String> = listOf(ME),
@@ -40,21 +39,20 @@ data class GraphConfig(
 @Serializable
 data class StoredDay(val date: String, val count: Int, val level: Int)
 
-/** Why a graph has nothing to show. */
 @Serializable
 enum class GraphProblem { NOT_FOUND, SIGN_IN, UNAVAILABLE }
 
-/** The last known contribution calendar of one login, shared by every widget that shows it. */
+/** shared by every widget showing that login */
 @Serializable
 data class CalendarEntry(
     val login: String? = null,
     val total: Int = 0,
     val weeks: List<List<StoredDay>> = emptyList(),
-    /** When GitHub last confirmed the data, epoch milliseconds. 0 when there is none. */
+    /** last confirmed by GitHub, epoch ms, 0 = never */
     val fetchedAt: Long = 0,
     val stale: Boolean = false,
     val problem: GraphProblem? = null,
-    /** When it was last asked for, successful or not. Keeps failures from being retried too often. */
+    /** last attempt incl. failures, so we don't retry too often */
     val attemptedAt: Long = 0,
 ) {
     val hasData: Boolean get() = weeks.isNotEmpty()
@@ -85,7 +83,7 @@ data class InboxItem(
     companion object {
         fun of(n: Notification) = InboxItem(n.repository, n.number, n.title, n.kind, n.reason, n.updatedAt, threadUrl(n), n.unread)
 
-        /** The issue or pull request itself when there is one, so the app can open it natively. */
+        // open natively when it's an issue/PR
         private fun threadUrl(n: Notification): String {
             val base = "https://github.com/${n.repository}"
             return when {
@@ -100,19 +98,14 @@ data class InboxItem(
 @Serializable
 data class InboxEntry(
     val unread: Int,
-    /** True when there are more unread threads than were loaded. */
     val more: Boolean,
     val items: List<InboxItem>,
     val fetchedAt: Long,
     val stale: Boolean,
-    /** Whether read threads were asked for too. */
     val withRead: Boolean = false,
 ) {
     companion object {
-        /**
-         * Unread first, "Needs you" first among them, then the newest. Read threads only fill
-         * up what is left, so a widget showing all never pushes out an unread one.
-         */
+        /** unread first ("Needs you" on top), then newest. read threads only fill the rest */
         fun of(all: List<Notification>, more: Boolean, fetchedAt: Long, stale: Boolean): InboxEntry {
             val order = compareByDescending<Notification> { it.reason.needsYou }.thenByDescending { it.updatedAt }
             val (unread, read) = all.partition { it.unread }
@@ -137,29 +130,25 @@ data class ReviewItem(val repository: String, val number: Int, val title: String
 @Serializable
 data class ReviewsEntry(val count: Int, val items: List<ReviewItem>, val fetchedAt: Long, val stale: Boolean)
 
-/** Everything the widgets show, saved so they render instantly and offline. */
+// cached so widgets render instantly and offline
 @Serializable
 data class Snapshot(
-    /** Whose data this is. Data of another session kind is never shown. */
+    /** never show data from another session kind */
     val kind: Session.Kind = Session.Kind.SIGNED_OUT,
-    /** Keyed by the login as configured, [GraphConfig.ME] for the signed-in user. */
+    /** by configured login, [GraphConfig.ME] for signed-in user */
     val calendars: Map<String, CalendarEntry> = emptyMap(),
     val inbox: InboxEntry? = null,
     val reviews: ReviewsEntry? = null,
-    /** Searches, keyed by [WidgetApi.key]. Pull request lists and the reviews widget use them too. */
+    /** by [WidgetApi.key]; PR lists and reviews widget use these too */
     val lists: Map<String, ListEntry> = emptyMap(),
-    /** Latest workflow run, keyed by repository. */
+    /** by repo */
     val runs: Map<String, RunsEntry> = emptyMap(),
-    /** Threads updated before this were marked as read from a widget. */
+    /** threads updated before this were marked read from a widget */
     val readBefore: Long = 0,
-    /** The signed-in user, for profile links. */
     val viewer: String? = null,
 )
 
-/**
- * Widget settings and the saved data, in two small JSON files. Glance sessions collect the
- * flows, so a widget redraws as soon as new data is saved.
- */
+// two small JSON files. Glance collects the flows, so widgets redraw on save
 object WidgetStore {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
     private lateinit var dir: File
@@ -171,15 +160,15 @@ object WidgetStore {
     private var loaded = false
 
     val configs: StateFlow<Map<Int, GraphConfig>> = configState.asStateFlow()
-    /** Look and behaviour of every widget, by app widget id. */
+    /** by app widget id */
     val settings: StateFlow<Map<Int, WidgetConfig>> = settingsState.asStateFlow()
     val snapshot: StateFlow<Snapshot> = snapshotState.asStateFlow()
-    /** "Mark all as read" in the demo only changes this, never GitHub. */
+    /** demo only, never touches GitHub */
     val demoReadBefore: StateFlow<Long> = demoReadState.asStateFlow()
-    /** Widgets whose "mark all as read" waits for a second tap, with when it was armed. */
+    /** mark-all-read waiting for the second tap, with arm time */
     val armed: StateFlow<Map<Int, Long>> = armedState.asStateFlow()
 
-    /** Reads the files once per process. Cheap to call again. */
+    // once per process
     @Synchronized
     fun load(context: Context) {
         if (loaded) return
@@ -219,7 +208,6 @@ object WidgetStore {
     fun arm(appWidgetId: Int, at: Long) = armedState.update { it + (appWidgetId to at) }
     fun disarm(appWidgetId: Int) = armedState.update { it - appWidgetId }
 
-    /** Settings as JSON. Unknown keys from newer versions are ignored, missing ones take defaults. */
     fun encodeSettings(settings: Map<Int, WidgetConfig>): String = json.encodeToString(settings)
     fun decodeSettings(text: String): Map<Int, WidgetConfig> =
         json.decodeFromString<Map<Int, WidgetConfig>>(text).mapValues { it.value.normalized() }
@@ -236,7 +224,7 @@ object WidgetStore {
 
     @Synchronized
     private fun writeNow(name: String, text: String) {
-        // Written to the side first, so a crash never leaves half a file behind.
+        // write to temp first so a crash never leaves half a file
         val temp = File(dir, "$name.tmp")
         temp.writeText(text)
         temp.renameTo(File(dir, name))

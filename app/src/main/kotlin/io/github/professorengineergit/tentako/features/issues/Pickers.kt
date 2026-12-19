@@ -5,10 +5,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
 
-/** Which picker a metadata row opens. */
 enum class Picker { LABELS, ASSIGNEES, MILESTONE, TYPE }
 
-/** The label picker: colour dots, descriptions, several at once. */
 @Composable
 fun LabelPicker(repository: String, selected: Set<String>, onDone: (List<LabelInfo>) -> Unit, onDismiss: () -> Unit) = PickerSheet(
     title = stringResource(R.string.issues_labels),
@@ -22,7 +20,7 @@ fun LabelPicker(repository: String, selected: Set<String>, onDone: (List<LabelIn
 fun AssigneePicker(repository: String, selected: Set<String>, onDone: (List<Person>) -> Unit, onDismiss: () -> Unit) = PickerSheet(
     title = stringResource(R.string.issues_assignees),
     load = {
-        // The viewer first: assigning yourself is the most common choice.
+        // viewer first, self-assigning is the common case
         val me = IssuesStore.viewer.value
         IssuesStore.assignable(repository).sortedBy { if (it.login == me) 0 else 1 }
     },

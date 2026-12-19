@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Whether the device has a working connection, and whether it costs money (metered). */
+/** online, and whether metered */
 class Connectivity(context: Context) {
     data class Status(val online: Boolean, val unmetered: Boolean)
 

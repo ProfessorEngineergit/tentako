@@ -1,6 +1,6 @@
 package io.github.professorengineergit.tentako.features.actions
 
-/** What the log list shows, given which steps and groups are open. */
+/** depends on which steps and groups are open */
 sealed interface LogRow {
     val key: String
 
@@ -17,11 +17,11 @@ sealed interface LogRow {
     }
 }
 
-/** Where a line lives, so search and "first error" can open what hides it. */
+/** so search and "first error" can expand what hides it */
 data class LinePlace(val section: Int, val group: Int?)
 
 object LogRows {
-    /** Steps get headers only when there are steps; a log without them is shown flat. */
+    /** logs without steps show flat */
     fun hasSections(log: ParsedLog) = log.sections.any { it.name != null }
 
     fun visible(log: ParsedLog, openSections: Set<Int>, openGroups: Set<Int>): List<LogRow> {
@@ -61,7 +61,7 @@ object LogRows {
         return out
     }
 
-    /** Numbers of the lines containing [query], ignoring case. */
+    /** case-insensitive */
     fun search(log: ParsedLog, query: String): List<Int> {
         if (query.isBlank()) return emptyList()
         return log.allLines.filter { it.text.contains(query, ignoreCase = true) }.map { it.number }
@@ -69,13 +69,13 @@ object LogRows {
 
     fun firstError(log: ParsedLog): Int? = log.allLines.firstOrNull { it.kind == LineKind.ERROR }?.number
 
-    /** Sections that start open: failed steps, or all when nothing failed and there are few. */
+    /** failed steps, or all if nothing failed and there are few */
     fun initiallyOpen(log: ParsedLog): Set<Int> {
         val failed = log.sections.filter { it.state?.isFailure == true }.map { it.id }.toSet()
         return failed.ifEmpty { if (log.sections.size <= 1) log.sections.map { it.id }.toSet() else emptySet() }
     }
 
-    /** Index of the row showing [line] in [rows], or -1. */
+    /** -1 if not found */
     fun indexOf(rows: List<LogRow>, line: Int): Int = rows.indexOfFirst {
         (it is LogRow.Line && it.line.number == line) || (it is LogRow.GroupHeader && it.group.header.number == line)
     }

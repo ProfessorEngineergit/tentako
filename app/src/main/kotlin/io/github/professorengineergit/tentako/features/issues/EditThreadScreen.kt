@@ -40,7 +40,6 @@ import io.github.professorengineergit.tentako.ui.problem
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 
-/** Editing the title and description of an issue or pull request, with preview and draft. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EditThreadScreen(repository: String, number: Int, main: MainViewModel) {
@@ -79,7 +78,7 @@ fun EditThreadScreen(repository: String, number: Int, main: MainViewModel) {
     }
 }
 
-/** The edited texts live in drafts, so the save button and the fields share them. */
+/** texts live in drafts so the save button and fields share them */
 private object EditState {
     val texts = androidx.compose.runtime.mutableStateMapOf<String, String>()
 }

@@ -1,12 +1,11 @@
 package io.github.professorengineergit.tentako.features.actions
 
-/** A colour from an ANSI escape: one of the 256 palette entries, or a 24-bit RGB value. */
 sealed interface AnsiColor {
     data class Indexed(val index: Int) : AnsiColor
     data class Rgb(val rgb: Int) : AnsiColor
 }
 
-/** A run of text with the same style. [start] and [end] index the plain text. */
+/** indices into the plain text */
 data class AnsiSpan(
     val start: Int,
     val end: Int,
@@ -19,11 +18,7 @@ data class AnsiSpan(
 
 data class AnsiText(val text: String, val spans: List<AnsiSpan>)
 
-/**
- * Reads SGR escapes (ESC [ ... m) as used by test runners and compilers in CI logs: the 16 basic
- * colours, the 256-colour palette, 24-bit colours, bold, italic and underline. Other escape
- * sequences (cursor moves, clearing) are removed.
- */
+/** SGR only (colours, bold, italic, underline); other escapes like cursor moves get dropped */
 object Ansi {
     private const val ESC = '\u001B'
 
@@ -59,7 +54,7 @@ object Ansi {
                 i += 2 // a two-character escape; drop it
                 continue
             }
-            // CSI: parameters, then one final byte in @..~
+            // CSI: params, then a final byte in @..~
             var j = i + 2
             while (j < input.length && input[j] !in '@'..'~') j++
             if (j >= input.length) break
@@ -73,7 +68,6 @@ object Ansi {
         return AnsiText(out.toString(), spans)
     }
 
-    /** Text without any escapes, e.g. for searching and copying. */
     fun strip(input: String): String = parse(input).text
 
     private fun apply(start: Style, params: String): Style {
@@ -106,7 +100,7 @@ object Ansi {
         return s
     }
 
-    /** `5;n` or `2;r;g;b` after a 38 or 48. Returns the colour and how many codes it used. */
+    /** `5;n` or `2;r;g;b` after 38/48. Returns colour + codes consumed */
     private fun extended(codes: List<Int>, at: Int): Pair<AnsiColor?, Int> = when (codes.getOrNull(at)) {
         5 -> codes.getOrNull(at + 1)?.takeIf { it in 0..255 }?.let { AnsiColor.Indexed(it) to 2 } ?: (null to 2)
         2 -> {
@@ -119,7 +113,7 @@ object Ansi {
         else -> null to 0
     }
 
-    /** RGB of a palette entry 16..255 (the 6×6×6 cube and the grey ramp). 0..15 depend on the theme. */
+    /** 16..255 only (cube + grey ramp); 0..15 depend on the theme */
     fun paletteRgb(index: Int): Int? = when (index) {
         in 16..231 -> {
             val n = index - 16

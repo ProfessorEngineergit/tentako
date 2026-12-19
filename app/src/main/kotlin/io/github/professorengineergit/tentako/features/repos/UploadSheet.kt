@@ -46,7 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** A file picked on the phone. [bytes] is null when it is too large for the contents API. */
+/** [bytes] null = too large for the contents API */
 private class Picked(val name: String, val size: Long, val bytes: ByteArray?)
 
 private fun read(context: Context, uri: Uri): Picked? = runCatching {
@@ -62,10 +62,7 @@ private fun read(context: Context, uri: Uri): Picked? = runCatching {
     Picked(name.replace('/', '_'), if (size >= 0) size else bytes?.size?.toLong() ?: 0, bytes?.takeIf { it.size <= ReposEdits.MAX_BYTES })
 }.getOrNull()
 
-/**
- * Uploads files from the phone into [dir]. Each file becomes its own commit through the contents
- * API; a file of the same name is replaced.
- */
+/** contents API; same name gets replaced */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UploadSheet(repo: String, ref: String, dir: String, onDismiss: () -> Unit, onSent: () -> Unit) {
@@ -116,7 +113,7 @@ fun UploadSheet(repo: String, ref: String, dir: String, onDismiss: () -> Unit, o
                     busy = true
                     scope.launch {
                         val text = message.trim().ifEmpty { defaultMessage }
-                        // All files in one commit, on top of the branch as it is now.
+                        // one commit for all files, on top of the current branch head
                         val head = ReposSource.commitSha(repo, ref)
                         if (head == null) {
                             Snacks.show(Snack(R.string.problem_offline))

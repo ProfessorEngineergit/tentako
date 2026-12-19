@@ -6,9 +6,9 @@ import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Writes the settings to a file the user picked and reads them back. The format is in [SettingsJson]. */
+/** format lives in [SettingsJson] */
 object SettingsBackup {
-    /** Writes every setting to [uri]. Returns how many values were written. */
+    /** returns the number of values written */
     suspend fun export(context: Context, uri: Uri): Int = withContext(Dispatchers.IO) {
         val files = SettingsJson.FILES.keys.associateWith { name ->
             context.getSharedPreferences(name, Context.MODE_PRIVATE).all
@@ -19,10 +19,10 @@ object SettingsBackup {
         SettingsJson.select(files).values.sumOf { it.size }
     }
 
-    /** Reads [uri] without changing anything. Throws [SettingsJson.BadFile] for files that are not ours. */
+    /** read-only. Throws [SettingsJson.BadFile] for files that aren't ours */
     suspend fun read(context: Context, uri: Uri): Map<String, Map<String, Any>> = withContext(Dispatchers.IO) {
         val stream = context.contentResolver.openInputStream(uri) ?: error("cannot read")
-        // Settings files are a few kilobytes; anything far larger is not one.
+        // real settings files are a few KB
         val text = stream.bufferedReader().use { reader ->
             val out = StringBuilder()
             val buffer = CharArray(8 * 1024)
@@ -37,10 +37,7 @@ object SettingsBackup {
         SettingsJson.decode(text)
     }
 
-    /**
-     * Replaces the values that are in [files] and leaves the rest. The app-wide settings apply at
-     * once; the settings of single areas are read again when the app starts next.
-     */
+    /** Only replaces keys present in [files]. App-wide settings apply now, per-area ones on next start. */
     fun apply(context: Context, files: Map<String, Map<String, Any>>, store: SettingsStore) {
         files.forEach { (name, values) ->
             context.getSharedPreferences(name, Context.MODE_PRIVATE).edit {

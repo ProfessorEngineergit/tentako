@@ -26,7 +26,6 @@ import kotlinx.coroutines.withContext
 import ru.noties.jlatexmath.JLatexMathAndroid
 import ru.noties.jlatexmath.JLatexMathDrawable
 
-/** Result of laying out a formula: drawn, failed (show the source), or still working. */
 private sealed interface Formula {
     data object Working : Formula
     data object Failed : Formula
@@ -47,10 +46,7 @@ private object Latex {
     }
 }
 
-/**
- * A display formula (`$$...$$` or a ```math block), laid out with JLaTeXMath off the main thread
- * and drawn as vector text: no WebView, no network. If the TeX cannot be read, [fallback] shows it.
- */
+/** `$$...$$` or ```math, JLaTeXMath off the main thread, drawn as vectors. Unreadable TeX -> [fallback] */
 @Composable
 fun MathBlock(tex: String, fallback: @Composable () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current

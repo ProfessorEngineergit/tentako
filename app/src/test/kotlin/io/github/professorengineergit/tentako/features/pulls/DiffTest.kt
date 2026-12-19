@@ -20,7 +20,7 @@ class DiffTest {
         assertEquals(12, first.newStart)
         assertEquals(11, first.newCount)
         assertEquals("import okhttp3.OkHttpClient", first.section)
-        // Counts in the header match the lines.
+        // header counts match the lines
         assertEquals(first.oldCount, first.lines.count { it.oldNumber != null })
         assertEquals(first.newCount, first.lines.count { it.newNumber != null })
 
@@ -98,13 +98,13 @@ class DiffTest {
         val lines = http.flatMap { it.lines }
         assertEquals(CommentAnchor(15, Side.LEFT), Diff.anchor(lines[3], lines[3]))
         assertEquals(CommentAnchor(16, Side.RIGHT), Diff.anchor(lines[5], lines[5]))
-        // Context lines are commented on the right side.
+        // context lines go on the right side
         assertEquals(CommentAnchor(14, Side.RIGHT), Diff.anchor(lines[2], lines[2]))
-        // A range from a removed line to an added line, picked in either order.
+        // removed -> added range, either pick order
         val range = CommentAnchor(16, Side.RIGHT, 15, Side.LEFT)
         assertEquals(range, Diff.anchor(lines[3], lines[5]))
         assertEquals(range, Diff.anchor(lines[5], lines[3]))
-        // Not across hunks.
+        // not across hunks
         assertNull(Diff.anchor(lines[2], lines[14]))
     }
 
@@ -120,7 +120,7 @@ class DiffTest {
         assertEquals(listOf(14, 15, 16, 17, 18), covered.map { it.index })
         assertEquals("+ return try {", "+ " + covered[2].text.trim())
 
-        // Left side numbers find removed lines first, then context lines.
+        // left numbers: removed lines first, then context
         assertEquals(LineKind.DELETED, Diff.place(http, Side.LEFT, 43)?.kind)
         assertEquals(LineKind.CONTEXT, Diff.place(http, Side.LEFT, 44)?.kind)
         assertNull(Diff.place(http, Side.RIGHT, 500))

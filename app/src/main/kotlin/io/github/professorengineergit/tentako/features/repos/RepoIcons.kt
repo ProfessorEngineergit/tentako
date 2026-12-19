@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/** Line icons for repositories and code, in the style of the app's other icons. */
 object RepoIcons {
     private sealed interface Part
     private class Line(val d: String) : Part

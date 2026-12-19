@@ -57,7 +57,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Each tab is one GitHub search, so it always matches what github.com shows for it. */
+/** one GitHub search per tab, so results match github.com */
 enum class WorkTab(@StringRes val label: Int, val query: String) {
     REVIEWS(R.string.work_reviews, "is:open is:pr archived:false review-requested:@me"),
     MINE(R.string.work_mine, "is:open is:pr archived:false author:@me"),
@@ -184,5 +184,4 @@ private fun WorkRow(item: WorkItem, selection: Selection, onOpen: () -> Unit) {
     }
 }
 
-/** The key a work item has in a selection. */
 internal val WorkItem.key get() = "$repository#$number"

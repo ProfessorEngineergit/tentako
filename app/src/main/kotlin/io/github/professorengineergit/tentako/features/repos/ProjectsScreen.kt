@@ -68,7 +68,7 @@ import kotlinx.serialization.json.put
 
 data class ProjectSummary(val id: String, val number: Int, val title: String, val description: String, val closed: Boolean, val url: String, val owner: String)
 
-/** One card: an issue, a pull request or a draft. [repository] and [number] are empty for drafts. */
+/** [repository]/[number] empty for drafts */
 data class ProjectCard(val itemId: String, val title: String, val repository: String?, val number: Int?, val isPullRequest: Boolean, val state: ItemState, val optionId: String?)
 
 data class ProjectColumn(val optionId: String?, val name: String)
@@ -153,7 +153,6 @@ object ProjectsSource {
         return Loaded(parseBoard(answer.value), answer.fetchedAt, answer.stale)
     }
 
-    /** Moves a card to another status column. */
     suspend fun move(board: ProjectBoard, card: ProjectCard, optionId: String?) {
         if (AppGraph.session.demo || board.fieldId == null) return
         val query = if (optionId == null) {
@@ -198,10 +197,7 @@ fun ProjectsScreen(main: MainViewModel) {
     }
 }
 
-/**
- * A project as a board: one column per status, swiped sideways. Tap a card to open it; long
- * press to move it to another column.
- */
+/** one column per status, swipe sideways; long press a card to move it */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ProjectBoardScreen(id: String, main: MainViewModel) {
@@ -223,7 +219,7 @@ fun ProjectBoardScreen(id: String, main: MainViewModel) {
             val columns = b.columns + ProjectColumn(null, stringResource(R.string.repos_projects_no_status))
             LazyRow(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(columns, key = { it.optionId ?: "none" }) { column ->
-                    // Cards moved here wait for GitHub, so they show in their new column straight away.
+                    // moved cards show in their new column right away, before GitHub confirms
                     val cards = b.cards.filter { (if (it.itemId in moved) moved[it.itemId] else it.optionId) == column.optionId }
                     Column(Modifier.width(290.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(22.dp)).padding(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {

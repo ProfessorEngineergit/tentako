@@ -7,12 +7,12 @@ import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.background.ReasonGroup
 import io.github.professorengineergit.tentako.core.Reason
 
-/** A search result and where tapping it leads: a [Page] (with the row [key]) or an [AreaSettings] page. */
+/** target: a [Page] (with row [key]) or an [AreaSettings] page */
 internal class Findable(val entry: SettingsSearch.Entry, val target: Any, val key: String?, val icon: ImageVector, val badge: Int)
 
 private class Spot(val key: String, @StringRes val title: Int, @StringRes val terms: Int? = null)
 
-/** What each app page contains, by row key. Keep in step with the rows in SettingsPages.kt. */
+/** by row key, keep in sync with SettingsPages.kt */
 private fun spots(page: Page): List<Spot> = when (page) {
     Page.APPEARANCE -> listOf(
         Spot("theme", R.string.set_theme, R.string.search_terms_theme),
@@ -76,7 +76,6 @@ private fun spots(page: Page): List<Spot> = when (page) {
     )
 }
 
-/** Settings of the areas that search should find; they open the area's settings page. */
 private fun areaSpots(area: AreaSettings): List<Int> = when (area) {
     AreaSettings.ISSUES -> listOf(
         R.string.issues_settings_default_list, R.string.issues_settings_triage_label, R.string.issues_settings_recent_events,
@@ -100,7 +99,7 @@ private fun areaSpots(area: AreaSettings): List<Int> = when (area) {
     )
 }
 
-/** Every findable setting, in the user's language. Pages themselves are findable too. */
+/** pages themselves are findable too */
 internal fun searchEntries(context: Context): List<Findable> {
     val list = mutableListOf<Findable>()
     Page.entries.forEachIndexed { index, page ->

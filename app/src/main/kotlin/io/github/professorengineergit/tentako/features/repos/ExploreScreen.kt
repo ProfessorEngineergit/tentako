@@ -71,7 +71,6 @@ fun scopeLabel(scope: SearchScope): Int = when (scope) {
     SearchScope.DISCUSSIONS -> R.string.repos_scope_discussions
 }
 
-/** The Explore tab: search across GitHub, then your repositories, stars, pins and history. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExploreScreen(main: MainViewModel) {
@@ -236,7 +235,7 @@ fun ExploreScreen(main: MainViewModel) {
     }
 }
 
-/** A list row at readable width: row [index] of a rounded group of [count]. */
+/** row [index] of a rounded group of [count] */
 @Composable
 fun Listed(index: Int = 0, count: Int = 1, content: @Composable () -> Unit) {
     Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().grouped(index, count)) {

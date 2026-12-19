@@ -10,14 +10,13 @@ data class DispatchInput(
     val type: InputType,
     val options: List<String>,
 ) {
-    /** The value the form starts with. */
     val initial: String get() = when (type) {
         InputType.BOOLEAN -> if (default.equals("true", ignoreCase = true)) "true" else "false"
         InputType.CHOICE -> default?.takeIf { it in options } ?: options.firstOrNull().orEmpty()
         else -> default.orEmpty()
     }
 
-    /** Null when the value can be sent, otherwise why not. */
+    /** null = ok to send */
     fun problem(value: String): InputProblem? = when {
         required && value.isBlank() && type != InputType.BOOLEAN -> InputProblem.REQUIRED
         type == InputType.NUMBER && value.isNotBlank() && value.trim().toDoubleOrNull() == null -> InputProblem.NOT_A_NUMBER
@@ -28,14 +27,14 @@ data class DispatchInput(
 
 enum class InputProblem { REQUIRED, NOT_A_NUMBER, NOT_AN_OPTION }
 
-/** What a workflow file says about starting it by hand. */
+/** whether it can be run by hand, and with which inputs */
 data class DispatchSpec(val supported: Boolean, val inputs: List<DispatchInput>)
 
-/** Reads `on.workflow_dispatch.inputs` from a workflow file. */
+/** reads `on.workflow_dispatch.inputs` */
 object WorkflowInputs {
     fun parse(yaml: String): DispatchSpec {
         val root = runCatching { MiniYaml.parse(yaml) }.getOrNull() as? Map<*, *> ?: return DispatchSpec(false, emptyList())
-        // YAML 1.1 reads a bare `on` as true; some parsers keep it, so accept both.
+        // YAML 1.1 parses a bare `on` as true and some parsers keep that, so accept both
         val on = root["on"] ?: root["true"] ?: return DispatchSpec(false, emptyList())
         val dispatch: Any? = when (on) {
             is String -> return DispatchSpec(on == "workflow_dispatch", emptyList())
@@ -67,10 +66,8 @@ object WorkflowInputs {
 }
 
 /**
- * A small YAML reader for workflow files: block mappings and sequences by indentation, flow
- * sequences and simple flow mappings, quoted and plain scalars, comments, and `|` / `>` block
- * scalars. Anchors, tags and multi-document files are not supported. Scalars stay strings; the
- * caller decides what "true" or "3" means.
+ * Just enough YAML for workflow files: block/flow collections, quoted and plain scalars,
+ * comments, `|` and `>`. No anchors, tags or multi-doc. Scalars stay strings.
  */
 object MiniYaml {
     private class Line(var indent: Int, var text: String, val raw: String)
@@ -119,7 +116,7 @@ object MiniYaml {
                     skipEmpty()
                     out += if (!done() && peek().indent > indent) block(peek().indent) else null
                 } else if (keyOf(content) != null) {
-                    // "- key: value" starts a mapping at the column of "key".
+                    // "- key: value" starts a mapping at the column of "key"
                     line.indent = indent + (line.text.length - content.length)
                     line.text = content
                     out += mapping(line.indent)
@@ -182,7 +179,7 @@ object MiniYaml {
         }
     }
 
-    /** "key: value" → key and the rest; null if the line is no mapping entry. */
+    /** null if not a mapping entry */
     internal fun keyOf(text: String): Pair<String, String>? {
         var quote: Char? = null
         var k = 0
@@ -223,7 +220,7 @@ object MiniYaml {
         else -> text
     }
 
-    /** Removes a trailing comment that is not inside quotes. */
+    // only outside quotes
     internal fun stripComment(text: String): String {
         var quote: Char? = null
         for (k in text.indices) {

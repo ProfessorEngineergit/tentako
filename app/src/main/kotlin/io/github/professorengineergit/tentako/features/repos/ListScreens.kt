@@ -78,7 +78,7 @@ import kotlinx.serialization.json.put
 @Composable
 private fun repoModel(repo: String): LoadModel<Repo> = viewModel(key = "repos:repo:$repo") { LoadModel { ReposSource.repo(repo, it) } }
 
-/** History of a branch, or of one file or folder in it. */
+/** branch history, or of one path in it */
 @Composable
 fun CommitsScreen(repo: String, ref: String, path: String, main: MainViewModel) {
     val model: PagedModel<CommitItem> = viewModel(key = "repos:commits:$repo:$ref:$path") { PagedModel { p, r -> ReposSource.commits(repo, ref, path, p, r).chunk() } }
@@ -111,7 +111,6 @@ fun CommitsScreen(repo: String, ref: String, path: String, main: MainViewModel) 
     }
 }
 
-/** The pull requests of a repository, with state and sort. */
 @Composable
 fun PullsScreen(repo: String, main: MainViewModel) {
     var state by rememberSaveable { mutableStateOf("open") }
@@ -204,7 +203,7 @@ private fun ReleaseBadges(release: Release, latest: String?) {
     }
 }
 
-/** One release: notes and downloads. Downloads open in the browser, after asking. */
+/** downloads open in the browser, after asking */
 @Composable
 fun ReleaseScreen(repo: String, tag: String?, main: MainViewModel) {
     val model: LoadModel<Release> = viewModel(key = "repos:release:$repo:$tag") { LoadModel { ReposSource.release(repo, tag, it) } }
@@ -283,7 +282,7 @@ fun ReleaseScreen(repo: String, tag: String?, main: MainViewModel) {
     }
 }
 
-/** Branches (with create, compare and delete for maintainers) or tags. */
+/** create/compare/delete only for maintainers */
 @Composable
 fun BranchesScreen(repo: String, tags: Boolean, main: MainViewModel) {
     val repoState by repoModel(repo).state.collectAsStateWithLifecycle()
@@ -416,7 +415,6 @@ private fun NewBranchDialog(branches: List<Branch>, default: String, onDismiss: 
     )
 }
 
-/** Contributors, forks or stargazers. */
 @Composable
 fun PeopleScreen(repo: String, section: RepoSection, main: MainViewModel) {
     val model: PagedModel<Person> = viewModel(key = "repos:people:$repo:${section.key}") { PagedModel { p, r -> ReposSource.people(repo, section, p, r).chunk() } }
@@ -439,7 +437,7 @@ fun PeopleScreen(repo: String, section: RepoSection, main: MainViewModel) {
     }
 }
 
-/** A new release: tag (made from the target if it does not exist yet), title, notes, draft or pre-release. */
+/** tag is created from the target if it doesn't exist yet */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewReleaseSheet(repo: String, defaultBranch: String, latest: String?, onDismiss: () -> Unit) {

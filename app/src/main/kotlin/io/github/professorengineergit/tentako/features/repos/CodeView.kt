@@ -53,7 +53,7 @@ import io.github.professorengineergit.tentako.ui.isDark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Colours for code, as GitHub uses them (Primer's "prettylights"). */
+// GitHub's code colours (Primer "prettylights")
 @Immutable
 data class CodeColors(
     val background: Color, val text: Color, val lineNumber: Color, val selected: Color, val match: Color, val current: Color,
@@ -99,10 +99,9 @@ fun codeColors(theme: SyntaxTheme): CodeColors {
     }
 }
 
-/** Lines ready to show: text and colours per line. */
 class PreparedCode(val lines: List<String>, val tokens: List<List<Token>>?, val longest: Int)
 
-/** Expands tabs, splits lines and colours them, away from the main thread. */
+// off the main thread
 suspend fun prepareCode(text: String, fileName: String, tabWidth: Int, highlight: Boolean): PreparedCode = withContext(Dispatchers.Default) {
     val expanded = CodeText.expandTabs(text, tabWidth)
     val lines = CodeText.lines(expanded)
@@ -111,10 +110,7 @@ suspend fun prepareCode(text: String, fileName: String, tabWidth: Int, highlight
     PreparedCode(lines, tokens, lines.maxOfOrNull { it.length } ?: 0)
 }
 
-/**
- * Shows code with line numbers that stay in place while scrolling sideways, colours, matches
- * of a search, and selected lines. Two fingers change the font size.
- */
+// line numbers stay put on horizontal scroll; pinch changes font size
 @Composable
 fun CodeView(
     code: PreparedCode,
@@ -145,7 +141,7 @@ fun CodeView(
     Box(
         modifier.fillMaxSize().background(colors.background)
             .pointerInput(Unit) {
-                // Pinch to zoom; one finger is left to scrolling.
+                // pinch to zoom, one finger stays scrolling
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     var zoomed = false
@@ -206,7 +202,6 @@ private fun lineText(line: String, tokens: List<Token>?, matches: List<IndexedVa
         }
     }
 
-/** Scrolls to a line once the code is shown. */
 @Composable
 fun ScrollToLine(listState: LazyListState, line: Int?) {
     var done by remember { mutableStateOf(false) }

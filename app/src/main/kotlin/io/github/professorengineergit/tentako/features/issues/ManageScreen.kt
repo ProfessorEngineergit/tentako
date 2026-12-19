@@ -59,7 +59,6 @@ import io.github.professorengineergit.tentako.ui.problem
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 
-/** Maintainer actions that need a choice first: lock, transfer, duplicates, delete, saved replies. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ManageScreen(repository: String, number: Int, mode: String, main: MainViewModel) {
@@ -224,7 +223,7 @@ private fun DuplicateForm(repository: String, number: Int, meta: ThreadMeta, unm
         }) { Text(stringResource(R.string.issues_unmark_duplicate)) }
     } else {
         Button(enabled = ready, onClick = {
-            // The comment is what links the two on GitHub; closing with the reason says why it is closed.
+            // the comment is what links them on GitHub
             IssuesStore.comment(repository, number, "Duplicate of #$other", R.string.issues_snack_marked_duplicate)
             IssuesStore.change(Change.Close(repository, number, "duplicate"), R.string.issues_snack_closed_duplicate)
             main.back()
@@ -254,7 +253,7 @@ private fun DeleteForm(repository: String, number: Int, meta: ThreadMeta, main: 
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
         onClick = {
             IssuesStore.change(Change.DeleteIssue(repository, number, meta.nodeId), R.string.issues_snack_deleted, listOf("#$number"))
-            // Leave this screen and the deleted issue's screen.
+            // pops this and the deleted issue's screen
             main.back()
             main.back()
         },

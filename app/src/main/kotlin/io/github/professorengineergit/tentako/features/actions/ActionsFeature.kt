@@ -6,7 +6,6 @@ import io.github.professorengineergit.tentako.features.Feature
 import io.github.professorengineergit.tentako.ui.ComingSoon
 import io.github.professorengineergit.tentako.ui.MainViewModel
 
-/** GitHub Actions: runs, jobs and logs, re-running and approving, workflows and starting them. */
 object ActionsFeature : Feature {
     override val id = "actions"
 
