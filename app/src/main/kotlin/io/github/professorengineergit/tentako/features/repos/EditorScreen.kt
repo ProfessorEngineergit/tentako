@@ -174,8 +174,8 @@ private fun Editor(repo: String, ref: String, path: String, isNew: Boolean, draf
             IconButton(onClick = { history.undo(value)?.let { value = it } }, enabled = history.canUndo) { Icon(RepoIcons.Undo, stringResource(R.string.repos_undo)) }
             IconButton(onClick = { history.redo(value)?.let { value = it } }, enabled = history.canRedo) { Icon(RepoIcons.Redo, stringResource(R.string.repos_redo)) }
             IconButton(onClick = { finding = !finding }) { Icon(Icons.Outlined.Search, stringResource(R.string.repos_find_replace)) }
-            TextButton(onClick = { commitSheet = true }, enabled = changed && sent == null && (!isNew || name.isNotBlank())) { Text(stringResource(R.string.repos_commit)) }
-        },
+            TextButton(onClick = { commitSheet = true }, enabled = changed && sent == null && (!isNew || (name.isNotBlank() && !name.trim().endsWith("/")))) { Text(stringResource(R.string.repos_commit)) }
+        }    
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             if (sent != null && failed == null) {
