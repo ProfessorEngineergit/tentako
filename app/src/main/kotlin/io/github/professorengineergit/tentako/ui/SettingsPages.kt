@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -103,13 +104,15 @@ private fun LanguageRow() {
     ) { tag -> if (tag != current) io.github.professorengineergit.tentako.data.AppLanguage.set(activity, tag) }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun PalettePicker(s: Settings, onSelect: (Palette) -> Unit) {
     val dark = isDark(s, isSystemInDarkTheme())
     val palettes = Palette.entries.filter { it != Palette.WALLPAPER || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
     androidx.compose.foundation.layout.Column(Modifier.padding(vertical = 12.dp)) {
         Text(stringResource(R.string.set_palette), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 20.dp))
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 6.dp)) {
+        // all of them at once, a sideways row hid everything after the third
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             palettes.forEach { palette ->
                 val scheme = paletteScheme(palette, dark)
                 Swatch(listOf(scheme.primary, scheme.secondaryContainer, scheme.tertiary), stringResource(paletteText(palette)), palette == s.palette) { onSelect(palette) }
