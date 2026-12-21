@@ -412,17 +412,20 @@ private fun UpdateRows() {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var auto by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(io.github.professorengineergit.tentako.data.Updates.auto(context)) }
     var checking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    ToggleRow(stringResource(R.string.update_auto), stringResource(R.string.update_auto_summary), auto) { v ->
-        auto = v
-        io.github.professorengineergit.tentako.data.Updates.setAuto(context, v)
-    }
-    NavRow(stringResource(R.string.update_check), if (checking) stringResource(R.string.update_checking) else null, trailing = null) {
-        if (checking) return@NavRow
-        checking = true
-        scope.launch {
-            val found = io.github.professorengineergit.tentako.data.Updates.check(context, force = true)
-            checking = false
-            if (!found) Snacks.show(Snack(R.string.update_none))
+    // the settings row holds one item, two rows side by side would sit on top of each other
+    androidx.compose.foundation.layout.Column {
+        ToggleRow(stringResource(R.string.update_auto), stringResource(R.string.update_auto_summary), auto) { v ->
+            auto = v
+            io.github.professorengineergit.tentako.data.Updates.setAuto(context, v)
+        }
+        NavRow(stringResource(R.string.update_check), if (checking) stringResource(R.string.update_checking) else null, trailing = null) {
+            if (checking) return@NavRow
+            checking = true
+            scope.launch {
+                val found = io.github.professorengineergit.tentako.data.Updates.check(context, force = true)
+                checking = false
+                if (!found) Snacks.show(Snack(R.string.update_none))
+            }
         }
     }
 }

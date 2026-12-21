@@ -1,0 +1,3 @@
+• Mehr Farbthemes: Dracula, Catppuccin (Latte, Mocha, Macchiato, Frappé), Nord, Gruvbox, Solarized, Tokyo Night, Rosé Pine und One
+• Alle Themes, auch die von GitHub, sind jetzt in den Einstellungen unter Darstellung auf einen Blick sichtbar, in einem gleichmäßigen Raster mit Bildlaufleiste
+• Einstellungen, Über: Der Update-Schalter und „Nach Updates suchen" liegen nicht mehr übereinander
