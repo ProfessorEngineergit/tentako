@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -326,9 +327,9 @@ fun InfoRow(text: String, secondary: String? = null) =
     RowText(text, secondary, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = rowPadding()))
 
 @Composable
-fun Swatch(colors: List<Color>, label: String, selected: Boolean, shape: Shape = CircleShape, onClick: () -> Unit) {
+fun Swatch(colors: List<Color>, label: String, selected: Boolean, shape: Shape = CircleShape, width: androidx.compose.ui.unit.Dp? = null, onClick: () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(16.dp)).selectable(selected, role = Role.RadioButton, onClick = onClick).padding(6.dp),
+        Modifier.then(if (width != null) Modifier.width(width) else Modifier).clip(RoundedCornerShape(16.dp)).selectable(selected, role = Role.RadioButton, onClick = onClick).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -351,6 +352,9 @@ fun Swatch(colors: List<Color>, label: String, selected: Boolean, shape: Shape =
                 }
             }
         }
-        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+        Text(
+            label, style = MaterialTheme.typography.labelMedium, maxLines = if (width != null) 2 else 1, overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }

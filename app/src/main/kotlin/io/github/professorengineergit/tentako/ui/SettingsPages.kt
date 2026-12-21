@@ -127,7 +127,7 @@ private fun PalettePicker(s: Settings, onSelect: (Palette) -> Unit) {
                     Row {
                         palettes.filterIndexed { i, _ -> i % 2 == row }.forEach { palette ->
                             val scheme = paletteScheme(palette, dark)
-                            Swatch(listOf(scheme.primary, scheme.secondaryContainer, scheme.tertiary), stringResource(paletteText(palette)), palette == s.palette) { onSelect(palette) }
+                            Swatch(listOf(scheme.primary, scheme.secondaryContainer, scheme.tertiary), stringResource(paletteText(palette)), palette == s.palette, width = 84.dp) { onSelect(palette) }
                         }
                     }
                 }
