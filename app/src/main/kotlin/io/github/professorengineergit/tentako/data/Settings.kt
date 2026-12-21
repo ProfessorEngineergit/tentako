@@ -9,9 +9,11 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class Palette {
-    WALLPAPER, GITHUB, TENTAKO,
+    WALLPAPER, TENTAKO, GITHUB,
     /** github's other themes. dimmed is dark only, light falls back to the default */
     GITHUB_DIMMED, GITHUB_CONTRAST, GITHUB_COLORBLIND, GITHUB_TRITANOPIA,
+    /** the usual editor themes, by how often people pick them. one without a light or dark side falls back to github */
+    DRACULA, CATPPUCCIN, CATPPUCCIN_MACCHIATO, CATPPUCCIN_FRAPPE, NORD, GRUVBOX, SOLARIZED, TOKYO_NIGHT, ROSE_PINE, ONE,
 }
 enum class DateStyle { RELATIVE, EXACT, BOTH }
 enum class RowDensity { COMFORTABLE, COMPACT }

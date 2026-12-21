@@ -172,6 +172,7 @@ fun paletteScheme(palette: Palette, dark: Boolean): ColorScheme {
         palette == Palette.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         palette == Palette.TENTAKO -> if (dark) TentakoDark else TentakoLight
+        palette >= Palette.DRACULA -> editorScheme(palette, dark) ?: if (dark) GitHubDark else GitHubLight
         palette == Palette.GITHUB_DIMMED -> if (dark) GitHubDimmed else GitHubLight
         palette == Palette.GITHUB_CONTRAST -> if (dark) GitHubContrastDark else GitHubContrastLight
         palette == Palette.GITHUB_COLORBLIND || palette == Palette.GITHUB_TRITANOPIA -> {
@@ -271,4 +272,53 @@ fun TentakoTheme(settings: Settings, content: @Composable () -> Unit) {
             content = content,
         )
     }
+}
+
+// editor themes: background, text, muted text, then three accents and the error colour
+private fun editor(dark: Boolean, bg: Long, fg: Long, muted: Long, primary: Long, secondary: Long, tertiary: Long, error: Long): ColorScheme {
+    val back = Color(bg); val text = Color(fg); val main = Color(primary); val second = Color(secondary); val third = Color(tertiary)
+    fun level(f: Float) = lerp(back, text, f)
+    val ink = if (dark) back else Color.White
+    val soft = if (dark) 0.7f else 0.82f
+    return if (dark) darkColorScheme(
+        primary = main, onPrimary = ink, primaryContainer = lerp(main, back, soft), onPrimaryContainer = lerp(main, text, 0.6f),
+        secondary = second, onSecondary = ink, secondaryContainer = lerp(second, back, soft), onSecondaryContainer = lerp(second, text, 0.6f),
+        tertiary = third, onTertiary = ink, tertiaryContainer = lerp(third, back, soft), onTertiaryContainer = lerp(third, text, 0.6f),
+        background = back, onBackground = text, surface = back, onSurface = text, onSurfaceVariant = Color(muted), surfaceVariant = level(0.10f),
+        surfaceContainerLowest = level(-0.04f).copy(alpha = 1f).let { lerp(back, Color.Black, 0.3f) }, surfaceContainerLow = level(0.04f),
+        surfaceContainer = level(0.07f), surfaceContainerHigh = level(0.10f), surfaceContainerHighest = level(0.14f),
+        outline = Color(muted), outlineVariant = level(0.2f), error = Color(error),
+    ) else lightColorScheme(
+        primary = main, onPrimary = ink, primaryContainer = lerp(main, back, soft), onPrimaryContainer = lerp(main, text, 0.6f),
+        secondary = second, onSecondary = ink, secondaryContainer = lerp(second, back, soft), onSecondaryContainer = lerp(second, text, 0.6f),
+        tertiary = third, onTertiary = ink, tertiaryContainer = lerp(third, back, soft), onTertiaryContainer = lerp(third, text, 0.6f),
+        background = back, onBackground = text, surface = back, onSurface = text, onSurfaceVariant = Color(muted), surfaceVariant = level(0.07f),
+        surfaceContainerLowest = Color.White, surfaceContainerLow = level(0.03f),
+        surfaceContainer = level(0.06f), surfaceContainerHigh = level(0.09f), surfaceContainerHighest = level(0.12f),
+        outline = Color(muted), outlineVariant = level(0.2f), error = Color(error),
+    )
+}
+
+private fun editorScheme(p: Palette, dark: Boolean): ColorScheme? = when (p) {
+    Palette.DRACULA -> if (dark) editor(true, 0xFF282A36, 0xFFF8F8F2, 0xFF9AA5CE, 0xFFBD93F9, 0xFFFF79C6, 0xFF8BE9FD, 0xFFFF5555)
+        else editor(false, 0xFFFFFBEB, 0xFF1F1F1F, 0xFF6C664B, 0xFF644AC9, 0xFFA3144D, 0xFF036A96, 0xFFCB3A2A)
+    Palette.CATPPUCCIN -> if (dark) editor(true, 0xFF1E1E2E, 0xFFCDD6F4, 0xFFA6ADC8, 0xFFCBA6F7, 0xFF89B4FA, 0xFFF5C2E7, 0xFFF38BA8)
+        else editor(false, 0xFFEFF1F5, 0xFF4C4F69, 0xFF6C6F85, 0xFF8839EF, 0xFF1E66F5, 0xFFEA76CB, 0xFFD20F39)
+    Palette.CATPPUCCIN_MACCHIATO -> if (dark) editor(true, 0xFF24273A, 0xFFCAD3F5, 0xFFA5ADCB, 0xFFC6A0F6, 0xFF8AADF4, 0xFFF5BDE6, 0xFFED8796)
+        else editor(false, 0xFFEFF1F5, 0xFF4C4F69, 0xFF6C6F85, 0xFF8839EF, 0xFF1E66F5, 0xFFEA76CB, 0xFFD20F39)
+    Palette.CATPPUCCIN_FRAPPE -> if (dark) editor(true, 0xFF303446, 0xFFC6D0F5, 0xFFA5ADCE, 0xFFCA9EE6, 0xFF8CAAEE, 0xFFF4B8E4, 0xFFE78284)
+        else editor(false, 0xFFEFF1F5, 0xFF4C4F69, 0xFF6C6F85, 0xFF8839EF, 0xFF1E66F5, 0xFFEA76CB, 0xFFD20F39)
+    Palette.NORD -> if (dark) editor(true, 0xFF2E3440, 0xFFECEFF4, 0xFFAEB7C7, 0xFF88C0D0, 0xFF81A1C1, 0xFFB48EAD, 0xFFBF616A)
+        else editor(false, 0xFFECEFF4, 0xFF2E3440, 0xFF4C566A, 0xFF5E81AC, 0xFF4F94A8, 0xFF9A6F94, 0xFFBF616A)
+    Palette.GRUVBOX -> if (dark) editor(true, 0xFF282828, 0xFFEBDBB2, 0xFFA89984, 0xFFFE8019, 0xFF8EC07C, 0xFFD3869B, 0xFFFB4934)
+        else editor(false, 0xFFFBF1C7, 0xFF3C3836, 0xFF7C6F64, 0xFFAF3A03, 0xFF427B58, 0xFF8F3F71, 0xFF9D0006)
+    Palette.SOLARIZED -> if (dark) editor(true, 0xFF002B36, 0xFF93A1A1, 0xFF839496, 0xFF268BD2, 0xFF2AA198, 0xFFD33682, 0xFFDC322F)
+        else editor(false, 0xFFFDF6E3, 0xFF586E75, 0xFF657B83, 0xFF268BD2, 0xFF2AA198, 0xFFD33682, 0xFFDC322F)
+    Palette.TOKYO_NIGHT -> if (dark) editor(true, 0xFF1A1B26, 0xFFC0CAF5, 0xFF9AA5CE, 0xFF7AA2F7, 0xFFBB9AF7, 0xFF7DCFFF, 0xFFF7768E)
+        else editor(false, 0xFFE1E2E7, 0xFF3760BF, 0xFF6172B0, 0xFF2E7DE9, 0xFF9854F1, 0xFF007197, 0xFFF52A65)
+    Palette.ROSE_PINE -> if (dark) editor(true, 0xFF191724, 0xFFE0DEF4, 0xFF908CAA, 0xFFC4A7E7, 0xFFEBBCBA, 0xFF9CCFD8, 0xFFEB6F92)
+        else editor(false, 0xFFFAF4ED, 0xFF575279, 0xFF797593, 0xFF907AA9, 0xFFD7827E, 0xFF56949F, 0xFFB4637A)
+    Palette.ONE -> if (dark) editor(true, 0xFF282C34, 0xFFABB2BF, 0xFF8B93A3, 0xFF61AFEF, 0xFFC678DD, 0xFF98C379, 0xFFE06C75)
+        else editor(false, 0xFFFAFAFA, 0xFF383A42, 0xFF696C77, 0xFF4078F2, 0xFFA626A4, 0xFF50A14F, 0xFFE45649)
+    else -> null
 }

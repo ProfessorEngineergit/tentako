@@ -10,6 +10,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -104,18 +112,37 @@ private fun LanguageRow() {
     ) { tag -> if (tag != current) io.github.professorengineergit.tentako.data.AppLanguage.set(activity, tag) }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun PalettePicker(s: Settings, onSelect: (Palette) -> Unit) {
     val dark = isDark(s, isSystemInDarkTheme())
     val palettes = Palette.entries.filter { it != Palette.WALLPAPER || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
     androidx.compose.foundation.layout.Column(Modifier.padding(vertical = 12.dp)) {
         Text(stringResource(R.string.set_palette), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 20.dp))
-        // all of them at once, a sideways row hid everything after the third
-        androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            palettes.forEach { palette ->
-                val scheme = paletteScheme(palette, dark)
-                Swatch(listOf(scheme.primary, scheme.secondaryContainer, scheme.tertiary), stringResource(paletteText(palette)), palette == s.palette) { onSelect(palette) }
+        // two rows, the most popular first. a thin bar shows up when something lies beyond the edge
+        val scroll = rememberScrollState()
+        var viewport by remember { mutableIntStateOf(0) }
+        Column(Modifier.fillMaxWidth().onSizeChanged { viewport = it.width }) {
+            Column(Modifier.horizontalScroll(scroll).padding(horizontal = 14.dp, vertical = 6.dp)) {
+                listOf(0, 1).forEach { row ->
+                    Row {
+                        palettes.filterIndexed { i, _ -> i % 2 == row }.forEach { palette ->
+                            val scheme = paletteScheme(palette, dark)
+                            Swatch(listOf(scheme.primary, scheme.secondaryContainer, scheme.tertiary), stringResource(paletteText(palette)), palette == s.palette) { onSelect(palette) }
+                        }
+                    }
+                }
+            }
+            if (scroll.maxValue > 0 && viewport > 0) {
+                val track = viewport - with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.toPx() }
+                val thumb = track * viewport / (viewport + scroll.maxValue)
+                val offset = (track - thumb) * scroll.value / scroll.maxValue
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(4.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.offset(x = with(density) { offset.toDp() }).width(with(density) { thumb.toDp() }).fillMaxHeight()
+                            .clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primary),
+                    )
+                }
             }
         }
     }

@@ -335,4 +335,14 @@
     <string name="palette_github_contrast">GitHub high contrast</string>
     <string name="palette_github_colorblind">GitHub colorblind</string>
     <string name="palette_github_tritanopia">GitHub tritanopia</string>
+    <string name="palette_dracula" translatable="false">Dracula</string>
+    <string name="palette_catppuccin" translatable="false">Catppuccin</string>
+    <string name="palette_catppuccin_macchiato" translatable="false">Catppuccin Macchiato</string>
+    <string name="palette_catppuccin_frappe" translatable="false">Catppuccin Frappé</string>
+    <string name="palette_nord" translatable="false">Nord</string>
+    <string name="palette_gruvbox" translatable="false">Gruvbox</string>
+    <string name="palette_solarized" translatable="false">Solarized</string>
+    <string name="palette_tokyo_night" translatable="false">Tokyo Night</string>
+    <string name="palette_rose_pine" translatable="false">Rosé Pine</string>
+    <string name="palette_one" translatable="false">One</string>
 </resources>
