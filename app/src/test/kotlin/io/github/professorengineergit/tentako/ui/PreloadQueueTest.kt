@@ -9,6 +9,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -74,6 +75,14 @@ class PreloadQueueTest {
         now += 5 * 60_000L
         q.load(listOf(Row("a")))
         assertEquals(2, asked.get())
+    }
+
+    // one that just ended must not pass for one still under way
+    @Test fun askingAgainRightAfterTheEndCounts() = test {
+        val q = queue({ false })
+        // several at once, each with a row of its own, so that threads get in each other's way
+        List(16) { n -> launch(Dispatchers.Default) { repeat(5_000) { q.load(listOf(Row("$n"))) } } }.joinAll()
+        assertEquals(16 * 5_000, asked.get())
     }
 
     @Test fun notNowMeansAgainNextTime() = test {

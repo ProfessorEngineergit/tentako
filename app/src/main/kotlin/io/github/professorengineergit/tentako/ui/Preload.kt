@@ -7,6 +7,7 @@ import io.github.professorengineergit.tentako.features.Features
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
 import kotlinx.coroutines.CoroutineStart
 import io.github.professorengineergit.tentako.features.pulls.PullsData
 import android.net.ConnectivityManager
@@ -146,6 +147,9 @@ class PreloadQueue<T>(
             } catch (_: Exception) {
                 // opening it says what is wrong
                 refused[name] = clock()
+            } finally {
+                // before it counts as ended: whoever waited may ask again at once
+                running.remove(name, coroutineContext.job)
             }
         }
         val other = running.putIfAbsent(name, job)
