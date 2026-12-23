@@ -53,12 +53,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** with [quantity], [text] is a plurals resource and gets the count first */
+/** with [quantity], [text] is a plurals resource and gets the count first. The button opens [web], if there is one */
 class Snack(
     @AnyRes val text: Int,
     val args: List<Any> = emptyList(),
     @StringRes val action: Int? = null,
     val quantity: Int? = null,
+    val web: String? = null,
     val onAction: (() -> Unit)? = null,
 )
 

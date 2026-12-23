@@ -24,6 +24,12 @@ class FactsTest {
         assertEquals(0, shownStars(0, atLoad = true, now = false))
     }
 
+    @Test fun contributorsAreCountedUpToAPage() {
+        val some = List(ReposSource.PAGE) { Person("p$it", null) }
+        assertEquals("2", peopleCount(some.take(2)))
+        assertEquals("30+", peopleCount(some))
+    }
+
     @Test fun organizationRefusalsAreRecognized() {
         val app = OrgBlock.of("Although you appear to have the correct authorization credentials, the `big-corp` organization has enabled OAuth App access restrictions.", "abc")!!
         assertEquals("big-corp", app.name)

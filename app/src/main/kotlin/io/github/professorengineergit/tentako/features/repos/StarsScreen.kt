@@ -1,5 +1,12 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.features.actions.CheckRow
+import io.github.professorengineergit.tentako.ui.Onboarding
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
 import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.ui.RefreshBox
@@ -68,7 +75,9 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.outlined.Clear
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.professorengineergit.tentako.ui.Problem
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
 
@@ -278,8 +287,23 @@ object StarsSource {
         changes.value++
     }
 
+    /** an organization that keeps apps out refuses lists too, only the website can put [repo] in one */
+    fun refusal(problem: Problem, why: String, repo: String?): Snack =
+        if (repo == null || OrgBlock.of(problem.arg) == null) Snack(R.string.repos_lists_failed_why, listOf(why))
+        else Snack(R.string.repos_lists_failed_why, listOf(why), R.string.open_github, web = "${Hosts.web}/$repo") { onWeb = true }
+
+    /** the first refusal explains the way over the website instead of only naming it */
+    class ListHint(val why: String, val web: String)
+    private val hintFlow = MutableStateFlow<ListHint?>(null)
+    val hint: StateFlow<ListHint?> = hintFlow.asStateFlow()
+    fun closeHint(open: Boolean) { hintFlow.value = null; if (open) onWeb = true }
+
+    // lists may have changed on the website, read them again on the way back
+    private var onWeb = false
+    fun back() { if (onWeb) { onWeb = false; changes.value++ } }
+
     /** goes on when the screen is left, the outcome is always told */
-    fun inBackground(done: Snack, change: suspend () -> Unit) {
+    fun inBackground(done: Snack, repo: String? = null, change: suspend () -> Unit) {
         AppGraph.scope.launch {
             try {
                 change()
@@ -287,7 +311,10 @@ object StarsSource {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Snacks.show(Snack(R.string.repos_lists_failed_why, listOf(e.problem(AppGraph.context).short().text(AppGraph.context))))
+                val problem = e.problem(AppGraph.context)
+                val why = problem.short().text(AppGraph.context)
+                val snack = refusal(problem, why, repo)
+                if (snack.web != null && Onboarding.listHint) hintFlow.value = ListHint(why, snack.web) else Snacks.show(snack)
             }
         }
     }
@@ -314,11 +341,44 @@ object StarsSource {
 @Composable
 private fun listsModel(): LoadModel<List<StarList>> = viewModel(key = "repos:star-lists") { LoadModel(autoLoad = !AppGraph.session.guest) { StarsSource.loadLists() } }
 
+/** how to do on the website what an organization refuses here. However it is closed, the tick counts */
+@Composable
+fun ListHintDialog(hint: StarsSource.ListHint, onOpen: (String) -> Unit) {
+    var never by rememberSaveable { mutableStateOf(true) }
+    fun close(open: Boolean) {
+        if (never) Onboarding.finishListHint()
+        StarsSource.closeHint(open)
+        if (open) onOpen(hint.web)
+    }
+    AlertDialog(
+        onDismissRequest = { close(false) },
+        title = { Text(stringResource(R.string.repos_list_hint_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.repos_list_hint_text, hint.why))
+                listOf(R.string.repos_list_hint_1, R.string.repos_list_hint_2, R.string.repos_list_hint_3).forEachIndexed { i, step ->
+                    Row {
+                        Text("${i + 1}.", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(step), modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+                CheckRow(stringResource(R.string.repos_list_hint_never), never) { never = it }
+            }
+        },
+        confirmButton = { TextButton(onClick = { close(true) }) { Text(stringResource(R.string.open_github)) } },
+        dismissButton = { TextButton(onClick = { close(false) }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
 @Composable
 private fun ReloadWithLists(model: LoadModel<List<StarList>>) {
     val changes by StarsSource.changes.collectAsStateWithLifecycle()
     var seen by rememberSaveable { mutableIntStateOf(changes) }
     LaunchedEffect(changes) { if (changes != seen) { seen = changes; model.load(true) } }
+    LifecycleResumeEffect(Unit) {
+        StarsSource.back()
+        onPauseOrDispose {}
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -515,7 +575,7 @@ fun ListsSheet(repo: String, onDismiss: () -> Unit) {
             Button(enabled = tapped.isNotEmpty(), onClick = {
                 val ticks = tapped.associate { it.removePrefix("-") to !it.startsWith("-") }
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                StarsSource.inBackground(Snack(R.string.repos_lists_saved)) { StarsSource.changeLists(repo, ticks) }
+                StarsSource.inBackground(Snack(R.string.repos_lists_saved), repo) { StarsSource.changeLists(repo, ticks) }
                 onDismiss()
             }) { Text(stringResource(R.string.repos_lists_save)) }
         },

@@ -371,6 +371,7 @@ private fun RepoHeader(r: Repo, stars: Int, starred: Boolean?, main: MainViewMod
         }
         HeaderButtons(buttons)
         LanguageBar(r.fullName, pulls)
+        Contributors(r.fullName, pulls, list(RepoSection.CONTRIBUTORS))
         FactRow {
             r.license?.let { license ->
                 val scope = rememberCoroutineScope()
@@ -528,6 +529,37 @@ private fun LanguageBar(repo: String, pulls: Int) {
     }
 }
 
+/** "2", or "30+" when there is more than one page of them */
+internal fun peopleCount(people: List<Person>): String = if (people.size < ReposSource.PAGE) "${people.size}" else "${ReposSource.PAGE}+"
+
+/** the ones with the most commits, by picture and name. The first page of the list behind it, so that one opens at once */
+@Composable
+private fun Contributors(repo: String, pulls: Int, onClick: () -> Unit) {
+    val model: LoadModel<List<Person>> = viewModel(key = "repos:contributors:$repo") { LoadModel { ReposSource.people(repo, RepoSection.CONTRIBUTORS, 1, it) } }
+    PulledWith(pulls, model)
+    val state by model.state.collectAsStateWithLifecycle()
+    val people = state.loaded?.value.orEmpty()
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (people.isEmpty()) Icon(RepoIcons.People, null, Modifier.padding(6.dp).size(20.dp), tint = colors.onSurfaceVariant)
+        else Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+            people.take(4).forEach { Box(Modifier.background(colors.surface, CircleShape).padding(2.dp).clearAndSetSemantics {}) { Avatar(it.login, it.avatar, 28.dp) } }
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Row {
+                Text(stringResource(R.string.repos_contributors), style = MaterialTheme.typography.labelLarge)
+                if (people.isNotEmpty()) Text(peopleCount(people), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
+            }
+            if (people.isNotEmpty()) Text(
+                people.take(10).joinToString { it.login }, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @Composable
 private fun Entries(r: Repo, main: MainViewModel, pulls: Int) {
     val counts: LoadModel<Pair<Int, Int>?> = viewModel(key = RepoModels.countsKey(r.fullName)) { RepoModels.counts(r.fullName) }
@@ -549,7 +581,6 @@ private fun Entries(r: Repo, main: MainViewModel, pulls: Int) {
         add(Section(TentakoIcons.Commit, stringResource(R.string.repos_commits)) { main.repos(RepoPaths.code(repo, CodeKind.COMMITS, r.defaultBranch)) })
         add(Section(RepoIcons.Branch, stringResource(R.string.repos_branches)) { main.repos(RepoPaths.section(repo, RepoSection.BRANCHES)) })
         add(Section(RepoIcons.Tag, stringResource(R.string.repos_tags)) { main.repos(RepoPaths.section(repo, RepoSection.TAGS)) })
-        add(Section(RepoIcons.People, stringResource(R.string.repos_contributors)) { main.repos(RepoPaths.section(repo, RepoSection.CONTRIBUTORS)) })
         add(Section(RepoIcons.Shield, stringResource(R.string.repos_security)) { main.repos(listOf(repo, "security")) })
         add(Section(RepoIcons.Graph, stringResource(R.string.repos_insights)) { main.repos(listOf(repo, "insights")) })
         if (r.isAdmin) add(Section(Icons.Outlined.Settings, stringResource(R.string.repos_settings_repo)) { main.repos(listOf(repo, "settings")) })

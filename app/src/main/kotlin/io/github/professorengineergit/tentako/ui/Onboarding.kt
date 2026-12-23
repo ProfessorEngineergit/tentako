@@ -123,6 +123,10 @@ object Onboarding {
     fun finishNews() { prefs.edit().putInt("news", NEWS).apply(); newsFlow.value = true }
     fun showNews() { newsFlow.value = false }
 
+    /** whether a refused star list still gets explained */
+    val listHint: Boolean get() = !prefs.getBoolean("listHintOff", false)
+    fun finishListHint() = prefs.edit().putBoolean("listHintOff", true).apply()
+
     /** versionCode of the release [NewsScreen] tells about */
     private const val NEWS = 10
 

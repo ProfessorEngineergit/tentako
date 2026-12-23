@@ -559,4 +559,10 @@
     <string name="repos_search_words">Gib ein, wonach du im Code suchst.</string>
     <string name="repos_select_text">Text auswählen</string>
     <string name="repos_select_text_hint">Halte ein Wort gedrückt und zieh dann an den Griffen.</string>
+    <string name="repos_list_hint_title">Das geht auf der Website</string>
+    <string name="repos_list_hint_text">%1$s, deshalb lässt GitHub die App deine Listen für dieses Repository nicht ändern. Auf der Website geht es:</string>
+    <string name="repos_list_hint_1">Öffne GitHub und melde dich an, falls du gefragt wirst.</string>
+    <string name="repos_list_hint_2">Tippe oben auf den kleinen Pfeil neben dem Stern.</string>
+    <string name="repos_list_hint_3">Wähle deine Listen. Fertig!</string>
+    <string name="repos_list_hint_never">Nicht mehr anzeigen</string>
 </resources>

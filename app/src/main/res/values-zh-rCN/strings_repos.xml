@@ -547,4 +547,10 @@
     <string name="repos_search_words">请输入要在代码中查找的内容。</string>
     <string name="repos_select_text">选择文本</string>
     <string name="repos_select_text_hint">长按一个词，然后拖动手柄。</string>
+    <string name="repos_list_hint_title">请在网站上操作</string>
+    <string name="repos_list_hint_text">%1$s，因此 GitHub 不允许应用为此仓库更改你的列表。在网站上可以：</string>
+    <string name="repos_list_hint_1">打开 GitHub，如有提示请登录。</string>
+    <string name="repos_list_hint_2">点按顶部星标旁边的小箭头。</string>
+    <string name="repos_list_hint_3">选择你的列表，完成！</string>
+    <string name="repos_list_hint_never">不再显示</string>
 </resources>

@@ -2,6 +2,8 @@
 
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.features.repos.ListHintDialog
+import io.github.professorengineergit.tentako.features.repos.StarsSource
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
@@ -140,7 +142,10 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
                 val result = kotlinx.coroutines.withTimeoutOrNull(left) {
                     snackbar.showSnackbar(message = text, actionLabel = snack.action?.let(resources::getString), duration = SnackbarDuration.Indefinite)
                 }
-                if (result == SnackbarResult.ActionPerformed) snack.onAction?.invoke()
+                if (result == SnackbarResult.ActionPerformed) {
+                    snack.onAction?.invoke()
+                    snack.web?.let { main.webLink = it }
+                }
             }
             Snacks.gone(item)
         }
@@ -189,6 +194,8 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
                 UpdateSheet()
             }
         }
+        val listHint by StarsSource.hint.collectAsStateWithLifecycle()
+        if (!locked) listHint?.let { hint -> ListHintDialog(hint) { main.webLink = it } }
         main.askDownload?.let { (url, name) ->
             AlertDialog(
                 onDismissRequest = { main.askDownload = null },

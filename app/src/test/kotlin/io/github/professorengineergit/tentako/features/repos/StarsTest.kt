@@ -1,6 +1,9 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.ui.Problem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 
@@ -44,5 +47,15 @@ class StarsTest {
         val repo = StarsSource.parseLists(body).single().repos.single()
         assertEquals(true, repo.isFork)
         assertEquals(java.time.Instant.parse("2026-12-18T10:00:00Z").toEpochMilli(), repo.updatedAt)
+    }
+
+    @Test fun refusedListsLeadToTheWebsite() {
+        val blocked = Problem(R.string.problem_github, "the `big-corp` organization has enabled OAuth App access restrictions")
+        val snack = StarsSource.refusal(blocked, "why", "big-corp/tool")
+        assertEquals("https://github.com/big-corp/tool", snack.web)
+        assertEquals(R.string.open_github, snack.action)
+        // nothing to do there for other problems, or for a list itself
+        assertNull(StarsSource.refusal(Problem(R.string.problem_offline), "why", "big-corp/tool").action)
+        assertNull(StarsSource.refusal(blocked, "why", null).web)
     }
 }
