@@ -29,7 +29,7 @@ object Demo {
     fun notifications() = listOf(
         item(42, "example/ink", "Render SVG images in markdown", SubjectKind.PULL_REQUEST, Reason.REVIEW_REQUESTED, 1),
         item(17, "example/reef", "Swipe gestures feel too sensitive", SubjectKind.ISSUE, Reason.MENTION, 3),
-        item(8, "example/ink", "CI: unit tests failed on main", SubjectKind.CHECK_SUITE, Reason.CI, 5),
+        item(8, "example/ink", "CI workflow run failed for main branch", SubjectKind.CHECK_SUITE, Reason.CI, 5),
         item(23, "example/reef", "Add dark theme for code blocks", SubjectKind.ISSUE, Reason.ASSIGN, 26),
         item(31, "example/kelp", "Crash when opening a large diff", SubjectKind.ISSUE, Reason.SUBSCRIBED, 30),
         item(57, "example/ink", "Bump coil to 3.7.0", SubjectKind.PULL_REQUEST, Reason.AUTHOR, 40, unread = false),

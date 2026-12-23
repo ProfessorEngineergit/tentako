@@ -137,12 +137,20 @@ class DiffTest {
 
     @Test
     fun suggestionUsesTheNewText() {
-        val lines = http[0].lines.subList(3, 6)
+        val lines = http[0].lines.subList(4, 6)
         assertEquals(
             "```suggestion\n    private const val CACHE_SIZE = 50L * 1024 * 1024\n    private const val TIMEOUT_SECONDS = 30L\n```",
             Diff.suggestion(lines),
         )
+        // GitHub can't apply one that covers a removed line
+        assertNull(Diff.suggestion(http[0].lines.subList(3, 6)))
         assertNull(Diff.suggestion(listOf(http[0].lines[3])))
+    }
+
+    @Test
+    fun suggestionSurvivesAFenceInTheText() {
+        val lines = Diff.parse("@@ -1,2 +1,2 @@\n ```kotlin\n+````").single().lines
+        assertEquals("`````suggestion\n```kotlin\n````\n`````", Diff.suggestion(lines))
     }
 
     @Test
@@ -151,5 +159,36 @@ class DiffTest {
         assertEquals("ab  x", Diff.expandTabs("ab\tx", 4))
         assertEquals("ab      x", Diff.expandTabs("ab\tx", 8))
         assertEquals("no tabs", Diff.expandTabs("no tabs", 4))
+    }
+
+    @Test
+    fun aVeryLongLineIsCutAndSaysSo() {
+        val shown = Diff.shown("x".repeat(Diff.LONGEST + 500), 4)
+        assertTrue(shown.length < Diff.LONGEST + 20)
+        assertTrue(shown.endsWith("+500"))
+        val view = FileView(FileChange("a.min.js", null, FileStatus.MODIFIED, 1, 0, "@@ -0,0 +1 @@\n+" + "x".repeat(300_000), "s", null))
+        assertTrue(view.columns < Diff.LONGEST + 20)
+    }
+
+    @Test
+    fun wideCharactersTakeTwoColumns() {
+        assertEquals(3, Diff.columns("abc"))
+        assertEquals(6, Diff.columns("日本語"))
+        assertEquals(4, Diff.columns("한글"))
+    }
+
+    @Test
+    fun anEmptyFileHasNoLines() {
+        assertEquals(emptyList<String>(), Diff.fileLines(""))
+        assertEquals(listOf("a", "b"), Diff.fileLines("a\r\nb\n"))
+        assertEquals(listOf("a", ""), Diff.fileLines("a\n\n"))
+    }
+
+    @Test
+    fun theMissingNewlineShowsSideBySide() {
+        val hunk = Diff.parse("@@ -1 +1 @@\n-end\n\\ No newline at end of file\n+end").single()
+        val rows = Diff.split(hunk)
+        assertEquals(LineKind.NOTE, rows[1].left?.kind)
+        assertNull(rows[1].right)
     }
 }

@@ -50,37 +50,53 @@ internal fun InboxContent(state: WidgetState) {
     val inbox = state.inbox()
     val headerTap = tapAction(context, config.headerTap, WidgetTarget.Inbox, state.appWidgetId, state.interactive)
     val bodyTap = tapAction(context, config.bodyTap, WidgetTarget.Inbox, state.appWidgetId, state.interactive)
-    WidgetSurface(bodyTap, padding = 12) {
+    WidgetSurface(bodyTap, padding = surfacePadding()) {
         if (state.signedOut) {
             SignedOut()
             return@WidgetSurface
         }
         val size = LocalSize.current
         val unread = inbox?.let { WidgetLayout.unreadCount(it, state.readBefore, config) }
-        val count = unread?.let { if (inbox.more && state.readBefore <= 0 && config.filters.isEmpty()) "$it+" else "$it" }
+        val count = WidgetLayout.unreadText(inbox, state.readBefore, config)
+        val problem = problemText(context, inbox?.problem)
+        val short = problemText(context, inbox?.problem, short = true)
         val title = config.style.title.ifEmpty { context.getString(R.string.widget_inbox_title) }
+        // the count matters more than the button
+        val markAll = config.showMarkAll && (unread ?: 0) > 0 &&
+            WidgetLayout.headerParts(innerSize(12).first, textZoom(), title, count, refreshButtons(config) + 1).pill
+        val buttonCount = refreshButtons(config) + when {
+            !markAll -> 0
+            // "tap again" is wider than an icon
+            state.armed -> 2
+            else -> 1
+        }
+        val buttons = config.showRefresh || buttonCount > 0
         when (WidgetLayout.listLayout(size.width.value, size.height.value)) {
             ListLayout.BADGE -> BadgeContent(R.drawable.widget_ic_inbox, count, null, headerTap)
-            ListLayout.COUNT -> BadgeContent(R.drawable.widget_ic_inbox, count, unreadLabel(context, unread), headerTap)
+            ListLayout.COUNT -> BadgeContent(R.drawable.widget_ic_inbox, count, short ?: unreadLabel(context, unread), headerTap)
             ListLayout.STRIP -> {
-                Header(R.drawable.widget_ic_inbox, title, count, headerTap) { InboxButtons(state, unread) }
-                UpdatedLine(inbox?.fetchedAt, inbox?.stale == true, GlanceModifier.padding(start = 4.dp, top = 4.dp))
+                Strip(R.drawable.widget_ic_inbox, title, count, headerTap, short, inbox?.fetchedAt, inbox?.stale == true, buttonCount) { InboxButtons(state, markAll) }
             }
             ListLayout.LIST -> {
                 if (config.style.showHeader) {
-                    Header(R.drawable.widget_ic_inbox, title, count, headerTap) { InboxButtons(state, unread) }
-                    Spacer(GlanceModifier.height(8.dp))
+                    Header(R.drawable.widget_ic_inbox, title, count, headerTap, buttonCount = buttonCount) { InboxButtons(state, markAll) }
+                    HeaderGap(buttons)
                 }
                 val rows = inbox?.let { WidgetLayout.inboxRows(it, config, state.readBefore) }
                 when {
                     rows == null -> Message(context.getString(R.string.widget_loading), null, null, GlanceModifier.defaultWeight())
+                    problem != null -> Message(problem, null, null, GlanceModifier.defaultWeight())
                     rows.isEmpty() -> Message(
                         context.getString(R.string.widget_inbox_empty), context.getString(R.string.widget_inbox_empty_text),
                         R.drawable.widget_ic_done, GlanceModifier.defaultWeight(),
                     )
                     else -> {
                         val shown = if (config.rows > 0) rows.take(config.rows) else rows
-                        RowList(shown, state.interactive, config.fields - Field.LABELS, { "${it.url}|${it.title}".hashCode().toLong() }, GlanceModifier.defaultWeight().fillMaxWidth()) { item ->
+                        RowList(
+                            shown, state.interactive, { "${it.url}|${it.title}".hashCode().toLong() }, GlanceModifier.defaultWeight().fillMaxWidth(), buttons,
+                            footer = updatedText(context, inbox?.fetchedAt, inbox?.stale == true) != null,
+                            parts = { Triple(it.title, config.fields.any { f -> f != Field.LABELS }, false) },
+                        ) { item ->
                             InboxRow(item, config, state.interactive)
                         }
                     }
@@ -93,9 +109,9 @@ internal fun InboxContent(state: WidgetState) {
 
 /** mark-all-read needs two taps */
 @Composable
-private fun InboxButtons(state: WidgetState, unread: Int?) {
+private fun InboxButtons(state: WidgetState, markAll: Boolean) {
     val context = LocalContext.current
-    if (state.config.showMarkAll && (unread ?: 0) > 0) {
+    if (markAll) {
         val action = if (state.interactive) actionRunCallback<MarkAllReadCallback>() else null
         if (state.armed) ConfirmButton(context.getString(R.string.widget_mark_all_confirm), action)
         else RoundButton(R.drawable.widget_ic_check_all, context.getString(R.string.widget_mark_all), action)
@@ -126,14 +142,21 @@ internal fun BadgeContent(icon: Int, count: String?, label: String?, onClick: Ac
     val style = LocalWidgetStyle.current
     var modifier = GlanceModifier.fillMaxSize()
     if (onClick != null) modifier = modifier.clickable(onClick)
+    val zoom = textZoom()
+    val (width, height) = innerSize(6)
+    val text = count ?: "–"
+    // one cell and a large font: the number gets smaller instead of losing its lower half
+    val room = if (label == null) (height - 24 * style.textScale) / (1.25f * zoom) else 24f
+    val big = minOf(WidgetLayout.fittingSize(text, 24f, zoom, width), room)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
-        Box(contentAlignment = Alignment.Center) {
-            Image(ImageProvider(icon), null, GlanceModifier.size((22 * style.textScale).dp), colorFilter = ColorFilter.tint(GlanceTheme.colors.primary))
-        }
+        Image(ImageProvider(icon), null, GlanceModifier.size((22 * style.textScale).dp), colorFilter = ColorFilter.tint(accentTint()))
         Spacer(GlanceModifier.height(2.dp))
-        Text(count ?: "–", style = WidgetText.big(24).copy(textAlign = TextAlign.Center), maxLines = 1)
-        if (label != null) Text(label, style = WidgetText.meta().copy(textAlign = TextAlign.Center), maxLines = 2)
-        if (note != null) Text(note, style = WidgetText.small().copy(color = GlanceTheme.colors.primary, textAlign = TextAlign.Center), maxLines = 1)
+        Text(text, style = WidgetText.big(big).copy(textAlign = TextAlign.Center), maxLines = 1)
+        if (label != null) {
+            val size = WidgetLayout.fittingSize(label, 12f, zoom, width - 12)
+            Text(label, style = WidgetText.meta(size).copy(textAlign = TextAlign.Center), maxLines = 2)
+        }
+        if (note != null) Text(note, style = WidgetText.small().copy(color = accentTint(), textAlign = TextAlign.Center), maxLines = 1)
     }
 }
 

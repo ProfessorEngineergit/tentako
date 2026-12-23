@@ -33,5 +33,12 @@ object IssueIcons {
     val Lock = icon("lock", "M5,11 H19 V21 H5 Z", "M8,11 V8 a4,4 0 0,1 8,0 V11")
     val Link = icon("link", "M10,14 a4,4 0 0,0 5.6,0 L19,10.6 a4,4 0 0,0 -5.6,-5.6 L12,6.4", "M14,10 a4,4 0 0,0 -5.6,0 L5,13.4 a4,4 0 0,0 5.6,5.6 L12,17.6")
     val Type = icon("type", circle(12f, 12f, 8f), fills = listOf(circle(12f, 12f, 3f)))
-    val Triage = icon("triage", "M4,5 H20 L14,12 V19 L10,21 V12 Z")
+    val Triage = icon("triage", "M3.5,13 H8 L9.5,16 H14.5 L16,13 H20.5 V19.5 a1,1 0 0,1 -1,1 H4.5 a1,1 0 0,1 -1,-1 Z", "M12,3 V10.5 M8.8,7.5 L12,10.5 L15.2,7.5")
+    val Bold = icon("bold", "M7,12 V5 H12.5 a3.5,3.5 0 0,1 0,7 H7 V19 H13.5 a3.5,3.5 0 0,0 0,-7")
+    val Italic = icon("italic", "M10,5 H17 M7,19 H14 M14,5 L10,19")
+    val Heading = icon("heading", "M6,5 V19 M18,5 V19 M6,12 H18")
+    val Quote = icon("quote", "M4.5,5 V19", "M9.5,7 H20 M9.5,12 H20 M9.5,17 H16")
+    val Bullets = icon("bullets", "M10,6.5 H20 M10,12 H20 M10,17.5 H20", fills = listOf(circle(5f, 6.5f, 1.5f), circle(5f, 12f, 1.5f), circle(5f, 17.5f, 1.5f)))
+    val Tasks = icon("tasks", "M4,5 H9.5 V10.5 H4 Z", "M4,16.5 L6,18.5 L9.5,14.5", "M13.5,7.75 H20 M13.5,16.5 H20")
+    val SubIssues = icon("subIssues", circle(6f, 5.5f, 2.5f), "M6,8 V16 a2,2 0 0,0 2,2 H13 M6,11 H13", circle(16f, 11f, 2.5f), circle(16f, 18f, 2.5f))
 }

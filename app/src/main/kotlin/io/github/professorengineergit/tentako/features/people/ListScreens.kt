@@ -1,5 +1,9 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.features.repos.ReposDemo
+import io.github.professorengineergit.tentako.features.repos.Starred
+import io.github.professorengineergit.tentako.ui.listEnd
+import io.github.professorengineergit.tentako.ui.underBars
 import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.ui.RefreshBox
 import androidx.annotation.StringRes
@@ -10,6 +14,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -47,7 +53,10 @@ import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.GitHubException
 import io.github.professorengineergit.tentako.core.Staleness
 import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.features.repos.ReadableWidth
+import io.github.professorengineergit.tentako.features.repos.RepoIcons
 import io.github.professorengineergit.tentako.ui.EmptyState
+import io.github.professorengineergit.tentako.ui.GroupCard
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Problem
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
@@ -60,6 +69,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -78,6 +90,8 @@ data class PageState<T>(
 class Pager<T>(
     private val parse: (String) -> List<T>,
     private val demo: (String) -> List<T>,
+    /** another path to try when GitHub refuses the first one */
+    private val fallback: (path: String) -> String? = { null },
     /** loads a whole list for paths the api can't page, null for normal paths */
     private val whole: suspend (path: String, refresh: Boolean) -> List<T>? = { _, _ -> null },
 ) : ViewModel() {
@@ -85,6 +99,17 @@ class Pager<T>(
     val state: StateFlow<PageState<T>> = current.asStateFlow()
     private var path: String? = null
     private var job: Job? = null
+
+    init {
+        // another account sees other things on the same path
+        viewModelScope.launch {
+            combine(AppGraph.session.state, AppGraph.session.active) { kind, login -> kind to login }.distinctUntilChanged().drop(1).collect {
+                val shown = path ?: return@collect
+                path = null
+                show(shown)
+            }
+        }
+    }
 
     fun show(path: String) {
         if (path == this.path) return
@@ -116,11 +141,22 @@ class Pager<T>(
                     current.value = PageState(all, 1, true, fetchedAt = System.currentTimeMillis())
                     return@launch
                 }
-                val loaded = PeopleApi.page(path, page, refresh, parse)
+                val loaded = try {
+                    PeopleApi.page(path, page, refresh, parse)
+                } catch (e: GitHubException) {
+                    // GitHub stops very long lists at some page and refuses the next one
+                    if (page > 1 && e.code == 422) {
+                        current.update { it.copy(loading = false, end = true) }
+                        return@launch
+                    }
+                    val other = fallback(path)?.takeIf { page == 1 && (e.code == 403 || e.code == 404) } ?: throw e
+                    this@Pager.path = other
+                    PeopleApi.page(other, page, refresh, parse)
+                }
                 current.update {
                     PageState(
-                        items = if (page == 1) loaded.value else it.items + loaded.value,
-                        pages = page, end = loaded.value.size < 50, stale = loaded.stale ?: it.stale.takeIf { page > 1 },
+                        items = if (page == 1) loaded.value.items else it.items + loaded.value.items,
+                        pages = page, end = loaded.value.last, stale = loaded.stale ?: it.stale.takeIf { page > 1 },
                         fetchedAt = if (page == 1) loaded.fetchedAt else it.fetchedAt,
                     )
                 }
@@ -136,8 +172,9 @@ class Pager<T>(
 @Composable
 fun <T> rememberPager(
     key: String, parse: (String) -> List<T>, demo: (String) -> List<T>,
+    fallback: (String) -> String? = { null },
     whole: suspend (String, Boolean) -> List<T>? = { _, _ -> null },
-): Pager<T> = viewModel(key = "people:pager:$key") { Pager(parse, demo, whole) }
+): Pager<T> = viewModel(key = "people:pager:$key") { Pager(parse, demo, fallback, whole) }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -148,6 +185,9 @@ fun <T> PagedList(
     @StringRes empty: Int,
     key: (T) -> String,
     header: @Composable () -> Unit = {},
+    /** under the list, also when it is empty */
+    footer: (@Composable () -> Unit)? = null,
+    emptyText: String? = null,
     visible: (T) -> Boolean = { true },
     row: @Composable (T) -> Unit,
 ) {
@@ -156,23 +196,24 @@ fun <T> PagedList(
     LoadMoreWhenNearEnd(list, state) { pager.more() }
     io.github.professorengineergit.tentako.ui.KeepFresh(state.fetchedAt, busy = state.loading) { if (it) pager.refresh() }
     RefreshBox(isRefreshing = state.loading && state.items.isNotEmpty(), onRefresh = { pager.refresh() }, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
-            item { header() }
-            item { StaleBanner(state.stale, state.fetchedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+        val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
+            item { Box(readable) { header() } }
+            item { StaleBanner(state.stale, state.fetchedAt, readable.padding(horizontal = 16.dp, vertical = 4.dp)) }
             when {
                 state.items.isEmpty() && state.problem != null -> item {
-                    Box(Modifier.fillMaxWidth().padding(top = 32.dp)) {
-                        Column { Failure(state.problem!!, state.forbidden, webUrl, main) { pager.refresh() } }
-                    }
+                    Failure(state.problem!!, state.forbidden, webUrl, main) { pager.refresh() }
                 }
                 state.items.isEmpty() && (state.loading || state.pages == 0) -> item {
                     Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
                 }
-                state.items.isEmpty() -> item { Box(Modifier.padding(top = 32.dp)) { EmptyState(TentakoIcons.Done, stringResource(empty)) } }
+                state.items.isEmpty() -> item { EmptyState(TentakoIcons.Done, stringResource(empty), emptyText) }
                 else -> {
-                    val shown = state.items.filter(visible)
+                    // entries move between pages while scrolling, a key must not come twice
+                    val shown = state.items.distinctBy(key).filter(visible)
+                    if (shown.isEmpty() && state.end) item { EmptyState(RepoIcons.Filter, stringResource(R.string.people_nothing_matches)) }
                     itemsIndexed(shown, key = { _, it -> key(it) }) { index, item ->
-                        Box(Modifier.grouped(index, shown.size)) { row(item) }
+                        Box(readable.grouped(index, shown.size)) { row(item) }
                     }
                     if (state.problem != null) item {
                         TextButton(onClick = { pager.more() }, modifier = Modifier.padding(16.dp)) { Text(stringResource(R.string.retry)) }
@@ -181,6 +222,7 @@ fun <T> PagedList(
                     }
                 }
             }
+            if (footer != null && (state.pages > 0 || state.problem != null)) item { Box(readable) { footer() } }
         }
     }
 }
@@ -214,22 +256,32 @@ private enum class RepoSort(val query: String, @StringRes val label: Int) {
 
 @Composable
 fun RepoListScreen(kind: RepoList, owner: String?, main: MainViewModel) {
-    val who = owner?.takeIf { it != PeopleDemo.ME || !PeopleApi.demo }
-    var affiliation by rememberSaveable { mutableStateOf(Affiliation.ALL) }
+    // your own list goes through /user, the public path leaves private repositories out
+    val mine = owner == null || PeopleApi.isMe(owner) || (PeopleApi.demo && owner == PeopleDemo.ME)
+    val who = owner?.takeIf { !mine }
+    var affiliation by rememberSaveable { mutableStateOf(if (owner == null) Affiliation.ALL else Affiliation.OWNER) }
     var sort by rememberSaveable { mutableStateOf(RepoSort.UPDATED) }
     var forks by rememberSaveable { mutableStateOf(true) }
     var archived by rememberSaveable { mutableStateOf(true) }
     var sortMenu by remember { mutableStateOf(false) }
-    val pager = rememberPager("${kind.name}:${who ?: "@me"}", PeopleParse::repos, demo = { if (kind == RepoList.STARRED) PeopleDemo.starred else PeopleDemo.repos(who) })
-    val path = when (kind) {
-        RepoList.REPOS -> PeopleApi.reposPath(who, affiliation.query, sort.query)
-        RepoList.STARRED -> PeopleApi.starredPath(who)
+    val pager = rememberPager("${kind.name}:${who ?: "@me"}", PeopleParse::repos, demo = { if (kind == RepoList.STARRED) PeopleDemo.starred.filter { !mine || it.fullName in ReposDemo.starred } else PeopleDemo.repos(who) })
+    // what is in your own list has your star, everywhere else too
+    if (kind == RepoList.STARRED && mine) LaunchedEffect(pager) {
+        val account = Starred.account()
+        pager.state.collect { s -> if (s.items.isNotEmpty()) Starred.learn(account, s.items.map { it.fullName }, true, s.fetchedAt ?: return@collect) }
     }
-    LaunchedEffect(path) { pager.show(path) }
+    LaunchedEffect(kind, who, affiliation, sort) {
+        pager.show(
+            when {
+                kind == RepoList.STARRED -> PeopleApi.starredPath(who)
+                who != null && PeopleApi.isOrganizationOrFalse(who) -> PeopleApi.orgReposPath(who, sort.query)
+                else -> PeopleApi.reposPath(who, affiliation.query, sort.query)
+            },
+        )
+    }
     val title = stringResource(if (kind == RepoList.STARRED) R.string.people_starred else R.string.people_repositories)
     val webUrl = when {
-        kind == RepoList.STARRED && who == null -> "${Hosts.web}/stars"
-        kind == RepoList.STARRED -> "${Hosts.web}/$who?tab=stars"
+        kind == RepoList.STARRED -> if (who == null) "${Hosts.web}/stars" else "${Hosts.web}/$who?tab=stars"
         who == null -> "${Hosts.web}/settings/repositories"
         else -> "${Hosts.web}/$who?tab=repositories"
     }
@@ -241,13 +293,12 @@ fun RepoListScreen(kind: RepoList, owner: String?, main: MainViewModel) {
             }
         },
     ) { padding ->
-        Box(Modifier.padding(padding)) {
+        Box(Modifier.underBars(padding)) {
             PagedList(
                 pager, main, webUrl, if (kind == RepoList.STARRED) R.string.people_no_stars else R.string.people_no_repositories,
                 key = { it.fullName },
                 header = {
-                    Column {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (kind == RepoList.REPOS && who == null) {
                                 items(Affiliation.entries.size) { i ->
                                     val a = Affiliation.entries[i]
@@ -257,7 +308,10 @@ fun RepoListScreen(kind: RepoList, owner: String?, main: MainViewModel) {
                             if (kind == RepoList.REPOS) {
                                 item {
                                     Box {
-                                        FilterChip(selected = false, onClick = { sortMenu = true }, label = { Text(stringResource(sort.label)) })
+                                        FilterChip(
+                                            selected = false, onClick = { sortMenu = true }, label = { Text(stringResource(sort.label)) },
+                                            trailingIcon = { Icon(RepoIcons.Down, stringResource(R.string.people_sort), Modifier.size(18.dp)) },
+                                        )
                                         DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                                             RepoSort.entries.forEach { s ->
                                                 DropdownMenuItem(text = { Text(stringResource(s.label)) }, onClick = { sort = s; sortMenu = false })
@@ -266,30 +320,35 @@ fun RepoListScreen(kind: RepoList, owner: String?, main: MainViewModel) {
                                     }
                                 }
                             }
-                            item { FilterChip(selected = forks, onClick = { forks = !forks }, label = { Text(stringResource(R.string.people_show_forks)) }) }
-                            item { FilterChip(selected = archived, onClick = { archived = !archived }, label = { Text(stringResource(R.string.people_show_archived)) }) }
-                        }
-                        if (kind == RepoList.STARRED) {
-                            // star lists have no API yet
-                            TextButton(onClick = { main.webLink = webUrl }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                Text(stringResource(R.string.people_star_lists_on_web))
-                            }
-                        }
+                            item { ToggleChip(!forks, R.string.people_hide_forks) { forks = !forks } }
+                            item { ToggleChip(!archived, R.string.people_hide_archived) { archived = !archived } }
                     }
                 },
                 visible = { (forks || !it.isFork) && (archived || !it.isArchived) },
-            ) { repo -> RepoRow(repo, main) }
+            ) { repo -> RepoRow(repo, main, owner = who ?: owner) }
         }
     }
+}
+
+/** a filter that is on says so with a tick, not with colour alone */
+@Composable
+private fun ToggleChip(on: Boolean, @StringRes label: Int, onClick: () -> Unit) {
+    FilterChip(
+        selected = on, onClick = onClick, label = { Text(stringResource(label)) },
+        leadingIcon = if (on) ({ Icon(TentakoIcons.Done, null, Modifier.size(18.dp)) }) else null,
+    )
 }
 
 enum class AccountList { FOLLOWERS, FOLLOWING, ORGS, MEMBERS }
 
 @Composable
 fun AccountListScreen(kind: AccountList, owner: String?, main: MainViewModel) {
-    val who = owner?.takeIf { it != PeopleDemo.ME || !PeopleApi.demo }
+    val who = owner?.takeIf { !PeopleApi.isMe(it) && (it != PeopleDemo.ME || !PeopleApi.demo) }
     val pager = rememberPager("${kind.name}:${who ?: "@me"}", PeopleParse::accounts, demo = {
         if (kind == AccountList.ORGS) PeopleDemo.orgs else PeopleDemo.people
+    }, fallback = {
+        // not a member, or the organization blocks the app: the public part is still there
+        if (kind == AccountList.MEMBERS && owner != null) PeopleApi.publicMembersPath(owner) else null
     })
     val path = when (kind) {
         AccountList.FOLLOWERS -> PeopleApi.followersPath(who)
@@ -313,9 +372,19 @@ fun AccountListScreen(kind: AccountList, owner: String?, main: MainViewModel) {
         AccountList.FOLLOWING -> if (who == null) "${Hosts.web}/" else "${Hosts.web}/$who?tab=following"
     }
     ScreenScaffold(title, main, subtitle = owner) { padding ->
-        Box(Modifier.padding(padding)) {
+        Box(Modifier.underBars(padding)) {
             PagedList(
-                pager, main, webUrl, R.string.people_nobody, key = { it.login },
+                pager, main, webUrl,
+                when (kind) {
+                    AccountList.ORGS -> if (who == null) R.string.people_no_organisations_own else R.string.people_no_organisations
+                    AccountList.FOLLOWERS -> R.string.people_no_followers
+                    AccountList.FOLLOWING -> R.string.people_no_following
+                    AccountList.MEMBERS -> R.string.people_no_members
+                },
+                key = { it.login },
+                footer = if (kind == AccountList.ORGS && who == null && !PeopleApi.demo && !AppGraph.session.guest) ({
+                    GroupCard(Modifier.padding(top = 8.dp)) { MissingOrganizationRow(main) }
+                }) else null,
                 header = {
                     if (kind == AccountList.MEMBERS) {
                         Text(
@@ -325,7 +394,7 @@ fun AccountListScreen(kind: AccountList, owner: String?, main: MainViewModel) {
                     }
                 },
             ) { account ->
-                AccountRow(account) {
+                AccountRow(account, square = kind == AccountList.ORGS || account.isOrganization) {
                     main.navigate(PeopleFeature.screen(if (kind == AccountList.ORGS) "org" else "user", account.login))
                 }
             }

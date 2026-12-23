@@ -1,8 +1,8 @@
 package io.github.professorengineergit.tentako.features.issues
 
-import io.github.professorengineergit.tentako.core.Hosts
 import androidx.annotation.StringRes
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Drafts
 import io.github.professorengineergit.tentako.ui.Snack

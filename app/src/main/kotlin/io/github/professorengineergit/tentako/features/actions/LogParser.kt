@@ -27,7 +27,7 @@ data class LogSection(val id: Int, val stepNumber: Int?, val name: String?, val 
 }
 
 data class ParsedLog(val sections: List<LogSection>, val lineCount: Int) {
-    val allLines: List<LogLine> get() = sections.flatMap { it.lines }
+    val allLines: List<LogLine> by lazy { sections.flatMap { it.lines } }
 }
 
 /** Job log -> steps, groups, coloured lines. Logs don't mark step starts, so lines go to the last step started before their timestamp. Step times are whole seconds; on a tie the step's own `##[group]Run ...` line decides */

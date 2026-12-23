@@ -28,17 +28,17 @@ internal fun BadgeWidgetContent(state: WidgetState) {
     val tap = tapAction(context, config.bodyTap, WidgetTarget.Inbox, state.appWidgetId, state.interactive)
     WidgetSurface(tap, padding = 6) {
         if (state.signedOut) {
-            BadgeContent(R.drawable.widget_ic_logo, null, null, tap)
+            SignedOut()
             return@WidgetSurface
         }
         val inbox = state.inbox()
         val unread = inbox?.let { WidgetLayout.unreadCount(it, state.readBefore, config) }
-        val count = unread?.let { if (inbox.more && state.readBefore <= 0 && config.filters.isEmpty()) "$it+" else "$it" }
+        val count = WidgetLayout.unreadText(inbox, state.readBefore, config)
         val size = LocalSize.current
         val label = when {
             size.height < 100.dp -> null
-            config.style.title.isNotEmpty() -> config.style.title
-            else -> unreadLabel(context, unread)
+            config.style.title.isNotEmpty() && inbox?.problem == null -> config.style.title
+            else -> problemText(context, inbox?.problem, short = true) ?: unreadLabel(context, unread)
         }
         val needsYou = inbox?.items?.count { it.unread && it.tier == 0 && it.updatedAt > state.readBefore } ?: 0
         val note = if (size.height >= 100.dp && size.width >= 160.dp && needsYou > 0) {

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.animation.core.FastOutSlowInEasing
 
 import androidx.compose.runtime.snapshotFlow
@@ -56,7 +57,7 @@ import kotlin.random.Random
 
 /**
  * Hold to confirm. A liquid fill runs across while the finger stays down, the ticks get denser towards the end,
- * letting go early drains it again. Done: a short burst, then [onConfirmed].
+ * letting go early drains it again. Done: [onConfirmed] and a short burst.
  * Screen readers get [onAccessibleClick] instead, usually the old confirmation dialog.
  */
 @Composable
@@ -84,7 +85,7 @@ fun HoldButton(
     var holding by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
     val sparks = remember { List(28) { Spark(Random.nextFloat() * 2 * PI.toFloat(), 0.5f + Random.nextFloat(), 2f + Random.nextFloat() * 3f) } }
-    val onColor = if (color.luminance() > 0.5f) Color.Black else Color.White
+    val onColor = inkOn(color)
     val shape = RoundedCornerShape(28.dp)
 
     Box(
@@ -101,7 +102,7 @@ fun HoldButton(
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
-                    awaitFirstDown()
+                    val down = awaitFirstDown()
                     if (done) return@awaitEachGesture
                     holding = true
                     var ticks: Job? = null
@@ -121,12 +122,16 @@ fun HoldButton(
                         done = true
                         holding = false
                         feel.land()
-                        if (motion != MotionLevel.OFF) burst.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
+                        // first of all: whoever closes the sheet during the burst has still confirmed
                         confirmed()
+                        if (motion != MotionLevel.OFF) burst.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
                     }
+                    // ends with the finger, when it slides off, or when a list takes the drag for scrolling
+                    val slack = 24.dp.toPx()
                     do {
-                        val event = awaitPointerEvent()
-                    } while (event.changes.any { it.pressed })
+                        val change = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id }
+                        val inside = change != null && change.position.x in -slack..size.width + slack && change.position.y in -slack..size.height + slack
+                    } while (change != null && change.pressed && (done || (inside && !change.isConsumed)))
                     if (!done) {
                         fill.cancel(); ticks?.cancel()
                         holding = false
@@ -187,4 +192,3 @@ fun HoldButton(
 
 private class Spark(val angle: Float, val speed: Float, val size: Float)
 
-private fun Color.luminance() = 0.2126f * red + 0.7152f * green + 0.0722f * blue

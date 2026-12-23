@@ -41,6 +41,7 @@ object ReposActions {
     fun star(repo: String, on: Boolean) {
         if (graph.session.demo) {
             if (on) ReposDemo.starred += repo else ReposDemo.starred -= repo
+            Starred.learn(Starred.account(), listOf(repo), on, System.currentTimeMillis())
             return
         }
         // newer tap replaces an unsent older one
@@ -81,7 +82,7 @@ object ReposActions {
         if (graph.session.demo) return null
         return graph.outbox.add(
             Outbox.Kind.REQUEST, 0, method = "POST", path = "/repos/$repo/merge-upstream",
-            body = kotlinx.serialization.json.buildJsonObject { put("branch", kotlinx.serialization.json.JsonPrimitive(branch)) }.toString(),
+            body = buildJsonObject { put("branch", branch) }.toString(),
             tag = syncTag(repo),
         )
     }

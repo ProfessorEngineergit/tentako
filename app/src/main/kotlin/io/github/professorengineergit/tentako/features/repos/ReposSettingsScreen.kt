@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,7 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
+import io.github.professorengineergit.tentako.ui.CodeFont
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,7 +45,7 @@ fun ReposSettingsScreen(main: MainViewModel) {
     val s by ReposSettings.state.collectAsStateWithLifecycle()
     val set = ReposSettings::update
     ScreenScaffold(stringResource(R.string.repos_settings), main) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().underBars(padding).verticalScroll(rememberScrollState()).padding(bottom = LocalCoveredEnd.current + 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
                 SectionHeader(stringResource(R.string.repos_set_code))
                 Column(Modifier.padding(horizontal = 20.dp)) {
@@ -54,7 +56,7 @@ fun ReposSettingsScreen(main: MainViewModel) {
                     )
                     val colors = codeColors(s.theme)
                     Text(
-                        "fun main() {\n    println(\"Hello\")  // ${s.tabWidth}\n}", fontFamily = FontFamily.Monospace, fontSize = s.fontSize.sp, color = colors.text,
+                        "fun main() {\n    println(\"Hello\")  // ${s.tabWidth}\n}", fontFamily = CodeFont, fontSize = s.fontSize.sp, color = colors.text,
                         modifier = Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(8.dp)).padding(12.dp),
                     )
                     Text(stringResource(R.string.repos_set_tab), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 16.dp))
@@ -73,6 +75,7 @@ fun ReposSettingsScreen(main: MainViewModel) {
                         }
                     }
                 }
+                Toggle(R.string.repos_set_double_tap, R.string.repos_set_double_tap_summary, s.doubleTapUp) { v -> set { it.copy(doubleTapUp = v) } }
                 SectionHeader(stringResource(R.string.repos_set_search))
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
                     Text(stringResource(R.string.repos_set_default_scope), style = MaterialTheme.typography.bodyLarge)

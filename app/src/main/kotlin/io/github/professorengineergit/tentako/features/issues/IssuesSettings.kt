@@ -8,7 +8,6 @@ import io.github.professorengineergit.tentako.data.AppGraph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.serialization.json.Json
 
 /** list shown when opened without a query */
 enum class DefaultList(@StringRes val label: Int, val filter: IssueFilter) {
@@ -38,14 +37,14 @@ data class IssuesPrefs(
     val recentEvents: Boolean = true,
     /** mentions and subscriptions */
     val minorEvents: Boolean = false,
-    val snippets: List<Snippet> = emptyList(),
+    /** no pull requests from bots in My work */
+    val hideBots: Boolean = false,
     /** newest first */
     val recent: List<String> = emptyList(),
 )
 
 // separate from the app-wide settings
 object IssuesSettings {
-    private val json = Json { ignoreUnknownKeys = true }
     private val prefs by lazy { AppGraph.context.getSharedPreferences("issues", Context.MODE_PRIVATE) }
     private val current by lazy { MutableStateFlow(read()) }
     val state: StateFlow<IssuesPrefs> get() = current.asStateFlow()
@@ -73,7 +72,7 @@ object IssuesSettings {
             swipeLeft = enum("swipeLeft", d.swipeLeft),
             recentEvents = prefs.getBoolean("recentEvents", d.recentEvents),
             minorEvents = prefs.getBoolean("minorEvents", d.minorEvents),
-            snippets = prefs.getString("snippets", null)?.let { runCatching { json.decodeFromString<List<Snippet>>(it) }.getOrNull() } ?: d.snippets,
+            hideBots = prefs.getBoolean("hideBots", d.hideBots),
             recent = prefs.getString("recent", null)?.split('\n')?.filter { it.isNotBlank() } ?: d.recent,
         )
     }
@@ -87,7 +86,7 @@ object IssuesSettings {
         putString("swipeLeft", s.swipeLeft.name)
         putBoolean("recentEvents", s.recentEvents)
         putBoolean("minorEvents", s.minorEvents)
-        putString("snippets", json.encodeToString(s.snippets))
+        putBoolean("hideBots", s.hideBots)
         putString("recent", s.recent.joinToString("\n"))
     }
 }

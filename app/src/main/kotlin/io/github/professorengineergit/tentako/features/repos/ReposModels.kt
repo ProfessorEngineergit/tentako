@@ -42,6 +42,7 @@ data class Repo(
     val canPush: Boolean,
     val isAdmin: Boolean,
     val pushedAt: Long?,
+    val hasPulls: Boolean = true,
 ) {
     val summary get() = RepoSummary(fullName, description, language, stars, forks, pushedAt ?: 0, isPrivate, isFork, archived, ownerAvatar)
     val webUrl get() = "${Hosts.web}/$fullName"
@@ -60,6 +61,9 @@ data class FileBlob(
     val bytes: ByteArray?,
     val downloadUrl: String?,
     val webUrl: String?,
+    val type: EntryType = EntryType.FILE,
+    /** of a symlink */
+    val target: String? = null,
 ) {
     override fun equals(other: Any?) = other is FileBlob && other.sha == sha && other.path == path && other.bytes.contentEquals(bytes)
     override fun hashCode() = 31 * sha.hashCode() + path.hashCode()
@@ -83,7 +87,8 @@ data class CommitItem(
     val title get() = message.substringBefore('\n')
 }
 
-data class Asset(val name: String, val size: Long, val downloads: Int, val url: String)
+/** [apiUrl] works for private repositories too */
+data class Asset(val name: String, val size: Long, val downloads: Int, val url: String, val apiUrl: String? = null)
 
 data class Release(
     val tag: String,
@@ -95,15 +100,22 @@ data class Release(
     val author: String?,
     val assets: List<Asset>,
     val webUrl: String,
+    val id: Long = 0,
 ) {
     val title get() = name?.takeIf { it.isNotBlank() } ?: tag
 }
 
-data class Branch(val name: String, val sha: String, val protected: Boolean)
+data class Branch(val name: String, val sha: String, val protected: Boolean, val detail: RefDetail? = null)
 
-data class Tag(val name: String, val sha: String)
+data class Tag(val name: String, val sha: String, val detail: RefDetail? = null)
+
+/** last commit of a branch or tag. [pull] is the open pull request from it */
+data class RefDetail(val date: Long, val author: String?, val pull: Int? = null)
 
 data class Person(val login: String, val avatar: String?, val isOrganization: Boolean = false, val contributions: Int? = null)
+
+/** asked to join, has not answered yet */
+data class Invited(val id: Long, val person: Person)
 
 data class PullItem(val number: Int, val title: String, val state: ItemState, val author: String, val updatedAt: Long, val draft: Boolean)
 

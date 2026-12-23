@@ -71,4 +71,40 @@ class ReviewPayloadTest {
         assertEquals("REBASE", autoInput["mergeMethod"]!!.jsonPrimitive.content)
         assertFalse("commitHeadline" in autoInput)
     }
+
+    @Test
+    fun joinsAReviewStartedOnGitHub() {
+        val text = ReviewPayload.joined(draft, ReviewEvent.APPROVE, "Fine", "PRR_1", "bbb2222")
+        val body = Json.parseToJsonElement(text).jsonObject
+        val query = body["query"]!!.jsonPrimitive.content
+        assertEquals(2, Regex("addPullRequestReviewThread\\(").findAll(query).count())
+        val variables = body["variables"]!!.jsonObject
+        assertEquals("PRR_1", variables["c0"]!!.jsonObject["pullRequestReviewId"]!!.jsonPrimitive.content)
+        assertEquals("LEFT", variables["c1"]!!.jsonObject["startSide"]!!.jsonPrimitive.content)
+        assertEquals("APPROVE", variables["s"]!!.jsonObject["event"]!!.jsonPrimitive.content)
+        // and back, when it is undone
+        val back = ReviewPayload.draftOf(text, "octo/repo", 1347)!!
+        assertEquals("bbb2222", back.commitId)
+        assertEquals("Fine", back.summary)
+        assertEquals(draft.comments.map { it.anchor to it.body }, back.comments.map { it.anchor to it.body })
+    }
+
+    @Test
+    fun anUndoneCommentKeepsItsCommit() {
+        val back = ReviewPayload.commentOf(ReviewPayload.comment("abc1234", "a.kt", CommentAnchor(3, Side.LEFT, 1, Side.LEFT), "Hm"))!!
+        assertEquals("abc1234", back.commitId)
+        assertEquals(CommentAnchor(3, Side.LEFT, 1, Side.LEFT), back.anchor)
+        assertEquals("Hm", back.body)
+        assertEquals("Hm", ReviewPayload.textOf(ReviewPayload.reply("Hm")))
+        assertNull(ReviewPayload.textOf(null))
+    }
+
+    @Test
+    fun twoDraftsBecomeOneWithoutMixingCommits() {
+        val newer = ReviewDraft("octo/repo", 1347, "bbb2222", listOf(DraftComment("3", "b.kt", 1, Side.RIGHT, body = "New")), "Later")
+        val both = ReviewPayload.together(draft.copy(summary = "First"), newer)
+        assertEquals(listOf(draft.commitId, draft.commitId, "bbb2222"), both.comments.map { both.commitOf(it) })
+        assertEquals("First\n\nLater", both.summary)
+        assertEquals(1, both.stray(draft.commitId).size)
+    }
 }

@@ -57,14 +57,14 @@ internal fun GraphWidgetContent(state: WidgetState) {
     val interactive = state.interactive
     val entries: Map<String, CalendarEntry> = when (kind) {
         Session.Kind.DEMO -> config.logins.associateWith { WidgetSync.demoCalendar(it) }
-        Session.Kind.ACCOUNT -> if (snapshot.kind == kind) snapshot.calendars else emptyMap()
+        Session.Kind.ACCOUNT -> if (state.account) snapshot.calendars else emptyMap()
         Session.Kind.SIGNED_OUT, Session.Kind.GUEST -> emptyMap()
     }
     val logins = config.logins.ifEmpty { listOf(GraphConfig.ME) }
     val first = entries[logins.first()]
     val bodyTap = tapAction(context, settings.bodyTap, profileTarget(first, kind), state.appWidgetId, interactive)
     WidgetSurface(bodyTap, padding = PADDING) {
-        if (kind == Session.Kind.SIGNED_OUT) {
+        if (state.signedOut) {
             SignedOut()
             return@WidgetSurface
         }
@@ -74,7 +74,7 @@ internal fun GraphWidgetContent(state: WidgetState) {
         val oldest = stale.minOfOrNull { it.fetchedAt }
         val footer = updatedText(context, oldest, stale.any { it.stale })
         val wantsHeader = (config.showLogin || config.showTotal || settings.showRefresh) && settings.style.showHeader
-        val rawHeader = if (settings.showRefresh) 38f else HEADER * settings.style.textScale
+        val rawHeader = if (settings.showRefresh) WidgetLayout.BUTTON else HEADER * textZoom()
         // drop footer, then header, before the graph shrinks to a few dots
         val room = size.height.value - 2 * PADDING
         val showFooter = footer != null && room - FOOTER - (if (wantsHeader) rawHeader else 0f) >= 7 * 8f
@@ -117,8 +117,8 @@ private fun GraphBlock(
     val wanted = if (config.weeks >= 52) entry?.weeks?.size ?: 53 else config.weeks
     var strips = ContributionGraph.strips(width, graphHeight, wanted)
     var columns = ContributionGraph.weeksThatFit(width * strips, wanted)
-    // tiny widget: only a few weeks fit, keep them in one row
-    if (columns / strips < 13) {
+    // tiny widget: only a few weeks fit or the squares turn to dust, keep them in one row
+    if (columns / strips < 13 || (strips > 1 && graphHeight / strips < 7 * 5f)) {
         strips = 1
         columns = ContributionGraph.weeksThatFit(width, wanted)
     }
@@ -126,7 +126,7 @@ private fun GraphBlock(
     val name = entry?.login ?: login.ifEmpty { null }
     Column(modifier) {
         if (header) {
-            val rowHeight = if (refresh) 32f else (HEADER - 6) * state.config.style.textScale
+            val rowHeight = if (refresh) WidgetLayout.BUTTON else HEADER * textZoom() - 6
             var row = GlanceModifier.fillMaxWidth().height(rowHeight.dp)
             if (headerTap != null) row = row.clickable(headerTap)
             Row(row, verticalAlignment = Alignment.CenterVertically) {
@@ -138,23 +138,29 @@ private fun GraphBlock(
                 if (config.showTotal && entry != null && entry.hasData) {
                     val all = weeks.size >= entry.weeks.size && weeks.size >= 52
                     val count = if (all) entry.total else weeks.sumOf { w -> w.sumOf { it.count } }
-                    val text = totalText(context, count, weeks.size, all, short = width < 220 && config.showLogin)
-                    Text(text, style = WidgetText.meta(), maxLines = 1)
+                    val text = totalText(context, count, weeks.size, all, short = false)
+                    // the person's name needs its room too
+                    val room = width - (if (refresh) WidgetLayout.BUTTON else 0f) - if (config.showLogin) WidgetLayout.textWidth(name ?: "", 13f, textZoom()).coerceAtLeast(40f) + 8 else 0f
+                    val fitting = listOf(text, totalText(context, count, weeks.size, all, short = true)).firstOrNull { WidgetLayout.textWidth(it, 12f, textZoom()) <= room }
+                    if (fitting != null) Text(fitting, style = WidgetText.meta(), maxLines = 1)
                 }
                 if (refresh) RefreshButton(state.interactive, state.busy)
             }
-            Spacer(GlanceModifier.height(6.dp))
+            if (!refresh) Spacer(GlanceModifier.height(6.dp))
         }
         val problem = when {
             entry == null -> context.getString(R.string.widget_loading)
             entry.problem == GraphProblem.NOT_FOUND -> context.getString(R.string.widget_user_not_found, login)
-            entry.problem == GraphProblem.SIGN_IN -> context.getString(R.string.widget_sign_in)
-            !entry.hasData -> context.getString(R.string.widget_waiting)
+            entry.problem == GraphProblem.SIGN_IN -> context.getString(R.string.widget_problem_sign_in)
+            !entry.hasData -> context.getString(if (width < 260) R.string.widget_waiting_short else R.string.widget_waiting)
             else -> null
         }
         if (problem != null) {
-            Box(GlanceModifier.fillMaxWidth().height(min(graphHeight, 7 * 12f).dp), contentAlignment = Alignment.CenterStart) {
-                Text(problem, style = WidgetText.meta(), maxLines = 2)
+            // one cell is too narrow for a sentence
+            val tiny = LocalSize.current.width.value < 100
+            Box(GlanceModifier.fillMaxWidth().height(min(graphHeight, 7 * 12f).dp), contentAlignment = if (tiny) Alignment.Center else Alignment.CenterStart) {
+                if (tiny) Image(ImageProvider(R.drawable.widget_ic_logo), problem, GlanceModifier.size(28.dp), colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant))
+                else Text(problem, style = WidgetText.meta(), maxLines = 2)
             }
         } else {
             Graph(entry!!, ContributionGraph.split(weeks, strips), config.colors, width, graphHeight, name, columns, if (state.interactive && kind == Session.Kind.ACCOUNT) entry.login else null)

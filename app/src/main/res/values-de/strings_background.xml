@@ -19,4 +19,14 @@
     <string name="bg_replied_text">Du: %1$s</string>
     <string name="bg_test_title">Tentako-Benachrichtigungen funktionieren</string>
     <string name="bg_test_text">So sieht eine Erwähnung aus.</string>
+    <string name="bg_reply_sending">Deine Antwort wird gesendet …</string>
+    <string name="bg_reply_waiting">Deine Antwort geht raus, sobald du online bist</string>
+    <plurals name="bg_run_passed">
+        <item quantity="one">Erfolgreich, %d Job</item>
+        <item quantity="other">Erfolgreich, alle %d Jobs</item>
+    </plurals>
+    <plurals name="bg_run_failed">
+        <item quantity="one">Fehlgeschlagen, %d Job</item>
+        <item quantity="other">Fehlgeschlagen, %d Jobs</item>
+    </plurals>
 </resources>

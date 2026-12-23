@@ -40,6 +40,7 @@ object ReposJson {
             parent = d.parent?.fullName,
             archived = d.archived,
             hasIssues = d.hasIssues,
+            hasPulls = d.hasPulls,
             hasWiki = d.hasWiki,
             hasDiscussions = d.hasDiscussions,
             canPush = d.permissions?.push == true || d.permissions?.admin == true,
@@ -53,7 +54,10 @@ object ReposJson {
         time(d.pushedAt) ?: time(d.updatedAt) ?: 0, d.private, d.fork, d.archived, d.owner?.avatarUrl,
     )
 
-    fun repos(body: String): List<RepoSummary> = json.decodeFromString<List<RepoDto>>(body).map(::summary)
+    fun repos(body: String): List<RepoSummary> = json.decodeFromString<List<RepoDto>>(list(body)).map(::summary)
+
+    // an empty repository answers with nothing at all
+    private fun list(body: String) = body.ifBlank { "[]" }
 
     fun languages(body: String): List<Pair<String, Long>> =
         json.decodeFromString<Map<String, Long>>(body).entries.sortedByDescending { it.value }.map { it.key to it.value }
@@ -63,7 +67,7 @@ object ReposJson {
         val element = json.parseToJsonElement(body)
         if (element is JsonArray) {
             val entries = json.decodeFromJsonElement(ListSerializer(ContentDto.serializer()), element)
-                .map { Entry(it.name, it.path, entryType(it.type), it.size, it.sha) }
+                .map { Entry(it.name, it.path, it.entryType(), it.size, it.sha) }
             return Contents.Folder(sortEntries(entries))
         }
         val d = json.decodeFromJsonElement(ContentDto.serializer(), element)
@@ -71,19 +75,18 @@ object ReposJson {
         val bytes = if (d.encoding == "base64" && d.content != null) {
             runCatching { Base64.getMimeDecoder().decode(d.content) }.getOrNull()
         } else null
-        return Contents.File(FileBlob(d.name, d.path, d.size, d.sha, bytes, d.downloadUrl, d.htmlUrl))
+        return Contents.File(FileBlob(d.name, d.path, d.size, d.sha, bytes, d.downloadUrl, d.htmlUrl, d.entryType(), d.target))
+    }
+
+    fun blob(body: String): ByteArray? {
+        val o = json.parseToJsonElement(body) as? JsonObject ?: return null
+        val content = (o["content"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return null
+        return Base64.getMimeDecoder().decode(content)
     }
 
     /** folders first, like github.com */
     fun sortEntries(entries: List<Entry>): List<Entry> =
         entries.sortedWith(compareBy<Entry> { if (it.type == EntryType.DIR || it.type == EntryType.SUBMODULE) 0 else 1 }.thenBy { it.name.lowercase() })
-
-    private fun entryType(type: String) = when (type) {
-        "dir" -> EntryType.DIR
-        "symlink" -> EntryType.SYMLINK
-        "submodule" -> EntryType.SUBMODULE
-        else -> EntryType.FILE
-    }
 
     /** path (for relative links) and text */
     fun readme(body: String): Pair<String, String> {
@@ -112,8 +115,9 @@ object ReposJson {
         prerelease = d.prerelease,
         publishedAt = time(d.publishedAt) ?: time(d.createdAt),
         author = d.author?.login,
-        assets = d.assets.map { Asset(it.name, it.size, it.downloadCount, it.browserDownloadUrl) },
+        assets = d.assets.map { Asset(it.name, it.size, it.downloadCount, it.browserDownloadUrl, it.url) },
         webUrl = d.htmlUrl,
+        id = d.id,
     )
 
     fun releases(body: String): List<Release> = json.decodeFromString<List<ReleaseDto>>(body).map(::release)
@@ -122,12 +126,38 @@ object ReposJson {
     fun branches(body: String): List<Branch> = json.decodeFromString<List<BranchDto>>(body).map { Branch(it.name, it.commit.sha, it.protected) }
     fun tags(body: String): List<Tag> = json.decodeFromString<List<BranchDto>>(body).map { Tag(it.name, it.commit.sha) }
 
+    /** aliased ref() results r0, r1 ... in the order of [names] */
+    fun refDetails(body: String, names: List<String>): Map<String, RefDetail> {
+        val repo = json.parseToJsonElement(body).jsonObject["data"].obj()?.get("repository").obj() ?: return emptyMap()
+        return names.withIndex().mapNotNull { (i, name) ->
+            val ref = repo["r$i"].obj() ?: return@mapNotNull null
+            val target = ref["target"].obj()
+            // an annotated tag stands in front of its commit
+            val commit = target?.get("target").obj() ?: target
+            val author = commit?.get("author").obj()
+            name to RefDetail(
+                date = time(commit?.get("committedDate")?.jsonPrimitive?.contentOrNull) ?: return@mapNotNull null,
+                author = author?.get("user").obj()?.get("login")?.jsonPrimitive?.contentOrNull ?: author?.get("name")?.jsonPrimitive?.contentOrNull,
+                pull = (ref["associatedPullRequests"].obj()?.get("nodes") as? JsonArray)?.firstOrNull().obj()?.get("number")?.jsonPrimitive?.intOrNull,
+            )
+        }.toMap()
+    }
+
+    /** names from refs(query:) */
+    fun foundRefs(body: String): List<String> =
+        (json.parseToJsonElement(body).jsonObject["data"].obj()?.get("repository").obj()?.get("refs").obj()?.get("nodes") as? JsonArray)
+            .orEmpty().mapNotNull { it.obj()?.get("name")?.jsonPrimitive?.contentOrNull }
+
+    private fun JsonElement?.obj() = this as? JsonObject
+
     /** `git/matching-refs`, prefixes stripped */
     fun refNames(body: String): List<String> = json.decodeFromString<List<RefDto>>(body).map {
         it.ref.removePrefix("refs/heads/").removePrefix("refs/tags/")
     }
 
-    fun people(body: String): List<Person> = json.decodeFromString<List<UserDto>>(body).map(::person)
+    fun people(body: String): List<Person> = json.decodeFromString<List<UserDto>>(list(body)).map(::person)
+
+    fun invitations(body: String): List<Invited> = json.decodeFromString<List<InvitationDto>>(list(body)).mapNotNull { d -> d.invitee?.let { Invited(d.id, person(it)) } }
 
     /** list shows the owners */
     fun forks(body: String): List<RepoSummary> = repos(body)
@@ -176,7 +206,7 @@ object ReposJson {
             d.pullRequest?.mergedAt != null -> ItemState.MERGED
             d.state == "open" && d.draft -> ItemState.DRAFT
             d.state == "open" -> ItemState.OPEN
-            d.stateReason == "not_planned" -> ItemState.NOT_PLANNED
+            d.stateReason in setOf("not_planned", "duplicate") -> ItemState.NOT_PLANNED
             else -> ItemState.CLOSED
         }
         SearchHit.IssueHit(
@@ -266,6 +296,7 @@ object ReposJson {
         val parent: ParentDto? = null,
         val archived: Boolean = false,
         @SerialName("has_issues") val hasIssues: Boolean = true,
+        @SerialName("has_pull_requests") val hasPulls: Boolean = true,
         @SerialName("has_wiki") val hasWiki: Boolean = false,
         @SerialName("has_discussions") val hasDiscussions: Boolean = false,
         val permissions: PermissionsDto? = null,
@@ -283,7 +314,17 @@ object ReposJson {
         val encoding: String? = null,
         @SerialName("download_url") val downloadUrl: String? = null,
         @SerialName("html_url") val htmlUrl: String? = null,
-    )
+        @SerialName("git_url") val gitUrl: String? = null,
+        val target: String? = null,
+    ) {
+        /** folder listings call a submodule a file */
+        fun entryType() = when {
+            type == "dir" -> EntryType.DIR
+            type == "symlink" -> EntryType.SYMLINK
+            type == "submodule" || (downloadUrl == null && size == 0L && (gitUrl == null || "/git/trees/" in gitUrl)) -> EntryType.SUBMODULE
+            else -> EntryType.FILE
+        }
+    }
 
     @Serializable private data class GitPersonDto(val name: String? = null, val date: String? = null)
     @Serializable private data class VerificationDto(val verified: Boolean = false)
@@ -296,12 +337,14 @@ object ReposJson {
     @Serializable private data class CommitDto(val sha: String, val commit: GitCommitDto, val author: OwnerDto? = null)
 
     @Serializable private data class AssetDto(
+        val url: String? = null,
         val name: String,
         val size: Long = 0,
         @SerialName("download_count") val downloadCount: Int = 0,
         @SerialName("browser_download_url") val browserDownloadUrl: String,
     )
     @Serializable private data class ReleaseDto(
+        val id: Long = 0,
         @SerialName("tag_name") val tagName: String,
         val name: String? = null,
         val body: String? = null,
@@ -324,6 +367,8 @@ object ReposJson {
         val type: String? = null,
         val contributions: Int? = null,
     )
+
+    @Serializable private data class InvitationDto(val id: Long, val invitee: UserDto? = null)
 
     @Serializable private data class PullDto(
         val number: Int,

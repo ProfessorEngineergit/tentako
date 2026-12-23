@@ -9,7 +9,7 @@
     <string name="token_help">Wird nur auf diesem Gerät verschlüsselt gespeichert.</string>
     <string name="create_token">Token auf GitHub erstellen</string>
     <string name="use_token">Anmelden</string>
-    <string name="try_demo">Mit Beispieldaten ausprobieren</string>
+    <string name="try_demo">Demo ansehen</string>
     <string name="cancel">Abbrechen</string>
     <string name="tab_inbox">Posteingang</string>
     <string name="tab_work">Meine Arbeit</string>
@@ -69,6 +69,7 @@
     <string name="stale_limited">GitHubs Limit ist erreicht. Angezeigt wird der Stand von %1$s.</string>
     <string name="problem_offline">Keine Verbindung und noch nichts gespeichert.</string>
     <string name="problem_rate_limit">GitHubs Anfragelimit ist erreicht. Es wird um %1$s zurückgesetzt.</string>
+    <string name="problem_needs_account">Das zeigt GitHub nur, wenn du angemeldet bist.</string>
     <string name="problem_unauthorized">GitHub hat die Anmeldung nicht angenommen. Melde dich neu an.</string>
     <string name="problem_forbidden">GitHub hat abgelehnt: %1$s</string>
     <string name="problem_not_found">Nicht gefunden oder kein Zugriff.</string>
@@ -79,7 +80,7 @@
     <string name="web_offline">Du bist offline. Webseiten öffnen sich wieder, sobald du verbunden bist.</string>
     <string name="web_no_browser">Kein Browser installiert.</string>
     <string name="work_reviews">Reviews</string>
-    <string name="work_mine">Meine Pull-Requests</string>
+    <string name="work_mine">Meine Pull Requests</string>
     <string name="work_assigned">Zugewiesen</string>
     <string name="work_mentioned">Erwähnt</string>
     <string name="work_empty">Hier ist gerade nichts.</string>
@@ -95,7 +96,7 @@
     <string name="continue_draft">Entwurf fortsetzen</string>
     <string name="opened_by">%1$s hat das %2$s eröffnet</string>
     <string name="no_description">Keine Beschreibung.</string>
-    <string name="confirm_close_pr">Diesen Pull-Request schließen?</string>
+    <string name="confirm_close_pr">Diesen Pull Request schließen?</string>
     <string name="confirm_close_pr_text">%1$s wird ohne Merge geschlossen. Du kannst ihn später wieder öffnen.</string>
     <string name="close_pr">Schließen</string>
     <string name="pending_failed">Nicht gesendet: %1$s</string>
@@ -118,7 +119,7 @@
     <string name="settings_appearance">Darstellung</string>
     <string name="settings_appearance_summary">Design, Farben, Dichte, Datum</string>
     <string name="settings_inbox">Posteingang</string>
-    <string name="settings_inbox_summary">Gruppierung, Wischgesten, Rückgängig</string>
+    <string name="settings_inbox_summary">Was erscheint, Gruppierung, Wischgesten</string>
     <string name="settings_reading">Lesen und Links</string>
     <string name="settings_reading_summary">Bilder, wie Links geöffnet werden</string>
     <string name="settings_notifications">Benachrichtigungen</string>
@@ -130,11 +131,9 @@
     <string name="settings_about">Über</string>
     <string name="settings_about_summary">Version, Quellcode, Lizenz</string>
     <string name="set_theme">Design</string>
-    <string name="theme_system">Wie das System</string>
     <string name="theme_light">Hell</string>
     <string name="theme_dark">Dunkel</string>
     <string name="set_palette">Farben</string>
-    <string name="palette_wallpaper">Vom Hintergrundbild</string>
     <string name="palette_github">GitHub</string>
     <string name="palette_tentako">Tentako</string>
     <string name="set_pure_black">Reines Schwarz</string>
@@ -156,10 +155,8 @@
     <string name="header_swipe">Wischen</string>
     <string name="set_swipe_right">Nach rechts wischen</string>
     <string name="set_swipe_left">Nach links wischen</string>
-    <string name="header_behaviour">Verhalten</string>
     <string name="set_open_marks_read">Öffnen markiert als gelesen</string>
     <string name="set_undo">Zeit zum Rückgängigmachen</string>
-    <string name="undo_off">Sofort senden</string>
     <string name="set_images">Bilder laden</string>
     <string name="images_always">Immer</string>
     <string name="images_unmetered">Nur im WLAN</string>
@@ -167,12 +164,21 @@
     <string name="set_images_note">Bilder in Issues kommen über GitHubs Bild-Proxy, andere Seiten sehen deine Adresse also nicht.</string>
     <string name="header_links">Links</string>
     <string name="set_links_in_app">GitHub-Links in Tentako öffnen</string>
-    <string name="set_links_in_app_summary">Issues und Pull-Requests öffnen hier, alles andere im Web</string>
+    <string name="set_links_in_app_summary">Issues und Pull Requests öffnen hier, alles andere im Web</string>
     <string name="set_web">Webseiten öffnen in</string>
     <string name="web_in_app">Einem Tab in Tentako</string>
     <string name="web_browser">Deinem Browser</string>
+    <string name="links_ours">Fertig. Links zu github.com öffnen in Tentako.</string>
+    <string name="links_on">An</string>
+    <string name="links_theirs">Gerade bekommt die GitHub-App jeden github.com-Link, Android verknüpft beide fest. Schritt 1 von 2: Öffne ihre Einstellungen und schalte dort das Öffnen von Links aus oder wähle „In deinem Browser“.</string>
+    <string name="links_theirs_button">Einstellungen der GitHub-App öffnen</string>
+    <string name="links_free">Tippe dort auf „Link hinzufügen“ und wähle github.com. Diesen Schritt überlässt Android nur dir.</string>
+    <string name="links_free_button">Links in Tentako öffnen</string>
+    <string name="links_theirs_old">Gerade bekommt die GitHub-App jeden github.com-Link. Lösche ihre Standards in den Systemeinstellungen, dann fragt Android beim nächsten Link.</string>
+    <string name="links_free_old">Beim nächsten github.com-Link fragt Android, welche App ihn öffnen soll. Wähle Tentako und „Immer“.</string>
+    <string name="links_two_factor">Bestätigst du Anmeldungen mit der GitHub-App (Zwei-Faktor)? Dann lass sie installiert, das kann nur sie. Links können trotzdem hier öffnen.</string>
+    <string name="links_no_settings">Dieses Gerät hat dafür keine Seite. Sieh in den Systemeinstellungen unter Apps nach.</string>
     <string name="set_open_by_default">github.com-Links mit Tentako öffnen</string>
-    <string name="set_open_by_default_summary">Android fragt das in den Systemeinstellungen ab</string>
     <string name="set_interval">Nach neuen Benachrichtigungen schauen</string>
     <string name="interval_off">Nie im Hintergrund</string>
     <string name="set_interval_note">Ohne Google-Dienste gibt es keinen Push von GitHub, also fragt Tentako ab und zu nach. Android kann das zum Akkusparen verzögern.</string>
@@ -190,7 +196,6 @@
     <string name="clear_cache_text">Offline siehst du dann nichts, bis Seiten neu geladen sind. Entwürfe und ungesendete Änderungen bleiben.</string>
     <string name="clear">Leeren</string>
     <string name="header_pending">Noch nicht gesendet</string>
-    <string name="pending_count">%1$d wartend, %2$d fehlgeschlagen</string>
     <string name="send_now">Jetzt senden</string>
     <string name="header_rate_limits">GitHub-Limits</string>
     <string name="rate_unknown">Nach der ersten Anfrage bekannt.</string>
@@ -203,7 +208,6 @@
     <string name="sign_out">Abmelden</string>
     <string name="account_note">Abmelden entfernt Token, gespeicherte Kopien, Entwürfe und ungesendete Änderungen von diesem Gerät.</string>
     <string name="sign_out_title">Abmelden?</string>
-    <string name="sign_out_text">Entwürfe und noch nicht gesendete Änderungen gehen verloren.</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_source">Quellcode</string>
     <string name="about_report">Problem oder Idee melden</string>
@@ -211,10 +215,6 @@
     <string name="about_license">Lizenz</string>
     <string name="about_license_summary">GNU GPL 3.0</string>
     <string name="about_privacy">Tentako spricht nur mit GitHub. Kein Tracking, keine Werbung, keine Analyse.</string>
-    <plurals name="seconds">
-        <item quantity="one">%1$d Sekunde</item>
-        <item quantity="other">%1$d Sekunden</item>
-    </plurals>
     <plurals name="interval_minutes">
         <item quantity="one">Jede Minute</item>
         <item quantity="other">Alle %1$d Minuten</item>
@@ -254,7 +254,7 @@
     <string name="accounts_add">Konto hinzufügen</string>
     <string name="accounts_note">Das Token jedes Kontos bleibt verschlüsselt auf diesem Gerät. Beim Wechsel startet die App für dieses Konto neu.</string>
     <string name="accounts_wait_for_outbox">Es werden noch Änderungen gesendet. Wechsle, sobald sie raus sind.</string>
-    <string name="set_combined_inbox">Alle Konten in einer Inbox</string>
+    <string name="set_combined_inbox">Alle Konten in einem Posteingang</string>
     <string name="set_combined_inbox_summary">Bei mehr als einem Konto. Ein Thread eines anderen Kontos öffnet sich nach dem Wechsel zu diesem Konto.</string>
     <string name="copy_text">Text kopieren</string>
     <string name="lock_title">Tentako ist gesperrt</string>
@@ -262,7 +262,7 @@
     <string name="copilot_work">Pull Requests von Copilot</string>
     <string name="header_swipe_look">Aussehen beim Wischen</string>
     <string name="set_swipe_preview">Zieh mich nach links</string>
-    <string name="set_swipe_preview_hint">Zieh die Zeile, sie bleibt, wo du loslässt. Die Regler gelten auch für die Inbox.</string>
+    <string name="set_swipe_preview_hint">Zieh die Zeile, sie bleibt, wo du loslässt. Die Regler gelten auch für den Posteingang.</string>
     <string name="set_swipe_crumble">Zerbröckeln</string>
     <string name="set_swipe_blend">Übergang</string>
     <string name="set_swipe_reach">Fester Anteil</string>
@@ -274,9 +274,6 @@
     <string name="live_run_step">%1$s: %2$s</string>
     <string name="live_run_queued">Wartet auf einen Runner</string>
     <string name="live_run_stop">Nicht mehr verfolgen</string>
-    <string name="live_run_success">Erfolgreich, alle %1$d Jobs</string>
-    <string name="live_run_cancelled">Abgebrochen</string>
-    <string name="live_run_failed">Fehlgeschlagen, %1$d Jobs</string>
     <string name="live_run_stopped_following">Verfolgen nach einer Weile beendet, %1$d von %2$d Jobs fertig</string>
     <string name="live_run_follow">Live verfolgen</string>
     <string name="live_run_following">Wird verfolgt</string>
@@ -285,10 +282,17 @@
     <string name="saved_replies_empty">Noch nichts gespeichert. Schreib eine Antwort und behalte sie hier, oder leg gespeicherte Antworten auf GitHub an, die erscheinen auch.</string>
     <string name="saved_replies_from_github">Von GitHub</string>
     <string name="saved_replies_remove">Entfernen</string>
-    <string name="guest_browse">Ohne Konto umsehen</string>
+    <string name="guest_browse">Ohne Konto</string>
     <string name="guest_title">Als Gast unterwegs</string>
     <string name="guest_left">%1$d von %2$d Anfragen übrig in dieser Stunde</string>
     <string name="guest_left_until">%1$d von %2$d Anfragen übrig, um %3$s wieder voll</string>
+    <string name="guest_limit">GitHub-Limit: %1$d von %2$d übrig</string>
+    <string name="guest_limit_until">GitHub-Limit: %1$d von %2$d übrig, um %3$s wieder voll</string>
+    <string name="guest_why">Das Limit kommt von GitHub</string>
+    <string name="guest_why_text">Ohne Konto beantwortet GitHub pro Internetanschluss 60 Anfragen in der Stunde, in jeder App. Tentako kann das nicht ändern und hat nichts davon, wenn du dich anmeldest. Mit Konto sind es 5.000.</string>
+    <string name="guest_why_saved">Was schon geladen ist, kannst du weiter lesen.</string>
+    <string name="guest_why_ok">Verstanden</string>
+    <string name="guest_comment">Zum Kommentieren anmelden</string>
     <string name="guest_sign_in">Anmelden</string>
     <string name="signin_enterprise">GitHub Enterprise Server</string>
     <string name="signin_enterprise_server">Server-Adresse</string>
@@ -303,7 +307,7 @@
     <string name="set_own_repos">Neues in deinen eigenen Repos</string>
     <string name="set_own_repos_summary">Issues, Pull Requests und Discussions in Repos, die dir gehören</string>
     <string name="set_quiet_bots">Abhängigkeits-Bots stumm</string>
-    <string name="set_quiet_bots_summary">Keine Benachrichtigungen für Pull Requests von Dependabot und Renovate. Sie bleiben in der Inbox</string>
+    <string name="set_quiet_bots_summary">Keine Benachrichtigungen für Pull Requests von Dependabot und Renovate. Sie bleiben im Posteingang</string>
     <string name="update_title">Tentako %1$s ist da</string>
     <string name="update_from">Du hast %1$s</string>
     <string name="update_install">Aktualisieren</string>
@@ -334,4 +338,29 @@
     <string name="palette_github_contrast">GitHub hoher Kontrast</string>
     <string name="palette_github_colorblind">GitHub farbenblind</string>
     <string name="palette_github_tritanopia">GitHub Tritanopie</string>
+    <string name="problem_scopes">Deiner Anmeldung fehlt eine Berechtigung, die GitHub dafür verlangt. Melde dich neu an, um sie zu ergänzen. Bei einem eigenen Token setzt du den fehlenden Scope auf GitHub.</string>
+    <string name="to_top">Nach oben</string>
+    <string name="signin_enterprise_invalid">Das ist keine Server-Adresse. Für github.com den Schalter ausschalten.</string>
+    <string name="share_no_link">In diesem Text steckt kein GitHub-Link</string>
+    <string name="download_ask_title">Diese Datei herunterladen?</string>
+    <string name="download_ask_text">%1$s\n\nEin Link von außerhalb von Tentako will das herunterladen.</string>
+    <string name="time_now">Gerade eben</string>
+    <string name="updated_now">Gerade aktualisiert</string>
+    <string name="confirm_send_title">Jetzt senden?</string>
+    <string name="confirm_send">Senden</string>
+    <plurals name="confirm_bulk_title">
+        <item quantity="one">%1$d Benachrichtigung ändern?</item>
+        <item quantity="other">%1$d Benachrichtigungen ändern?</item>
+    </plurals>
+    <string name="saved_replies_failed">Die gespeicherten Antworten deines GitHub-Kontos konnten nicht geladen werden.</string>
+    <string name="problem_empty_repository">Dieses Repository ist noch leer. Es hat noch keine Commits.</string>
+    <string name="account_guest">Du siehst dich ohne Konto um.</string>
+    <plurals name="pending_waiting">
+        <item quantity="one">%1$d Änderung wartet</item>
+        <item quantity="other">%1$d Änderungen warten</item>
+    </plurals>
+    <plurals name="pending_refused">
+        <item quantity="one">%1$d abgelehnt</item>
+        <item quantity="other">%1$d abgelehnt</item>
+    </plurals>
 </resources>

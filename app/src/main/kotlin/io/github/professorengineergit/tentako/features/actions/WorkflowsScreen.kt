@@ -1,6 +1,9 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.ui.listEnd
+import io.github.professorengineergit.tentako.ui.underBars
 import io.github.professorengineergit.tentako.core.Hosts
+import io.github.professorengineergit.tentako.features.repos.ProblemState
 import io.github.professorengineergit.tentako.ui.TentakoLoader
 import io.github.professorengineergit.tentako.ui.RefreshBox
 import androidx.compose.foundation.clickable
@@ -13,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -21,7 +23,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
+import io.github.professorengineergit.tentako.ui.CodeFont
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -133,15 +134,15 @@ fun WorkflowsScreen(repository: String, main: MainViewModel) {
             IconButton(onClick = { main.webLink = "${Hosts.web}/$repository/actions" }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().underBars(padding)) {
             StaleBanner(state.loaded?.stale, state.loaded?.fetchedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             FailedChanges(state.failed, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             RefreshBox(isRefreshing = state.loading && workflows != null, onRefresh = { model.load(true) }, modifier = Modifier.fillMaxSize()) {
                 when {
-                    workflows == null && state.problem != null -> EmptyState(TentakoIcons.CloudOff, state.problem!!.message(), action = stringResource(R.string.retry)) { model.load(true) }
+                    workflows == null && state.problem != null -> ProblemState(state.problem!!, { main.webLink = "${Hosts.web}/$repository/actions" }) { model.load(true) }
                     workflows == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
                     workflows.isEmpty() -> EmptyState(ActionsIcons.Workflow, stringResource(R.string.actions_no_workflows), stringResource(R.string.actions_no_workflows_text))
-                    else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = listEnd()) {
                         itemsIndexed(workflows, key = { _, it -> it.id }) { index, w ->
                             Column(Modifier.grouped(index, workflows.size)) { WorkflowRow(
                                 workflow = w, active = state.isActive(w),
@@ -174,7 +175,7 @@ private fun WorkflowRow(workflow: Workflow, active: Boolean, onOpen: () -> Unit,
         Icon(ActionsIcons.Workflow, null, Modifier.size(20.dp), tint = if (active) colors.onSurface else colors.onSurfaceVariant)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(workflow.name, style = MaterialTheme.typography.bodyLarge, color = if (active) colors.onSurface else colors.onSurfaceVariant)
-            Text(workflow.path, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(workflow.path, fontFamily = CodeFont, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!active) {
                 Text(
                     stringResource(if (workflow.state == "disabled_inactivity" && !active) R.string.actions_disabled_inactivity else R.string.actions_disabled),

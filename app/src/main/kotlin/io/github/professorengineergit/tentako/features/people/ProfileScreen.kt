@@ -1,36 +1,34 @@
 package io.github.professorengineergit.tentako.features.people
 
-import io.github.professorengineergit.tentako.features.repos.profileTap
-import io.github.professorengineergit.tentako.core.Hosts
-import android.content.Intent
-import androidx.compose.foundation.clickable
+import androidx.compose.runtime.saveable.rememberSaveable
+import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.features.more.BlockDialog
+import io.github.professorengineergit.tentako.features.more.BlockMenuItem
+import io.github.professorengineergit.tentako.ui.listEnd
+import io.github.professorengineergit.tentako.ui.underBars
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Email
+import io.github.professorengineergit.tentako.features.more.MoreFeature
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,19 +37,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
-import io.github.professorengineergit.tentako.ui.burstWhenOn
+import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.core.Loaded
+import io.github.professorengineergit.tentako.features.issues.IssueIcons
+import io.github.professorengineergit.tentako.features.repos.ReadableWidth
+import io.github.professorengineergit.tentako.features.repos.repos
+import io.github.professorengineergit.tentako.features.repos.RepoIcons
+import io.github.professorengineergit.tentako.features.repos.shareText
+import io.github.professorengineergit.tentako.ui.GroupCard
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.SectionHeader
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.burstWhenOn
+import io.github.professorengineergit.tentako.ui.grouped
 
 /** user or org, decided by GitHub's answer */
 @Composable
@@ -59,106 +67,109 @@ fun ProfileScreen(login: String, main: MainViewModel) {
     val loader = rememberLoader("profile:${login.lowercase()}") { PeopleApi.profile(login, it) }
     val state by loader.state.collectAsStateWithLifecycle()
     val profile = state.loaded?.value
+    val options by PeopleSettings.state.collectAsStateWithLifecycle()
+    // asked for together with the profile, not after it
+    val readme = if (options.showProfileReadme && profile?.isOrganization != true) rememberReadme(login) else null
+    if (options.showContributions && profile?.isOrganization != true) rememberContributions(login)
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
+    var blocking by rememberSaveable { mutableStateOf(false) }
+    if (blocking && profile != null) BlockDialog(profile.login) { blocking = false }
     val webUrl = profile?.url ?: "${Hosts.web}/$login"
     ScreenScaffold(
         login, main,
         actions = {
-            IconButton(onClick = { main.webLink = webUrl }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) }
-            IconButton(onClick = {
-                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, webUrl), null))
-            }) { Icon(Icons.Filled.Share, stringResource(R.string.share)) }
-            if (profile != null && !profile.isOrganization) {
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.people_achievements)) }, onClick = {
-                            menu = false; main.webLink = "${Hosts.web}/${profile.login}?tab=achievements"
+            IconButton(onClick = { shareText(context, webUrl) }) { Icon(Icons.Filled.Share, stringResource(R.string.share)) }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.open_in_web)) }, onClick = { menu = false; main.webLink = webUrl })
+                    if (profile != null && !profile.isOrganization && !profile.isViewer) {
+                        if (!AppGraph.session.guest) BlockMenuItem(profile.login) { menu = false; blocking = it }
+                        DropdownMenuItem(text = { Text(stringResource(R.string.more_report)) }, onClick = {
+                            menu = false; main.webLink = "${Hosts.web}/contact/report-abuse?report=${profile.login}+%28user%29"
                         })
-                        if (!profile.isViewer) {
-                            // blocking needs admin scopes via the API, so it's web only
-                            DropdownMenuItem(text = { Text(stringResource(R.string.people_block_on_web)) }, onClick = {
-                                menu = false; main.webLink = "${Hosts.web}/settings/blocked_users"
-                            })
-                        }
                     }
                 }
             }
         },
     ) { padding ->
-        LoadedBody(loader, main, webUrl, Modifier.padding(padding)) { p -> ProfileBody(p, loader, main) }
+        LoadedBody(loader, main, webUrl, Modifier.underBars(padding)) { p -> ProfileBody(p, loader, readme, main) }
     }
 }
 
 @Composable
-private fun ProfileBody(p: Profile, loader: Loader<Profile>, main: MainViewModel) {
+private fun rememberReadme(login: String): Loader<String?> =
+    rememberLoader("readme:${login.lowercase()}") { Loaded(PeopleApi.readme(login, it), System.currentTimeMillis(), null) }
+
+@Composable
+private fun ProfileBody(p: Profile, loader: Loader<Profile>, readme: Loader<String?>?, main: MainViewModel) {
     val options by PeopleSettings.state.collectAsStateWithLifecycle()
-    val readme = if (!p.isOrganization && options.showProfileReadme) {
-        rememberLoader("readme:${p.login.lowercase()}") { Loaded(PeopleApi.readme(p.login, it), System.currentTimeMillis(), null) }
-    } else null
     val readmeState = readme?.state?.collectAsStateWithLifecycle()?.value
-    OnSent("follow:${p.login}") { loader.load(true) }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 600.dp
-        LazyColumn(Modifier.fillMaxSize()) {
-            item {
-                Column(
-                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp).then(if (wide) Modifier.widthIn(max = 840.dp) else Modifier),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    ProfileHeader(p, main)
-                    if (!p.isOrganization && !p.isViewer && (p.viewerCanFollow || p.viewerIsFollowing || PeopleApi.demo)) FollowButton(p, loader)
-                    FailedChanges("follow:${p.login}")
-                    if (p.organizations.isNotEmpty()) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(p.organizations, key = { it.login }) { org ->
-                                Box(Modifier.clickable { main.navigate(PeopleFeature.screen("org", org.login)) }) {
-                                    Avatar(org.login, org.avatarUrl, 36.dp, Modifier.profileTap(org.login, true), square = true)
-                                }
-                            }
-                        }
+    val tag = "follow:${p.login}"
+    OnSent(tag) { loader.load(true) }
+    val pending = pendingWith(tag).lastOrNull { it.error == null }
+    val following = pending?.let { it.method == "PUT" } ?: p.viewerIsFollowing
+    // about one screen of README, then the rest of the profile
+    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
+    LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, contentPadding = listEnd()) {
+        item(key = "head") {
+            Column(readable.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProfileHeader(p, main, showLogin = false, extraFollowers = if (following == p.viewerIsFollowing) 0 else if (following) 1 else -1)
+                if (!p.isOrganization && !p.isViewer && (p.viewerCanFollow || p.viewerIsFollowing || PeopleApi.demo)) FollowButton(p, following, loader)
+                FailedChanges(tag)
+            }
+        }
+        val text = readmeState?.loaded?.value
+        if (!text.isNullOrBlank()) {
+            item(key = "readme") {
+                Column(readable) {
+                    SectionHeader("README.md")
+                    Collapsible((window * 0.8f).coerceAtLeast(320.dp), Modifier.padding(horizontal = 20.dp)) {
+                        MarkdownText(text, repository = "${p.login}/${p.login}")
                     }
                 }
             }
-            val text = readmeState?.loaded?.value
-            if (text != null) {
-                item { SectionHeader("${p.login} / README.md") }
-                item {
-                    Box(Modifier.padding(horizontal = 20.dp)) { MarkdownText(text, repository = "${p.login}/${p.login}") }
+        }
+        if (p.pinned.isNotEmpty()) {
+            item(key = "pinned") {
+                Column(readable) {
+                    SectionHeader(stringResource(R.string.people_pinned))
+                    PinnedCards(p.pinned, p.login, main, Modifier.padding(horizontal = 12.dp))
                 }
             }
-            if (p.pinned.isNotEmpty()) {
-                item { SectionHeader(stringResource(R.string.people_pinned)) }
-                item { Box(Modifier.padding(horizontal = 20.dp)) { PinnedCards(p.pinned, main) } }
+        } else if (p.popular.isNotEmpty()) {
+            // instead of pinned ones, as on github.com: together they show the same repositories twice
+            item(key = "popular") { Box(readable) { SectionHeader(stringResource(R.string.people_popular)) } }
+            itemsIndexed(p.popular, key = { _, it -> "popular:" + it.fullName }) { index, repo ->
+                Box(readable.grouped(index, p.popular.size)) { RepoRow(repo, main, owner = p.login) }
             }
-            if (!p.isOrganization && options.showContributions) {
-                item { SectionHeader(stringResource(R.string.people_contributions_title)) }
-                item { ContributionSection(p.login, Modifier.padding(horizontal = 20.dp)) }
-            }
-            if (p.popular.isNotEmpty()) {
-                item { SectionHeader(stringResource(R.string.people_popular)) }
-                items(p.popular, key = { "popular:" + it.fullName }) { repo ->
-                    RepoRow(repo, main)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
-            }
-            item {
-                Column(Modifier.padding(bottom = 24.dp)) {
-                    SectionHeader(stringResource(R.string.people_more))
-                    Link(stringResource(R.string.people_repositories_count, p.repositoryCount), TentakoIcons.Storage) {
-                        main.navigate(PeopleFeature.screen("repos", p.login))
+        }
+        if (!p.isOrganization && options.showContributions) {
+            item(key = "contributions") {
+                ContributionSection(p.login) { graph ->
+                    Column(readable) {
+                        SectionHeader(stringResource(R.string.people_contributions_title))
+                        Box(Modifier.padding(horizontal = 20.dp)) { graph() }
                     }
+                }
+            }
+        }
+        if (!p.isOrganization) item(key = "orgs") { Box(readable) { OrganizationSection(p, p.isViewer, main) } }
+        item(key = "more") {
+            Column(readable) {
+                SectionHeader(stringResource(R.string.people_more))
+                GroupCard {
+                    LinkRow(stringResource(R.string.people_repositories), RepoIcons.Repo, p.repositoryCount) { main.navigate(PeopleFeature.screen("repos", p.login)) }
+                    if (!p.isViewer) LinkRow(stringResource(R.string.people_projects), IssueIcons.Project) { main.repos(listOf("projects", if (p.isOrganization) "org" else "user", p.login)) }
                     if (p.isOrganization) {
-                        Link(stringResource(R.string.people_people), Icons.Outlined.Person) { main.navigate(PeopleFeature.screen("members", p.login)) }
-                        Link(stringResource(R.string.people_teams), Icons.Outlined.Home, web = true) { main.webLink = "${Hosts.web}/orgs/${p.login}/teams" }
+                        LinkRow(stringResource(R.string.people_people), TentakoIcons.Accounts) { main.navigate(PeopleFeature.screen("members", p.login)) }
+                        if (p.viewerIsMember) LinkRow(stringResource(R.string.people_teams), RepoIcons.People) { main.navigate(MoreFeature.screen("teams", p.login)) }
                     } else {
-                        Link(stringResource(R.string.people_starred), Icons.Outlined.Star) { main.navigate(PeopleFeature.screen("starred", p.login)) }
-                        Link(stringResource(R.string.people_gists), TentakoIcons.Attach) { main.navigate(PeopleFeature.screen("gists", p.login)) }
-                        Link(stringResource(R.string.people_organisations), Icons.Outlined.Home) { main.navigate(PeopleFeature.screen("orgs", p.login)) }
-                        Link(stringResource(R.string.people_achievements), TentakoIcons.Release, web = true) {
-                            main.webLink = "${Hosts.web}/${p.login}?tab=achievements"
-                        }
+                        LinkRow(stringResource(R.string.people_starred), RepoIcons.Star, p.starredCount) { main.navigate(PeopleFeature.screen("starred", p.login)) }
+                        LinkRow(stringResource(R.string.people_gists), RepoIcons.Code, p.gistCount) { main.navigate(PeopleFeature.screen("gists", p.login)) }
+                        LinkRow(stringResource(R.string.people_achievements), PeopleIcons.Trophy, web = true) { main.webLink = "${Hosts.web}/${p.login}?tab=achievements" }
                     }
                 }
             }
@@ -166,21 +177,9 @@ private fun ProfileBody(p: Profile, loader: Loader<Profile>, main: MainViewModel
     }
 }
 
+/** says what is, not what a tap would do. optimistic; the change sits in the outbox for the undo window */
 @Composable
-private fun Link(text: String, icon: ImageVector, web: Boolean = false, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(text) },
-        leadingContent = { Icon(icon, null) },
-        trailingContent = if (web) ({ Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) }) else null,
-        modifier = Modifier.clickable(onClick = onClick),
-    )
-}
-
-/** optimistic; the change sits in the outbox for the undo window */
-@Composable
-private fun FollowButton(p: Profile, loader: Loader<Profile>) {
-    val pending = pendingWith("follow:${p.login}").lastOrNull { it.error == null }
-    val following = pending?.let { it.method == "PUT" } ?: p.viewerIsFollowing
+private fun FollowButton(p: Profile, following: Boolean, loader: Loader<Profile>) {
     fun toggle() {
         val next = !following
         if (PeopleApi.demo) loader.edit { it.copy(viewerIsFollowing = next, followers = it.followers + if (next) 1 else -1) }
@@ -189,8 +188,11 @@ private fun FollowButton(p: Profile, loader: Loader<Profile>) {
             if (next) R.string.people_snack_following else R.string.people_snack_unfollowed,
         )
     }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.burstWhenOn(following, symbol = 3)) {
-        if (following) OutlinedButton(onClick = ::toggle, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.people_unfollow)) }
+    Box(Modifier.burstWhenOn(following, symbol = 3)) {
+        if (following) FilledTonalButton(onClick = ::toggle, modifier = Modifier.fillMaxWidth()) {
+            Icon(TentakoIcons.Done, null, Modifier.size(18.dp))
+            Text(stringResource(R.string.people_following_state), Modifier.padding(start = 8.dp))
+        }
         else Button(onClick = ::toggle, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.people_follow)) }
     }
 }

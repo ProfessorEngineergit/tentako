@@ -2,8 +2,8 @@
 <resources>
     <string name="issues_add_labels">添加标签</string>
     <string name="issues_add_reaction">添加回应</string>
-    <string name="issues_add_snippet">新建片段</string>
-    <string name="issues_edit_snippet">编辑片段</string>
+    <string name="issues_add_snippet">新回复</string>
+    <string name="issues_edit_snippet">编辑回复</string>
     <string name="issues_all_filters">筛选</string>
     <string name="issues_any_milestone">任意里程碑</string>
     <string name="issues_apply">应用</string>
@@ -14,7 +14,6 @@
     <string name="issues_blank_issue_text">不使用模板</string>
     <string name="issues_body_placeholder">添加描述</string>
     <string name="issues_clear">清除</string>
-    <string name="issues_close_confirm_title">关闭 Issue？</string>
     <string name="issues_close_duplicate">作为重复关闭</string>
     <string name="issues_close_not_planned">作为不计划关闭</string>
     <string name="issues_close_short">关闭</string>
@@ -78,7 +77,7 @@
     <string name="issues_event_unsubscribed">%1$s 已取消订阅</string>
     <string name="issues_event_merged">%1$s 合并了提交 %2$s</string>
     <string name="issues_event_pinned">%1$s 置顶了此 Issue</string>
-    <string name="issues_event_unpinned">%1$s 取消置顶了此 Issue</string>
+    <string name="issues_event_unpinned">%1$s 取消了置顶</string>
     <string name="issues_event_referenced">%1$s 在提交 %2$s 中引用了此项</string>
     <string name="issues_event_renamed">%1$s 将标题从“%2$s”改为“%3$s”</string>
     <string name="issues_event_reopened">%1$s 重新打开了此项</string>
@@ -107,7 +106,6 @@
     <string name="issues_hide_outdated">已过时</string>
     <string name="issues_hide_resolved">已解决</string>
     <string name="issues_hide_spam">垃圾信息</string>
-    <string name="issues_insert_reply">插入已保存的回复</string>
     <string name="issues_label_action">标签</string>
     <string name="issues_labels">标签</string>
     <string name="issues_leave">离开</string>
@@ -122,9 +120,7 @@
     <string name="issues_lock_too_heated">讨论过激</string>
     <string name="issues_locked">已锁定</string>
     <string name="issues_locked_as">已锁定：%1$s</string>
-    <string name="issues_locked_text">只有拥有写入权限的人才能评论。</string>
     <string name="issues_looking">正在查找…</string>
-    <string name="issues_manage_snippets">管理片段</string>
     <string name="issues_mark_duplicate">仅标记为重复</string>
     <string name="issues_unmark_duplicate">取消重复标记</string>
     <string name="issues_unmark_duplicate_text">此项被标记为与哪个 Issue 重复？</string>
@@ -136,17 +132,10 @@
     <string name="issues_none_yet">暂无</string>
     <string name="issues_not_found_number">此仓库中没有该编号的 Issue。</string>
     <string name="issues_nothing_found">未找到任何内容</string>
-    <string name="issues_notifications">通知</string>
-    <string name="issues_subscribed_text">有动态时你会收到通知。</string>
-    <string name="issues_not_subscribed_text">仅在被提及时通知你。</string>
-    <string name="issues_subscribe">订阅</string>
-    <string name="issues_unsubscribe">取消订阅</string>
-    <string name="issues_open_issue">打开 Issue</string>
     <string name="issues_open_list">此仓库未关闭的 Issue</string>
     <string name="issues_people">人员</string>
-    <string name="issues_pick_one">选择一个 Issue 在此查看</string>
     <string name="issues_pin">置顶 Issue</string>
-    <string name="issues_unpin">取消置顶 Issue</string>
+    <string name="issues_unpin">取消置顶议题</string>
     <string name="issues_private">私有</string>
     <string name="issues_projects">项目</string>
     <string name="issues_quote_reply">引用回复</string>
@@ -161,16 +150,12 @@
     <string name="issues_reaction_thumbs_up">赞</string>
     <string name="issues_reactions_unavailable">无法加载回应。</string>
     <string name="issues_recent">最近</string>
-    <string name="issues_reply_note">评论框位于 Issue 页面，因此回复会放入那里的评论草稿中。</string>
     <string name="issues_report">在 GitHub 上举报</string>
     <string name="issues_repository">仓库</string>
     <string name="issues_required_missing">仍需填写：%1$s</string>
     <string name="issues_reset">重置</string>
     <string name="issues_save">保存</string>
-    <string name="issues_saved_replies">GitHub 上已保存的回复</string>
-    <string name="issues_saved_replies_empty">你在 GitHub 上没有已保存的回复。</string>
-    <string name="issues_saved_replies_failed">无法加载已保存的回复。</string>
-    <string name="issues_search_hint">搜索，例如 label:bug is:open</string>
+    <string name="issues_search_hint">搜索标题和内容</string>
     <string name="issues_settings">Issue 设置</string>
     <string name="issues_settings_default_list">Issue 列表默认显示</string>
     <string name="issues_settings_recent_events">Issue 页面中的近期事件</string>
@@ -184,7 +169,6 @@
     <string name="issues_show_minor">提及和订阅</string>
     <string name="issues_snack_assigned">负责人已保存</string>
     <string name="issues_snack_closed_duplicate">正在作为重复关闭…</string>
-    <string name="issues_snack_closed_count">正在将 Issue 作为不计划关闭（%1$d）…</string>
     <string name="issues_snack_comment_deleted">正在删除评论…</string>
     <string name="issues_snack_comment_saved">正在保存评论…</string>
     <string name="issues_snack_creating">正在创建 Issue…</string>
@@ -199,20 +183,19 @@
     <string name="issues_snack_unmarked">正在移除重复标记…</string>
     <string name="issues_snack_milestone">里程碑已保存</string>
     <string name="issues_snack_pinned">正在置顶 Issue…</string>
-    <string name="issues_snack_unpinned">正在取消置顶 Issue…</string>
+    <string name="issues_snack_unpinned">正在取消置顶…</string>
     <string name="issues_snack_quoted">引用已添加到你的评论草稿</string>
-    <string name="issues_snack_reply_added">已添加到你的评论草稿</string>
     <string name="issues_snack_reacted">已添加回应</string>
     <string name="issues_snack_unreacted">已移除回应</string>
+    <string name="issues_muted">已静音，此处的内容不会进入你的收件箱</string>
     <string name="issues_snack_subscribed">已订阅</string>
     <string name="issues_snack_unsubscribed">已取消订阅</string>
     <string name="issues_snack_transferred">正在转移到 %1$s…</string>
     <string name="issues_snack_type">类型已保存</string>
     <string name="issues_snippet_name">名称</string>
     <string name="issues_snippet_text">文本</string>
-    <string name="issues_snippets">此设备上的片段</string>
-    <string name="issues_snippets_empty">还没有片段。</string>
-    <string name="issues_snippets_help">GitHub 允许应用读取已保存的回复，但不允许创建，因此你在这里添加的片段只保存在此设备上。</string>
+    <string name="issues_snippets">已保存的回复</string>
+    <string name="issues_snippets_help">可插入评论的文本。在此添加的内容只保存在本设备上。</string>
     <string name="issues_sort">排序</string>
     <string name="issues_sort_comments">评论最多</string>
     <string name="issues_sort_newest">最新</string>
@@ -236,9 +219,6 @@
     <string name="issues_triage_empty">没有待分拣的内容</string>
     <string name="issues_triage_empty_text">每个未关闭的 Issue 都已有标签或负责人。</string>
     <string name="issues_type">类型</string>
-    <plurals name="issues_close_confirm_text">
-        <item quantity="other">%1$d 个 Issue 将作为不计划关闭：%2$s</item>
-    </plurals>
     <plurals name="issues_participants">
         <item quantity="other">%1$d 位参与者</item>
     </plurals>
@@ -251,16 +231,13 @@
     <plurals name="issues_results">
         <item quantity="other">%1$d 个 Issue</item>
     </plurals>
-    <plurals name="issues_selected">
-        <item quantity="other">已选择 %1$d 项</item>
-    </plurals>
     <plurals name="issues_triage_waiting">
         <item quantity="other">%1$d 个 Issue 等待分拣</item>
     </plurals>
     <string name="issues_close_completed">作为已完成关闭</string>
     <string name="issues_reopen_short">重新打开</string>
-    <string name="issues_snack_reopened_count">正在重新打开 Issue（%1$d）…</string>
-    <string name="issues_snack_closed_many">正在关闭 Issue（%1$d）…</string>
+    <string name="issues_snack_reopened_count">正在重新打开（%1$d）…</string>
+    <string name="issues_snack_closed_many">正在关闭（%1$d）…</string>
     <plurals name="issues_close_many_title">
         <item quantity="other">关闭 %1$d 个 Issue</item>
     </plurals>
@@ -279,4 +256,79 @@
     <string name="issues_snack_sub_removed">正在移除子 Issue…</string>
     <string name="issues_snack_blocker_added">正在添加阻塞 Issue…</string>
     <string name="issues_snack_blocker_removed">正在移除阻塞 Issue…</string>
+    <string name="issues_draft_restored">这是你保存的草稿。</string>
+    <string name="issues_draft_template_changed">这是你保存的草稿。此后仓库更改了模板。在你选择之前，内容保持原样。</string>
+    <string name="issues_draft_start_over">重新开始</string>
+    <string name="issues_draft_discarded">草稿已丢弃</string>
+    <string name="issues_templates_missing">部分模板无法加载：%1$s</string>
+    <string name="issues_draft_leftover">来自之前的草稿，将附在表单下方</string>
+    <string name="issues_pinned">已置顶</string>
+    <string name="issues_notify_me">有动态时通知我</string>
+    <string name="issues_details_sign_in">登录后可查看和更改标签、人员和里程碑等详细信息。</string>
+    <string name="issues_all_events">完整时间线</string>
+    <string name="issues_sub_issue">子议题</string>
+    <string name="issues_pulls_title">拉取请求</string>
+    <string name="issues_pulls_empty">没有匹配的拉取请求</string>
+    <string name="issues_picker_more">列表到此为止，GitHub 上有超过 %1$d 项。</string>
+    <string name="issues_not_sent">%1$s：未发送。%2$s</string>
+    <plurals name="issues_pull_results">
+        <item quantity="other">%1$d 个拉取请求</item>
+    </plurals>
+    <string name="issues_draft_keep">保持原样</string>
+    <string name="issues_draft_merge">合并到新模板</string>
+    <string name="issues_draft_discard">丢弃草稿</string>
+    <string name="issues_mark_bold">粗体</string>
+    <string name="issues_mark_italic">斜体</string>
+    <string name="issues_mark_code">代码</string>
+    <string name="issues_mark_link">链接</string>
+    <string name="issues_mark_quote">引用</string>
+    <string name="issues_mark_list">列表</string>
+    <string name="issues_mark_tasks">任务列表</string>
+    <string name="issues_mark_heading">标题</string>
+    <string name="issues_tasks">任务</string>
+    <string name="issues_use_typed">使用“%1$s”</string>
+    <string name="issues_author">作者</string>
+    <string name="issues_assignee">负责人</string>
+    <string name="issues_anyone">任何人</string>
+    <plurals name="issues_tasks_done">
+        <item quantity="other">已完成 %1$d/%2$d 项任务</item>
+    </plurals>
+    <string name="issues_milestones">里程碑</string>
+    <string name="issues_labels_search">搜索标签</string>
+    <string name="issues_labels_none">没有标签</string>
+    <string name="issues_label_new">新标签</string>
+    <string name="issues_label_edit">编辑标签</string>
+    <string name="issues_label_remove">删除标签</string>
+    <string name="issues_label_name">名称</string>
+    <string name="issues_label_color">颜色</string>
+    <string name="issues_label_taken">已有同名标签。</string>
+    <string name="issues_about">描述</string>
+    <string name="issues_label_delete">删除“%1$s”？</string>
+    <string name="issues_label_delete_text">它将从所有议题和拉取请求中移除。</string>
+    <string name="issues_snack_label_created">已创建标签“%1$s”</string>
+    <string name="issues_snack_label_changed">已更改标签“%1$s”</string>
+    <string name="issues_snack_label_deleted">已删除标签“%1$s”</string>
+    <string name="issues_more_for">%1$s 的更多操作</string>
+    <string name="issues_milestones_none">没有里程碑</string>
+    <string name="issues_milestones_none_text">里程碑可将议题和拉取请求归到同一目标或日期。</string>
+    <string name="issues_milestone_new">新里程碑</string>
+    <string name="issues_milestone_edit">编辑里程碑</string>
+    <string name="issues_milestone_remove">删除里程碑</string>
+    <string name="issues_milestone_title">标题</string>
+    <string name="issues_milestone_taken">已有同名里程碑。</string>
+    <string name="issues_milestone_closed">已关闭</string>
+    <string name="issues_overdue">已逾期，原定 %1$s</string>
+    <string name="issues_no_due">无截止日期</string>
+    <string name="issues_due_pick">选择截止日期</string>
+    <string name="issues_due_remove">移除</string>
+    <string name="issues_milestone_delete">删除“%1$s”？</string>
+    <string name="issues_milestone_delete_text">其中的议题和拉取请求会保留。</string>
+    <string name="issues_snack_milestone_created">已创建里程碑“%1$s”</string>
+    <string name="issues_snack_milestone_changed">已更改里程碑“%1$s”</string>
+    <string name="issues_snack_milestone_deleted">已删除里程碑“%1$s”</string>
+    <string name="issues_snack_milestone_closed">已关闭里程碑“%1$s”</string>
+    <string name="issues_snack_milestone_reopened">已重新打开里程碑“%1$s”</string>
+    <plurals name="issues_milestone_progress">
+        <item quantity="other">已完成 %1$d/%2$d</item>
+    </plurals>
 </resources>

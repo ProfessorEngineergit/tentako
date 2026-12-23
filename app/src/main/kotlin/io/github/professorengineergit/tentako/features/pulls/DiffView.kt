@@ -6,8 +6,30 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
-import io.github.professorengineergit.tentako.features.repos.profileTap
+import io.github.professorengineergit.tentako.core.CheckState
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDirection
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.professorengineergit.tentako.core.Hosts
+import io.github.professorengineergit.tentako.features.repos.CodeColors
+import io.github.professorengineergit.tentako.features.repos.ReposSettings
+import io.github.professorengineergit.tentako.features.repos.SyntaxTheme
+import io.github.professorengineergit.tentako.features.repos.Token
+import io.github.professorengineergit.tentako.features.repos.codeColors
+import io.github.professorengineergit.tentako.ui.CodeFont
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -38,15 +60,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,7 +101,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -92,7 +110,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
-import coil3.svg.SvgDecoder
+import io.github.professorengineergit.tentako.features.people.markdown.SvgPictures
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.GitHubApi
 import io.github.professorengineergit.tentako.data.AppGraph
@@ -104,21 +122,34 @@ import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.timeText
 import kotlinx.coroutines.launch
 
-class DiffStyle(val fontSize: Int, val charWidth: Dp, val lineHeight: Dp, val wrap: Boolean, val tabWidth: Int, val split: Boolean, val showWhitespace: Boolean) {
-    val text = TextStyle(fontFamily = FontFamily.Monospace, fontSize = fontSize.sp, lineHeight = (fontSize * 1.5).sp)
+class DiffStyle(
+    val fontSize: Int, val charWidth: Dp, val lineHeight: Dp, val wrap: Boolean, val tabWidth: Int, val split: Boolean, val showWhitespace: Boolean,
+    /** Compose can't lay out anything wider than 2^18 pixels */
+    val widest: Dp,
+) {
+    // code reads left to right, also on an Arabic phone
+    val text = TextStyle(fontFamily = CodeFont, fontSize = fontSize.sp, lineHeight = (fontSize * 1.5).sp, textDirection = TextDirection.Ltr)
     fun numberWidth(maxNumber: Int): Dp = charWidth * (maxNumber.toString().length.coerceAtLeast(2) + 1)
+    fun codeWidth(columns: Int): Dp = minOf(charWidth * (columns + 4f), widest)
+}
+
+/** side by side only where a side still holds a normal line of code */
+fun splitFor(mode: DiffMode, paneWidth: Dp, charWidth: Dp, wrap: Boolean) = when (mode) {
+    DiffMode.AUTO -> paneWidth / 2 - charWidth * 6 >= charWidth * (if (wrap) 60 else 80)
+    DiffMode.UNIFIED -> false
+    DiffMode.SPLIT -> true
 }
 
 @Composable
-fun rememberDiffStyle(prefs: PullsPrefs, split: Boolean): DiffStyle {
+fun rememberDiffStyle(prefs: PullsPrefs, paneWidth: Dp): DiffStyle {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val probe = remember(prefs.fontSize, density) { measurer.measure("0000000000", TextStyle(fontFamily = CodeFont, fontSize = prefs.fontSize.sp, lineHeight = (prefs.fontSize * 1.5).sp)) }
+    val charWidth = with(density) { (probe.size.width / 10f).toDp() }
+    val split = splitFor(prefs.diffMode, paneWidth, charWidth, prefs.wrap)
     return remember(prefs, split, density) {
-        val probe = measurer.measure("0000000000", TextStyle(fontFamily = FontFamily.Monospace, fontSize = prefs.fontSize.sp))
         with(density) {
-            DiffStyle(
-                prefs.fontSize, (probe.size.width / 10f).toDp(), probe.size.height.toDp(), prefs.wrap, prefs.tabWidth, split, prefs.showWhitespace,
-            )
+            DiffStyle(prefs.fontSize, charWidth, probe.size.height.toDp(), prefs.wrap, prefs.tabWidth, split, prefs.showWhitespace, 250_000.toDp())
         }
     }
 }
@@ -145,6 +176,12 @@ class DiffActions(
     val onResolve: (ReviewThread, Boolean) -> Unit,
     val onEditDraft: (DraftComment) -> Unit,
     val onDeleteDraft: (DraftComment) -> Unit,
+    /** guests only read */
+    val canWrite: Boolean = true,
+    /** the answer to resolve is still on its way */
+    val isResolving: (ReviewThread) -> Boolean = { false },
+    /** a reply was typed, undone or refused and waits here */
+    val replyStarted: (ReviewThread) -> Boolean = { false },
 )
 
 /** demo diffs have no files behind them: hunk lines + placeholders */
@@ -154,10 +191,13 @@ private fun demoText(file: FileChange): String {
     return (1..last).joinToString("\n") { known[it] ?: "// unchanged line $it" }
 }
 
-class ImageSource(val oldRepo: String, val oldSha: String, val newRepo: String, val newSha: String) {
+data class ImageSource(val oldRepo: String, val oldSha: String, val newRepo: String, val newSha: String) {
     /** for expanding context around hunks */
     suspend fun newText(file: FileChange): String =
         if (AppGraph.session.demo) demoText(file) else AppGraph.api.read("/repos/$newRepo/contents/${PullsRoutes.encodePath(file.filename)}?ref=$newSha", accept = GitHubApi.RAW) { it }.value
+
+    /** a server has no public image host */
+    val pictures: Boolean get() = !Hosts.enterprise
 
     fun old(file: FileChange) = raw(oldRepo, oldSha, file.previousFilename ?: file.filename)
     fun new(file: FileChange) = raw(newRepo, newSha, file.filename)
@@ -173,23 +213,46 @@ class DiffPaneState(collapsed: Set<String> = emptySet()) {
     var revealed by mutableStateOf(mapOf<String, Map<Int, Int>>())
     internal var loadingContext by mutableStateOf(setOf<String>())
     val list = LazyListState()
-    var rows: List<DiffRow> = emptyList()
+    var content by mutableStateOf(DiffContent(emptyList(), emptyList()))
         internal set
     internal val scrolls = HashMap<String, ScrollState>()
+    /** syntax colours, by file */
+    internal var tokens by mutableStateOf(mapOf<String, Map<Int, List<Token>>>())
+    internal var contextTokens by mutableStateOf(mapOf<String, List<List<Token>>>())
+    private var jumped: Jump? = null
+
+    private class Jump(val file: Int, val index: Int, val offset: Int)
 
     fun toggle(path: String) {
         collapsed = if (path in collapsed) collapsed - path else collapsed + path
     }
 
-    /** +1 for the screen header item */
-    fun indexOf(file: Int): Int = DiffRows.headerIndex(rows, file).let { if (it < 0) 0 else it + 1 }
-
-    fun currentFile(): Int {
-        val i = list.firstVisibleItemIndex - 1
-        return rows.getOrNull(i.coerceAtLeast(0))?.file ?: 0
+    /** other files, other lines: only the folds of what is still viewed stay */
+    fun newHead(viewed: Set<String>) {
+        collapsed = viewed
+        contexts = emptyMap()
+        revealed = emptyMap()
+        tokens = emptyMap()
+        contextTokens = emptyMap()
+        jumped = null
     }
 
-    suspend fun jumpTo(file: Int) = list.animateScrollToItem(indexOf(file))
+    /** +1 for the screen header item */
+    fun indexOf(file: Int): Int = content.starts.getOrNull(file)?.let { it + 1 } ?: 0
+
+    /** the file on top of the screen, except at the very end, where the last ones can't get there */
+    fun currentFile(): Int {
+        val index = list.firstVisibleItemIndex
+        val offset = list.firstVisibleItemScrollOffset
+        jumped?.let { if (it.index == index && it.offset == offset) return it.file }
+        if (!list.canScrollForward && list.canScrollBackward) return content.views.lastIndex.coerceAtLeast(0)
+        return content.rows.getOrNull((index - 1).coerceAtLeast(0))?.file ?: 0
+    }
+
+    suspend fun jumpTo(file: Int) {
+        list.animateScrollToItem(indexOf(file))
+        jumped = Jump(file, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
+    }
 }
 
 private val IMAGE = Regex(""".*\.(png|jpe?g|gif|webp|bmp|svg|ico)$""", RegexOption.IGNORE_CASE)
@@ -221,14 +284,31 @@ fun DiffPane(
     onWeb: (FileView) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(bottom = 96.dp),
+    /** one line per file header, for screens with little height */
+    compactHeaders: Boolean = false,
     header: @Composable () -> Unit,
 ) {
-    val rows = remember(views, pane.collapsed, pane.loadedLarge, style.split, style.showWhitespace, comments, pane.contexts, pane.revealed, images) {
+    val collapsed = pane.collapsed
+    val loadedLarge = pane.loadedLarge
+    val contexts = pane.contexts
+    val revealed = pane.revealed
+    fun build() = DiffContent(
+        views,
         DiffRows.build(
-            views, pane.collapsed, pane.loadedLarge, style.split, style.showWhitespace,
+            views, collapsed, loadedLarge, style.split, style.showWhitespace,
             anchored = { comments[it]?.anchored.orEmpty() }, hasOutdated = { comments[it]?.outdated?.isNotEmpty() == true },
-            expansion = images?.let { { v: FileView -> Expansion(pane.contexts[v.path], pane.revealed[v.path].orEmpty()) } },
-        )
+            hasOnFile = { comments[it]?.onFile?.isNotEmpty() == true },
+            expansion = images?.let { { v: FileView -> Expansion(contexts[v.path], revealed[v.path].orEmpty()) } },
+        ),
+    )
+    val keys = arrayOf(views, collapsed, loadedLarge, style.split, style.showWhitespace, comments, contexts, revealed, images)
+    // a small diff is there at once, a big one must not hold up the frame
+    val small = remember(views) { views.sumOf { it.lineCount } <= 3000 }
+    val content = if (small) {
+        remember(*keys) { build() }.also { built -> SideEffect { if (pane.content !== built) pane.content = built } }
+    } else {
+        LaunchedEffect(*keys) { pane.content = withContext(Dispatchers.Default) { build() } }
+        pane.content
     }
     val scope = rememberCoroutineScope()
     fun expand(view: FileView, hunk: Int) {
@@ -238,57 +318,64 @@ fun DiffPane(
         if (view.path in pane.loadingContext) return
         pane.loadingContext = pane.loadingContext + view.path
         scope.launch {
-            val text = runCatching { source.newText(view.file) }.getOrNull()
+            val text = PullsData.quietly { source.newText(view.file) }
             pane.loadingContext = pane.loadingContext - view.path
             if (text == null) { Snacks.show(Snack(R.string.pulls_context_failed)); return@launch }
-            pane.contexts = pane.contexts + (view.path to text.replace("\r\n", "\n").removeSuffix("\n").split('\n'))
+            val lines = withContext(Dispatchers.Default) { Diff.fileLines(text) }
+            pane.contexts = pane.contexts + (view.path to lines)
             add()
+            pane.contextTokens = pane.contextTokens + (view.path to withContext(Dispatchers.Default) { DiffHighlight.of(view.path, lines) })
         }
     }
-    pane.rows = rows
+    val highlight = ReposSettings.state.collectAsStateWithLifecycle().value.highlight
+    if (highlight) LaunchedEffect(pane, content) {
+        // what is on screen first, then the file after it
+        snapshotFlow { pane.list.layoutInfo.visibleItemsInfo.mapNotNull { content.rows.getOrNull(it.index - 1)?.file }.distinct() }.collect { visible ->
+            for (file in visible + ((visible.maxOrNull() ?: return@collect) + 1)) {
+                val view = content.views.getOrNull(file) ?: continue
+                if (view.path in pane.tokens || view.path in pane.collapsed || (view.large && view.path !in pane.loadedLarge)) continue
+                val tokens = withContext(Dispatchers.Default) { DiffHighlight.of(view) }
+                pane.tokens = pane.tokens + (view.path to tokens)
+            }
+        }
+    }
     val colors = diffColors()
+    // always the app's own colours, the code sits on the app's background here
+    val code = codeColors(SyntaxTheme.APP)
     LazyColumn(modifier, state = pane.list, contentPadding = contentPadding) {
         item(key = "top", contentType = "top") { header() }
-        // animate folding so the list doesn't jump
-        fun animated(key: String, type: String, content: @Composable () -> Unit) = item(key = key, contentType = type) {
-            Box(Modifier.animateItem()) { content() }
-        }
-        rows.forEach { row ->
-            val view = views[row.file]
-            val scroll = pane.scrolls.getOrPut(view.path) { ScrollState(0) }
-            when (row) {
-                is DiffRow.Header -> stickyHeader(key = row.key, contentType = "header") {
-                    FileHeader(view, view.path !in pane.collapsed, actions, comments[view.path], onToggle = { pane.toggle(view.path) }, onWeb = { onWeb(view) }) { viewed ->
-                        actions?.onViewed?.invoke(view.file, viewed)
-                        // viewed files fold away like on GitHub
-                        pane.collapsed = if (viewed) pane.collapsed + view.path else pane.collapsed - view.path
-                    }
+        content.views.forEachIndexed { file, view ->
+            val start = content.starts[file]
+            stickyHeader(key = content.rows[start].key, contentType = "header") {
+                FileHeader(view, view.path !in pane.collapsed, actions, comments[view.path], compactHeaders, onToggle = { pane.toggle(view.path) }, onWeb = { onWeb(view) }) { viewed ->
+                    actions?.onViewed?.invoke(view.file, viewed)
+                    // viewed files fold away like on GitHub
+                    pane.collapsed = if (viewed) pane.collapsed + view.path else pane.collapsed - view.path
                 }
-                is DiffRow.Notice -> animated(row.key, "notice") {
-                    Notice(view, row.large, images, onLoad = { pane.loadedLarge = pane.loadedLarge + view.path }, onWeb = { onWeb(view) })
-                }
-                is DiffRow.Outdated -> animated(row.key, "outdated") { OutdatedThreads(comments[view.path]?.outdated.orEmpty(), actions) }
-                is DiffRow.HunkHeader -> animated(row.key, "hunk") { HunkHeader(view.hunks[row.hunk], colors, style) }
-                is DiffRow.Whitespace -> animated(row.key, "notice") {
-                    Hint(stringResource(R.string.pulls_whitespace_hidden), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                }
-                is DiffRow.Unified -> animated(row.key, "line") {
-                    UnifiedLine(view, row.line, style, colors, scroll, actions)
-                }
-                is DiffRow.Split -> animated(row.key, "split") {
-                    SplitLine(view, row.pair, style, colors, scroll, actions)
-                }
-                is DiffRow.Comments -> animated(row.key, "comments") {
+            }
+            items(content.end(file) - start - 1, key = { content.rows[start + 1 + it].key }, contentType = { content.rows[start + 1 + it]::class }) { i ->
+                // folding moves the rest, so the list doesn't jump
+                Box(if (small) Modifier.animateItem() else Modifier) {
+                    val scroll = pane.scrolls.getOrPut(view.path) { ScrollState(0) }
                     val here = comments[view.path]
-                    LineComments(here?.threads?.get(row.line).orEmpty(), here?.drafts?.get(row.line).orEmpty(), actions)
-                }
-                is DiffRow.End -> animated(row.key, "end") { Spacer(Modifier.height(12.dp)) }
-                is DiffRow.Expand -> animated(row.key, "expand") {
-                    ExpandRow(row.remaining, view.path in pane.loadingContext, colors, style) { expand(view, row.hunk) }
-                }
-                is DiffRow.Extra -> animated(row.key, "line") {
-                    if (style.split) SplitLine(view, SplitRow(row.line, row.line), style, colors, scroll, null)
-                    else UnifiedLine(view, row.line, style, colors, scroll, null)
+                    when (val row = content.rows[start + 1 + i]) {
+                        is DiffRow.Header -> Unit
+                        is DiffRow.Notice -> Notice(view, row.large, images, onLoad = { pane.loadedLarge = pane.loadedLarge + view.path }, onWeb = { onWeb(view) })
+                        is DiffRow.OnFile -> LineComments(here?.onFile.orEmpty(), emptyList(), actions)
+                        is DiffRow.Outdated -> OutdatedThreads(here?.outdated.orEmpty(), actions)
+                        is DiffRow.HunkHeader -> HunkHeader(view.hunks[row.hunk], colors, style)
+                        is DiffRow.Whitespace -> Hint(stringResource(R.string.pulls_whitespace_hidden), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        is DiffRow.Unified -> UnifiedLine(view, row.line, pane.tokens[view.path]?.get(row.line.index), style, colors, code, scroll, actions)
+                        is DiffRow.Split -> SplitLine(view, row.pair, { pane.tokens[view.path]?.get(it.index) }, style, colors, code, scroll, actions)
+                        is DiffRow.Comments -> LineComments(here?.threads?.get(row.line).orEmpty(), here?.drafts?.get(row.line).orEmpty(), actions)
+                        is DiffRow.End -> Spacer(Modifier.height(12.dp))
+                        is DiffRow.Expand -> ExpandRow(row.remaining, view.path in pane.loadingContext, colors) { expand(view, row.hunk) }
+                        is DiffRow.Extra -> {
+                            val tokens = pane.contextTokens[view.path]?.getOrNull((row.line.newNumber ?: 0) - 1)
+                            if (style.split) SplitLine(view, SplitRow(row.line, row.line), { tokens }, style, colors, code, scroll, null)
+                            else UnifiedLine(view, row.line, tokens, style, colors, code, scroll, null)
+                        }
+                    }
                 }
             }
         }
@@ -301,6 +388,7 @@ private fun FileHeader(
     expanded: Boolean,
     actions: DiffActions?,
     comments: FileComments?,
+    compact: Boolean,
     onToggle: () -> Unit,
     onWeb: () -> Unit,
     onViewed: (Boolean) -> Unit,
@@ -310,46 +398,64 @@ private fun FileHeader(
     val turn by animateFloatAsState(if (expanded) 0f else -90f, label = "chevron")
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 1.dp) {
-        Column {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(if (expanded) R.string.pulls_collapse else R.string.pulls_expand), onClick = onToggle)
-                    .padding(start = 8.dp, end = 0.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.rotate(turn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                StatusBadge(file.status)
-                Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                    val dir = file.filename.substringBeforeLast('/', "")
-                    Text(file.filename.substringAfterLast('/'), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (dir.isNotEmpty() || file.previousFilename != null) {
-                        Text(
-                            if (file.previousFilename != null) stringResource(R.string.pulls_renamed_from, file.previousFilename) else dir,
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.StartEllipsis,
-                        )
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val place = if (file.previousFilename != null) stringResource(R.string.pulls_renamed_from, file.previousFilename) else file.filename.substringBeforeLast('/', "")
+    val name = @Composable { modifier: Modifier ->
+        Text(file.filename.substringAfterLast('/'), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, modifier = modifier)
+    }
+    val details = @Composable { modifier: Modifier ->
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Text("+${file.additions}", style = MaterialTheme.typography.labelSmall, color = states.open, fontFamily = CodeFont)
+            Text(" −${file.deletions}", style = MaterialTheme.typography.labelSmall, color = states.closed, fontFamily = CodeFont)
+            val count = comments?.count ?: 0
+            if (count > 0) {
+                Icon(TentakoIcons.Discussion, null, Modifier.padding(start = 8.dp).size(14.dp), tint = muted)
+                Text(" $count", style = MaterialTheme.typography.labelSmall, color = muted)
+            }
+            if (place.isNotEmpty()) Text(
+                place, style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1, overflow = TextOverflow.StartEllipsis,
+                modifier = Modifier.padding(start = 8.dp).weight(1f, fill = false),
+            )
+        }
+    }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        BoxWithConstraints {
+            // the name comes first: without room for the word the box stays alone
+            val roomy = maxWidth / LocalDensity.current.fontScale >= 340.dp
+            Column {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(if (expanded) R.string.pulls_collapse else R.string.pulls_expand), onClick = onToggle)
+                        .heightIn(min = if (compact) 40.dp else 52.dp).padding(start = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.rotate(turn), tint = muted)
+                    StatusBadge(file.status)
+                    if (compact) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        name(Modifier.padding(start = 8.dp).weight(1f, fill = false))
+                        details(Modifier.padding(start = 12.dp).weight(1f, fill = false))
+                    } else Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        name(Modifier)
+                        details(Modifier)
                     }
-                }
-                val count = comments?.let { c -> c.threads.values.sumOf { it.size } + c.outdated.size }
-                if (count != null && count > 0) {
-                    Icon(TentakoIcons.Discussion, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("$count ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text("+${file.additions}", style = MaterialTheme.typography.labelMedium, color = states.open, fontFamily = FontFamily.Monospace)
-                Text(" −${file.deletions}", style = MaterialTheme.typography.labelMedium, color = states.closed, fontFamily = FontFamily.Monospace)
-                if (actions != null) {
-                    val viewed = actions.isViewed(file)
-                    FilterChip(
-                        selected = viewed, onClick = { onViewed(!viewed) }, label = { Text(stringResource(R.string.pulls_viewed)) },
-                        leadingIcon = if (viewed) { { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.pulls_copy_path)) }, onClick = { menu = false; copy(context, file.filename) })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.open_in_web)) }, onClick = { menu = false; onWeb() })
+                    if (actions != null) {
+                        val viewed = actions.isViewed(file)
+                        val label = stringResource(R.string.pulls_viewed)
+                        Row(
+                            Modifier.padding(start = 4.dp).clip(RoundedCornerShape(8.dp)).toggleable(viewed, role = Role.Checkbox, onValueChange = onViewed)
+                                .semantics { if (!roomy) contentDescription = label }.heightIn(min = if (compact) 40.dp else 48.dp).padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(viewed, onCheckedChange = null, Modifier.size(20.dp))
+                            if (roomy) Text(label, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }, Modifier.size(width = 40.dp, height = if (compact) 40.dp else 48.dp)) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more), tint = muted) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.pulls_copy_path)) }, onClick = { menu = false; copy(context, file.filename) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.open_in_web)) }, onClick = { menu = false; onWeb() })
+                        }
                     }
                 }
             }
@@ -371,19 +477,21 @@ private fun StatusBadge(status: FileStatus) {
         Modifier.padding(start = 4.dp).size(20.dp).background(color.copy(alpha = 0.18f), RoundedCornerShape(6.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(sign, color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = description })
+        // a sign in a box, it doesn't grow with the text
+        val size = with(LocalDensity.current) { 12.dp.toSp() }
+        Text(sign, color = color, fontSize = size, lineHeight = size, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = description })
     }
 }
 
 @Composable
-private fun ExpandRow(remaining: Int?, loading: Boolean, colors: DiffColors, style: DiffStyle, onClick: () -> Unit) {
+private fun ExpandRow(remaining: Int?, loading: Boolean, colors: DiffColors, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.fillMaxWidth().background(colors.hunk).clickable(enabled = !loading, onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-        else Icon(io.github.professorengineergit.tentako.ui.TentakoIcons.Unfold, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+        else Icon(TentakoIcons.Unfold, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(8.dp))
         Text(
             if (remaining == null) stringResource(R.string.pulls_expand_context)
@@ -401,14 +509,15 @@ private fun HunkHeader(hunk: Hunk, colors: DiffColors, style: DiffStyle) {
     )
 }
 
-private fun lineText(line: DiffLine, range: IntRange?, tabWidth: Int, word: Color): AnnotatedString {
-    val text = Diff.expandTabs(line.text, tabWidth)
-    if (range == null || range.isEmpty()) return AnnotatedString(text)
-    val start = Diff.expandTabs(line.text.substring(0, range.first), tabWidth).length
-    val end = Diff.expandTabs(line.text.substring(0, (range.last + 1).coerceAtMost(line.text.length)), tabWidth).length
+private fun lineText(line: DiffLine, range: IntRange?, tokens: List<Token>?, tabWidth: Int, word: Color, code: CodeColors): AnnotatedString {
+    val shown = Diff.shown(line.text, tabWidth)
+    if ((range == null || range.isEmpty()) && tokens.isNullOrEmpty()) return AnnotatedString(shown)
+    val columns = DiffHighlight.columns(line.text.take(Diff.LONGEST), tabWidth)
+    fun at(position: Int) = columns[position.coerceIn(0, columns.lastIndex)]
     return buildAnnotatedString {
-        append(text)
-        addStyle(SpanStyle(background = word), start, end.coerceAtMost(text.length))
+        append(shown)
+        tokens?.forEach { t -> addStyle(code.of(t.type), at(t.start), at(t.end)) }
+        if (range != null && !range.isEmpty()) addStyle(SpanStyle(background = word), at(range.first), at(range.last + 1))
     }
 }
 
@@ -420,7 +529,7 @@ private fun lineBackground(line: DiffLine?, colors: DiffColors, gutter: Boolean)
 
 @Composable
 private fun Modifier.lineTaps(view: FileView, line: DiffLine?, actions: DiffActions?): Modifier {
-    if (actions == null || line == null || !line.commentable) return this
+    if (actions == null || !actions.canWrite || line == null || !line.commentable) return this
     val haptics = LocalHapticFeedback.current
     return this.combinedClickable(
         onClickLabel = stringResource(R.string.pulls_comment_line),
@@ -439,11 +548,11 @@ private fun Modifier.selected(selected: Boolean, colors: DiffColors): Modifier =
 }
 
 @Composable
-private fun UnifiedLine(view: FileView, line: DiffLine, style: DiffStyle, colors: DiffColors, scroll: ScrollState, actions: DiffActions?) {
+private fun UnifiedLine(view: FileView, line: DiffLine, tokens: List<Token>?, style: DiffStyle, colors: DiffColors, code: CodeColors, scroll: ScrollState, actions: DiffActions?) {
     val numberWidth = style.numberWidth(view.maxNumber)
     val selected = actions?.selection?.covers(view.path, line) == true
     val gutter = lineBackground(line, colors, gutter = true)
-    val text = remember(line, style.tabWidth, colors) { lineText(line, view.changes[line.index], style.tabWidth, if (line.kind == LineKind.ADDED) colors.addWord else colors.delWord) }
+    val text = remember(line, tokens, style.tabWidth, colors, code) { lineText(line, view.changes[line.index], tokens, style.tabWidth, if (line.kind == LineKind.ADDED) colors.addWord else colors.delWord, code) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.fillMaxWidth().background(lineBackground(line, colors, gutter = false))
@@ -465,16 +574,17 @@ private fun UnifiedLine(view: FileView, line: DiffLine, style: DiffStyle, colors
 }
 
 @Composable
-private fun SplitLine(view: FileView, pair: SplitRow, style: DiffStyle, colors: DiffColors, scroll: ScrollState, actions: DiffActions?) {
-    Row(Modifier.fillMaxWidth()) {
-        Half(view, pair.left, Side.LEFT, style, colors, scroll, actions, Modifier.weight(1f))
-        Box(Modifier.width(1.dp).height(style.lineHeight).background(MaterialTheme.colorScheme.outlineVariant))
-        Half(view, pair.right, Side.RIGHT, style, colors, scroll, actions, Modifier.weight(1f))
+private fun SplitLine(view: FileView, pair: SplitRow, tokens: (DiffLine) -> List<Token>?, style: DiffStyle, colors: DiffColors, code: CodeColors, scroll: ScrollState, actions: DiffActions?) {
+    // a wrapped line makes both sides tall
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Half(view, pair.left, Side.LEFT, pair.left?.let(tokens), style, colors, code, scroll, actions, Modifier.weight(1f).fillMaxHeight())
+        Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+        Half(view, pair.right, Side.RIGHT, pair.right?.let(tokens), style, colors, code, scroll, actions, Modifier.weight(1f).fillMaxHeight())
     }
 }
 
 @Composable
-private fun Half(view: FileView, line: DiffLine?, side: Side, style: DiffStyle, colors: DiffColors, scroll: ScrollState, actions: DiffActions?, modifier: Modifier) {
+private fun Half(view: FileView, line: DiffLine?, side: Side, tokens: List<Token>?, style: DiffStyle, colors: DiffColors, code: CodeColors, scroll: ScrollState, actions: DiffActions?, modifier: Modifier) {
     val numberWidth = style.numberWidth(view.maxNumber)
     // context lines: only the right side starts a comment, same as GitHub
     val shown = if (line?.kind == LineKind.CONTEXT && side == Side.LEFT) null else line
@@ -482,7 +592,7 @@ private fun Half(view: FileView, line: DiffLine?, side: Side, style: DiffStyle, 
     val empty = line == null
     val gutter = lineBackground(line, colors, gutter = true)
     val word = if (line?.kind == LineKind.ADDED) colors.addWord else colors.delWord
-    val text = remember(line, style.tabWidth, colors) { line?.let { lineText(it, view.changes[it.index], style.tabWidth, word) } ?: AnnotatedString("") }
+    val text = remember(line, tokens, style.tabWidth, colors, code) { line?.let { lineText(it, view.changes[it.index], tokens, style.tabWidth, word, code) } ?: AnnotatedString("") }
     val emptyColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
     Row(
         modifier.background(if (empty) emptyColor else lineBackground(line, colors, gutter = false))
@@ -491,6 +601,10 @@ private fun Half(view: FileView, line: DiffLine?, side: Side, style: DiffStyle, 
     ) {
         if (line == null) {
             Spacer(Modifier.height(style.lineHeight))
+            return@Row
+        }
+        if (line.kind == LineKind.NOTE) {
+            Text(line.text, style = style.text, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = numberWidth))
             return@Row
         }
         Number(if (side == Side.LEFT) line.oldNumber else line.newNumber, numberWidth, style)
@@ -514,7 +628,7 @@ private fun Code(text: AnnotatedString, view: FileView, style: DiffStyle, scroll
         Text(text, style = style.text, color = color, modifier = modifier.padding(end = 8.dp))
     } else {
         Box(modifier.horizontalScroll(scroll)) {
-            Text(text, style = style.text, color = color, softWrap = false, maxLines = 1, modifier = Modifier.width(style.charWidth * (view.maxChars * 1.0f + 4f)))
+            Text(text, style = style.text, color = color, softWrap = false, maxLines = 1, modifier = Modifier.width(style.codeWidth(view.columns)))
         }
     }
 }
@@ -528,8 +642,9 @@ private fun Notice(view: FileView, large: Boolean, images: ImageSource?, onLoad:
                 Hint(pluralStringResource(R.plurals.pulls_large_diff, view.lineCount, view.lineCount))
                 FilledTonalButton(onClick = onLoad) { Text(stringResource(R.string.pulls_load_diff)) }
             }
-            images != null && IMAGE.matches(file.filename) -> ImageDiff(file, images)
+            images != null && images.pictures && IMAGE.matches(file.filename) -> ImageDiff(file, images)
             file.status == FileStatus.RENAMED && file.additions == 0 && file.deletions == 0 -> Hint(stringResource(R.string.pulls_renamed_only))
+            file.additions == 0 && file.deletions == 0 && file.sha == EMPTY_BLOB -> Hint(stringResource(R.string.pulls_empty_file))
             else -> {
                 Hint(stringResource(R.string.pulls_no_patch))
                 TextButton(onClick = onWeb) { Text(stringResource(R.string.open_in_web)) }
@@ -538,12 +653,14 @@ private fun Notice(view: FileView, large: Boolean, images: ImageSource?, onLoad:
     }
 }
 
-/** private repos need the web for now */
+/** git's name for a file without content */
+private const val EMPTY_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+
 @Composable
 private fun ImageDiff(file: FileChange, images: ImageSource) {
     val context = LocalContext.current
     val svg = file.filename.endsWith(".svg", ignoreCase = true)
-    fun request(url: String) = ImageRequest.Builder(context).data(url).apply { if (svg) decoderFactory(SvgDecoder.Factory()) }.build()
+    fun request(url: String) = ImageRequest.Builder(context).data(url).apply { if (svg) decoderFactory(SvgPictures()) }.build()
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val showOld = file.status != FileStatus.ADDED
         val showNew = file.status != FileStatus.REMOVED
@@ -623,7 +740,7 @@ fun ThreadCard(thread: ReviewThread, actions: DiffActions?, showHunk: Boolean) {
                 Column {
                     if (showHunk && thread.root.diffHunk.isNotBlank()) {
                         Text(
-                            thread.root.diffHunk.lines().takeLast(4).joinToString("\n"), style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
+                            thread.root.diffHunk.lines().takeLast(4).joinToString("\n") { Diff.shown(it, 4) }, style = TextStyle(fontFamily = CodeFont, fontSize = 11.sp, textDirection = TextDirection.Ltr),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(8.dp),
                         )
@@ -639,11 +756,11 @@ fun ThreadCard(thread: ReviewThread, actions: DiffActions?, showHunk: Boolean) {
                             MarkdownText(c.body, Modifier.padding(top = 4.dp))
                         }
                     }
-                    if (actions != null) {
+                    if (actions != null && actions.canWrite) {
                         Row(Modifier.padding(horizontal = 4.dp)) {
-                            TextButton(onClick = { actions.onReply(thread) }) { Text(stringResource(R.string.pulls_reply)) }
+                            TextButton(onClick = { actions.onReply(thread) }) { Text(stringResource(if (actions.replyStarted(thread)) R.string.continue_draft else R.string.pulls_reply)) }
                             if (thread.threadId != null && thread.canResolve) {
-                                TextButton(onClick = { actions.onResolve(thread, !thread.resolved) }) {
+                                TextButton(onClick = { actions.onResolve(thread, !thread.resolved) }, enabled = !actions.isResolving(thread)) {
                                     Text(stringResource(if (thread.resolved) R.string.pulls_unresolve else R.string.pulls_resolve))
                                 }
                             }
@@ -657,25 +774,42 @@ fun ThreadCard(thread: ReviewThread, actions: DiffActions?, showHunk: Boolean) {
 
 /** pending review comment, device-only until submitted */
 @Composable
-private fun DraftCard(draft: DraftComment, actions: DiffActions?) {
-    Surface(
-        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-        border = BorderStroke(1.dp, checkColor(CheckState.PENDING).copy(alpha = 0.6f)), modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Pill(stringResource(R.string.pulls_pending), checkColor(CheckState.PENDING))
-                if (draft.startLine != null) Hint(stringResource(R.string.pulls_lines_range, draft.startLine, draft.line), Modifier.padding(start = 4.dp))
-            }
-            MarkdownText(draft.body, Modifier.padding(top = 4.dp, end = 8.dp))
-            if (actions != null) {
-                Row {
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { actions.onDeleteDraft(draft) }) { Text(stringResource(R.string.pulls_delete)) }
-                    TextButton(onClick = { actions.onEditDraft(draft) }) { Text(stringResource(R.string.pulls_edit)) }
-                }
-            }
-        }
+private fun DraftCard(draft: DraftComment, actions: DiffActions?) = DraftFrame {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Pill(stringResource(R.string.pulls_pending), checkColor(CheckState.PENDING))
+        if (draft.startLine != null) Hint(stringResource(R.string.pulls_lines_range, draft.startLine, draft.line), Modifier.padding(start = 4.dp))
+    }
+    MarkdownText(draft.body, Modifier.padding(top = 4.dp, end = 8.dp))
+    if (actions != null) Row {
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = { actions.onDeleteDraft(draft) }) { Text(stringResource(R.string.pulls_delete)) }
+        TextButton(onClick = { actions.onEditDraft(draft) }) { Text(stringResource(R.string.pulls_edit)) }
+    }
+}
+
+@Composable
+private fun DraftFrame(content: @Composable ColumnScope.() -> Unit) = Surface(
+    shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+    border = BorderStroke(1.dp, checkColor(CheckState.PENDING).copy(alpha = 0.6f)), modifier = Modifier.fillMaxWidth(),
+) { Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp), content = content) }
+
+/** a pending comment whose line is gone: what it was about, and what can still be done with it */
+@Composable
+fun StrayDraftCard(draft: DraftComment, actions: DiffActions, onToSummary: () -> Unit) = DraftFrame {
+    Pill(stringResource(R.string.pulls_draft_stray), checkColor(CheckState.PENDING))
+    Hint("${draft.path.substringAfterLast('/')}:${draft.line}", Modifier.padding(top = 4.dp))
+    draft.lines?.let { lines ->
+        Text(
+            lines.takeLast(3).joinToString("\n") { Diff.shown(it, 4) }, style = TextStyle(fontFamily = CodeFont, fontSize = 11.sp, textDirection = TextDirection.Ltr),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 6, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp, end = 8.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(8.dp)).padding(8.dp),
+        )
+    }
+    MarkdownText(draft.body, Modifier.padding(top = 4.dp, end = 8.dp))
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = { actions.onDeleteDraft(draft) }) { Text(stringResource(R.string.pulls_delete)) }
+        TextButton(onClick = { actions.onEditDraft(draft) }) { Text(stringResource(R.string.pulls_edit)) }
+        TextButton(onClick = onToSummary) { Text(stringResource(R.string.pulls_draft_to_summary)) }
     }
 }
 
@@ -686,12 +820,6 @@ fun Pill(text: String, color: Color) {
     }
 }
 
-/** initials, not avatars: avatars cost requests on long threads */
 @Composable
-fun Avatar(login: String, profile: Boolean = true) {
-    val hue = (login.hashCode() and 0xffff) % 360
-    val color = Color.hsv(hue.toFloat(), 0.45f, 0.75f)
-    Box(Modifier.size(22.dp).clip(CircleShape).profileTap(login, profile).background(color, CircleShape), contentAlignment = Alignment.Center) {
-        Text(login.take(1).uppercase(), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-    }
-}
+fun Avatar(login: String, url: String? = null, profile: Boolean = true) =
+    io.github.professorengineergit.tentako.features.repos.Avatar(login, url, 22.dp, profile = profile)

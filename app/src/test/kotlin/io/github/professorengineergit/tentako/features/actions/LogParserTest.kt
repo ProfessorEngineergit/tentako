@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.core.JobLog
 import io.github.professorengineergit.tentako.core.RunState
 import io.github.professorengineergit.tentako.core.Step
 import java.time.Instant
@@ -116,5 +117,27 @@ class LogParserTest {
         assertEquals(AnsiColor.Indexed(4), text.spans[2].background)
         assertEquals(0xFF0000, Ansi.paletteRgb(196))
         assertEquals(0x080808, Ansi.paletteRgb(232))
+    }
+
+    @Test fun sharesTheEndInWholeLines() {
+        val log = LogParser.parse("one\ntwo\nthree\n")
+        assertEquals("one\ntwo\nthree" to false, LogRows.tail(log, 100))
+        assertEquals("two\nthree" to true, LogRows.tail(log, 10))
+        assertEquals("ee" to true, LogRows.tail(log, 2))
+        assertEquals("" to false, LogRows.tail(LogParser.parse(""), 10))
+    }
+
+    @Test fun aSavedLogIsWholeOrNotThere() {
+        val dir = java.nio.file.Files.createTempDirectory("logs").toFile()
+        val file = java.io.File(dir, "a/1.log")
+        assertNull(ActionsData.savedLog(file, 10))
+        ActionsData.saveLog(file, JobLog("all of it", false, null), 10)
+        assertEquals(JobLog("all of it", false, null), ActionsData.savedLog(file, 1000))
+        ActionsData.saveLog(file, JobLog("the start", true, null), 10)
+        assertEquals(JobLog("the start", true, null), ActionsData.savedLog(file, 10))
+        // a higher limit shows more, so load again
+        assertNull(ActionsData.savedLog(file, 20))
+        assertEquals(setOf("1.log", "1.log.cut"), file.parentFile.list()!!.toSet())
+        dir.deleteRecursively()
     }
 }

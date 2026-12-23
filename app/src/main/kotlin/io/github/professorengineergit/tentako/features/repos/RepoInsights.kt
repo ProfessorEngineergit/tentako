@@ -1,5 +1,15 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.underBars
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -14,12 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -39,8 +45,9 @@ import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.GroupCard
 import io.github.professorengineergit.tentako.ui.MainViewModel
+import io.github.professorengineergit.tentako.ui.Problem
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
-import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.problem
 import io.github.professorengineergit.tentako.ui.timeText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -59,12 +66,21 @@ data class SecurityAlert(val kind: Kind, val title: String, val detail: String, 
 /** null = refused (not enabled or no access) */
 data class SecurityAlerts(val dependencies: List<SecurityAlert>?, val code: List<SecurityAlert>?, val secrets: List<SecurityAlert>?)
 
+/** a number GitHub works out on demand: the first question only starts the count (202, no data) */
+sealed interface Stat<out T> {
+    data class Known<T>(val value: T) : Stat<T>
+    data object Counting : Stat<Nothing>
+    data class Failed(val problem: Problem) : Stat<Nothing>
+}
+
 /** traffic is null without push access */
 data class RepoInsightsData(
-    val weeklyCommits: List<Int>?,
+    val weeklyCommits: Stat<List<Int>>,
     val views: Pair<Int, Int>?, val clones: Pair<Int, Int>?, val dailyViews: List<Int>,
-    val contributors: List<Pair<String, Int>>,
-)
+    val contributors: Stat<List<Pair<String, Int>>>,
+) {
+    val counting get() = weeklyCommits == Stat.Counting || contributors == Stat.Counting
+}
 
 object InsightsSource {
     private val json = Json { ignoreUnknownKeys = true }
@@ -126,14 +142,32 @@ object InsightsSource {
         }
         val api = AppGraph.api
         return coroutineScope {
-            val deps = async { orNull { api.read("/repos/$repo/dependabot/alerts?state=open&per_page=100", refresh, parse = ::dependabot).value } }
-            val code = async { orNull { api.read("/repos/$repo/code-scanning/alerts?state=open&per_page=100", refresh, parse = ::codeScanning).value } }
-            val secrets = async { orNull { api.read("/repos/$repo/secret-scanning/alerts?state=open&per_page=100", refresh, parse = ::secrets).value } }
-            Loaded(SecurityAlerts(deps.await(), code.await(), secrets.await()), now, null)
+            val deps = async { orNull { api.read("/repos/$repo/dependabot/alerts?state=open&per_page=100", refresh, parse = ::dependabot) } }
+            val code = async { orNull { api.read("/repos/$repo/code-scanning/alerts?state=open&per_page=100", refresh, parse = ::codeScanning) } }
+            val secrets = async { orNull { api.read("/repos/$repo/secret-scanning/alerts?state=open&per_page=100", refresh, parse = ::secrets) } }
+            joined(SecurityAlerts(deps.await()?.value, code.await()?.value, secrets.await()?.value), listOf(deps.await(), code.await(), secrets.await()))
         }
     }
 
-    fun weekly(body: String): List<Int>? = runCatching { json.parseToJsonElement(body).arr()?.mapNotNull { it.obj()?.get("total").int() } }.getOrNull()?.takeIf { it.isNotEmpty() }
+    /** only as fresh as its oldest part */
+    internal fun <T> joined(value: T, parts: List<Loaded<*>?>): Loaded<T> {
+        val known = parts.filterNotNull()
+        return Loaded(value, known.minOfOrNull { it.fetchedAt } ?: System.currentTimeMillis(), known.firstNotNullOfOrNull { it.stale })
+    }
+
+    /** a list is an answer, `{}` or nothing means GitHub is still counting */
+    internal fun <T> stat(body: String, parse: (String) -> T): Stat<T> =
+        if (body.isNotBlank() && json.parseToJsonElement(body) is JsonArray) Stat.Known(parse(body)) else Stat.Counting
+
+    private suspend fun <T> statOf(block: suspend () -> Loaded<Stat<T>>): Loaded<Stat<T>> = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Loaded(Stat.Failed(e.problem(AppGraph.context)), System.currentTimeMillis(), null)
+    }
+
+    fun weekly(body: String): List<Int> = json.parseToJsonElement(body).arr().orEmpty().mapNotNull { it.obj()?.get("total").int() }
 
     fun traffic(body: String): Triple<Int, Int, List<Int>> {
         val o = json.parseToJsonElement(body).obj()
@@ -141,29 +175,34 @@ object InsightsSource {
         return Triple(o?.get("count").int() ?: 0, o?.get("uniques").int() ?: 0, days)
     }
 
-    fun contributors(body: String): List<Pair<String, Int>> = runCatching {
+    fun contributors(body: String): List<Pair<String, Int>> =
         json.parseToJsonElement(body).arr().orEmpty().mapNotNull { c ->
             val o = c.obj() ?: return@mapNotNull null
             (o["author"].obj()?.get("login").str() ?: return@mapNotNull null) to (o["total"].int() ?: 0)
         }.sortedByDescending { it.second }.take(10)
-    }.getOrDefault(emptyList())
 
     suspend fun insights(repo: String, refresh: Boolean): Loaded<RepoInsightsData> {
         val now = System.currentTimeMillis()
         if (AppGraph.session.demo) {
             val weeks = List(52) { i -> ((kotlin.math.sin(i / 5.0) + 1.3) * 9).toInt() + (i % 7) }
-            return Loaded(RepoInsightsData(weeks, 1840 to 412, 96 to 31, List(14) { 90 + (it * 37 % 80) }, listOf("coral" to 412, "drift" to 188, "tide" to 61)), now, null)
+            return Loaded(RepoInsightsData(Stat.Known(weeks), 1840 to 412, 96 to 31, List(14) { 90 + (it * 37 % 80) }, Stat.Known(listOf("coral" to 412, "drift" to 188, "tide" to 61))), now, null)
         }
         val api = AppGraph.api
         return coroutineScope {
-            // stats are computed on demand, first call gets 202 with no data
-            val weekly = async { runCatching { api.read("/repos/$repo/stats/commit_activity", refresh, parse = ::weekly).value }.getOrNull() }
-            val people = async { runCatching { api.read("/repos/$repo/stats/contributors", refresh, parse = ::contributors).value }.getOrDefault(emptyList()) }
-            val views = async { orNull { api.read("/repos/$repo/traffic/views", refresh, parse = ::traffic).value } }
-            val clones = async { orNull { api.read("/repos/$repo/traffic/clones", refresh, parse = ::traffic).value } }
-            val v = runCatching { views.await() }.getOrNull()
-            val c = runCatching { clones.await() }.getOrNull()
-            Loaded(RepoInsightsData(weekly.await(), v?.let { it.first to it.second }, c?.let { it.first to it.second }, v?.third.orEmpty(), people.await()), now, null)
+            val weekly = async { statOf { api.read("/repos/$repo/stats/commit_activity", refresh) { stat(it, ::weekly) } } }
+            val people = async { statOf { api.read("/repos/$repo/stats/contributors", refresh) { stat(it, ::contributors) } } }
+            // extra, shown only to people who can push
+            suspend fun traffic(kind: String) = try {
+                api.read("/repos/$repo/traffic/$kind", refresh, parse = ::traffic)
+            } catch (_: java.io.IOException) {
+                null
+            }
+            val views = async { traffic("views") }
+            val clones = async { traffic("clones") }
+            val v = views.await()
+            val c = clones.await()
+            val data = RepoInsightsData(weekly.await().value, v?.value?.let { it.first to it.second }, c?.value?.let { it.first to it.second }, v?.value?.third.orEmpty(), people.await().value)
+            joined(data, listOf(weekly.await(), people.await(), v, c))
         }
     }
 }
@@ -174,10 +213,10 @@ fun SecurityScreen(repo: String, main: MainViewModel) {
     val web = "${Hosts.web}/$repo/security"
     ScreenScaffold(
         stringResource(R.string.repos_security), main, subtitle = repo,
-        actions = { IconButton(onClick = { main.webLink = web }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) } },
+        actions = { WebMenu(main, web) },
     ) { padding ->
-        Loadable(model, Modifier.padding(padding), onWeb = { main.webLink = web }) { alerts ->
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+        Loadable(model, Modifier.underBars(padding), onWeb = { main.webLink = web }) { alerts ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = LocalCoveredEnd.current + 24.dp).wrapContentWidth().readable()) {
                 AlertGroup(R.string.repos_security_dependabot, alerts.dependencies, main)
                 AlertGroup(R.string.repos_security_code, alerts.code, main)
                 AlertGroup(R.string.repos_security_secrets, alerts.secrets, main)
@@ -203,7 +242,7 @@ private fun AlertGroup(title: Int, alerts: List<SecurityAlert>?, main: MainViewM
             else -> alerts.forEach { a ->
                 Row(Modifier.fillMaxWidth().clickable { main.webLink = a.url }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(a.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(a.title, style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis)
                         Text(
                             listOf(a.detail, timeText(a.createdAt)).filter { it.isNotEmpty() }.joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -211,22 +250,23 @@ private fun AlertGroup(title: Int, alerts: List<SecurityAlert>?, main: MainViewM
                     }
                     if (a.severity.isNotEmpty()) SeverityChip(a.severity)
                 }
-            }
+            }.also { if (alerts.size >= 100) Hint(R.string.repos_security_more) }
         }
     }
 }
 
+/** the scale of github.com: red, orange, yellow, grey */
 @Composable
 private fun SeverityChip(severity: String) {
-    val colors = MaterialTheme.colorScheme
-    val (bg, fg) = when (severity.lowercase()) {
-        "critical", "high", "error" -> colors.errorContainer to colors.onErrorContainer
-        "medium", "moderate", "warning" -> colors.tertiaryContainer to colors.onTertiaryContainer
-        else -> colors.surfaceContainerHighest to colors.onSurfaceVariant
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val (color, label) = when (severity.lowercase()) {
+        "critical", "error" -> MaterialTheme.colorScheme.error to stringResource(R.string.repos_severity_critical)
+        "high" -> (if (dark) Color(0xFFF0883E) else Color(0xFFBC4C00)) to stringResource(R.string.repos_severity_high)
+        "medium", "moderate", "warning" -> (if (dark) Color(0xFFD29922) else Color(0xFF9A6700)) to stringResource(R.string.repos_severity_medium)
+        "low", "note" -> MaterialTheme.colorScheme.onSurfaceVariant to stringResource(R.string.repos_severity_low)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant to severity.replaceFirstChar { it.uppercase() }
     }
-    Surface(color = bg, contentColor = fg, shape = RoundedCornerShape(50)) {
-        Text(severity.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-    }
+    Box(Modifier.padding(start = 8.dp)) { Badge(label, color) }
 }
 
 @Composable
@@ -235,18 +275,25 @@ fun InsightsScreen(repo: String, main: MainViewModel) {
     val web = "${Hosts.web}/$repo/pulse"
     ScreenScaffold(
         stringResource(R.string.repos_insights), main, subtitle = repo,
-        actions = { IconButton(onClick = { main.webLink = web }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) } },
+        actions = { WebMenu(main, web) },
     ) { padding ->
-        Loadable(model, Modifier.padding(padding), onWeb = { main.webLink = web }) { data ->
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+        Loadable(model, Modifier.underBars(padding), onWeb = { main.webLink = web }) { data ->
+            var looks by rememberSaveable { mutableIntStateOf(0) }
+            LaunchedEffect(data) {
+                if (!data.counting || looks >= 5) return@LaunchedEffect
+                kotlinx.coroutines.delay(3_000L * (looks + 1))
+                looks++
+                model.revalidate(true)
+            }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = LocalCoveredEnd.current + 24.dp).wrapContentWidth().readable()) {
                 Heading(R.string.repos_insights_commits)
                 GroupCard {
-                    val weeks = data.weeklyCommits
-                    if (weeks == null) Text(stringResource(R.string.repos_insights_computing), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
-                    else Column(Modifier.padding(16.dp)) {
-                        Text(stringResource(R.string.repos_insights_commits_year, weeks.sum()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(12.dp))
-                        Bars(weeks, MaterialTheme.colorScheme.primary)
+                    StatBody(data.weeklyCommits, looks < 5, R.string.repos_insights_no_commits, { it.sum() == 0 }, { model.load(true) }) { weeks ->
+                        Column(Modifier.padding(16.dp)) {
+                            Text(stringResource(R.string.repos_insights_commits_year, weeks.sum()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(12.dp))
+                            Bars(weeks, MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
                 if (data.views != null || data.clones != null) {
@@ -259,24 +306,27 @@ fun InsightsScreen(repo: String, main: MainViewModel) {
                             }
                             if (data.dailyViews.isNotEmpty()) {
                                 Spacer(Modifier.height(12.dp))
-                                Bars(data.dailyViews, MaterialTheme.colorScheme.tertiary)
+                                Bars(data.dailyViews, MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
                 }
-                if (data.contributors.isNotEmpty()) {
-                    Heading(R.string.repos_contributors)
-                    GroupCard {
-                        val top = data.contributors.first().second.coerceAtLeast(1)
-                        data.contributors.forEach { (login, commits) ->
-                            Row(Modifier.fillMaxWidth().clickable { main.openLink("${Hosts.web}/$login") }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Avatar(login, "https://avatars.githubusercontent.com/$login?s=64", 28.dp, profile = true)
-                                Text(login, Modifier.padding(start = 12.dp).width(110.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Heading(R.string.repos_contributors)
+                GroupCard {
+                    StatBody(data.contributors, looks < 5, R.string.repos_none_yet, { it.isEmpty() }, { model.load(true) }) { people ->
+                        val top = people.first().second.coerceAtLeast(1)
+                        people.forEach { (login, commits) ->
+                            Row(Modifier.fillMaxWidth().clickable { main.openLink(profileUrl(login)) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Avatar(login, null, 28.dp, profile = true)
+                                Row(Modifier.padding(start = 12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(shownLogin(login), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    BotMark(login)
+                                }
                                 val primary = MaterialTheme.colorScheme.primary
-                                Canvas(Modifier.weight(1f).height(8.dp)) {
+                                Canvas(Modifier.padding(start = 12.dp).weight(1f).height(8.dp)) {
                                     drawRoundRect(primary, size = Size(size.width * commits / top, size.height), cornerRadius = CornerRadius(size.height / 2))
                                 }
-                                Text(commits.toString(), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
+                                Text(compactCount(commits), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
                             }
                         }
                     }
@@ -285,6 +335,19 @@ fun InsightsScreen(repo: String, main: MainViewModel) {
         }
     }
 }
+
+/** counting, refused and empty say different things */
+@Composable
+private fun <T> StatBody(stat: Stat<T>, soon: Boolean, none: Int, empty: (T) -> Boolean, onRetry: () -> Unit, content: @Composable (T) -> Unit) {
+    when (stat) {
+        is Stat.Failed -> ProblemLine(stat.problem, onRetry = onRetry)
+        Stat.Counting -> Hint(if (soon) R.string.repos_insights_computing else R.string.repos_insights_later)
+        is Stat.Known -> if (empty(stat.value)) Hint(none) else content(stat.value)
+    }
+}
+
+@Composable
+private fun Hint(text: Int) = Text(stringResource(text), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
 
 @Composable
 private fun Heading(text: Int) {

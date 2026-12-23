@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,7 +51,7 @@ fun UpdateSheet() {
     val offer by Updates.offer.collectAsStateWithLifecycle()
     val download by Updates.download.collectAsStateWithLifecycle()
     val available = offer ?: return
-    ModalBottomSheet(onDismissRequest = { if (download !is Updates.Download.Running) Updates.later() }) {
+    ModalBottomSheet(onDismissRequest = { if (download !is Updates.Download.Running) Updates.later() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.update_title, available.version), style = MaterialTheme.typography.headlineSmall)
             Text(
@@ -58,7 +59,8 @@ fun UpdateSheet() {
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (available.release.body.isNotBlank()) {
-                Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                // the notes give way, the buttons never do
+                Column(Modifier.weight(1f, fill = false).heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
                     MarkdownText(available.release.body, repository = Updates.REPO)
                 }
             }
@@ -67,19 +69,27 @@ fun UpdateSheet() {
                     val p = d.progress
                     if (p == null) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                     else LinearWavyProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
-                    Text(stringResource(R.string.update_downloading), style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(stringResource(R.string.update_downloading), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                        TextButton(onClick = { Updates.cancel(context) }) { Text(stringResource(R.string.cancel)) }
+                    }
                 }
                 else -> {
                     if (d is Updates.Download.Failed) {
                         Text(stringResource(R.string.update_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                     }
-                    Button(onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        scope.launch { Updates.install(context, available) }
-                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.update_install)) }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    val low = LocalWindowShape.current.low
+                    val install = @Composable { modifier: Modifier ->
+                        Button(onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            scope.launch { Updates.install(context, available) }
+                        }, modifier = modifier) { Text(stringResource(R.string.update_install)) }
+                    }
+                    if (!low) install(Modifier.fillMaxWidth())
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (low) Arrangement.spacedBy(8.dp) else Arrangement.SpaceBetween) {
                         TextButton(onClick = { Updates.skip(context) }) { Text(stringResource(R.string.update_skip)) }
                         TextButton(onClick = { Updates.later() }) { Text(stringResource(R.string.update_later)) }
+                        if (low) install(Modifier.weight(1f))
                     }
                 }
             }

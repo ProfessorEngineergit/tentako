@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.underBars
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +35,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +62,7 @@ import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -137,18 +141,22 @@ fun CreateRepoScreen(preset: String?, main: MainViewModel) {
     }
     val pending by AppGraph.outbox.state.collectAsStateWithLifecycle()
     val failed: Outbox.Pending? = pending.firstOrNull { it.id == sending && it.error != null }
-    LaunchedEffect(sending, pending) {
+    // true while somebody looks, else a message has to say how it went
+    val watching = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
+    DisposableEffect(Unit) { onDispose { watching.set(false) } }
+    LaunchedEffect(sending) {
         val id = sending ?: return@LaunchedEffect
-        if (pending.none { it.id == id }) {
-            AppGraph.drafts.put(DRAFT, "")
-            val repo = created ?: run { sending = null; return@LaunchedEffect }
-            born++
-            kotlinx.coroutines.delay(750)
+        val repo = created
+        if (!ReposEdits.delivered(id) || repo == null) {
             sending = null
-            Snacks.show(Snack(R.string.repos_created, listOf(repo)))
-            main.back()
-            main.repos(RepoPaths.repo(repo))
+            return@LaunchedEffect
         }
+        born++
+        delay(750)
+        sending = null
+        Snacks.show(Snack(R.string.repos_created, listOf(repo)))
+        main.back()
+        main.repos(RepoPaths.repo(repo))
     }
 
     fun create() {
@@ -162,18 +170,29 @@ fun CreateRepoScreen(preset: String?, main: MainViewModel) {
             isOrg -> "/orgs/$owner/repos"
             else -> "/user/repos"
         }
-        created = "$owner/$finalName"
-        sending = AppGraph.outbox.add(Outbox.Kind.REQUEST, 0, method = "POST", path = path, body = body, idempotent = false, tag = "repos:create:$owner/$finalName").id
+        val repo = "$owner/$finalName"
+        val typed = AppGraph.drafts.get(DRAFT)
+        created = repo
+        val id = AppGraph.outbox.add(Outbox.Kind.REQUEST, 0, method = "POST", path = path, body = body, idempotent = false, tag = "repos:create:$repo").id
+        sending = id
+        AppGraph.scope.launch {
+            if (!ReposEdits.delivered(id)) return@launch
+            if (AppGraph.drafts.get(DRAFT).let { it == typed || it.isEmpty() }) AppGraph.drafts.put(DRAFT, "")
+            if (!watching.get()) Snacks.show(Snack(R.string.repos_created, listOf(repo), action = R.string.repos_open_created) { main.repos(RepoPaths.repo(repo)) })
+        }
     }
 
     ScreenScaffold(stringResource(R.string.repos_new_repo), main) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).imePadding(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.fillMaxSize().underBars(padding).imePadding(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp).padding(bottom = LocalCoveredEnd.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (failed != null) {
                     Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer, shape = MaterialTheme.shapes.medium) {
                         Column(Modifier.padding(12.dp)) {
                             Text(stringResource(R.string.pending_failed, failed.error.orEmpty()))
-                            TextButton(onClick = { AppGraph.outbox.cancel(failed.id); sending = null }) { Text(stringResource(R.string.repos_discard)) }
+                            Row {
+                                TextButton(onClick = { AppGraph.outbox.retry(failed.id) }) { Text(stringResource(R.string.retry)) }
+                                TextButton(onClick = { AppGraph.outbox.cancel(failed.id); sending = null }) { Text(stringResource(R.string.repos_discard)) }
+                            }
                         }
                     }
                 }

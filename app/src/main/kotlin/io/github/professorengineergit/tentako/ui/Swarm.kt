@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -11,6 +12,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -197,6 +199,11 @@ class Swarm(private val fieldWidth: Float, private val fieldHeight: Float, priva
         }
         phase = Phase.GATHER
         clock = 0f
+    }
+
+    /** lets a formed symbol go, the strokes only drift from here */
+    fun scatter() {
+        if (phase != Phase.DRIFT) release()
     }
 
     private fun release() {
@@ -387,25 +394,32 @@ object Symbols {
 fun SwarmScene(
     modifier: Modifier = Modifier,
     centerFraction: Float = 0.3f,
+    centerXFraction: Float = 0.5f,
     /** form just this symbol, flying in from the field, instead of cycling */
     only: Int? = null,
     sizeFraction: Float = 0.62f,
     tint: androidx.compose.ui.graphics.Color? = null,
+    /** the first symbol; the cycle through the others follows */
+    start: Int = Symbols.LOGO,
+    /** false: the strokes only drift, where text covers the scene */
+    symbols: Boolean = true,
     onTouched: () -> Unit = {},
 ) {
+    val forming by rememberUpdatedState(symbols)
     val level = LocalSettings.current.motion
     val density = LocalDensity.current.density
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val swarm = remember(size, level) {
+    val swarm = remember(size, level, centerFraction, centerXFraction) {
         if (size == IntSize.Zero) null else Swarm(size.width.toFloat(), size.height.toFloat(), density).apply {
+            centerX = size.width * centerXFraction
             centerY = size.height * centerFraction
             this.size = min(min(size.width * sizeFraction, 270f * density), size.height * 0.7f)
             when {
                 only != null -> hold(only, settle = level == MotionLevel.OFF)
-                level != MotionLevel.FULL -> hold(Symbols.LOGO, settle = true)
-                else -> startWith = Symbols.LOGO
+                level != MotionLevel.FULL -> if (symbols) hold(start, settle = true)
+                else -> startWith = start
             }
         }
     }
@@ -419,16 +433,23 @@ fun SwarmScene(
     val paint = remember(swarm) { SwarmPaint(swarm?.count ?: 0) }
     var frame by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(swarm) {
+    // bumped by a touch after the frames have stopped
+    var wake by remember { mutableIntStateOf(0) }
+    LaunchedEffect(swarm, wake) {
         val field = swarm ?: return@LaunchedEffect
         if (level == MotionLevel.OFF) return@LaunchedEffect
         var last = 0L
         var lastTick = 0L
-        while (true) {
+        // one symbol that stands still needs no more frames
+        val cycling = level == MotionLevel.FULL && only == null
+        var calm = 0f
+        while (cycling || touch.at != null || calm < CALM_SECONDS) {
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0f else min(0.033f, (now - last) / 1e9f)
                 last = now
-                field.step(dt, touch.at, touch.velocity, cycle = level == MotionLevel.FULL && only == null)
+                calm = if (touch.at != null) 0f else calm + dt
+                if (cycling && !forming) field.scatter()
+                field.step(dt, touch.at, touch.velocity, cycle = cycling && forming)
                 val want = tint ?: palette.getOrElse(field.shape) { colors.primary }
                 shown = lerp(shown, want, min(1f, dt * 3f))
                 touch.velocity = touch.velocity * 0.85f
@@ -452,6 +473,7 @@ fun SwarmScene(
                 val down = awaitFirstDown(requireUnconsumed = false)
                 onTouched()
                 touch.at = down.position
+                if (level != MotionLevel.FULL || only != null) wake++
                 touch.time = down.uptimeMillis
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 while (true) {
@@ -502,6 +524,9 @@ fun SwarmScene(
 }
 
 private const val BUCKETS = 12
+
+/** time to form and to come to rest */
+private const val CALM_SECONDS = 5f
 
 private class SwarmPaint(count: Int) {
     val paints = Array(BUCKETS) {

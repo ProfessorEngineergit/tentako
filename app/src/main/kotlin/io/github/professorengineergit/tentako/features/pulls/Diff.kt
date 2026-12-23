@@ -33,13 +33,17 @@ data class Hunk(
     val lines: List<DiffLine>,
 ) {
     /** whitespace-only change */
-    val whitespaceOnly: Boolean
-        get() {
-            val removed = lines.filter { it.kind == LineKind.DELETED }
-            val added = lines.filter { it.kind == LineKind.ADDED }
-            if (removed.isEmpty() && added.isEmpty()) return false
-            return squash(removed) == squash(added)
-        }
+    val whitespaceOnly: Boolean = run {
+        val removed = lines.filter { it.kind == LineKind.DELETED }
+        val added = lines.filter { it.kind == LineKind.ADDED }
+        (removed.isNotEmpty() || added.isNotEmpty()) && squash(removed) == squash(added)
+    }
+
+    // a side without lines names the line before it
+    val firstOld: Int get() = if (oldCount == 0) oldStart + 1 else oldStart
+    val firstNew: Int get() = if (newCount == 0) newStart + 1 else newStart
+    val nextOld: Int get() = firstOld + oldCount
+    val nextNew: Int get() = firstNew + newCount
 
     private fun squash(lines: List<DiffLine>) = lines.joinToString("") { line -> line.text.filterNot { it.isWhitespace() } }
 }
@@ -125,7 +129,8 @@ object Diff {
                     flush()
                     rows += SplitRow(line, line)
                 }
-                LineKind.NOTE -> Unit
+                // belongs to the line above it, on that line's side
+                LineKind.NOTE -> if (added.isEmpty()) removed += line else added += line
             }
         }
         flush()
@@ -155,11 +160,19 @@ object Diff {
         return hunks[end.hunk].lines.filter { it.index in start.index..end.index && it.kind != LineKind.NOTE }
     }
 
-    /** ```suggestion prefilled with the current text, like GitHub. New-side lines only */
+    /** a fence no line of [text] can close */
+    fun fence(text: String): String {
+        val longest = Regex("`+").findAll(text).maxOfOrNull { it.value.length } ?: 0
+        return "`".repeat(maxOf(3, longest + 1))
+    }
+
+    /** ```suggestion prefilled with the current text, like GitHub. null over removed lines, GitHub refuses those */
     fun suggestion(lines: List<DiffLine>): String? {
-        val kept = lines.filter { it.kind != LineKind.DELETED }
-        if (kept.isEmpty()) return null
-        return "```suggestion\n" + kept.joinToString("\n") { it.text } + "\n```"
+        val kept = lines.filter { it.kind != LineKind.NOTE }
+        if (kept.isEmpty() || kept.any { it.kind == LineKind.DELETED }) return null
+        val text = kept.joinToString("\n") { it.text }
+        val fence = fence(text)
+        return "${fence}suggestion\n$text\n$fence"
     }
 
     /** changed span (between common prefix and suffix) of each paired removed/added line, by index */
@@ -175,15 +188,36 @@ object Diff {
             while (start < a.length && start < b.length && a[start] == b[start]) start++
             var end = 0
             while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] == b[b.length - 1 - end]) end++
-            // mostly different lines read better without a highlight
-            val changedA = a.length - start - end
-            val changedB = b.length - start - end
-            if (start + end < 3) continue
-            if (changedA > 0) out[old.index] = start until a.length - end
-            if (changedB > 0) out[new.index] = start until b.length - end
+            // a line that changed (nearly) all over reads better without marks. Indentation says nothing about that
+            fun solid(from: Int, to: Int) = (from until to).count { !a[it].isWhitespace() }
+            val shared = solid(0, start) + solid(a.length - end, a.length)
+            val shorter = minOf(solid(0, a.length), b.count { !it.isWhitespace() })
+            if (shared < 3 || shared * 2 < shorter) continue
+            if (a.length - start - end > 0) out[old.index] = start until a.length - end
+            if (b.length - start - end > 0) out[new.index] = start until b.length - end
         }
         return out
     }
+
+    /** nobody reads further on a phone, and a minified file has lines of a million characters */
+    const val LONGEST = 2000
+
+    /** as drawn: tabs expanded, the rest of a very long line only counted */
+    fun shown(text: String, tabWidth: Int): String =
+        if (text.length <= LONGEST) expandTabs(text, tabWidth)
+        else expandTabs(text.take(LONGEST), tabWidth) + " … +${text.length - LONGEST}"
+
+    /** width in monospace columns; Chinese, Japanese, Korean and emoji take two */
+    fun columns(text: String): Int = text.length + text.count(::isWide)
+
+    private fun isWide(c: Char): Boolean = c.code >= 0x1100 && (
+        c.code <= 0x115F || c.code in 0x2E80..0xA4CF || c.code in 0xAC00..0xD7A3 || c.code in 0xF900..0xFAFF ||
+            c.code in 0xFE30..0xFE6F || c.code in 0xFF00..0xFF60 || c.code in 0xFFE0..0xFFE6
+        )
+
+    /** an empty file has no lines, not one */
+    fun fileLines(text: String): List<String> =
+        if (text.isEmpty()) emptyList() else text.replace("\r\n", "\n").removeSuffix("\n").split('\n')
 
     fun expandTabs(text: String, width: Int): String {
         if ('\t' !in text) return text

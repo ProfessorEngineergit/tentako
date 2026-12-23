@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.core.CheckState
 import io.github.professorengineergit.tentako.core.GitHubApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -39,7 +40,11 @@ data class PullInfo(
     val requestedTeams: List<String>,
     val autoMerge: Boolean,
     val htmlUrl: String,
-)
+    /** one of several pull requests on top of each other; the plain merge call refuses those */
+    val stacked: Boolean = false,
+) {
+    val fromFork: Boolean get() = headRepo != null && headRepo != baseRepo
+}
 
 data class RepoInfo(
     val fullName: String,
@@ -50,6 +55,13 @@ data class RepoInfo(
     val deleteBranchOnMerge: Boolean,
     val canPush: Boolean,
     val defaultBranch: String,
+    /** may label, close, ask reviewers */
+    val canTriage: Boolean = canPush,
+    /** torvalds/linux and mirrors switch them off */
+    val takesPulls: Boolean = true,
+    /** what this is a fork of */
+    val parent: String? = null,
+    val parentBranch: String? = null,
 ) {
     val methods: List<MergeMethod>
         get() = buildList {
@@ -65,11 +77,9 @@ enum class MergeMethod(val api: String, val graphql: String) {
 
 enum class ReviewState { APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED, PENDING }
 
-data class ReviewInfo(val id: Long, val author: String, val state: ReviewState, val submittedAt: Long?, val body: String)
+data class ReviewInfo(val id: Long, val author: String, val state: ReviewState, val submittedAt: Long?, val body: String, val nodeId: String = "", val commitId: String? = null)
 
 data class ReviewerStatus(val name: String, val state: ReviewState, val isTeam: Boolean = false, val requested: Boolean = false)
-
-enum class CheckState { SUCCESS, FAILURE, PENDING, NEUTRAL, SKIPPED, CANCELLED }
 
 /** check run or commit status */
 data class CheckItem(
@@ -87,8 +97,8 @@ data class CheckItem(
     val isActions: Boolean get() = url?.contains("/actions/runs/") == true
 }
 
-data class CheckCounts(val passing: Int, val failing: Int, val pending: Int, val other: Int) {
-    val total: Int get() = passing + failing + pending + other
+data class CheckCounts(val passing: Int, val failing: Int, val pending: Int, val other: Int, val needsYou: Int = 0) {
+    val total: Int get() = passing + failing + pending + other + needsYou
 }
 
 enum class FileStatus { ADDED, REMOVED, MODIFIED, RENAMED, COPIED, CHANGED, UNCHANGED }
@@ -122,6 +132,8 @@ data class ReviewComment(
     val inReplyTo: Long?,
     val diffHunk: String,
     val htmlUrl: String,
+    /** about the file as a whole, not a line */
+    val onFile: Boolean = false,
 )
 
 data class ReviewThread(
@@ -140,7 +152,15 @@ data class ReviewThread(
 data class ThreadMeta(val id: String, val resolved: Boolean, val outdated: Boolean, val canResolve: Boolean, val firstCommentId: Long?)
 
 /** GraphQL-only bits: thread resolution, viewed marks */
-data class PullMeta(val threads: List<ThreadMeta>, val viewed: Map<String, String>)
+data class PullMeta(val threads: List<ThreadMeta>, val viewed: Map<String, String>) {
+    operator fun plus(more: PullMeta) = PullMeta(threads + more.threads, viewed + more.viewed)
+}
+
+/** where the next page starts, null when that list is done */
+data class MetaPage(val meta: PullMeta, val nextThreads: String?, val nextFiles: String?)
+
+/** what only GraphQL knows about merging. null fields: GitHub didn't say */
+data class PullAccess(val canDeleteHead: Boolean?, val headGone: Boolean, val canAutoMerge: Boolean?, val inQueue: Boolean, val position: Int?, val base: String?)
 
 data class CommitInfo(
     val sha: String,
@@ -149,6 +169,8 @@ data class CommitInfo(
     val authorLogin: String?,
     val date: Long,
     val state: CheckState? = null,
+    val avatar: String? = null,
+    val verified: Boolean = false,
 ) {
     val headline: String get() = message.substringBefore('\n')
     val shortSha: String get() = sha.take(7)
@@ -176,7 +198,7 @@ object PullParse {
             commits = dto.commits, additions = dto.additions, deletions = dto.deletions, changedFiles = dto.changedFiles,
             requestedReviewers = dto.requestedReviewers.map { it.login },
             requestedTeams = dto.requestedTeams.map { it.slug },
-            autoMerge = dto.autoMerge != null, htmlUrl = dto.htmlUrl,
+            autoMerge = dto.autoMerge != null, htmlUrl = dto.htmlUrl, stacked = dto.stack is JsonObject,
         )
     }
 
@@ -186,11 +208,13 @@ object PullParse {
         return RepoInfo(
             dto.fullName, dto.allowMerge, dto.allowSquash, dto.allowRebase, dto.allowAutoMerge, dto.deleteBranchOnMerge,
             canPush = p != null && (p.push || p.maintain || p.admin), defaultBranch = dto.defaultBranch,
+            canTriage = p != null && (p.triage || p.push || p.maintain || p.admin),
+            takesPulls = dto.hasPulls, parent = dto.parent?.fullName, parentBranch = dto.parent?.defaultBranch,
         )
     }
 
     fun reviews(body: String): List<ReviewInfo> = json.decodeFromString<List<ReviewDto>>(body).map {
-        ReviewInfo(it.id, it.user?.login ?: "ghost", reviewState(it.state), it.submittedAt?.let(GitHubApi::time), it.body.orEmpty())
+        ReviewInfo(it.id, it.user?.login ?: "ghost", reviewState(it.state), it.submittedAt?.let(GitHubApi::time), it.body.orEmpty(), it.nodeId, it.commitId)
     }
 
     fun files(body: String): List<FileChange> = json.decodeFromString<List<FileDto>>(body).map(::file)
@@ -205,20 +229,12 @@ object PullParse {
             startLine = it.startLine, side = side(it.side) ?: Side.RIGHT, startSide = side(it.startSide),
             body = it.body.orEmpty(), author = it.user?.login ?: "ghost", createdAt = GitHubApi.time(it.createdAt),
             inReplyTo = it.inReplyToId, diffHunk = it.diffHunk.orEmpty(), htmlUrl = it.htmlUrl.orEmpty(),
+            onFile = it.subjectType == "file",
         )
     }
 
     fun checkRuns(body: String): List<CheckItem> = json.decodeFromString<CheckRunsDto>(body).checkRuns.map {
-        val state = when {
-            it.status != "completed" -> CheckState.PENDING
-            else -> when (it.conclusion) {
-                "success" -> CheckState.SUCCESS
-                "failure", "timed_out", "action_required", "startup_failure", "stale" -> CheckState.FAILURE
-                "cancelled" -> CheckState.CANCELLED
-                "skipped" -> CheckState.SKIPPED
-                else -> CheckState.NEUTRAL
-            }
-        }
+        val state = CheckState.of(it.status, it.conclusion)
         CheckItem(
             it.name, state, it.conclusion ?: it.status, it.startedAt?.let(GitHubApi::time), it.completedAt?.let(GitHubApi::time),
             it.detailsUrl ?: it.htmlUrl, it.app?.name,
@@ -226,11 +242,7 @@ object PullParse {
     }
 
     fun statuses(body: String): List<CheckItem> = json.decodeFromString<CombinedStatusDto>(body).statuses.map {
-        val state = when (it.state) {
-            "success" -> CheckState.SUCCESS
-            "failure", "error" -> CheckState.FAILURE
-            else -> CheckState.PENDING
-        }
+        val state = CheckState.ofStatus(it.state)
         CheckItem(it.context, state, it.description, it.createdAt?.let(GitHubApi::time), it.updatedAt?.let(GitHubApi::time).takeIf { state != CheckState.PENDING }, it.targetUrl, null)
     }
 
@@ -238,14 +250,14 @@ object PullParse {
 
     private fun commit(it: CommitDto) = CommitInfo(
         it.sha, it.commit.message, it.commit.author?.name ?: it.author?.login ?: "?", it.author?.login,
-        it.commit.author?.date?.let(GitHubApi::time) ?: 0,
+        it.commit.author?.date?.let(GitHubApi::time) ?: 0, avatar = it.author?.avatar, verified = it.commit.verification?.verified == true,
     )
 
     fun commitDetail(body: String): CommitDetail {
         val dto = json.decodeFromString<CommitDetailDto>(body)
         val info = CommitInfo(
             dto.sha, dto.commit.message, dto.commit.author?.name ?: dto.author?.login ?: "?", dto.author?.login,
-            dto.commit.author?.date?.let(GitHubApi::time) ?: 0,
+            dto.commit.author?.date?.let(GitHubApi::time) ?: 0, avatar = dto.author?.avatar, verified = dto.commit.verification?.verified == true,
         )
         return CommitDetail(info, dto.parents.firstOrNull()?.sha, dto.stats?.additions ?: 0, dto.stats?.deletions ?: 0, dto.files.map(::file), dto.htmlUrl)
     }
@@ -263,12 +275,40 @@ object PullParse {
 
     fun teams(body: String): List<String> = json.decodeFromString<List<TeamDto>>(body).map { it.slug }
 
-    fun pullNumbers(body: String): List<Int> = json.decodeFromString<List<NumberDto>>(body).map { it.number }
+    fun pullStubs(body: String): List<PullStub> = json.decodeFromString<List<StubDto>>(body).map { PullStub(it.number, it.user?.login ?: "ghost", GitHubApi.time(it.createdAt)) }
+
+    private fun pullNode(body: String): JsonObject? =
+        ((json.parseToJsonElement(body).jsonObject["data"] as? JsonObject)?.get("repository") as? JsonObject)?.get("pullRequest") as? JsonObject
 
     /** [PullsQueries.META] */
+    fun metaPage(body: String): MetaPage {
+        val pull = pullNode(body) ?: return MetaPage(PullMeta(emptyList(), emptyMap()), null, null)
+        fun next(name: String) = ((pull[name] as? JsonObject)?.get("pageInfo") as? JsonObject)
+            ?.takeIf { it["hasNextPage"]?.jsonPrimitive?.booleanOrNull == true }?.string("endCursor")
+        return MetaPage(meta(body), next("reviewThreads"), next("files"))
+    }
+
+    /** [PullsQueries.ACCESS] */
+    fun access(body: String): PullAccess? {
+        val pull = pullNode(body) ?: return null
+        fun flag(name: String) = pull[name]?.jsonPrimitive?.booleanOrNull
+        return PullAccess(
+            canDeleteHead = flag("viewerCanDeleteHeadRef"), headGone = "headRef" in pull && pull["headRef"] !is JsonObject,
+            canAutoMerge = flag("viewerCanEnableAutoMerge"), inQueue = flag("isInMergeQueue") == true,
+            position = (pull["mergeQueueEntry"] as? JsonObject)?.string("position")?.toIntOrNull(), base = (pull["baseRef"] as? JsonObject)?.string("name"),
+        )
+    }
+
+    /** [PullsQueries.TEMPLATES], the default one first */
+    fun template(body: String): String? {
+        val repo = (json.parseToJsonElement(body).jsonObject["data"] as? JsonObject)?.get("repository") as? JsonObject
+        val all = repo?.get("pullRequestTemplates")?.let { it as? kotlinx.serialization.json.JsonArray }?.mapNotNull { it as? JsonObject }.orEmpty()
+        return (all.firstOrNull { it.string("filename")?.substringAfterLast('/').equals("pull_request_template.md", ignoreCase = true) } ?: all.firstOrNull())
+            ?.string("body")?.takeIf { it.isNotBlank() }
+    }
+
     fun meta(body: String): PullMeta {
-        val pull = json.parseToJsonElement(body).jsonObject["data"]?.jsonObject
-            ?.get("repository")?.jsonObject?.get("pullRequest")?.jsonObject ?: return PullMeta(emptyList(), emptyMap())
+        val pull = pullNode(body) ?: return PullMeta(emptyList(), emptyMap())
         val threads = pull.nodes("reviewThreads").map { t ->
             val first = (t["comments"] as? JsonObject)?.let { c -> c["nodes"]?.jsonArray?.firstOrNull()?.jsonObject }
             ThreadMeta(
@@ -286,17 +326,12 @@ object PullParse {
 
     /** SHA -> combined check state, from [PullsQueries.ROLLUP] */
     fun rollup(body: String): Map<String, CheckState> {
-        val pull = json.parseToJsonElement(body).jsonObject["data"]?.jsonObject
-            ?.get("repository")?.jsonObject?.get("pullRequest")?.jsonObject ?: return emptyMap()
+        val pull = pullNode(body) ?: return emptyMap()
         return pull.nodes("commits").mapNotNull { node ->
             val commit = node["commit"]?.jsonObject ?: return@mapNotNull null
             val sha = commit.string("oid") ?: return@mapNotNull null
             val state = (commit["statusCheckRollup"] as? JsonObject)?.string("state") ?: return@mapNotNull null
-            sha to when (state) {
-                "SUCCESS" -> CheckState.SUCCESS
-                "FAILURE", "ERROR" -> CheckState.FAILURE
-                else -> CheckState.PENDING
-            }
+            sha to CheckState.ofStatus(state)
         }.toMap()
     }
 
@@ -329,12 +364,12 @@ object PullParse {
         else -> null
     }
 
-    @Serializable private class UserDto(val login: String)
+    @Serializable private class UserDto(val login: String, @SerialName("avatar_url") val avatar: String? = null)
     @Serializable private class TeamDto(val slug: String)
     @Serializable private class NameDto(val name: String)
-    @Serializable private class NumberDto(val number: Int)
+    @Serializable private class StubDto(val number: Int, val user: UserDto? = null, @SerialName("created_at") val createdAt: String)
     @Serializable private class LabelDto(val name: String, val color: String = "888888")
-    @Serializable private class RepoRefDto(@SerialName("full_name") val fullName: String)
+    @Serializable private class RepoRefDto(@SerialName("full_name") val fullName: String, @SerialName("default_branch") val defaultBranch: String? = null)
     @Serializable private class BranchDto(val ref: String, val sha: String, val label: String? = null, val repo: RepoRefDto? = null)
     @Serializable private class SlugDto(val slug: String)
     @Serializable private class AutoMergeDto(@SerialName("merge_method") val mergeMethod: String? = null)
@@ -359,10 +394,11 @@ object PullParse {
         @SerialName("requested_reviewers") val requestedReviewers: List<UserDto> = emptyList(),
         @SerialName("requested_teams") val requestedTeams: List<SlugDto> = emptyList(),
         @SerialName("auto_merge") val autoMerge: AutoMergeDto? = null,
+        val stack: kotlinx.serialization.json.JsonElement? = null,
         @SerialName("html_url") val htmlUrl: String = "",
     )
 
-    @Serializable private class PermissionsDto(val admin: Boolean = false, val maintain: Boolean = false, val push: Boolean = false)
+    @Serializable private class PermissionsDto(val admin: Boolean = false, val maintain: Boolean = false, val push: Boolean = false, val triage: Boolean = false)
 
     @Serializable private class RepoDto(
         @SerialName("full_name") val fullName: String,
@@ -373,6 +409,8 @@ object PullParse {
         @SerialName("delete_branch_on_merge") val deleteBranchOnMerge: Boolean = false,
         @SerialName("default_branch") val defaultBranch: String = "main",
         val permissions: PermissionsDto? = null,
+        @SerialName("has_pull_requests") val hasPulls: Boolean = true,
+        val parent: RepoRefDto? = null,
     )
 
     @Serializable private class ReviewDto(
@@ -381,6 +419,8 @@ object PullParse {
         val state: String,
         val body: String? = null,
         @SerialName("submitted_at") val submittedAt: String? = null,
+        @SerialName("node_id") val nodeId: String = "",
+        @SerialName("commit_id") val commitId: String? = null,
     )
 
     @Serializable private class FileDto(
@@ -409,6 +449,7 @@ object PullParse {
         @SerialName("in_reply_to_id") val inReplyToId: Long? = null,
         @SerialName("diff_hunk") val diffHunk: String? = null,
         @SerialName("html_url") val htmlUrl: String? = null,
+        @SerialName("subject_type") val subjectType: String? = null,
     )
 
     @Serializable private class AppDto(val name: String? = null)
@@ -438,7 +479,8 @@ object PullParse {
     @Serializable private class CombinedStatusDto(val statuses: List<StatusDto> = emptyList())
 
     @Serializable private class GitPersonDto(val name: String? = null, val date: String? = null)
-    @Serializable private class GitCommitDto(val message: String = "", val author: GitPersonDto? = null)
+    @Serializable private class VerificationDto(val verified: Boolean = false)
+    @Serializable private class GitCommitDto(val message: String = "", val author: GitPersonDto? = null, val verification: VerificationDto? = null)
     @Serializable private class ShaDto(val sha: String)
     @Serializable private class CommitDto(val sha: String, val commit: GitCommitDto, val author: UserDto? = null)
     @Serializable private class StatsDto(val additions: Int = 0, val deletions: Int = 0)
@@ -478,10 +520,11 @@ object PullLogic {
     }
 
     fun counts(checks: List<CheckItem>) = CheckCounts(
-        passing = checks.count { it.state == CheckState.SUCCESS },
-        failing = checks.count { it.state == CheckState.FAILURE },
-        pending = checks.count { it.state == CheckState.PENDING },
-        other = checks.count { it.state == CheckState.NEUTRAL || it.state == CheckState.SKIPPED || it.state == CheckState.CANCELLED },
+        passing = checks.count { it.state.group == CheckState.Group.PASSED },
+        failing = checks.count { it.state.group == CheckState.Group.FAILED },
+        pending = checks.count { it.state.group == CheckState.Group.RUNNING },
+        other = checks.count { it.state.group == CheckState.Group.OTHER },
+        needsYou = checks.count { it.state.group == CheckState.Group.NEEDS_YOU },
     )
 
     /** failing, running, rest; by name within each */
@@ -489,15 +532,16 @@ object PullLogic {
         compareBy<CheckItem> {
             when (it.state) {
                 CheckState.FAILURE -> 0
-                CheckState.PENDING -> 1
-                CheckState.CANCELLED -> 2
-                CheckState.SUCCESS -> 3
-                else -> 4
+                CheckState.ACTION_REQUIRED -> 1
+                CheckState.PENDING, CheckState.QUEUED -> 2
+                CheckState.CANCELLED -> 3
+                CheckState.SUCCESS -> 4
+                else -> 5
             }
         }.thenBy { it.name.lowercase() },
     )
 
-    enum class Status { MERGED, CLOSED, DRAFT, CONFLICTS, BEHIND, BLOCKED, CHECKS_FAILING, CHECKS_PENDING, READY, CHECKING }
+    enum class Status { MERGED, CLOSED, DRAFT, CONFLICTS, BEHIND, BLOCKED, CHECKS_FAILING, CHECKS_WAITING, CHECKS_PENDING, READY, CHECKING }
 
     fun status(pull: PullInfo, counts: CheckCounts?): Status = when {
         pull.merged -> Status.MERGED
@@ -505,6 +549,7 @@ object PullLogic {
         pull.draft -> Status.DRAFT
         pull.mergeable == false || pull.mergeableState == "dirty" -> Status.CONFLICTS
         counts != null && counts.failing > 0 -> Status.CHECKS_FAILING
+        counts != null && counts.needsYou > 0 -> Status.CHECKS_WAITING
         pull.mergeableState == "behind" -> Status.BEHIND
         pull.mergeableState == "blocked" -> Status.BLOCKED
         counts != null && counts.pending > 0 -> Status.CHECKS_PENDING
@@ -530,11 +575,23 @@ object PullLogic {
                 replies = group.filter { it.id != rootId }.sortedBy { it.createdAt },
                 threadId = m?.id,
                 resolved = m?.resolved ?: false,
-                outdated = m?.outdated ?: (root.line == null),
+                outdated = m?.outdated ?: (root.line == null && !root.onFile),
                 canResolve = m?.canResolve ?: false,
             )
         }.sortedBy { it.root.createdAt }
     }
+
+    private val blob = Regex("/blob/([0-9a-f]{40})/")
+
+    /** the head a list of files belongs to. it and the pull request are two answers and one can be older */
+    fun headOf(files: List<FileChange>): String? =
+        files.firstOrNull { it.status != FileStatus.REMOVED && it.blobUrl != null }?.blobUrl?.let { blob.find(it)?.groupValues?.get(1) }
+
+    /** the viewer's own review, started on another device or the web and not submitted. Only the viewer gets to see it */
+    fun startedElsewhere(reviews: List<ReviewInfo>): ReviewInfo? = reviews.firstOrNull { it.state == ReviewState.PENDING && it.nodeId.isNotEmpty() }
+
+    fun canDeleteBranch(pull: PullInfo, repo: RepoInfo?, access: PullAccess?): Boolean =
+        pull.headRepo != null && access?.headGone != true && (access?.canDeleteHead ?: (!pull.fromFork && repo?.canPush == true && pull.headRef != repo.defaultBranch))
 
     /** only commit's headline, else the branch name */
     fun defaultTitle(head: String, commits: List<CommitInfo>): String {

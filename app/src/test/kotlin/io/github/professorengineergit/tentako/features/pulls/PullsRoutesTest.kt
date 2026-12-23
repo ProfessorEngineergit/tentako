@@ -32,7 +32,7 @@ class PullsRoutesTest {
         assertEquals(listOf("octo/repo", "commit", "6dcb09b5b57875f334f61aebed695e2e4193db5e"), route("/octo/repo/commit/6dcb09b5b57875f334f61aebed695e2e4193db5e"))
         assertNull(route("/octo/repo/commit/main"))
         assertEquals(listOf("octo/repo", "compare", "main...feature/x"), route("/octo/repo/compare/main...feature/x"))
-        assertEquals(listOf("octo/repo", "compare", "main...user:fix"), route("/octo/repo/compare/main..user:fix"))
+        assertEquals(listOf("octo/repo", "compare", "main..user:fix"), route("/octo/repo/compare/main..user:fix"))
         assertEquals(listOf("octo/repo", "new", "base=main", "head=feature/x"), route("/octo/repo/compare/main...feature/x", mapOf("expand" to "1")))
         assertEquals(listOf("octo/repo", "new", "head=feature/x"), route("/octo/repo/compare/feature/x"))
         assertEquals(listOf("octo/repo", "new", "head=feature/x"), route("/octo/repo/pull/new/feature/x"))
@@ -57,13 +57,14 @@ class PullsRoutesTest {
         assertEquals(PullsPath.New("octo/repo", "main", "octocat:x"), PullsRoutes.parse(listOf("octo/repo", "new", "base=main", "head=octocat:x")))
         assertEquals(PullsPath.New("octo/repo", null, null), PullsRoutes.parse(listOf("octo/repo", "new")))
         assertEquals(PullsPath.Compare("octo/repo", "main", "dev"), PullsRoutes.parse(listOf("octo/repo", "compare", "main...dev")))
+        assertEquals(PullsPath.Compare("octo/repo", "v1.0", "v1.1", direct = true), PullsRoutes.parse(listOf("octo/repo", "compare", "v1.0..v1.1")))
         assertNull(PullsRoutes.parse(listOf("../x", "3", "files")))
         assertNull(PullsRoutes.parse(listOf("octo/repo", "0", "files")))
         assertNull(PullsRoutes.parse(listOf("octo/repo", "commit", "zzz")))
         // every generated path must round-trip
         val paths = listOf(
             PullsPath.Commits("o/r", 1), PullsPath.Checks("o/r", 2), PullsPath.Commit("o/r", "abcdef1"),
-            PullsPath.New("o/r", "main", null), PullsPath.Compare("o/r", "a", "b/c"),
+            PullsPath.New("o/r", "main", null), PullsPath.Compare("o/r", "a", "b/c"), PullsPath.Compare("o/r", "a", "b/c", direct = true),
         )
         paths.forEach { assertEquals(it, PullsRoutes.parse(it.parts())) }
     }

@@ -21,6 +21,13 @@ object Hosts {
     /** GraphQL sits next to /api/v3 on a server, not under it */
     fun graphqlFor(api: String): String = if (api.endsWith("/api/v3")) api.removeSuffix("/v3") + "/graphql" else "$api/graphql"
 
+    /** the website that belongs to an API address */
+    fun webFor(api: String): String = when {
+        api == DOTCOM_API -> DOTCOM_WEB
+        api.endsWith("/api/v3") -> api.removeSuffix("/api/v3")
+        else -> web
+    }
+
     fun apiFor(server: String?): String = normalize(server)?.let { "$it/api/v3" } ?: DOTCOM_API
 
     /** null or blank = github.com */

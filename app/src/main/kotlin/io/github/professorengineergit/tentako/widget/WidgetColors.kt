@@ -14,6 +14,8 @@ import androidx.glance.color.ColorProviders as GlanceColors
 import androidx.glance.material3.ColorProviders
 import androidx.glance.unit.ColorProvider
 import io.github.professorengineergit.tentako.core.ItemState
+import io.github.professorengineergit.tentako.data.Palette
+import io.github.professorengineergit.tentako.ui.stateColors
 import androidx.glance.color.ColorProvider as DayNight
 
 internal object WidgetColors {
@@ -49,7 +51,7 @@ internal object WidgetColors {
 
     private fun ColorScheme.withAccent(accent: Accent, dark: Boolean): ColorScheme {
         val color = if (accent == Accent.MONO) onSurface else accentColors(accent)?.let { if (dark) it.second else it.first } ?: return this
-        val onColor = if (color.luminance() > 0.45f) Color.Black else Color.White
+        val onColor = readableOn(color, dark = Color.Black)
         return copy(
             primary = color, onPrimary = onColor,
             primaryContainer = lerp(surface, color, if (dark) 0.3f else 0.16f),
@@ -86,6 +88,12 @@ internal object WidgetColors {
         return pick(context, style) { backdropColor(it, style.backdrop).copy(alpha = alpha) }
     }
 
+    /** for text right on a coloured background. measured, some phones have the same colour for both. null = the usual one */
+    fun ink(context: Context, style: WidgetStyle): ColorProvider? {
+        if (style.opacity < 60 || (style.backdrop != Backdrop.ACCENT && style.backdrop != Backdrop.TONAL)) return null
+        return pick(context, style) { inkOn(backdropColor(it, style.backdrop), if (style.backdrop == Backdrop.ACCENT) it.onPrimaryContainer else it.onSecondaryContainer) }
+    }
+
     /** solid on solid, slightly translucent on translucent */
     fun card(context: Context, style: WidgetStyle): ColorProvider {
         val alpha = if (style.backdrop == Backdrop.TRANSPARENT || style.opacity < 60) 0.82f else 1f
@@ -101,24 +109,51 @@ internal object WidgetColors {
         }
     }
 
-    fun state(state: ItemState?, pull: Boolean): ColorProvider = when (state) {
-        ItemState.OPEN -> DayNight(Color(0xFF1A7F37), Color(0xFF3FB950))
-        ItemState.MERGED -> DayNight(Color(0xFF8250DF), Color(0xFFAB7DF8))
-        ItemState.CLOSED -> if (pull) DayNight(Color(0xFFCF222E), Color(0xFFF85149)) else DayNight(Color(0xFF8250DF), Color(0xFFAB7DF8))
-        ItemState.DRAFT, ItemState.NOT_PLANNED, ItemState.UNKNOWN, null -> DayNight(Color(0xFF59636E), Color(0xFF9198A1))
+    /** the app has no colour of its own for this, same as its runs list */
+    private val amber = Color(0xFF9A6700) to Color(0xFFD29922)
+
+    /** the widget's own light or dark theme wins over the phone's */
+    private fun themed(colors: Pair<Color, Color>, theme: ThemeMode): ColorProvider = when (theme) {
+        ThemeMode.SYSTEM -> DayNight(day = colors.first, night = colors.second)
+        ThemeMode.LIGHT -> androidx.glance.unit.ColorProvider(colors.first)
+        ThemeMode.DARK -> androidx.glance.unit.ColorProvider(colors.second)
     }
 
-    fun ci(state: CiState): ColorProvider = when (state) {
-        CiState.SUCCESS -> DayNight(Color(0xFF1A7F37), Color(0xFF3FB950))
-        CiState.FAILURE -> DayNight(Color(0xFFCF222E), Color(0xFFF85149))
-        CiState.RUNNING, CiState.QUEUED -> DayNight(Color(0xFF9A6700), Color(0xFFD29922))
-        CiState.CANCELLED, CiState.SKIPPED, CiState.NEUTRAL -> DayNight(Color(0xFF59636E), Color(0xFF9198A1))
+    fun state(state: ItemState?, pull: Boolean, theme: ThemeMode, palette: Palette): ColorProvider =
+        themed(stateTint(state, pull, palette, dark = false) to stateTint(state, pull, palette, dark = true), theme)
+
+    fun ci(state: CiState, theme: ThemeMode, palette: Palette): ColorProvider {
+        fun of(dark: Boolean) = stateColors(palette, dark).let {
+            when (state) {
+                CiState.SUCCESS -> it.open
+                CiState.FAILURE -> it.closed
+                CiState.RUNNING, CiState.QUEUED, CiState.APPROVAL -> if (dark) amber.second else amber.first
+                CiState.CANCELLED, CiState.SKIPPED, CiState.NEUTRAL -> it.neutral
+            }
+        }
+        return themed(of(dark = false) to of(dark = true), theme)
     }
 
-    /** black or white text, as GitHub picks */
     fun label(hex: String): Pair<ColorProvider, ColorProvider> {
         val color = runCatching { Color(0xFF000000 or hex.removePrefix("#").take(6).toLong(16)) }.getOrDefault(Color.Gray)
-        val text = if (color.luminance() > 0.45f) Color(0xFF1F2328) else Color.White
+        val text = readableOn(color, dark = Color(0xFF1F2328))
         return androidx.glance.unit.ColorProvider(color) to androidx.glance.unit.ColorProvider(text)
     }
 }
+
+/** the app's colours, so its palettes for colour blindness count here too. A finished issue is purple like a merge */
+internal fun stateTint(state: ItemState?, pull: Boolean, palette: Palette, dark: Boolean): Color {
+    val colors = stateColors(palette, dark)
+    return if (state == ItemState.CLOSED && !pull) colors.merged else colors.of(state ?: ItemState.UNKNOWN)
+}
+
+private fun contrast(a: Color, b: Color): Float {
+    val (low, high) = listOf(a.luminance(), b.luminance()).sorted()
+    return (high + 0.05f) / (low + 0.05f)
+}
+
+/** [wanted] when it can be read there */
+internal fun inkOn(background: Color, wanted: Color): Color = if (contrast(wanted, background) >= 4.5f) wanted else readableOn(background, dark = Color.Black)
+
+/** white or [dark], whichever is easier to read on [background] */
+internal fun readableOn(background: Color, dark: Color): Color = if (contrast(dark, background) >= contrast(Color.White, background)) dark else Color.White

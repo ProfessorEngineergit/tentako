@@ -1,5 +1,25 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.features.repos.compactCount
+import androidx.compose.foundation.layout.size
+import io.github.professorengineergit.tentako.features.repos.rememberStarred
+import io.github.professorengineergit.tentako.features.repos.ReposActions
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import io.github.professorengineergit.tentako.ui.listEnd
+import io.github.professorengineergit.tentako.ui.underBars
+import kotlin.coroutines.cancellation.CancellationException
+import io.github.professorengineergit.tentako.ui.CodeFont
+import io.github.professorengineergit.tentako.features.repos.profileUrl
+import io.github.professorengineergit.tentako.features.repos.profileTap
+import io.github.professorengineergit.tentako.features.repos.RepoIcons
+import io.github.professorengineergit.tentako.features.repos.StarColor
+import io.github.professorengineergit.tentako.features.repos.ReadableWidth
+import androidx.compose.runtime.State
+import androidx.compose.foundation.layout.widthIn
 import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.ui.RefreshBox
 import androidx.annotation.StringRes
@@ -49,7 +69,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,28 +104,31 @@ private const val MAX_PAGES = 300 / 50
 fun FeedScreen(main: MainViewModel) {
     var meTry by remember { mutableIntStateOf(0) }
     var meProblem by remember { mutableStateOf<Throwable?>(null) }
-    val me by produceState(if (PeopleApi.demo) PeopleDemo.ME else null, meTry) {
+    val me by produceState(if (PeopleApi.demo) PeopleDemo.ME else AppGraph.login?.takeIf(PeopleRoutes::isLogin), meTry) {
         meProblem = null
-        runCatching { PeopleApi.me(meTry > 0).value.login }.onSuccess { value = it }.onFailure { if (value == null) meProblem = it }
+        runCatching { AppGraph.login?.takeIf(PeopleRoutes::isLogin) ?: PeopleApi.me(meTry > 0).value.login }.onSuccess { value = it }.onFailure { if (value == null) meProblem = it }
     }
     var source by rememberSaveable { mutableStateOf(FeedSource.FOLLOWING) }
     var filter by rememberSaveable { mutableStateOf(FeedFilter.ALL) }
-    val pager = rememberPager("feed", FeedParse::events, PeopleDemo::feed, FeedOwn::load)
+    val pager = rememberPager("feed", FeedParse::events, PeopleDemo::feed, whole = FeedOwn::load)
     LaunchedEffect(me, source) { me?.let { pager.show(source.path(it)) } }
     val state by pager.state.collectAsStateWithLifecycle()
-    val groups = remember(state.items, filter) { FeedParse.group(state.items.filter(filter::shows)) }
+    val groups = remember(state.items, filter) { FeedParse.group(state.items.distinctBy { it.id }.filter(filter::shows)) }
+    val titles by rememberTitles(state.items)
+    val cards by rememberCards(groups)
     val list = rememberLazyListState()
     LoadMoreWhenNearEnd(list, state.copy(end = state.end || state.pages >= MAX_PAGES)) { pager.more() }
 
     ScreenScaffold(stringResource(R.string.feed_title), main) { padding ->
         RefreshBox(
             isRefreshing = state.loading && state.items.isNotEmpty(), onRefresh = { if (me == null) meTry++ else pager.refresh() },
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize().underBars(padding),
         ) {
-            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
+            val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
+            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
                 item(key = "chips") {
                     Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                        readable.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         FeedSource.entries.forEach { s ->
@@ -118,29 +140,25 @@ fun FeedScreen(main: MainViewModel) {
                         }
                     }
                 }
-                item(key = "stale") { StaleBanner(state.stale, state.fetchedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+                item(key = "stale") { StaleBanner(state.stale, state.fetchedAt, readable.padding(horizontal = 16.dp, vertical = 4.dp)) }
                 when {
                     me == null && meProblem != null -> item(key = "me") {
-                        Column(Modifier.padding(top = 32.dp)) {
-                            Failure(meProblem!!.problem(AppGraph.context), (meProblem as? GitHubException)?.code == 403, "${Hosts.web}/", main) { meTry++ }
-                        }
+                        Failure(meProblem!!.problem(AppGraph.context), (meProblem as? GitHubException)?.code == 403, "${Hosts.web}/", main) { meTry++ }
                     }
                     state.items.isEmpty() && state.problem != null -> item(key = "problem") {
-                        Column(Modifier.padding(top = 32.dp)) {
-                            Failure(state.problem!!, state.forbidden, "${Hosts.web}/", main) { pager.refresh() }
-                        }
+                        Failure(state.problem!!, state.forbidden, "${Hosts.web}/", main) { pager.refresh() }
                     }
                     state.items.isEmpty() && (state.loading || state.pages == 0) -> item(key = "loading") {
                         Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
                     }
                     groups.isEmpty() -> item(key = "empty") {
-                        Box(Modifier.padding(top = 32.dp)) {
-                            EmptyState(TentakoIcons.Done, stringResource(R.string.feed_empty), stringResource(R.string.feed_empty_text))
-                        }
+                        // a filter that hides everything is not an empty feed
+                        if (state.items.isNotEmpty()) EmptyState(RepoIcons.Filter, stringResource(R.string.people_nothing_matches))
+                        else EmptyState(TentakoIcons.Feed, stringResource(R.string.feed_empty), if (source == FeedSource.FOLLOWING) stringResource(R.string.feed_empty_text) else null)
                     }
                     else -> {
                         itemsIndexed(groups, key = { _, it -> it.key }) { index, group ->
-                            Box(Modifier.grouped(index, groups.size)) { FeedRow(group, main) }
+                            Box(readable.grouped(index, groups.size)) { FeedRow(group, titles, cards, main) }
                         }
                         if (state.problem != null) item(key = "retry") {
                             TextButton(onClick = { pager.more() }, modifier = Modifier.padding(16.dp)) { Text(stringResource(R.string.retry)) }
@@ -163,38 +181,39 @@ private fun filterLabel(filter: FeedFilter) = when (filter) {
 }
 
 @Composable
-private fun FeedRow(group: FeedGroup, main: MainViewModel) {
-    val event = group.first
+private fun FeedRow(group: FeedGroup, titles: Map<String, String>, cards: Map<String, RepoSummary>, main: MainViewModel) {
+    val event = group.lead
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clickable { main.openLink(if (group.events.size > 1 && event.kind != FeedKind.PUSHED) "${Hosts.web}/${event.actor}" else event.url) }
+        Modifier.fillMaxWidth().clickable { main.openLink(if (group.isMany) profileUrl(event.actor) else event.url) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Avatar(
             event.actor, event.actorAvatar, 40.dp,
-            Modifier.clickable { main.navigate(PeopleFeature.screen("user", event.actor)) },
+            Modifier.profileTap(event.actor, true),
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(sentence(group), style = MaterialTheme.typography.bodyMedium)
-            event.title?.let { title ->
+            val title = event.title ?: titles[event.ref]
+            if (title != null || event.number != null) {
                 Text(
-                    (event.number?.let { "#$it " } ?: "") + title,
+                    codeText(listOfNotNull(title, event.number?.let { "#$it" }).joinToString(" ")),
                     style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (group.events.size > 1 && event.kind != FeedKind.PUSHED) {
-                Text(
-                    group.events.joinToString(" · ") { if (it.kind == FeedKind.FORKED) it.target ?: it.repo else it.repo },
-                    style = MaterialTheme.typography.bodySmall, color = colors.primary, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                )
+            if (group.showsRepos) {
+                group.repos.take(CARDS).forEach { RepoCard(it, cards[it], main) }
+                val more = group.repos.drop(CARDS)
+                if (more.isNotEmpty()) Text(more.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            event.excerpt?.let { text ->
+            // of a new repository that is its description, the card has it
+            event.excerpt?.takeIf { !group.showsRepos || cards[event.repo]?.description == null }?.let { text ->
                 Surface(color = colors.surfaceContainerHigh, shape = RoundedCornerShape(10.dp)) {
                     Text(
-                        text, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall,
+                        if (event.kind == FeedKind.PUSHED) AnnotatedString(text) else codeText(text), Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        fontFamily = if (event.kind == FeedKind.PUSHED || event.kind == FeedKind.COMMENTED_COMMIT) FontFamily.Monospace else null,
+                        fontFamily = if (event.kind == FeedKind.PUSHED || event.kind == FeedKind.COMMENTED_COMMIT) CodeFont else null,
                     )
                 }
             }
@@ -203,22 +222,73 @@ private fun FeedRow(group: FeedGroup, main: MainViewModel) {
     }
 }
 
+private const val CARDS = 3
+
+/** the repository an entry is about: what it is, and our star right there */
+@Composable
+private fun RepoCard(repo: String, card: RepoSummary?, main: MainViewModel) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val starred = rememberStarred(repo, load = false)
+    Surface(
+        onClick = { main.openLink("${Hosts.web}/$repo") }, color = colors.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+    ) {
+        Row(Modifier.padding(start = 14.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(ownName(repo, null), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                card?.description?.let {
+                    Text(Emoji.replace(it), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (card != null) RepoMeta(card.language, card.languageColor, if (starred == null) card.stars else -1, card.forks, null)
+            }
+            // unknown for guests, or before the answer is here
+            if (starred != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(onClick = {
+                    haptics.performHapticFeedback(if (starred) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                    ReposActions.star(repo, !starred)
+                }) {
+                    Icon(
+                        if (starred) RepoIcons.StarFilled else RepoIcons.Star, stringResource(if (starred) R.string.repos_unstar else R.string.repos_star),
+                        Modifier.size(20.dp), tint = if (starred) StarColor else colors.onSurfaceVariant,
+                    )
+                }
+                // under the star it counts, not a second star next to it
+                if (card != null) Text(compactCount(card.stars), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+            } else Spacer(Modifier.width(14.dp))
+        }
+    }
+}
+
+/** the repositories of the entries on this page, asked for in one go */
+@Composable
+private fun rememberCards(groups: List<FeedGroup>): State<Map<String, RepoSummary>> {
+    val cards = remember { mutableStateOf(emptyMap<String, RepoSummary>()) }
+    val asked = remember { mutableSetOf<String>() }
+    LaunchedEffect(groups) {
+        groups.filter { it.showsRepos }.flatMap { it.repos.take(CARDS) }.distinct().filter { it !in asked }.chunked(20).forEach { repos ->
+            runCatching { PeopleApi.repoCards(repos) }.onSuccess { cards.value += it; asked += repos }.onFailure { if (it is CancellationException) throw it }
+        }
+    }
+    return cards
+}
+
 /** "coral starred example/ink", person and repo bold */
 @Composable
 private fun sentence(group: FeedGroup): AnnotatedString {
-    val e = group.first
-    val n = group.events.size
-    val commits = group.events.sumOf { it.count.coerceAtLeast(1) }
+    val e = group.lead
+    val n = group.repos.size
+    val others = group.people.size - 1
+    val commits = group.commits
     val target = e.target.orEmpty()
     val text = when (e.kind) {
-        FeedKind.STARRED -> if (n > 1) pluralStringResource(R.plurals.feed_starred_many, n, e.actor, n) else stringResource(R.string.feed_starred, e.actor, e.repo)
-        FeedKind.FORKED -> if (n > 1) pluralStringResource(R.plurals.feed_forked_many, n, e.actor, n) else stringResource(R.string.feed_forked, e.actor, e.repo)
+        FeedKind.STARRED -> if (others > 0) pluralStringResource(R.plurals.feed_starred_people, others, e.actor, others, e.repo) else if (n > 1) pluralStringResource(R.plurals.feed_starred_many, n, e.actor, n) else stringResource(R.string.feed_starred, e.actor, e.repo)
+        FeedKind.FORKED -> if (others > 0) pluralStringResource(R.plurals.feed_forked_people, others, e.actor, others, e.repo) else if (n > 1) pluralStringResource(R.plurals.feed_forked_many, n, e.actor, n) else stringResource(R.string.feed_forked, e.actor, e.repo)
         FeedKind.CREATED_REPO -> stringResource(R.string.feed_created_repo, e.actor, e.repo)
         FeedKind.CREATED_BRANCH -> stringResource(R.string.feed_created_branch, e.actor, e.repo, target)
         FeedKind.CREATED_TAG -> stringResource(R.string.feed_created_tag, e.actor, e.repo, target)
         FeedKind.DELETED_BRANCH -> stringResource(R.string.feed_deleted_branch, e.actor, e.repo, target)
         FeedKind.DELETED_TAG -> stringResource(R.string.feed_deleted_tag, e.actor, e.repo, target)
-        FeedKind.PUSHED -> pluralStringResource(R.plurals.feed_pushed, commits, e.actor, e.repo, target.ifEmpty { "–" }, commits)
+        FeedKind.PUSHED -> if (commits == 0) stringResource(R.string.feed_pushed_some, e.actor, e.repo, target.ifEmpty { "–" }) else pluralStringResource(R.plurals.feed_pushed, commits, e.actor, e.repo, target.ifEmpty { "–" }, commits)
         FeedKind.OPENED_ISSUE -> stringResource(R.string.feed_opened_issue, e.actor, e.repo)
         FeedKind.CLOSED_ISSUE -> stringResource(R.string.feed_closed_issue, e.actor, e.repo)
         FeedKind.REOPENED_ISSUE -> stringResource(R.string.feed_reopened_issue, e.actor, e.repo)
@@ -247,6 +317,18 @@ private fun sentence(group: FeedGroup): AnnotatedString {
     // review target is its state ("approved"), the sentence already says it
     val bold = if (e.kind == FeedKind.REVIEWED_PULL) listOf(e.actor, e.repo) else listOf(e.actor, e.repo, target)
     return bolden(text, bold.filter { it.isNotEmpty() })
+}
+
+/** GitHub leaves pull request titles out of the feed */
+@Composable
+private fun rememberTitles(events: List<FeedEvent>): State<Map<String, String>> {
+    val titles = remember { mutableStateOf(emptyMap<String, String>()) }
+    LaunchedEffect(events) {
+        events.filter { it.title == null && it.number != null }.map { it.ref!! }.distinct().filter { it !in titles.value }.chunked(30).forEach { refs ->
+            titles.value += runCatching { PeopleApi.titles(refs) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyMap())
+        }
+    }
+    return titles
 }
 
 private fun bolden(text: String, words: List<String>): AnnotatedString = buildAnnotatedString {

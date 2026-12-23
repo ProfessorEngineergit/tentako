@@ -27,15 +27,25 @@ data class DispatchInput(
 
 enum class InputProblem { REQUIRED, NOT_A_NUMBER, NOT_AN_OPTION }
 
-/** whether it can be run by hand, and with which inputs */
-data class DispatchSpec(val supported: Boolean, val inputs: List<DispatchInput>)
+/** whether it can be run by hand, and with which inputs. [readable] false: our reader gave up, the file may still be fine */
+data class DispatchSpec(val supported: Boolean, val inputs: List<DispatchInput>, val readable: Boolean = true) {
+    /**
+     * What the run gets. An emptied field counts too when the file has a default,
+     * GitHub would fill that in for anything left out.
+     */
+    fun toSend(values: Map<String, String>): Map<String, String> = inputs
+        .associateWith { values[it.name] ?: it.initial }
+        .filter { (input, value) -> value.isNotEmpty() || !input.default.isNullOrEmpty() }
+        .mapKeys { it.key.name }
+}
 
 /** reads `on.workflow_dispatch.inputs` */
 object WorkflowInputs {
     fun parse(yaml: String): DispatchSpec {
-        val root = runCatching { MiniYaml.parse(yaml) }.getOrNull() as? Map<*, *> ?: return DispatchSpec(false, emptyList())
+        val unread = DispatchSpec(false, emptyList(), readable = "workflow_dispatch" !in yaml)
+        val root = runCatching { MiniYaml.parse(yaml) }.getOrNull() as? Map<*, *> ?: return unread
         // YAML 1.1 parses a bare `on` as true and some parsers keep that, so accept both
-        val on = root["on"] ?: root["true"] ?: return DispatchSpec(false, emptyList())
+        val on = root["on"] ?: root["true"] ?: return unread
         val dispatch: Any? = when (on) {
             is String -> return DispatchSpec(on == "workflow_dispatch", emptyList())
             is List<*> -> return DispatchSpec(on.any { it == "workflow_dispatch" }, emptyList())
@@ -66,8 +76,8 @@ object WorkflowInputs {
 }
 
 /**
- * Just enough YAML for workflow files: block/flow collections, quoted and plain scalars,
- * comments, `|` and `>`. No anchors, tags or multi-doc. Scalars stay strings.
+ * Just enough YAML for workflow files: block/flow collections, quoted and plain scalars, also over
+ * several lines, comments, `|` and `>`, anchors and aliases. No multi-doc. Scalars stay strings.
  */
 object MiniYaml {
     private class Line(var indent: Int, var text: String, val raw: String)
@@ -85,6 +95,7 @@ object MiniYaml {
 
     private class Reader(val lines: List<Line>) {
         var i = 0
+        private val anchors = HashMap<String, Any?>()
 
         fun done() = i >= lines.size
         fun peek() = lines[i]
@@ -98,7 +109,13 @@ object MiniYaml {
         fun block(indent: Int): Any? {
             skipEmpty()
             if (done()) return null
-            return if (isItem(peek().text)) sequence(indent) else mapping(indent)
+            val text = peek().text
+            return when {
+                isItem(text) -> sequence(indent)
+                keyOf(text) != null && text[0] != '[' && text[0] != '{' -> mapping(indent)
+                // the value starts on a line of its own
+                else -> { i++; value(text, indent - 1, false) }
+            }
         }
 
         fun isItem(text: String) = text == "-" || text.startsWith("- ")
@@ -111,18 +128,14 @@ object MiniYaml {
                 val line = peek()
                 if (line.indent != indent || !isItem(line.text)) break
                 val content = line.text.removePrefix("-").trimStart()
-                if (content.isEmpty() || content.startsWith("#")) {
-                    i++
-                    skipEmpty()
-                    out += if (!done() && peek().indent > indent) block(peek().indent) else null
-                } else if (keyOf(content) != null) {
+                if (keyOf(content) != null && content[0] != '[' && content[0] != '{' && content[0] != '&') {
                     // "- key: value" starts a mapping at the column of "key"
                     line.indent = indent + (line.text.length - content.length)
                     line.text = content
                     out += mapping(line.indent)
                 } else {
                     i++
-                    out += scalar(content)
+                    out += value(content, indent, false)
                 }
             }
             return out
@@ -137,22 +150,88 @@ object MiniYaml {
                 if (line.indent != indent || isItem(line.text)) break
                 val (key, rest) = keyOf(line.text) ?: break
                 i++
-                val value = stripComment(rest).trim()
-                out[key] = when {
-                    value.isEmpty() -> {
-                        skipEmpty()
-                        when {
-                            done() -> null
-                            peek().indent > indent -> block(peek().indent)
-                            peek().indent == indent && isItem(peek().text) -> sequence(indent)
-                            else -> null
-                        }
-                    }
-                    value.startsWith("|") || value.startsWith(">") -> blockScalar(indent, folded = value.startsWith(">"), keep = value.contains('+'), strip = value.contains('-'))
-                    else -> scalar(value)
-                }
+                val value = value(rest, indent, true)
+                if (key == "<<" && value is Map<*, *>) value.forEach { (k, v) -> out.putIfAbsent(k.toString(), v) } else out[key] = value
             }
             return out
+        }
+
+        /** what follows "key:" or "- ". it can go on below, deeper than [parent] */
+        fun value(first: String, parent: Int, inMapping: Boolean): Any? {
+            var text = stripComment(first).trim()
+            var anchor: String? = null
+            while (text.startsWith("&") || text.startsWith("!")) {
+                val word = text.substringBefore(' ')
+                if (word.startsWith("&")) anchor = word.drop(1)
+                text = text.removePrefix(word).trim()
+            }
+            val result: Any? = when {
+                text.isEmpty() -> {
+                    skipEmpty()
+                    when {
+                        done() -> null
+                        peek().indent > parent -> block(peek().indent)
+                        inMapping && peek().indent == parent && isItem(peek().text) -> sequence(parent)
+                        else -> null
+                    }
+                }
+                text.startsWith("*") && ' ' !in text -> anchors[text.drop(1)]
+                text.startsWith("|") || text.startsWith(">") -> blockScalar(parent, folded = text.startsWith(">"), keep = text.contains('+'), strip = text.contains('-'))
+                else -> scalar(rest(text, parent))
+            }
+            if (anchor != null) anchors[anchor] = result
+            return result
+        }
+
+        /** [text] with the lines that still belong to it */
+        private fun rest(text: String, parent: Int): String {
+            val flow = text[0] == '[' || text[0] == '{'
+            val quote = text[0].takeIf { it == '"' || it == '\'' }
+            var out = text
+            while (true) {
+                if (flow && balanced(out) || quote != null && closed(out, quote)) return out
+                if (!flow) while (!done() && peek().text.isEmpty()) i++
+                if (done()) {
+                    if (flow || quote != null) throw IllegalArgumentException("never closed: ${text.take(40)}")
+                    return out
+                }
+                val line = peek()
+                if (!flow && line.indent <= parent) return out
+                if (quote == null && line.text.startsWith("#")) {
+                    if (!flow) return out
+                    i++
+                    continue
+                }
+                i++
+                out += " " + (if (quote != null) line.text else stripComment(line.text)).trim()
+            }
+        }
+
+        private fun closed(text: String, quote: Char): Boolean {
+            var k = 1
+            while (k < text.length) {
+                when {
+                    quote == '"' && text[k] == '\\' -> k++
+                    text[k] == quote && quote == '\'' && text.getOrNull(k + 1) == quote -> k++
+                    text[k] == quote -> return true
+                }
+                k++
+            }
+            return false
+        }
+
+        private fun balanced(text: String): Boolean {
+            var depth = 0
+            var quote: Char? = null
+            text.forEachIndexed { k, c ->
+                when {
+                    quote != null -> if (c == quote) quote = null
+                    (c == '"' || c == '\'') && (k == 0 || text[k - 1] in " [{,:") -> quote = c
+                    c == '[' || c == '{' -> depth++
+                    c == ']' || c == '}' -> depth--
+                }
+            }
+            return depth <= 0
         }
 
         fun blockScalar(parent: Int, folded: Boolean, keep: Boolean, strip: Boolean): String {

@@ -7,7 +7,9 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.clickable
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
@@ -85,41 +87,45 @@ internal fun SearchListContent(state: WidgetState, key: String, icon: Int, defau
     val bodyTap = tapAction(context, config.bodyTap, natural, state.appWidgetId, state.interactive)
     val blankSearch = WidgetApi.queryOf(key).isBlank()
     val entry = if (blankSearch) null else state.list(key)
-    WidgetSurface(bodyTap, padding = 12) {
+    WidgetSurface(bodyTap, padding = surfacePadding()) {
         if (state.signedOut) {
             SignedOut()
             return@WidgetSurface
         }
+        val configure = if (state.interactive) GlanceModifier.clickable(actionStartActivity(configureIntent(context, state.appWidgetId))) else GlanceModifier
         if (blankSearch) {
-            Message(
-                context.getString(R.string.widget_search_setup), context.getString(R.string.widget_search_setup_text), icon,
-                GlanceModifier.defaultWeight(),
-            )
+            Message(context.getString(R.string.widget_search_setup), context.getString(R.string.widget_search_setup_text), icon, configure.defaultWeight())
             return@WidgetSurface
         }
         val size = LocalSize.current
         val count = entry?.takeIf { it.problem == null }?.let { NumberFormat.getIntegerInstance().format(it.total) }
         val title = config.style.title.ifEmpty { defaultTitle }
+        val short = problemText(context, entry?.problem, short = true)
         when (WidgetLayout.listLayout(size.width.value, size.height.value)) {
             ListLayout.BADGE -> BadgeContent(icon, count, null, headerTap)
-            ListLayout.COUNT -> BadgeContent(icon, count, title, headerTap)
+            ListLayout.COUNT -> BadgeContent(icon, count, short ?: title, headerTap)
             ListLayout.STRIP -> {
-                Header(icon, title, count, headerTap) { if (config.showRefresh) RefreshButton(state.interactive, state.busy) }
-                UpdatedLine(entry?.fetchedAt, entry?.stale == true, GlanceModifier.padding(start = 4.dp, top = 4.dp))
+                Strip(icon, title, count, headerTap, short, entry?.fetchedAt, entry?.stale == true, refreshButtons(config)) {
+                    if (config.showRefresh) RefreshButton(state.interactive, state.busy)
+                }
             }
             ListLayout.LIST -> {
                 if (config.style.showHeader) {
-                    Header(icon, title, count, headerTap) { if (config.showRefresh) RefreshButton(state.interactive, state.busy) }
-                    Spacer(GlanceModifier.height(8.dp))
+                    Header(icon, title, count, headerTap, buttonCount = refreshButtons(config)) { if (config.showRefresh) RefreshButton(state.interactive, state.busy) }
+                    HeaderGap(config.showRefresh)
                 }
                 val problem = problemText(context, entry?.problem)
                 when {
                     entry == null -> Message(context.getString(R.string.widget_loading), null, null, GlanceModifier.defaultWeight())
-                    problem != null -> Message(problem, null, null, GlanceModifier.defaultWeight())
+                    problem != null -> Message(problem, null, null, (if (entry.problem == LoadProblem.INVALID) configure else GlanceModifier).defaultWeight())
                     entry.items.isEmpty() -> Message(context.getString(R.string.widget_list_empty), null, R.drawable.widget_ic_done, GlanceModifier.defaultWeight())
                     else -> {
                         val shown = if (config.rows > 0) entry.items.take(config.rows) else entry.items
-                        RowList(shown, state.interactive, config.fields, { it.url.hashCode().toLong() }, GlanceModifier.defaultWeight().fillMaxWidth()) { row ->
+                        RowList(
+                            shown, state.interactive, { it.url.hashCode().toLong() }, GlanceModifier.defaultWeight().fillMaxWidth(), config.showRefresh,
+                            footer = updatedText(context, entry?.fetchedAt, entry?.stale == true) != null,
+                            parts = { Triple(it.title, config.fields.any { f -> f != Field.LABELS }, Field.LABELS in config.fields && it.labels.isNotEmpty()) },
+                        ) { row ->
                             ResultRow(row, config, state.interactive)
                         }
                     }
@@ -150,13 +156,22 @@ private fun ResultRow(row: ListRow, config: WidgetConfig, interactive: Boolean) 
         ageText(context, it)
     }
     ItemRow(
-        icon = if (pull) R.drawable.widget_ic_pull else R.drawable.widget_ic_issue,
-        tint = WidgetColors.state(row.state, pull),
+        icon = stateIcon(row.state, pull),
+        tint = WidgetColors.state(row.state, pull, config.style.theme, LocalWidgetPalette.current),
         title = row.title,
         meta = meta,
         labels = if (Field.LABELS in fields) row.labels else emptyList(),
         onClick = onClick,
     )
+}
+
+/** the shapes the app uses, so the state isn't told by colour alone */
+internal fun stateIcon(state: ItemState?, pull: Boolean): Int = when (state) {
+    ItemState.MERGED -> if (pull) R.drawable.widget_ic_pull_merged else R.drawable.widget_ic_issue_closed
+    ItemState.DRAFT -> if (pull) R.drawable.widget_ic_pull_draft else R.drawable.widget_ic_issue
+    ItemState.CLOSED -> if (pull) R.drawable.widget_ic_pull_closed else R.drawable.widget_ic_issue_closed
+    ItemState.NOT_PLANNED -> if (pull) R.drawable.widget_ic_pull_closed else R.drawable.widget_ic_issue_not_planned
+    ItemState.OPEN, ItemState.UNKNOWN, null -> if (pull) R.drawable.widget_ic_pull else R.drawable.widget_ic_issue
 }
 
 /** open is the normal case, no label */
@@ -168,10 +183,12 @@ private fun stateText(context: Context, state: ItemState?, pull: Boolean): Strin
     else -> null
 }
 
-internal fun problemText(context: Context, problem: LoadProblem?): String? = when (problem) {
+/** [short] where only a few words fit */
+internal fun problemText(context: Context, problem: LoadProblem?, short: Boolean = false): String? = when (problem) {
     null -> null
-    LoadProblem.INVALID -> context.getString(R.string.widget_problem_invalid)
+    LoadProblem.INVALID -> context.getString(if (short) R.string.widget_problem_invalid_short else R.string.widget_problem_invalid)
     LoadProblem.NOT_FOUND -> context.getString(R.string.widget_problem_not_found)
-    LoadProblem.SIGN_IN -> context.getString(R.string.widget_sign_in)
-    LoadProblem.UNAVAILABLE -> context.getString(R.string.widget_waiting)
+    LoadProblem.NO_ACCESS -> context.getString(R.string.widget_problem_access)
+    LoadProblem.SIGN_IN -> context.getString(R.string.widget_problem_sign_in)
+    LoadProblem.UNAVAILABLE -> context.getString(if (short) R.string.widget_waiting_short else R.string.widget_waiting)
 }

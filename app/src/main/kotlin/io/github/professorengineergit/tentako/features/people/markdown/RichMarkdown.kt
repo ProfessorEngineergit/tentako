@@ -1,11 +1,12 @@
 package io.github.professorengineergit.tentako.features.people.markdown
 
 import io.github.professorengineergit.tentako.core.Hosts
+
 enum class AlertKind { NOTE, TIP, IMPORTANT, WARNING, CAUTION }
 
 sealed interface MdBlock {
-    // anchor = id of the heading the block starts with
-    data class Text(val markdown: String, val anchor: String? = null) : MdBlock
+    /** [anchor] = id of the heading the block starts with, [ids] = other names links can jump to */
+    data class Text(val markdown: String, val anchor: String? = null, val center: Boolean = false, val ids: List<String> = emptyList()) : MdBlock
     data class Mermaid(val source: String) : MdBlock
     data class Math(val tex: String) : MdBlock
     data class Alert(val kind: AlertKind, val blocks: List<MdBlock>) : MdBlock
@@ -21,6 +22,35 @@ sealed interface MdBlock {
 /** sizes as written: CSS px or share of width */
 data class MdImage(val src: String, val alt: String, val link: String?, val width: Int?, val height: Int?, val widthShare: Float?)
 
+/** size of a picture inside a text. Markdown has no place for it, so it travels in the address */
+data class InlineSize(val width: Int?, val height: Int?, val share: Float?) {
+    val none get() = width == null && height == null && share == null
+
+    /** counters and spacers: there, but not to be seen */
+    val hidden get() = width == 0 || height == 0 || (width == 1 && (height ?: 1) == 1)
+
+    fun on(url: String): String = if (none) url else "$url#size=${share?.let { "${Math.round(it * 100)}%" } ?: width ?: ""}x${height ?: ""}"
+
+    companion object {
+        private val suffix = Regex("#size=(\\d*)(%?)x(\\d*)$")
+
+        /** address without the size, and the size */
+        fun split(url: String): Pair<String, InlineSize> {
+            val m = (if ("#size=" in url) suffix.find(url) else null) ?: return url to InlineSize(null, null, null)
+            val number = m.groupValues[1].toIntOrNull()
+            val percent = m.groupValues[2].isNotEmpty()
+            return url.substring(0, m.range.first) to InlineSize(number.takeIf { !percent }, m.groupValues[3].toIntOrNull(), number?.takeIf { percent }?.div(100f))
+        }
+
+        fun of(width: String?, height: String?): InlineSize {
+            fun clean(v: String?) = v?.trim()?.trimEnd(';')?.trim()
+            fun px(v: String?) = clean(v)?.takeIf { !it.endsWith("%") }?.removeSuffix("px")?.trim()?.toFloatOrNull()?.takeIf { it >= 0f }?.coerceAtMost(4000f)?.toInt()
+            val share = clean(width)?.takeIf { it.endsWith("%") }?.removeSuffix("%")?.toFloatOrNull()?.div(100f)
+            return if (share == 0f) InlineSize(0, 0, null) else InlineSize(px(width), px(height), share?.coerceIn(0.05f, 1f))
+        }
+    }
+}
+
 /** [repository] = "owner/repo", needed for `#123` links */
 data class MdOptions(
     val repository: String? = null,
@@ -32,62 +62,148 @@ data class MdOptions(
 
 /** GFM -> blocks, plus the GitHub extras the md lib doesn't know (alerts, details, mermaid, math, footnotes, refs...) */
 object RichMarkdown {
-    private val fenceOpen = Regex("^ {0,3}(`{3,}|~{3,})\\s*([^`\\s]*)[^`]*$")
     private val alertStart = Regex("^ {0,3}>\\s*\\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)]\\s*$", RegexOption.IGNORE_CASE)
     private val footnoteDef = Regex("^ {0,3}\\[\\^([^\\]\\s]+)]:\\s?(.*)$")
-    private val footnoteRef = Regex("\\[\\^([^\\]\\s]+)](?!:)")
-    private val openDetails = Regex("<details\\b")
-    private val closeDetails = Regex("</details>")
-    private val referenceDef = Regex("^ {0,3}\\[[^\\]^][^\\]]*]:\\s*\\S+.*$")
+    private val footnoteRef = Regex("\\[\\^([^\\]\\s]{1,200}+)](?!:)")
+    private val openDetails = Regex("<details\\b", RegexOption.IGNORE_CASE)
+    private val closeDetails = Regex("</details>", RegexOption.IGNORE_CASE)
+    private val controls = Regex("[\u0000-\u0003]")
+
+    /** deeper nesting than anybody writes stays text */
+    private const val MAX_DEPTH = 10
+
+    private class State(val options: MdOptions, val repository: String?) {
+        val notes = mutableListOf<Pair<String, String>>()
+        val slugs = HashMap<String, Int>()
+    }
 
     fun parse(markdown: String, options: MdOptions = MdOptions()): List<MdBlock> {
-        val text = html(markdown.replace("\r\n", "\n").replace('\r', '\n'), options.dark)
-        val notes = mutableListOf<Pair<String, String>>()
-        val blocks = blocks(text.split('\n'), options, notes)
-        val references = text.split('\n').filter { referenceDef.matches(it) }
-        val withRefs = if (references.isEmpty() || blocks.count { it is MdBlock.Text } < 2) blocks
-        else blocks.map { if (it is MdBlock.Text) MdBlock.Text(it.markdown + "\n\n" + references.joinToString("\n")) else it }
-        val numbered = if (notes.isEmpty()) withRefs else numberFootnotes(withRefs, notes)
-        return if (notes.isEmpty()) numbered else numbered + MdBlock.Footnotes(notes)
+        val clean = controls.replace(markdown, "").replace("\r\n", "\n").replace('\r', '\n')
+        val state = State(options, options.repository)
+        val blocks = blocks(resolveReferences(html(clean, options.dark)).split('\n'), state, 0, false)
+        return if (state.notes.isEmpty()) blocks else numberFootnotes(blocks, state.notes) + MdBlock.Footnotes(state.notes)
+    }
+
+    private val referenceDef = Regex("^ {0,3}\\[([^\\]^][^\\]]*)]:\\s*<?([^\\s>]+)>?(\\s+[\"'(].*)?\\s*$")
+    private val imageRef = Regex("!\\[([^\\[\\]]{0,500}+)](?:\\[([^\\[\\]]{0,200}+)])?(?![(:])")
+    private val linkRef = Regex("(?<![!\\]\\\\])\\[((?:!\\[[^\\[\\]]{0,500}+]\\([^()\\s]{0,2000}+\\)|[^\\[\\]]){1,500}+)](?:\\[([^\\[\\]]{0,200}+)])?(?![(:])")
+
+    /** `[text][label]` -> `[text](address)`, so the definitions need not follow every block, cell and alert around */
+    private fun resolveReferences(text: String): String {
+        if ("]:" !in text) return text
+        val addresses = HashMap<String, String>()
+        val lines = text.split('\n')
+        val fences = Fences()
+        val kept = lines.filter { line ->
+            if (fences.take(line)) return@filter true
+            val m = (if ("]:" in line) referenceDef.matchEntire(line) else null) ?: return@filter true
+            addresses.putIfAbsent(label(m.groupValues[1]), m.groupValues[2])
+            false
+        }
+        if (addresses.isEmpty()) return text
+        fun address(shown: String, label: String) = addresses[label(label.ifEmpty { shown })]
+        return outsideCode(kept) { chunk ->
+            if ('[' !in chunk) return@outsideCode chunk
+            val pictures = imageRef.replace(chunk) { m -> address(m.groupValues[1], m.groupValues[2])?.let { "![${m.groupValues[1]}]($it)" } ?: m.value }
+            linkRef.replace(pictures) { m -> address(m.groupValues[1], m.groupValues[2])?.let { "[${m.groupValues[1]}]($it)" } ?: m.value }
+        }
+    }
+
+    private fun label(text: String) = text.trim().lowercase().replace(Regex("\\s+"), " ")
+
+    /** [change] sees everything but code: fenced, indented or `inline` */
+    private fun outsideCode(lines: List<String>, change: (String) -> String): String {
+        val out = StringBuilder()
+        val prose = ArrayList<String>()
+        fun flush() {
+            if (prose.isEmpty()) return
+            val code = ArrayList<String>()
+            out.append(restore(change(shield(prose, code)), code)).append('\n')
+            prose.clear()
+        }
+        val fences = Fences()
+        for (line in lines) if (fences.take(line)) { flush(); out.append(line).append('\n') } else prose += line
+        flush()
+        return out.toString().removeSuffix("\n")
+    }
+
+    private val shielded = Regex("\u0003(\\d{1,7})\u0003")
+    private fun hide(text: String, code: MutableList<String>): String { code += text; return "\u0003${code.size - 1}\u0003" }
+    private fun restore(text: String, code: List<String>): String = if (code.isEmpty()) text else shielded.replace(text) { code[it.groupValues[1].toInt()] }
+
+    /** takes code out of the text and drops comments */
+    private fun shield(lines: List<String>, code: MutableList<String>): String {
+        val indented = indentedCode(lines)
+        val text = lines.indices.joinToString("\n") { if (indented[it]) hide(lines[it], code) else lines[it] }
+        return mapSpans(text, comment = { "" }, code = { hide(it.replace('\n', ' '), code) })
     }
 
     // fast path for short comments
-    private const val TITLE = """(?:\s+"[^"]*")?"""
-    private const val URL = """<?([^)\s>]+)>?"""
-    private val linkedImage = Regex("""\[!\[([^\]]*)]\(\s*$URL$TITLE\s*\)]\(\s*$URL$TITLE\s*\)""")
-    private val bareImage = Regex("""!\[([^\]]*)]\(\s*$URL$TITLE\s*\)""")
+    private const val TITLE = """(?:\s+"[^"]{0,500}")?"""
+    private const val URL = """<?([^)\s>]{1,2000}+)>?"""
+    private val linkedImage = Regex("""\[!\[([^\]]{0,500}+)]\(\s*$URL$TITLE\s*\)]\(\s*$URL$TITLE\s*\)""")
+    private val bareImage = Regex("""!\[([^\]]{0,500}+)]\(\s*$URL$TITLE\s*\)""")
     private val imageToken = Regex("""${linkedImage.pattern}|${bareImage.pattern}""")
 
-    // image-only line with at least one link
+    // image-only line
     internal fun imageLine(line: String): MdBlock.Images? {
-        if (!line.contains("![")) return null
+        if ("![" !in line) return null
         val items = mutableListOf<MdImage>()
-        var rest = line
+        val rest = StringBuilder()
+        var at = 0
         for (m in imageToken.findAll(line)) {
-            items += if (m.groupValues[1].isNotEmpty() || m.groupValues[2].isNotEmpty()) {
-                MdImage(m.groupValues[2], m.groupValues[1], m.groupValues[3], null, null, null)
-            } else {
-                MdImage(m.groupValues[5], m.groupValues[4], null, null, null, null)
-            }
-            rest = rest.replaceFirst(m.value, " ")
+            rest.append(line, at, m.range.first)
+            at = m.range.last + 1
+            val linked = m.groupValues[2].isNotEmpty()
+            val (src, size) = InlineSize.split(m.groupValues[if (linked) 2 else 5])
+            items += MdImage(src, m.groupValues[if (linked) 1 else 4], if (linked) m.groupValues[3] else null, size.width, size.height, size.share)
         }
-        if (items.none { it.link != null } || items.any { it.src.isEmpty() }) return null
-        val leftover = rest.replace("&nbsp;", " ").trim()
-        return if (leftover.isEmpty()) MdBlock.Images(items, center = false) else null
+        rest.append(line, at, line.length)
+        if (items.isEmpty() || rest.toString().replace("&nbsp;", " ").isNotBlank()) return null
+        return MdBlock.Images(items, center = false)
     }
 
-    private val atxHeading = Regex("""^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$""")
-    private val mdLink = Regex("""!?\[([^\]]*)]\([^)]*\)""")
+    /** what a `code span` says, its backticks taken off */
+    fun codeSpanText(span: String): String {
+        val ticks = span.length - span.trimStart('`').length
+        val inner = if (span.length > 2 * ticks) span.substring(ticks, span.length - ticks) else span
+        val flat = inner.replace('\n', ' ')
+        return if (flat.isNotBlank() && flat.length > 2 && flat.first() == ' ' && flat.last() == ' ') flat.substring(1, flat.length - 1) else flat
+    }
 
-    // same ids github.com gives headings
+    /** for readers who do not want pictures loaded */
+    fun imagesAsLinks(markdown: String): String = if ("![" !in markdown) markdown else outsideCode(markdown.split('\n')) { chunk ->
+        fun name(alt: String, src: String) = alt.ifBlank { InlineSize.split(src).first.substringBefore('?').substringAfterLast('/').ifEmpty { "…" } }
+        val linked = linkedImage.replace(chunk) { m -> "[${name(m.groupValues[1], m.groupValues[2])}](${m.groupValues[3]})" }
+        bareImage.replace(linked) { m -> "[${name(m.groupValues[1], m.groupValues[2])}](${InlineSize.split(m.groupValues[2]).first})" }
+    }
+
+    /** text of a `# heading`, null for other lines */
+    private fun headingText(line: String): String? {
+        val start = line.trimStart(' ')
+        if (line.length - start.length > 3 || !start.startsWith('#')) return null
+        val rest = start.trimStart('#')
+        if (start.length - rest.length > 6 || (!rest.startsWith(' ') && !rest.startsWith('\t'))) return null
+        val text = rest.trim()
+        return text.trimEnd('#').let { if (it != text && it.isNotEmpty() && it.last() != ' ') text else it.trimEnd() }.ifEmpty { null }
+    }
+    private val mdLink = Regex("""!?\[([^\]]{0,500}+)]\([^)]{0,2000}+\)""")
+
+    // same ids github.com gives headings: spaces around a removed emoji stay as hyphens
     fun slug(title: String): String = title
         .replace(mdLink) { it.groupValues[1] }
-        .replace(Regex("<[^>]+>"), "")
+        .replace(anyTag, "")
         .replace("`", "").replace("*", "")
-        .lowercase()
-        .filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' }
         .trim()
+        .lowercase()
+        .filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' || (it.category == CharCategory.NON_SPACING_MARK && it !in '\uFE00'..'\uFE0F') || it.category == CharCategory.COMBINING_SPACING_MARK }
         .replace(' ', '-')
+
+    /** what a tapped `#link` means, whatever way it is written */
+    fun fragment(link: String): String = runCatching { java.net.URLDecoder.decode(link.removePrefix("#").replace("+", "%2B"), "UTF-8") }.getOrDefault(link)
+        .removePrefix("user-content-").lowercase().filter { it !in '\uFE00'..'\uFE0F' }
+
+    private val anyTag = Regex("<[^<>]+>")
 
     // src -> href
     fun imageLinks(markdown: String): Map<String, String> =
@@ -96,49 +212,84 @@ object RichMarkdown {
     fun isPlain(markdown: String): Boolean =
         markdown.none { it == '$' || it == '<' || it == '@' || it == '#' || it == ':' || it == '[' || it == '`' || it == '~' || it == '|' }
 
-    private fun blocks(lines: List<String>, options: MdOptions, notes: MutableList<Pair<String, String>>): List<MdBlock> {
+    private fun blocks(lines: List<String>, state: State, depth: Int, centered: Boolean): List<MdBlock> {
+        val options = state.options
         val out = mutableListOf<MdBlock>()
         val text = StringBuilder()
-        val slugs = HashMap<String, Int>()
+        val indented = indentedCode(lines)
         var anchor: String? = null
+        val ids = mutableListOf<String>()
+        var centers = if (centered) 1 else 0
+        // a line of pictures right below another one continues it, as in any paragraph
+        var pictures = -1
         fun flush() {
-            if (text.isNotBlank()) out += MdBlock.Text(text.toString().trim('\n'), anchor)
+            if (text.isNotBlank()) {
+                out += MdBlock.Text(text.toString().trim('\n'), anchor, centers > 0, ids.toList())
+                anchor = null
+                ids.clear()
+            }
             text.clear()
-            anchor = null
         }
         var i = 0
         while (i < lines.size) {
             val line = lines[i]
-            val fence = fenceOpen.find(line)
-            if (fence != null) {
-                val marker = fence.groupValues[1]
-                val lang = fence.groupValues[2].lowercase()
-                var end = i + 1
-                while (end < lines.size && !isFenceClose(lines[end], marker)) end++
-                val body = lines.subList(i + 1, minOf(end, lines.size)).joinToString("\n")
-                when {
-                    lang == "mermaid" && options.mermaid -> { flush(); out += MdBlock.Mermaid(body) }
-                    lang == "math" && options.math -> { flush(); out += MdBlock.Math(body.trim()) }
-                    // fences inside list items stay with their item
-                    line.startsWith(" ") && text.isNotBlank() -> lines.subList(i, minOf(end + 1, lines.size)).forEach { text.append(it).append('\n') }
-                    else -> { flush(); out += MdBlock.Code(lang, body) }
+            val fence = Fences.start(line)
+            if (fence != null && !indented[i]) {
+                val fences = Fences()
+                var end = i
+                while (end < lines.size && fences.take(lines[end]) && (end == i || !Fences.closes(lines[end], fence.marker))) end++
+                val closed = end < lines.size && Fences.closes(lines[end], fence.marker) && end > i
+                val next = if (closed) end + 1 else end
+                if (!fence.plain || (line.startsWith(" ") && text.isNotBlank())) {
+                    // part of a list item or quote, stays with it as it is
+                    for (k in i until next) text.append(lines[k]).append('\n')
+                } else {
+                    val body = lines.subList(i + 1, end).joinToString("\n")
+                    flush()
+                    out += when {
+                        fence.language == "mermaid" && options.mermaid -> MdBlock.Mermaid(body)
+                        fence.language == "math" && options.math -> MdBlock.Math(body.trim())
+                        else -> MdBlock.Code(fence.language, body)
+                    }
                 }
-                i = end + 1
+                i = next
                 continue
             }
-            if (line.startsWith(IMAGES)) {
-                flush(); decodeImages(line)?.let { out += it }; i++; continue
+            if (line.startsWith(MARK)) {
+                when {
+                    line == CENTER_ON -> { flush(); centers++ }
+                    line == CENTER_OFF -> { flush(); if (centers > 0) centers-- }
+                    line.startsWith(ID) -> { flush(); ids += line.removePrefix(ID) }
+                    line.startsWith(IMAGES) -> { flush(); decodeImages(line)?.let { out += it.copy(center = it.center || centers > 0) } }
+                }
+                i++
+                continue
             }
-            // badge lines get their own row so every link is tappable
-            imageLine(line)?.let { flush(); out += it; i++; continue }
-            // split at headings for #anchor links
-            atxHeading.find(line)?.let { m ->
+            if (indented[i]) {
+                text.append(line).append('\n')
+                i++
+                continue
+            }
+            // badge lines get their own row so every link is tappable, other pictures only when nothing else is in the paragraph
+            val row = imageLine(line)
+            if (row != null && (row.items.any { it.link != null } || (text.isBlankEnd() && (i + 1 >= lines.size || lines[i + 1].isBlank() || lines[i + 1].startsWith(MARK) || imageLine(lines[i + 1]) != null)))) {
                 flush()
-                val base = slug(m.groupValues[1])
-                val n = slugs.merge(base, 1, Int::plus)!! - 1
+                val last = out.lastOrNull()
+                if (pictures == i - 1 && last is MdBlock.Images) out[out.lastIndex] = last.copy(items = last.items + row.items)
+                else out += row.copy(center = centers > 0)
+                pictures = i
+                i++
+                continue
+            }
+            // split at headings for #anchor links
+            val heading = headingText(line)
+            if (heading != null) {
+                flush()
+                val base = slug(heading)
+                val n = state.slugs.merge(base, 1, Int::plus)!! - 1
                 anchor = if (n == 0) base else "$base-$n"
             }
-            if ('|' in line && i + 1 < lines.size && tableRule.matches(lines[i + 1]) && cells(line).size == cells(lines[i + 1]).size) {
+            if ('|' in line && i + 1 < lines.size && lines[i + 1].length < 5000 && tableRule.matches(lines[i + 1]) && cells(line).size == cells(lines[i + 1]).size) {
                 val header = cells(line)
                 val align = cells(lines[i + 1]).map { c -> val t = c.trim(); when { t.startsWith(':') && t.endsWith(':') -> 'c'; t.endsWith(':') -> 'r'; else -> 'l' } }
                 var end = i + 2
@@ -159,14 +310,15 @@ object RichMarkdown {
                 if (rest.endsWith("$$") && rest.length > 2) {
                     flush(); out += MdBlock.Math(rest.removeSuffix("$$").trim()); i++; continue
                 }
+                // a formula ends in its paragraph, no need to look through the whole text
                 var end = i + 1
-                while (end < lines.size && !lines[end].trim().endsWith("$$")) end++
-                if (end < lines.size) {
+                while (end < lines.size && lines[end].isNotBlank() && !lines[end].trim().endsWith("$$")) end++
+                if (end < lines.size && lines[end].isNotBlank()) {
                     val inner = (listOf(rest) + lines.subList(i + 1, end) + lines[end].trim().removeSuffix("$$")).joinToString("\n")
                     flush(); out += MdBlock.Math(inner.trim()); i = end + 1; continue
                 }
             }
-            val alert = alertStart.find(line)
+            val alert = if (depth < MAX_DEPTH) alertStart.find(line) else null
             if (alert != null) {
                 var end = i + 1
                 val body = mutableListOf<String>()
@@ -175,29 +327,32 @@ object RichMarkdown {
                     end++
                 }
                 flush()
-                out += MdBlock.Alert(AlertKind.valueOf(alert.groupValues[1].uppercase()), blocks(body, options, notes))
+                out += MdBlock.Alert(AlertKind.valueOf(alert.groupValues[1].uppercase()), blocks(body, state, depth + 1, false))
                 i = end
                 continue
             }
-            if (trimmed.startsWith("<details", ignoreCase = true)) {
-                var depth = 0
+            if (depth < MAX_DEPTH && trimmed.startsWith("<details", ignoreCase = true)) {
+                var open = 0
                 var end = i
                 while (end < lines.size) {
-                    val l = lines[end].lowercase()
-                    depth += openDetails.findAll(l).count()
-                    depth -= closeDetails.findAll(l).count()
-                    if (depth <= 0) break
+                    open += openDetails.findAll(lines[end]).count() - closeDetails.findAll(lines[end]).count()
+                    if (open <= 0) break
                     end++
                 }
                 val all = lines.subList(i, minOf(end + 1, lines.size)).joinToString("\n")
-                val open = Regex("<details[^>]*\\bopen\\b", RegexOption.IGNORE_CASE).containsMatchIn(all)
-                val inner = all.replaceFirst(Regex("<details[^>]*>", RegexOption.IGNORE_CASE), "")
+                val tag = all.substringBefore('>')
+                val inner = all.substring(minOf(tag.length + 1, all.length))
                     .let { val k = it.lastIndexOf("</details>", ignoreCase = true); if (k >= 0) it.substring(0, k) else it }
-                val summaryMatch = Regex("<summary[^>]*>(.*?)</summary>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(inner)
-                val summary = summaryMatch?.groupValues?.get(1)?.replace(Regex("<[^>]+>"), "")?.trim()?.ifEmpty { null } ?: "Details"
-                val body = if (summaryMatch != null) inner.removeRange(summaryMatch.range) else inner
+                val from = inner.indexOf("<summary", ignoreCase = true)
+                val to = if (from < 0) -1 else inner.indexOf("</summary>", from, ignoreCase = true)
+                val summary = if (to < 0) "" else inner.substring(from, to).substringAfter('>').lineSequence()
+                    .filter { !it.startsWith(MARK) }.joinToString(" ") { it.trim().trimStart('#').trim() }.replace(anyTag, "").trim()
+                val body = if (to < 0) inner else inner.removeRange(from, to + "</summary>".length)
                 flush()
-                out += MdBlock.Details(inline(summary, options), blocks(body.trim('\n').split('\n'), options, notes), open)
+                out += MdBlock.Details(
+                    inline(summary.ifEmpty { "Details" }, options), blocks(body.trim('\n').split('\n'), state, depth + 1, centers > 0),
+                    Regex("\\sopen\\b", RegexOption.IGNORE_CASE).containsMatchIn(tag),
+                )
                 i = end + 1
                 continue
             }
@@ -209,15 +364,23 @@ object RichMarkdown {
                     content.append('\n').append(lines[end].trim())
                     end++
                 }
-                notes += note.groupValues[1] to inline(content.toString(), options)
+                state.notes += note.groupValues[1] to inline(content.toString(), options)
                 i = end
                 continue
             }
-            text.append(if (isIndentedCode(lines, i)) line else inline(line, options)).append('\n')
+            text.append(inline(line, options)).append('\n')
             i++
         }
         flush()
         return out
+    }
+
+    /** nothing written yet, or a blank line last */
+    private fun StringBuilder.isBlankEnd(): Boolean {
+        var k = length - 1
+        if (k >= 0 && this[k] == '\n') k--
+        while (k >= 0 && (this[k] == ' ' || this[k] == '\t')) k--
+        return k < 0 || this[k] == '\n'
     }
 
     private val tableRule = Regex("""^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$""")
@@ -243,52 +406,36 @@ object RichMarkdown {
         return out
     }
 
-    private fun isFenceClose(line: String, marker: String): Boolean {
-        val t = line.trim()
-        return t.length >= marker.length && t.all { it == marker[0] } && line.indexOfFirst { it != ' ' } <= 3
-    }
-
-    /** 4 spaces after a blank line or other code */
-    private fun isIndentedCode(lines: List<String>, i: Int): Boolean {
-        if (!(lines[i].startsWith("    ") || lines[i].startsWith("\t"))) return false
-        var j = i - 1
-        while (j >= 0 && (lines[j].startsWith("    ") || lines[j].startsWith("\t"))) j--
-        if (j < 0) return true
-        if (lines[j].isNotBlank()) return false
-        // blank line before = code, unless it continues a list item
-        var k = j
-        while (k >= 0 && lines[k].isBlank()) k--
-        return k < 0 || !Regex("^\\s*([-*+]|\\d+[.)])\\s").containsMatchIn(lines[k])
-    }
-
     // only touch text outside code spans, links, URLs, HTML tags
 
     private val protectedSpans = Regex(
-        "(`+)[\\s\\S]*?\\1" + // code spans
-            "|!?\\[[^\\]]*]\\([^)]*\\)" +
-            "|!?\\[[^\\]]*]\\[[^\\]]*]" +
-            "|<https?://[^>]+>" +
+        "\u0003\\d{1,7}\u0003" + // code spans
+            "|!?\\[[^\\]]{0,500}+]\\([^)]{0,2000}+\\)" +
+            "|!?\\[[^\\]]{0,500}+]\\[[^\\]]{0,200}+]" +
+            "|<https?://[^<>\\s]{1,2000}>" +
             "|https?://[^\\s<>()]+" +
-            "|<[^>\\n]+>",
+            "|<[^<>\\n]{1,2000}>",
     )
     private val inlineMathDollarCode = Regex("\\\$`([^`]+)`\\\$")
     private val inlineMath = Regex("(?<![\\\\$\\w])\\$(?=\\S)([^$\\n]+?)(?<=\\S)\\$(?![\\w$])")
     private val mention = Regex("(?<![\\w/@.`\\[])@([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})(?:/([A-Za-z0-9][A-Za-z0-9_.-]*))?(?![\\w-])")
     private val crossRef = Regex("(?<![\\w/.#])([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100})#(\\d{1,7})\\b")
-    private val localRef = Regex("(?<![\\w/&#])(?:#|GH-)(\\d{1,7})\\b")
+    private val localRef = Regex("(?<![\\w/&#])(?:#(?!0|123456\\b|(\\d)\\1{5}\\b)|GH-)(\\d{1,7})\\b")
 
     fun inline(line: String, options: MdOptions): String {
         // $`...`$ is GitHub's code-safe math, has to go before code spans hide it
         val withMath = if (options.math && line.contains("\$`")) inlineMathDollarCode.replace(line) { escape(MathText.toUnicode(it.groupValues[1])) } else line
+        val code = ArrayList<String>()
+        val text = if ('`' in withMath) mapSpans(withMath, comment = { it }, code = { hide(it, code) }) else withMath
         val out = StringBuilder()
         var last = 0
-        for (m in protectedSpans.findAll(withMath)) {
-            out.append(plain(withMath.substring(last, m.range.first), options))
+        for (m in protectedSpans.findAll(text)) {
+            out.append(plain(text.substring(last, m.range.first), options))
             out.append(m.value)
             last = m.range.last + 1
         }
-        out.append(plain(withMath.substring(last), options))
-        return out.toString()
+        out.append(plain(text.substring(last), options))
+        return restore(out.toString(), code)
     }
 
     private fun plain(text: String, options: MdOptions): String {
@@ -301,24 +448,30 @@ object RichMarkdown {
             t = mention.replace(t) { m ->
                 val user = m.groupValues[1]
                 val team = m.groupValues[2]
-                if (team.isNotEmpty()) "[@$user/$team](https://github.com/orgs/$user/teams/$team)"
-                else "[@$user](https://github.com/$user)"
+                when {
+                    team.isEmpty() -> "[@$user](${Hosts.web}/$user)"
+                    // everywhere else it is a package: @angular/cli
+                    user.equals(options.repository?.substringBefore('/'), ignoreCase = true) -> "[@$user/$team](${Hosts.web}/orgs/$user/teams/$team)"
+                    else -> m.value
+                }
             }
         }
         if ('#' in t || "GH-" in t) {
             t = crossRef.replace(t) { m ->
                 val (owner, repo, number) = m.destructured
-                "[$owner/$repo#$number](https://github.com/$owner/$repo/issues/$number)"
+                "[$owner/$repo#$number](${Hosts.web}/$owner/$repo/issues/$number)"
             }
             val repository = options.repository
             if (repository != null) {
-                t = splitAround(t, Regex("\\[[^\\]]*]\\([^)]*\\)")) { part ->
-                    localRef.replace(part) { m -> "[${m.value}](https://github.com/$repository/issues/${m.groupValues[1]})" }
+                t = splitAround(t, inlineLink) { part ->
+                    localRef.replace(part) { m -> "[${m.value}](${Hosts.web}/$repository/issues/${m.groupValues[2]})" }
                 }
             }
         }
         return t
     }
+
+    private val inlineLink = Regex("\\[[^\\]]{0,500}+]\\([^)]{0,2000}+\\)")
 
     private fun splitAround(text: String, keep: Regex, change: (String) -> String): String {
         val out = StringBuilder()
@@ -334,8 +487,10 @@ object RichMarkdown {
 
     private fun numberFootnotes(blocks: List<MdBlock>, notes: List<Pair<String, String>>): List<MdBlock> {
         val index = notes.mapIndexed { i, (id, _) -> id to i + 1 }.toMap()
+        fun number(text: String) = footnoteRef.replace(text) { m -> index[m.groupValues[1]]?.let(::superscript) ?: m.value }
         fun change(b: MdBlock): MdBlock = when (b) {
-            is MdBlock.Text -> MdBlock.Text(footnoteRef.replace(b.markdown) { m -> index[m.groupValues[1]]?.let(::superscript) ?: m.value })
+            is MdBlock.Text -> b.copy(markdown = number(b.markdown))
+            is MdBlock.Table -> b.copy(header = b.header.map(::number), rows = b.rows.map { it.map(::number) })
             is MdBlock.Alert -> b.copy(blocks = b.blocks.map(::change))
             is MdBlock.Details -> b.copy(blocks = b.blocks.map(::change))
             else -> b
@@ -345,116 +500,142 @@ object RichMarkdown {
 
     fun superscript(n: Int): String = n.toString().map { "⁰¹²³⁴⁵⁶⁷⁸⁹"[it - '0'] }.joinToString("")
 
-    // HTML READMEs use a lot -> markdown the renderer understands
+    // HTML READMEs use a lot -> markdown the renderer understands. marker lines carry what markdown can't say
 
-    private val comment = Regex("<!--[\\s\\S]*?-->")
-    private val picture = Regex("<picture[^>]*>([\\s\\S]*?)</picture>", RegexOption.IGNORE_CASE)
-    private val source = Regex("<source\\s[^>]*>", RegexOption.IGNORE_CASE)
-    private val img = Regex("<img\\s[^>]*?/?>", RegexOption.IGNORE_CASE)
-    private val anchor = Regex("<a\\s[^>]*href=[\"']([^\"']*)[\"'][^>]*>([\\s\\S]*?)</a>", RegexOption.IGNORE_CASE)
-    private val pre = Regex("<pre[^>]*>([\\s\\S]*?)</pre>", RegexOption.IGNORE_CASE)
-    private val quote = Regex("<blockquote[^>]*>([\\s\\S]*?)</blockquote>", RegexOption.IGNORE_CASE)
-    private val listItem = Regex("<li[^>]*>", RegexOption.IGNORE_CASE)
-    private val listTags = Regex("</?(ul|ol|li|dl)\\b[^>]*>", RegexOption.IGNORE_CASE)
-    private val term = Regex("<dt[^>]*>([\\s\\S]*?)</dt>", RegexOption.IGNORE_CASE)
-    private val hr = Regex("<hr\\b[^>]*>", RegexOption.IGNORE_CASE)
-    private val inlineCode = Regex("<(?:code|tt)>([\\s\\S]*?)</(?:code|tt)>", RegexOption.IGNORE_CASE)
-    private val strike = Regex("</?(s|del|strike)>", RegexOption.IGNORE_CASE)
-    private val plainTags = Regex("</?(u|ins|mark|small|big|sup|sub|abbr|font|dd|em|cite|q|var|samp|nobr|wbr)\\b[^>]*>|<a\\s+(?:name|id)=[^>]*>\\s*</a>|</?a\\b(?![^>]*href)[^>]*>", RegexOption.IGNORE_CASE)
-    private val heading = Regex("<h([1-6])[^>]*>([\\s\\S]*?)</h\\1>", RegexOption.IGNORE_CASE)
-    private val wrappers = Regex("</?(p|div|center|span|picture|source|tbody|thead)\\b[^>]*>", RegexOption.IGNORE_CASE)
-    private val bold = Regex("</?(b|strong)>", RegexOption.IGNORE_CASE)
-    private val italic = Regex("</?(i|em)>", RegexOption.IGNORE_CASE)
-    private val kbd = Regex("</?kbd>", RegexOption.IGNORE_CASE)
-    private val br = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
-    private val themed = Regex("(!\\[[^\\]]*]\\()([^)\\s]+?)#gh-(dark|light)-mode-only(\\s[^)]*)?\\)")
+    private const val MARK = "\u0000"
+    private const val CENTER_ON = "\u0000c+"
+    private const val CENTER_OFF = "\u0000c-"
+    private const val ID = "\u0000id "
+    private const val IMAGES = "\u0000images"
 
-    // skips fenced code
+    private val picture = Regex("<picture\\b[^<>]*>", RegexOption.IGNORE_CASE)
+    private val source = Regex("<source\\s[^<>]*>", RegexOption.IGNORE_CASE)
+    private val img = Regex("<img\\s[^<>]*>", RegexOption.IGNORE_CASE)
+    private val anchor = Regex("<a\\s[^<>]*>", RegexOption.IGNORE_CASE)
+    private val pre = Regex("<pre\\b[^<>]*>", RegexOption.IGNORE_CASE)
+    private val quote = Regex("<blockquote\\b[^<>]*>", RegexOption.IGNORE_CASE)
+    private val listTag = Regex("\\s{0,40}<(/?)(ol|ul|li)\\b[^<>]*>\\s{0,40}+", RegexOption.IGNORE_CASE)
+    private val term = Regex("<dt\\b[^<>]*>", RegexOption.IGNORE_CASE)
+    private val hr = Regex("<hr\\b[^<>]*>", RegexOption.IGNORE_CASE)
+    private val inlineCode = Regex("<(code|tt|kbd|samp)\\b[^<>]*>", RegexOption.IGNORE_CASE)
+    private val emphasis = Regex("<(b|strong|i|em|cite|dfn|var|s|del|strike)(?:\\s[^<>]*)?>", RegexOption.IGNORE_CASE)
+    private val heading = Regex("<h([1-6])\\b[^<>]*>", RegexOption.IGNORE_CASE)
+    private val br = Regex("[ \\t]{0,20}<br\\s*/?>[ \\t]{0,20}\\n?", RegexOption.IGNORE_CASE)
+    private val blockTag = Regex("<(/?)(p|div|center|section|article|h[1-6])\\b([^<>]*)>", RegexOption.IGNORE_CASE)
+    private val rest = Regex(
+        "</?(?:p|div|center|section|article|h[1-6]|span|picture|source|table|caption|tbody|thead|tfoot|tr|td|th|ol|ul|li|dl|dt|dd|a|u|ins|mark|small|big|sup|sub|abbr|font|" +
+            "b|strong|i|em|cite|dfn|var|s|del|strike|q|code|tt|kbd|samp|pre|blockquote|nobr|wbr)(?:\\s[^<>]*)?/?>",
+        RegexOption.IGNORE_CASE,
+    )
+    private val themed = Regex("(!\\[[^\\]]{0,500}+]\\()([^)\\s]{1,2000}?)#gh-(dark|light)-mode-only(\\s[^)]{0,500})?\\)")
+    private val gaps = Regex("\\n{3,}")
+
     fun html(text: String, dark: Boolean): String {
         if ('<' !in text && "-mode-only" !in text) return text
+        val centers = ArrayDeque<Pair<String, Boolean>>()
+        return outsideHtmlCode(text.split('\n')) { chunk, code -> htmlChunk(chunk, dark, code, centers) }
+    }
+
+    /** as [outsideCode], with the list of what was taken out: tags for code put more into it */
+    private fun outsideHtmlCode(lines: List<String>, change: (String, MutableList<String>) -> String): String {
         val out = StringBuilder()
-        var inFence: String? = null
-        val chunk = StringBuilder()
-        fun flushChunk() {
-            out.append(htmlChunk(chunk.toString(), dark))
-            chunk.clear()
+        val prose = ArrayList<String>()
+        fun flush() {
+            if (prose.isEmpty()) return
+            val code = ArrayList<String>()
+            // code in a table cell or a link was taken out twice
+            out.append(restore(restore(change(shield(prose, code), code), code), code)).append('\n')
+            prose.clear()
         }
-        for (line in text.split('\n')) {
-            val fence = fenceOpen.find(line)
-            when {
-                inFence == null && fence != null -> {
-                    flushChunk(); inFence = fence.groupValues[1]; out.append(line).append('\n')
-                }
-                inFence != null -> {
-                    out.append(line).append('\n')
-                    if (isFenceClose(line, inFence)) inFence = null
-                }
-                else -> chunk.append(line).append('\n')
-            }
-        }
-        flushChunk()
+        val fences = Fences()
+        for (line in lines) if (fences.take(line)) { flush(); out.append(line).append('\n') } else prose += line
+        flush()
         return out.toString().removeSuffix("\n")
     }
 
-    private fun unescape(text: String) = text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+    private fun unescape(text: String) = text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ").replace("&amp;", "&")
 
-    private fun attr(tag: String, name: String): String? =
-        Regex("\\s$name\\s*=\\s*\"([^\"]*)\"", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1)
-            ?: Regex("\\s$name\\s*=\\s*'([^']*)'", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1)
+    private val attributes = java.util.concurrent.ConcurrentHashMap<String, Regex>()
 
-    private fun imageMarkdown(tag: String, override: String? = null): String {
-        val src = override ?: attr(tag, "src") ?: return ""
-        val alt = attr(tag, "alt").orEmpty().replace("[", "").replace("]", "")
-        return "![$alt]($src)"
+    private fun attr(tag: String, name: String): String? {
+        if (!tag.contains(name, ignoreCase = true)) return null
+        val pattern = attributes.getOrPut(name) { Regex("\\s$name\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))", RegexOption.IGNORE_CASE) }
+        val m = pattern.find(tag) ?: return null
+        return (m.groups[1] ?: m.groups[2] ?: m.groups[3])?.value?.replace("&amp;", "&")
     }
 
-    private fun htmlChunk(text: String, dark: Boolean): String {
+    /** an address with spaces or brackets would end the markdown link early */
+    private fun address(url: String) = url.trim().replace(" ", "%20").replace("(", "%28").replace(")", "%29").replace("<", "%3C").replace(">", "%3E")
+
+    private fun imageMarkdown(tag: String, dark: Boolean, override: String? = null): String {
+        val image = htmlImage(tag, null, dark, override) ?: return ""
+        val alt = image.alt.replace("[", "").replace("]", "").replace('\n', ' ')
+        return "![$alt](${InlineSize(image.width, image.height, image.widthShare).on(address(image.src))})"
+    }
+
+    private fun codeSpan(inner: String): String {
+        val text = unescape(inner.replace(anyTag, "")).replace('\n', ' ')
+        return if (text.isBlank()) "" else if ('`' in text) "`` $text ``" else "`$text`"
+    }
+
+    /** markers stick to the words, or markdown shows them: "<b> x </b>" -> " **x** " */
+    private fun emphasize(text: String, depth: Int = 0): String = if (depth > 10) text else replacePairs(text, emphasis, { "</${it.groupValues[1]}>" }) { m, inner, next ->
+        val mark = when (m.groupValues[1].lowercase()) { "b", "strong" -> "**"; "s", "del", "strike" -> "~~"; else -> "*" }
+        val body = emphasize(inner, depth + 1)
+        val core = body.trim()
+        if (core.isEmpty() || startsBlock.containsMatchIn(core)) body
+        else {
+            // "**Name:**text" would not end the bold, a hair space does it
+            val glue = if (next != null && next.isLetterOrDigit() && !core.last().isLetterOrDigit()) "\u200A" else ""
+            body.takeWhile { it.isWhitespace() } + mark + core + mark + glue + body.takeLastWhile { it.isWhitespace() }
+        }
+    }
+    private val startsBlock = Regex("^[#>|]|\\n[ \\t]*(\\n|[#>|\\u0000]|[-*+] |\\d+[.)] )")
+
+    private fun htmlChunk(text: String, dark: Boolean, code: MutableList<String>, centers: ArrayDeque<Pair<String, Boolean>>): String {
         if (text.isEmpty()) return text
         var t = text
         if ('<' in t) {
-            t = comment.replace(t, "")
+            t = tables(t, dark, code)
+            t = replacePairs(t, pre, { "</pre>" }) { _, inner, _ -> "\n\n" + hide("```\n" + unescape(restore(inner, code).replace(anyTag, "")).trim('\n') + "\n```", code) + "\n\n" }
+            t = replacePairs(t, inlineCode, { "</${it.groupValues[1]}>" }) { _, inner, _ -> codeSpan(restore(inner, code)).let { if (it.isEmpty()) "" else hide(it, code) } }
+            // rows of markdown tables and quotes are lines, nothing may break them
+            t = t.split('\n').joinToString("\n") { line ->
+                val start = line.trimStart()
+                if (start.startsWith("|") || start.startsWith(">")) blockTag.replace(br.replace(line, " "), " ") else line
+            }
+            t = regions(t, centers)
             t = galleries(t, dark)
-            t = picture.replace(t) { m ->
-                val inner = m.groupValues[1]
-                val sources = source.findAll(inner).map { it.value }.toList()
-                val wanted = sources.firstOrNull { (attr(it, "media") ?: "").contains(if (dark) "dark" else "light") }
-                val chosen = wanted?.let { attr(it, "srcset")?.substringBefore(' ')?.substringBefore(',') }
+            t = replacePairs(t, picture, { "</picture>" }) { _, inner, _ ->
                 val image = img.find(inner)?.value
+                val chosen = themedSource(inner, dark)
+                if (image != null) imageMarkdown(image, dark, chosen) else chosen?.let { "![](${address(it)})" } ?: ""
+            }
+            t = img.replace(t) { imageMarkdown(it.value, dark) }
+            t = replacePairs(t, anchor, { "</a>" }) { m, inner, _ ->
+                val href = attr(m.value, "href")
+                val label = inner.replace(anyTag, "").trim().replace(spaces, " ")
                 when {
-                    image != null -> imageMarkdown(image, chosen)
-                    chosen != null -> "![]($chosen)"
-                    else -> ""
+                    href == null -> id(m.value) + inner
+                    label.isEmpty() -> ""
+                    // several pictures in one link: each gets it
+                    imageLine(label)?.let { it.items.size > 1 && it.items.none { i -> i.link != null } } == true ->
+                        bareImage.replace(label) { "[${it.value}](${address(href)})" }
+                    else -> "[$label](${address(href)})"
                 }
             }
-            t = anchor.replace(t) { m ->
-                val inner = m.groupValues[2].trim()
-                val label = img.replace(inner) { imageMarkdown(it.value) }.replace(Regex("<[^>]+>"), "").trim()
-                if ('\n' in label || label.isEmpty()) label else "[$label](${m.groupValues[1]})"
+            t = replacePairs(t, heading, { "</h${it.groupValues[1]}>" }) { m, inner, _ ->
+                val title = inner.replace(anyTag, "").trim().replace(spaces, " ")
+                "\n\n" + id(m.value) + (if (title.isEmpty()) "" else "#".repeat(m.groupValues[1].toInt()) + " " + title) + "\n\n"
             }
-            t = img.replace(t) { imageMarkdown(it.value) }
-            t = heading.replace(t) { m -> "\n" + "#".repeat(m.groupValues[1].toInt()) + " " + m.groupValues[2].replace(Regex("<[^>]+>"), "").trim() + "\n" }
-            t = pre.replace(t) { m -> "\n```\n" + unescape(m.groupValues[1].replace(Regex("<[^>]+>"), "")).trim('\n') + "\n```\n" }
-            t = quote.replace(t) { m -> "\n" + m.groupValues[1].trim().split('\n').joinToString("\n") { "> " + it.trim() } + "\n" }
-            var ordered = false
-            var n = 0
-            t = Regex("<(/?)(ol|ul)\\b[^>]*>|<li[^>]*>", RegexOption.IGNORE_CASE).replace(t) { m ->
-                when {
-                    m.value.startsWith("<li", ignoreCase = true) -> { n++; "\n" + if (ordered) "$n. " else "- " }
-                    m.groupValues[1].isEmpty() -> { ordered = m.groupValues[2].equals("ol", true); n = 0; "\n" }
-                    else -> { ordered = false; "\n" }
-                }
-            }
-            t = listTags.replace(t, "")
-            t = term.replace(t) { m -> "\n**" + m.groupValues[1].trim() + "**  \n" }
+            t = replacePairs(t, quote, { "</blockquote>" }) { _, inner, _ -> "\n\n" + inner.trim().split('\n').filter { !it.startsWith(MARK) }.joinToString("\n") { "> " + it.trim() } + "\n\n" }
+            t = lists(t)
+            t = replacePairs(t, term, { "</dt>" }) { _, inner, _ -> "\n**" + inner.replace(anyTag, "").trim() + "**  \n" }
             t = hr.replace(t, "\n\n---\n")
-            t = inlineCode.replace(t) { m -> "`" + unescape(m.groupValues[1]) + "`" }
-            t = strike.replace(t, "~~")
-            t = plainTags.replace(t, "")
-            t = wrappers.replace(t, "")
-            t = bold.replace(t, "**")
-            t = italic.replace(t, "*")
-            t = kbd.replace(t, "`")
-            t = t.split('\n').joinToString("\n") { line -> br.replace(line, if (line.trimStart().startsWith("|")) " " else "  \n") }
+            t = emphasize(t)
+            t = rest.replace(t, "")
+            t = br.replace(t, "  \n")
+            t = gaps.replace(t, "\n\n")
         }
         if ("-mode-only" in t) {
             t = themed.replace(t) { m ->
@@ -465,83 +646,108 @@ object RichMarkdown {
         return t
     }
 
-    /** relative README links -> absolute. images to raw, links to the file page */
-    fun absolute(markdown: String, repository: String, branch: String = "HEAD"): String {
-        val link = Regex("(!?)\\[([^\\]]*)]\\(([^)\\s]+)([^)]*)\\)")
-        val htmlSrc = Regex("(src|href)=\"([^\"]+)\"")
-        fun resolve(url: String, image: Boolean): String {
-            if (url.startsWith("#") || Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:").containsMatchIn(url) || url.startsWith("//")) return url
-            val path = url.removePrefix("./").removePrefix("/")
-            return if (image) "https://raw.githubusercontent.com/$repository/$branch/$path" else "${Hosts.web}/$repository/blob/$branch/$path"
-        }
-        var t = link.replace(markdown) { m -> "${m.groupValues[1]}[${m.groupValues[2]}](${resolve(m.groupValues[3], m.groupValues[1] == "!")}${m.groupValues[4]})" }
-        t = htmlSrc.replace(t) { m -> "${m.groupValues[1]}=\"${resolve(m.groupValues[2], m.groupValues[1] == "src")}\"" }
-        return t
-    }
+    private val spaces = Regex("\\s{0,99}\\n\\s{0,99}+")
 
-    private const val IMAGES = "\u0000images"
-    private val mdImage = Regex("""\[?!\[([^\]]*)]\(([^)\s]+)[^)]*\)(?:]\(([^)\s]+)[^)]*\))?""")
-    private val blockOpen = Regex("<(p|div|center|table)\\b", RegexOption.IGNORE_CASE)
-    private val blockClose = Regex("</(p|div|center|table)>", RegexOption.IGNORE_CASE)
-    private val token = Regex("""<a\s[^>]*>|</a>|<picture[^>]*>[\s\S]*?</picture>|<img\s[^>]*?/?>|\[?!\[[^\]]*]\([^)]*\)(?:]\([^)]*\))?""", RegexOption.IGNORE_CASE)
-    private val leftover = Regex("""<[^>]+>|&nbsp;|\s""", RegexOption.IGNORE_CASE)
-    private val row = Regex("""<tr[^>]*>([\s\S]*?)</tr>""", RegexOption.IGNORE_CASE)
-    private val cellTag = Regex("""<t[dh](\s[^>]*)?>([\s\S]*?)</t[dh]>""", RegexOption.IGNORE_CASE)
+    private fun id(tag: String): String = (attr(tag, "id") ?: attr(tag, "name"))?.let { "\n$ID${fragment(it.replace('\n', ' '))}\n" } ?: ""
 
-    private fun galleries(text: String, dark: Boolean): String {
-        if (!text.contains("<img", ignoreCase = true) && !text.contains("<picture", ignoreCase = true) && !text.contains("<table", ignoreCase = true)) return text
-        val pieces = mutableListOf<String>()
-        val current = StringBuilder()
-        var depth = 0
-        for (line in text.split('\n')) {
-            if (line.isBlank() && depth <= 0) {
-                if (current.isNotEmpty()) pieces += current.toString()
-                pieces += ""
-                current.clear()
-                continue
+    private fun lists(text: String): String {
+        // <li> alone does not say whether it has a number
+        val open = ArrayDeque<IntArray>() // 1 = numbered, count
+        return listTag.replace(text) { m ->
+            val closing = m.groupValues[1].isNotEmpty()
+            when {
+                m.groupValues[2].equals("li", ignoreCase = true) -> if (closing) "\n" else {
+                    val list = open.lastOrNull()
+                    if (list != null) list[1]++
+                    "\n" + "    ".repeat((open.size - 1).coerceIn(0, 6)) + if (list != null && list[0] == 1) "${list[1]}. " else "- "
+                }
+                closing -> { open.removeLastOrNull(); if (open.isEmpty()) "\n\n" else "\n" }
+                else -> { open.addLast(intArrayOf(if (m.groupValues[2].equals("ol", ignoreCase = true)) 1 else 0, 0)); if (open.size == 1) "\n\n" else "\n" }
             }
-            depth += blockOpen.findAll(line).count() - blockClose.findAll(line).count()
-            current.append(line).append('\n')
         }
-        if (current.isNotEmpty()) pieces += current.toString().removeSuffix("\n")
-        return pieces.joinToString("\n") { piece -> gallery(piece, dark) ?: table(piece, dark) ?: piece }
     }
 
-    private fun gallery(piece: String, dark: Boolean): String? {
-        if ('<' !in piece) return null
-        if (piece.contains("<table", ignoreCase = true)) return null
-        val items = images(piece, dark) ?: return null
-        val center = piece.contains("align=\"center\"", ignoreCase = true) || piece.contains("align=center", ignoreCase = true) ||
-            piece.contains("<center", ignoreCase = true)
-        return encodeImages(items, center) + "\n"
+    /** block tags become paragraphs, centred ones also markers. [open] lives on over code blocks in between */
+    private fun regions(text: String, open: ArrayDeque<Pair<String, Boolean>>): String {
+        fun pop(): String = if (open.removeLast().second) "\n\n$CENTER_OFF\n\n" else "\n\n"
+        return blockTag.replace(text) { m ->
+            val name = m.groupValues[2].lowercase()
+            val keep = if (name[0] == 'h') m.value else ""
+            if (m.groupValues[1].isEmpty()) {
+                val center = name == "center" || attr(m.value, "align").equals("center", ignoreCase = true) ||
+                    attr(m.value, "style")?.replace(" ", "")?.contains("text-align:center", ignoreCase = true) == true
+                // a paragraph ends where the next block begins, with or without its closing tag
+                val before = if (open.lastOrNull()?.first == "p") pop() else "\n\n"
+                open.addLast(name to center)
+                before + (if (center) "$CENTER_ON\n\n" else "") + (if (keep.isEmpty()) id(m.value) else keep)
+            } else {
+                val at = open.indexOfLast { it.first == name }
+                if (at < 0) "$keep\n\n" else buildString {
+                    append(keep)
+                    while (open.size > at) append(pop())
+                }
+            }
+        }
     }
 
-    /** null if there's anything besides images and links */
+    private val token = Regex("""<a\s[^<>]*>|</a>|<picture\b[^<>]*>|<img\s[^<>]*>|\[?!\[[^\]]{0,500}+]\([^)]{0,2000}+\)(?:]\([^)]{0,2000}+\))?""", RegexOption.IGNORE_CASE)
+    private val mdImage = Regex("""\[?!\[([^\]]{0,500}+)]\(([^)\s]{1,2000}+)[^)]{0,500}+\)(?:]\(([^)\s]{1,2000}+)[^)]{0,500}+\))?""")
+    private val leftover = Regex("""<[^<>]+>|&nbsp;|\s""", RegexOption.IGNORE_CASE)
+    private val row = Regex("<tr\\b[^<>]*>", RegexOption.IGNORE_CASE)
+    private val cellTag = Regex("<(td|th)\\b([^<>]*)>", RegexOption.IGNORE_CASE)
+    private val tableTag = Regex("<(/?)table\\b[^<>]*>", RegexOption.IGNORE_CASE)
+
+    /** paragraphs of nothing but pictures -> image rows, one for each line on the page */
+    private fun galleries(text: String, dark: Boolean): String {
+        if (!text.contains("<img", ignoreCase = true)) return text
+        val out = ArrayList<String>()
+        val piece = ArrayList<String>()
+        fun flush() {
+            if (piece.isEmpty()) return
+            val whole = piece.joinToString("\n")
+            val rows = if ('<' in whole) whole.split(br).filter { it.isNotBlank() }.map { images(it, dark) } else emptyList()
+            if (rows.isNotEmpty() && rows.all { it != null }) rows.filter { it!!.isNotEmpty() }.forEach { out += encodeImages(it!!, false) } else out += piece
+            piece.clear()
+        }
+        for (line in text.split('\n')) if (line.isBlank() || line.startsWith(MARK)) { flush(); out += line } else piece += line
+        flush()
+        return out.joinToString("\n")
+    }
+
+    private fun themedSource(inner: String, dark: Boolean): String? =
+        source.findAll(inner).map { it.value }.firstOrNull { (attr(it, "media") ?: "").contains(if (dark) "dark" else "light") }
+            ?.let { attr(it, "srcset")?.trim()?.substringBefore(' ')?.trimEnd(',') }
+
+    /** null if there's anything besides images and links, empty if all of them are invisible */
     private fun images(html: String, dark: Boolean): List<MdImage>? {
-        if (leftover.replace(token.replace(html, ""), "").isNotEmpty()) return null
+        if ('<' !in html && '[' !in html) return null
+        // the sources of a <picture> count for its <img>
+        val chosen = ArrayList<String?>()
+        val flat = replacePairs(html, picture, { "</picture>" }) { _, inner, _ ->
+            chosen += themedSource(inner, dark)
+            "<picture>" + (img.find(inner)?.value ?: "<img src=\"\">")
+        }
+        if (leftover.replace(token.replace(flat, ""), "").isNotEmpty()) return null
         val out = mutableListOf<MdImage>()
+        var found = false
         var link: String? = null
-        for (m in token.findAll(html)) {
+        var picture = 0
+        var override: String? = null
+        for (m in token.findAll(flat)) {
             val v = m.value
             when {
                 v.startsWith("<a", ignoreCase = true) -> link = attr(v, "href")
                 v.equals("</a>", ignoreCase = true) -> link = null
-                v.startsWith("<picture", ignoreCase = true) -> {
-                    val sources = source.findAll(v).map { it.value }.toList()
-                    val wanted = sources.firstOrNull { (attr(it, "media") ?: "").contains(if (dark) "dark" else "light") }
-                    val chosen = wanted?.let { attr(it, "srcset")?.substringBefore(' ')?.substringBefore(',') }
-                    val image = img.find(v)?.value
-                    if (image != null) htmlImage(image, link, dark, chosen)?.let { out += it }
-                    else if (chosen != null) out += MdImage(chosen, "", link, null, null, null)
-                }
-                v.startsWith("<img", ignoreCase = true) -> htmlImage(v, link, dark)?.let { out += it }
+                v.startsWith("<picture", ignoreCase = true) -> override = chosen.getOrNull(picture++)
+                v.startsWith("<img", ignoreCase = true) -> { found = true; htmlImage(v, link, dark, override)?.let { out += it }; override = null }
                 else -> mdImage.find(v)?.let { im ->
+                    found = true
                     val src = themedSrc(im.groupValues[2], dark) ?: return@let
                     out += MdImage(src, im.groupValues[1], im.groupValues[3].ifEmpty { null } ?: link, null, null, null)
                 }
             }
         }
-        return out.ifEmpty { null }
+        return if (found) out else null
     }
 
     private fun themedSrc(src: String, dark: Boolean): String? = when {
@@ -550,43 +756,66 @@ object RichMarkdown {
         else -> src
     }
 
+    /** null when it is not meant to be seen */
     private fun htmlImage(tag: String, link: String?, dark: Boolean, override: String? = null): MdImage? {
-        val src = themedSrc(override ?: attr(tag, "src") ?: unquoted(tag, "src") ?: return null, dark) ?: return null
-        val width = attr(tag, "width") ?: unquoted(tag, "width")
-        val height = attr(tag, "height") ?: unquoted(tag, "height")
-        return MdImage(
-            src, attr(tag, "alt").orEmpty(), link,
-            width?.trim()?.trimEnd(';')?.takeIf { !it.endsWith("%") }?.removeSuffix("px")?.trim()?.toFloatOrNull()?.toInt(),
-            height?.trim()?.trimEnd(';')?.takeIf { !it.endsWith("%") }?.removeSuffix("px")?.trim()?.toFloatOrNull()?.toInt(),
-            width?.trim()?.trimEnd(';')?.takeIf { it.endsWith("%") }?.removeSuffix("%")?.toFloatOrNull()?.div(100f)?.coerceIn(0.05f, 1f),
-        )
+        val src = themedSrc(override ?: attr(tag, "src") ?: return null, dark)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val size = InlineSize.of(attr(tag, "width"), attr(tag, "height"))
+        if (size.hidden) return null
+        return MdImage(src, attr(tag, "alt")?.let(::unescape).orEmpty(), link, size.width, size.height, size.share)
     }
 
-    private fun unquoted(tag: String, name: String): String? =
-        Regex("\\s$name\\s*=\\s*([^\\s\"'>]+)", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1)
+    /** every table on its own, the text around it stays */
+    private fun tables(text: String, dark: Boolean, code: MutableList<String>): String {
+        if (!text.contains("<table", ignoreCase = true)) return text
+        val out = StringBuilder()
+        var at = 0
+        var depth = 0
+        var start = 0
+        for (m in tableTag.findAll(text)) {
+            if (m.groupValues[1].isEmpty()) { if (depth++ == 0) start = m.range.first } else if (depth > 0 && --depth == 0) {
+                val table = table(text.substring(start, m.range.last + 1), dark, code) ?: continue
+                out.append(text, at, start).append("\n\n").append(table).append("\n\n")
+                at = m.range.last + 1
+            }
+        }
+        return if (at == 0) text else out.append(text, at, text.length).toString()
+    }
 
     /** picture rows -> image rows, everything else -> md table */
-    private fun table(piece: String, dark: Boolean): String? {
-        if (!piece.contains("<table", ignoreCase = true)) return null
-        val rows = row.findAll(piece).map { r ->
-            cellTag.findAll(r.groupValues[1]).flatMap { m ->
-                val span = (attr(m.groupValues[1], "colspan") ?: unquoted(m.groupValues[1], "colspan"))?.toIntOrNull()?.coerceIn(1, 20) ?: 1
-                listOf(m.groupValues[2].trim()) + List(span - 1) { "" }
-            }.toList()
-        }.filter { it.isNotEmpty() }.toList()
+    private fun table(piece: String, dark: Boolean, code: MutableList<String>): String? {
+        val rows = pieces(piece, row).map { r ->
+            pieces(r, cellTag).flatMap { cell ->
+                val tag = cell.substringBefore('>')
+                val span = attr(tag, "colspan")?.toIntOrNull()?.coerceIn(1, 20) ?: 1
+                listOf(cell.substringAfter('>').trim()) + List(span - 1) { "" }
+            }
+        }.filter { it.isNotEmpty() }
         if (rows.isEmpty()) return null
-        val center = piece.contains("align=\"center\"", ignoreCase = true)
-        val pictureRows = rows.map { cells -> cells.map { images(it, dark) } }
-        if (pictureRows.all { cells -> cells.all { it != null } }) {
-            return pictureRows.joinToString("\n") { cells -> encodeImages(cells.flatMap { it!! }, center) } + "\n"
+        val pictureRows = rows.map { cells -> cells.map { if (it.isEmpty()) emptyList() else images(it, dark) } }
+        if (pictureRows.all { cells -> cells.all { it != null } } && pictureRows.any { cells -> cells.any { it!!.isNotEmpty() } }) {
+            return pictureRows.map { cells -> cells.flatMap { it!! } }.filter { it.isNotEmpty() }.joinToString("\n") { encodeImages(it, center = false) }
         }
         val width = rows.maxOf { it.size }
-        fun clean(text: String) = img.replace(text) { imageMarkdown(it.value) }
-            .replace(bold, "**").replace(italic, "*").replace(inlineCode) { m -> "`" + unescape(m.groupValues[1]) + "`" }
-            .replace(anchor) { m -> "[${m.groupValues[2].replace(Regex("<[^>]+>"), "").trim()}](${m.groupValues[1]})" }
-            .replace(br, "<br>").replace(Regex("<(?!br>)[^>]+>"), "").replace('\n', ' ').replace("|", "\\|").trim()
+        fun clean(text: String): String {
+            var t = replacePairs(text, pre, { "</pre>" }) { _, inner, _ -> hide(codeSpan(restore(inner, code)).replace("|", "\\|"), code) }
+            t = replacePairs(t, inlineCode, { "</${it.groupValues[1]}>" }) { _, inner, _ -> hide(codeSpan(restore(inner, code)).replace("|", "\\|"), code) }
+            t = replacePairs(t, picture, { "</picture>" }) { _, inner, _ -> img.find(inner)?.value?.let { imageMarkdown(it, dark, themedSource(inner, dark)) } ?: "" }
+            t = img.replace(t) { imageMarkdown(it.value, dark) }
+            t = replacePairs(t, anchor, { "</a>" }) { m, inner, _ ->
+                val href = attr(m.value, "href")
+                val label = inner.replace(anyTag, "").trim().replace(spaces, " ")
+                if (href == null || label.isEmpty()) label else "[$label](${address(href)})"
+            }
+            return emphasize(t).replace(anyTag, " ").replace(spaces, " ").replace("|", "\\|").trim()
+        }
         val lines = rows.map { cells -> "| " + (cells.map(::clean) + List(width - cells.size) { "" }).joinToString(" | ") + " |" }
-        return (listOf(lines.first(), "|" + " --- |".repeat(width)) + lines.drop(1)).joinToString("\n") + "\n"
+        return (listOf(lines.first(), "|" + " --- |".repeat(width)) + lines.drop(1)).joinToString("\n")
+    }
+
+    /** from each [start] to the next one: closing tags of rows and cells are often left out */
+    private fun pieces(text: String, start: Regex): List<String> {
+        val starts = start.findAll(text).map { it.range.first }.toList()
+        return starts.mapIndexed { i, from -> text.substring(from, starts.getOrNull(i + 1) ?: text.length) }
     }
 
     private fun encodeImages(items: List<MdImage>, center: Boolean): String = IMAGES + (if (center) "c" else "l") + items.joinToString("") { im ->

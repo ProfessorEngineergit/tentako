@@ -1,5 +1,11 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.background.ReleaseWatch
+import io.github.professorengineergit.tentako.widget.WidgetStore
+import kotlinx.coroutines.launch
+import io.github.professorengineergit.tentako.ui.Snacks
+import io.github.professorengineergit.tentako.ui.Snack
+import io.github.professorengineergit.tentako.R
 import android.content.Context
 import androidx.core.content.edit
 import io.github.professorengineergit.tentako.data.AppGraph
@@ -23,6 +29,8 @@ data class CodeSettings(
     val keepHistory: Boolean = true,
     /** repo sections as a swipeable bar like github.com instead of a list */
     val sectionBar: Boolean = false,
+    /** double tap on empty space in a folder goes up one level */
+    val doubleTapUp: Boolean = false,
 ) {
     companion object {
         const val MIN_FONT = 8
@@ -51,8 +59,9 @@ object ReposSettings {
             putString("defaultScope", next.defaultScope.name)
             putBoolean("keepHistory", next.keepHistory)
             putBoolean("sectionBar", next.sectionBar)
+            putBoolean("doubleTapUp", next.doubleTapUp)
         }
-        if (!next.keepHistory) ReposHistory.clearHistory()
+        if (!next.keepHistory) ReposHistory.clearAllHistory()
     }
 
     private fun read(): CodeSettings {
@@ -67,6 +76,7 @@ object ReposSettings {
             defaultScope = prefs.getString("defaultScope", null)?.let { n -> SearchScope.entries.firstOrNull { it.name == n } } ?: d.defaultScope,
             keepHistory = prefs.getBoolean("keepHistory", d.keepHistory),
             sectionBar = prefs.getBoolean("sectionBar", d.sectionBar),
+            doubleTapUp = prefs.getBoolean("doubleTapUp", d.doubleTapUp),
         )
     }
 }
@@ -106,62 +116,92 @@ object ReposHistory {
     )
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val prefs by lazy { AppGraph.context.getSharedPreferences("repos_history", Context.MODE_PRIVATE) }
-    private val current by lazy { MutableStateFlow(read()) }
-    val state: StateFlow<State> get() = current.asStateFlow()
+    private val store = PerAccount("repos_history", setOf("searches", "visited", "stats", "pinned"), ::read) {
+        mapOf(
+            "searches" to json.encodeToString(it.searches),
+            "visited" to json.encodeToString(it.visited),
+            "stats" to json.encodeToString(it.stats),
+            "pinned" to json.encodeToString(it.pinned),
+        )
+    }
+    val state: StateFlow<State> get() = store.state
 
     fun addSearch(scope: SearchScope, query: String) {
         if (!ReposSettings.value.keepHistory || query.isBlank()) return
         val item = RecentSearch(scope, query.trim())
-        save(current.value.let { it.copy(searches = (listOf(item) + it.searches.filterNot { s -> s.query == item.query }).take(MAX_SEARCHES)) })
+        change { it.copy(searches = (listOf(item) + it.searches.filterNot { s -> s.query == item.query }).take(MAX_SEARCHES)) }
     }
 
-    fun removeSearch(item: RecentSearch) = save(current.value.let { it.copy(searches = it.searches - item) })
+    fun removeSearch(item: RecentSearch) = change { it.copy(searches = it.searches - item) }
 
     fun visited(repo: Repo) {
         if (!ReposSettings.value.keepHistory) return
         val item = VisitedRepo(repo.fullName, repo.description, repo.language, System.currentTimeMillis())
-        save(current.value.let { it.copy(visited = (listOf(item) + it.visited.filterNot { v -> v.fullName == repo.fullName }).take(MAX_VISITED)) })
+        change { it.copy(visited = (listOf(item) + it.visited.filterNot { v -> v.fullName == repo.fullName }).take(MAX_VISITED)) }
         seen(listOf(RepoSummary(repo.fullName, repo.description, repo.language, repo.stars, repo.forks, repo.pushedAt ?: 0, repo.isPrivate, repo.isFork, repo.archived, repo.ownerAvatar)))
     }
 
-    fun seen(repos: List<RepoSummary>) {
-        val state = current.value
+    fun seen(repos: List<RepoSummary>) = change { state ->
         val wanted = (state.pinned + state.visited.map { it.fullName }).toSet()
         val now = System.currentTimeMillis()
         val updates = repos.filter { it.fullName in wanted && it.stars >= 0 }.associate {
             it.fullName to RepoStats(it.description, it.language, it.stars, it.forks, it.updatedAt, it.isPrivate, it.archived, it.ownerAvatar, now)
         }
-        if (updates.isEmpty() || updates.all { (k, v) -> state.stats[k]?.copy(seenAt = 0) == v.copy(seenAt = 0) }) return
-        save(state.copy(stats = state.stats + updates))
+        if (updates.isEmpty() || updates.all { (k, v) -> state.stats[k]?.copy(seenAt = 0) == v.copy(seenAt = 0) }) state else state.copy(stats = state.stats + updates)
     }
 
-    fun togglePin(fullName: String) = save(
-        current.value.let { if (fullName in it.pinned) it.copy(pinned = it.pinned - fullName) else it.copy(pinned = it.pinned + fullName) },
+    fun togglePin(fullName: String) = change { if (fullName in it.pinned) it.copy(pinned = it.pinned - fullName) else it.copy(pinned = it.pinned + fullName) }
+
+    /** renamed or moved. GitHub leads on from the old name only until someone else takes it */
+    fun renamed(old: String, new: String) = store.updateAll { renamed(it, old, new) }
+
+    internal fun renamed(state: State, old: String, new: String): State = if (old == new) state else state.copy(
+        pinned = state.pinned.map { if (it == old) new else it }.distinct(),
+        visited = state.visited.map { if (it.fullName == old) it.copy(fullName = new) else it }.distinctBy { it.fullName },
+        stats = state.stats[old]?.let { state.stats - old + (new to (state.stats[new] ?: it)) } ?: state.stats,
     )
 
-    fun clearHistory() = save(current.value.copy(searches = emptyList(), visited = emptyList()))
+    fun clearHistory() = change(::withoutHistory)
 
-    fun clearPins() = save(current.value.copy(pinned = emptyList()))
+    /** the switch counts for every account */
+    fun clearAllHistory() = store.updateAll(::withoutHistory)
 
-    fun clearSearches() = save(current.value.copy(searches = emptyList()))
+    private fun withoutHistory(state: State) = kept(state.copy(searches = emptyList(), visited = emptyList()))
 
-    private fun save(state: State) {
+    fun clearPins() = change { it.copy(pinned = emptyList()) }
+
+    fun clearSearches() = change { it.copy(searches = emptyList()) }
+
+    private fun change(next: (State) -> State) = store.update { kept(next(it)) }
+
+    private fun kept(state: State): State {
         val keep = (state.pinned + state.visited.map { it.fullName }).toSet()
-        val next = state.copy(stats = state.stats.filterKeys { it in keep })
-        current.value = next
-        prefs.edit {
-            putString("searches", json.encodeToString(next.searches))
-            putString("visited", json.encodeToString(next.visited))
-            putString("stats", json.encodeToString(next.stats))
-            putString("pinned", json.encodeToString(next.pinned))
-        }
+        return state.copy(stats = state.stats.filterKeys { it in keep })
     }
 
-    private fun read(): State = State(
-        searches = prefs.getString("searches", null)?.let { runCatching { json.decodeFromString<List<RecentSearch>>(it) }.getOrNull() }.orEmpty(),
-        visited = prefs.getString("visited", null)?.let { runCatching { json.decodeFromString<List<VisitedRepo>>(it) }.getOrNull() }.orEmpty(),
-        pinned = prefs.getString("pinned", null)?.let { runCatching { json.decodeFromString<List<String>>(it) }.getOrNull() }.orEmpty(),
-        stats = prefs.getString("stats", null)?.let { runCatching { json.decodeFromString<Map<String, RepoStats>>(it) }.getOrNull() }.orEmpty(),
+    private fun read(get: (String) -> String?): State = State(
+        searches = get("searches")?.let { runCatching { json.decodeFromString<List<RecentSearch>>(it) }.getOrNull() }.orEmpty(),
+        visited = get("visited")?.let { runCatching { json.decodeFromString<List<VisitedRepo>>(it) }.getOrNull() }.orEmpty(),
+        pinned = get("pinned")?.let { runCatching { json.decodeFromString<List<String>>(it) }.getOrNull() }.orEmpty(),
+        stats = get("stats")?.let { runCatching { json.decodeFromString<Map<String, RepoStats>>(it) }.getOrNull() }.orEmpty(),
     )
+}
+
+/** pins or unpins, says so and offers the way back */
+fun togglePin(name: String) {
+    val pinned = name in ReposHistory.state.value.pinned
+    ReposHistory.togglePin(name)
+    Snacks.show(Snack(if (pinned) R.string.repos_unpinned else R.string.repos_pinned_snack, listOf(name), action = R.string.undo) {
+        if ((name in ReposHistory.state.value.pinned) != pinned) ReposHistory.togglePin(name)
+    })
+}
+
+/** every list on this device that knows repositories by name */
+object ReposNames {
+    fun renamed(old: String, new: String) {
+        ReposHistory.renamed(old, new)
+        CodeBookmarks.renamed(old, new)
+        ReleaseWatch.renamed(old, new)
+        AppGraph.scope.launch { WidgetStore.renamed(old, new) }
+    }
 }

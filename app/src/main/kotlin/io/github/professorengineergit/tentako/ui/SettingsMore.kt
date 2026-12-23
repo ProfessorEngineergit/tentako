@@ -1,5 +1,10 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.features.more.MoreFeature
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
 import io.github.professorengineergit.tentako.core.Hosts
 import android.net.Uri
 import android.text.format.Formatter
@@ -33,7 +38,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -45,6 +49,7 @@ import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.background.ReasonGroup
 import io.github.professorengineergit.tentako.data.Accent
 import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.data.PreloadMode
 import io.github.professorengineergit.tentako.data.CornerStyle
 import io.github.professorengineergit.tentako.data.DateStyle
 import io.github.professorengineergit.tentako.data.Grouping
@@ -80,32 +85,31 @@ internal fun AppearancePreview(s: Settings) {
             Text(stringResource(R.string.preview_label), style = MaterialTheme.typography.labelLarge, color = colors.primary)
             Spacer(Modifier.size(10.dp))
             Surface(color = colors.surface, shape = MaterialTheme.shapes.large) {
+                // like a row of the inbox
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (compact) 8.dp else 14.dp),
+                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = if (compact) 8.dp else 14.dp, bottom = if (compact) 8.dp else 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(TentakoIcons.PullRequest, null, tint = LocalStateColors.current.open, modifier = Modifier.size(22.dp))
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Box(Modifier.width(3.dp).height(if (compact) 28.dp else 40.dp).background(colors.primary, CircleShape))
+                    Spacer(Modifier.width(9.dp))
+                    Box(Modifier.size(if (compact) 32.dp else 40.dp).background(colors.surfaceContainerHigh, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(TentakoIcons.PullRequest, null, Modifier.size(20.dp), tint = colors.primary)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(R.string.preview_repo), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                            )
+                            Text(time, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                        }
                         Text(
-                            stringResource(R.string.preview_repo), style = MaterialTheme.typography.labelMedium,
-                            color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            stringResource(R.string.preview_title), style = MaterialTheme.typography.titleSmall,
+                            stringResource(R.string.preview_title), fontWeight = FontWeight.SemiBold,
+                            style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                             maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
                         )
-                        if (!compact) {
-                            Surface(color = colors.secondaryContainer, shape = MaterialTheme.shapes.small, modifier = Modifier.padding(top = 6.dp)) {
-                                Text(
-                                    stringResource(R.string.reason_review), style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(time, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-                        Box(Modifier.padding(top = 6.dp).size(8.dp).clip(CircleShape).background(colors.primary))
+                        if (!compact) Text(stringResource(R.string.reason_review), style = MaterialTheme.typography.labelSmall, color = colors.tertiary)
                     }
                 }
             }
@@ -148,6 +152,8 @@ internal fun DataPage() {
     val outbox by AppGraph.outbox.state.collectAsStateWithLifecycle()
     var size by remember { mutableStateOf<Long?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var confirmDrafts by remember { mutableStateOf(false) }
+    val draftBumps by AppGraph.drafts.changes.collectAsStateWithLifecycle()
     var busy by remember { mutableStateOf(false) }
     var incoming by remember { mutableStateOf<Map<String, Map<String, Any>>?>(null) }
     LaunchedEffect(Unit) { size = withContext(Dispatchers.IO) { AppGraph.cacheBytes() } }
@@ -186,6 +192,24 @@ internal fun DataPage() {
                 } else null,
             ) { if (size != null) confirmClear = true }
         }
+        row("preload") {
+            val settings = LocalSettings.current
+            SegmentRow(stringResource(R.string.set_preload), stringResource(when (settings.preload) {
+                PreloadMode.SMART -> R.string.set_preload_smart_text
+                PreloadMode.WIFI -> R.string.set_preload_wifi_text
+                PreloadMode.OFF -> R.string.set_preload_off_text
+            }), settings.preload, PreloadMode.entries, {
+                stringResource(when (it) {
+                    PreloadMode.SMART -> R.string.set_preload_smart
+                    PreloadMode.WIFI -> R.string.set_preload_wifi
+                    PreloadMode.OFF -> R.string.set_preload_off
+                })
+            }) { v -> AppGraph.settings.update { it.copy(preload = v) } }
+        }
+        row("drafts") {
+            val any = remember(draftBumps) { AppGraph.drafts.any() }
+            NavRow(stringResource(R.string.set_drafts), stringResource(if (any) R.string.set_drafts_summary else R.string.set_drafts_none), trailing = null) { if (any) confirmDrafts = true }
+        }
     }
     SettingsGroup(title = stringResource(R.string.settings_header_backup)) {
         row("export") {
@@ -203,8 +227,12 @@ internal fun DataPage() {
     SettingsNote(stringResource(R.string.backup_note))
     SettingsGroup(title = stringResource(R.string.header_pending)) {
         val failed = outbox.count { it.error != null }
-        row("pending") { InfoRow(stringResource(R.string.pending_count, outbox.size - failed, failed)) }
-        if (outbox.isNotEmpty()) row { NavRow(stringResource(R.string.send_now), null, trailing = null) { AppGraph.scope.launch { AppGraph.outbox.flush() } } }
+        row("pending") { InfoRow(if (outbox.isEmpty()) stringResource(R.string.outbox_nothing) else listOfNotNull(
+            (outbox.size - failed).takeIf { it > 0 }?.let { pluralStringResource(R.plurals.pending_waiting, it, it) },
+            failed.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.pending_refused, it, it) },
+        ).joinToString(" · ")) }
+        outbox.forEach { item -> row { PendingRow(item) } }
+        if (outbox.size > failed) row { NavRow(stringResource(R.string.send_now), null, trailing = null) { AppGraph.scope.launch { AppGraph.outbox.reconnected() } } }
     }
     SettingsGroup(title = stringResource(R.string.header_rate_limits)) {
         if (limits.isEmpty()) row("limits") { InfoRow(stringResource(R.string.rate_unknown)) }
@@ -229,6 +257,15 @@ internal fun DataPage() {
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    if (confirmDrafts) {
+        AlertDialog(
+            onDismissRequest = { confirmDrafts = false },
+            title = { Text(stringResource(R.string.set_drafts_title)) },
+            text = { Text(stringResource(R.string.set_drafts_text)) },
+            confirmButton = { TextButton(onClick = { confirmDrafts = false; AppGraph.drafts.clearMine() }) { Text(stringResource(R.string.set_drafts_delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDrafts = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     incoming?.let { files ->
         val count = files.values.sumOf { it.size }
         AlertDialog(
@@ -250,42 +287,36 @@ internal fun DataPage() {
 @Composable
 internal fun AccountPage(main: MainViewModel) {
     val session by AppGraph.session.state.collectAsStateWithLifecycle()
-    var login by remember { mutableStateOf<String?>(null) }
+    val active by AppGraph.session.active.collectAsStateWithLifecycle()
+    val login = active?.takeIf { it != Session.UNKNOWN }?.let(Session::loginOf)
     var confirm by remember { mutableStateOf(false) }
-    LaunchedEffect(session) {
-        login = if (session == Session.Kind.ACCOUNT) runCatching { AppGraph.api.viewer() }.getOrNull() else null
-    }
     SettingsGroup {
         row("account") {
             InfoRow(
                 when (session) {
                     Session.Kind.DEMO -> stringResource(R.string.account_demo)
+                    Session.Kind.GUEST, Session.Kind.SIGNED_OUT -> stringResource(R.string.account_guest)
                     else -> login?.let { stringResource(R.string.account_signed_in, it) } ?: stringResource(R.string.account_signed_in_unknown)
                 },
             )
         }
     }
-    val unsent = AppGraph.outbox.state.collectAsStateWithLifecycle().value.size
-    if (session != Session.Kind.SIGNED_OUT) {
+    val unsent = AppGraph.outbox.state.collectAsStateWithLifecycle().value.count { it.account == null || it.account == active }
+    if (session == Session.Kind.ACCOUNT || session == Session.Kind.DEMO) {
         androidx.compose.material3.OutlinedButton(
             onClick = { confirm = true },
             colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         ) { Text(stringResource(if (session == Session.Kind.DEMO) R.string.leave_demo else R.string.sign_out)) }
-        Text(
-            stringResource(R.string.sign_out_button_note),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 24.dp),
-        )
     }
-    SettingsNote(stringResource(R.string.account_note))
+    if (session == Session.Kind.ACCOUNT) SettingsNote(stringResource(R.string.account_note))
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text(stringResource(R.string.sign_out_title)) },
+            title = { Text(stringResource(if (session == Session.Kind.DEMO) R.string.leave_demo_title else R.string.sign_out_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (unsent > 0) Text(stringResource(R.string.sign_out_unsent, unsent), color = MaterialTheme.colorScheme.error)
+                    if (unsent > 0) Text(pluralStringResource(R.plurals.sign_out_unsent, unsent, unsent), color = MaterialTheme.colorScheme.error)
                     Text(stringResource(R.string.sign_out_drafts))
                     if (session == Session.Kind.ACCOUNT) {
                         Text(stringResource(R.string.sign_out_token))
@@ -293,7 +324,7 @@ internal fun AccountPage(main: MainViewModel) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { confirm = false; main.signOut() }) { Text(stringResource(R.string.sign_out)) } },
+            confirmButton = { TextButton(onClick = { confirm = false; main.signOut() }) { Text(stringResource(if (session == Session.Kind.DEMO) R.string.leave_demo else R.string.sign_out)) } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
@@ -304,15 +335,20 @@ internal fun AboutPage(main: MainViewModel) {
     val updates = io.github.professorengineergit.tentako.data.Updates.supported(androidx.compose.ui.platform.LocalContext.current)
     SettingsGroup {
         row("version") { InfoRow(stringResource(R.string.about_version, BuildConfig.VERSION_NAME)) }
+        row("news") { NavRow(stringResource(R.string.about_news), stringResource(R.string.about_news_summary)) { Onboarding.showNews() } }
         if (updates) {
             row("updates") { UpdateRows() }
         }
-        row("source") { NavRow(stringResource(R.string.about_source), REPO, trailing = null) { main.webLink = REPO } }
-        row("report") { NavRow(stringResource(R.string.about_report), stringResource(R.string.about_report_summary), trailing = null) { main.webLink = "$REPO/issues/new/choose" } }
-        row("license") { NavRow(stringResource(R.string.about_license), stringResource(R.string.about_license_summary), trailing = null) { main.webLink = "$REPO/blob/main/LICENSE" } }
+        row("source") { NavRow(stringResource(R.string.about_source), REPO.removePrefix("https://"), trailing = { LeavesApp() }) { main.webLink = REPO } }
+        row("status") { NavRow(stringResource(R.string.more_status), stringResource(R.string.about_status_summary)) { main.navigate(MoreFeature.screen("status")) } }
+        row("report") { NavRow(stringResource(R.string.about_report), stringResource(R.string.about_report_summary), trailing = { LeavesApp() }) { main.webLink = "$REPO/issues/new/choose" } }
+        row("license") { NavRow(stringResource(R.string.about_license), stringResource(R.string.about_license_summary), trailing = { LeavesApp() }) { main.webLink = "$REPO/blob/main/LICENSE" } }
     }
     SettingsNote(stringResource(R.string.about_privacy))
 }
+
+@Composable
+private fun LeavesApp() = Icon(TentakoIcons.OpenInNew, null, Modifier.padding(start = 12.dp).size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
 
 private const val REPO = "https://github.com/ProfessorEngineergit/tentako"
 
@@ -422,9 +458,13 @@ private fun UpdateRows() {
             if (checking) return@NavRow
             checking = true
             scope.launch {
-                val found = io.github.professorengineergit.tentako.data.Updates.check(context, force = true)
+                val answer = io.github.professorengineergit.tentako.data.Updates.look(context, force = true)
                 checking = false
-                if (!found) Snacks.show(Snack(R.string.update_none))
+                when (answer) {
+                    is io.github.professorengineergit.tentako.data.Updates.Check.Failed -> answer.error.problem(context).let { Snacks.show(Snack(it.text, listOfNotNull(it.arg))) }
+                    io.github.professorengineergit.tentako.data.Updates.Check.None -> Snacks.show(Snack(R.string.update_none))
+                    else -> Unit
+                }
             }
         }
     }

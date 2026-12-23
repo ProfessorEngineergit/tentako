@@ -1,11 +1,13 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.selection.toggleable
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,9 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -54,7 +53,6 @@ import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.MotionLevel
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.LayoutMode
-import io.github.professorengineergit.tentako.data.TabId
 import io.github.professorengineergit.tentako.data.TabLabels
 import io.github.professorengineergit.tentako.data.Tabs
 
@@ -87,7 +85,7 @@ fun LayoutSheet(main: MainViewModel) {
             item {
                 Text(
                     stringResource(R.string.layout_title), style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LayoutMode.entries.forEach { mode ->
@@ -101,7 +99,7 @@ fun LayoutSheet(main: MainViewModel) {
                 )
                 SheetHeader(stringResource(R.string.layout_tabs))
                 Text(
-                    stringResource(R.string.layout_tabs_text), style = MaterialTheme.typography.bodySmall,
+                    stringResource(if (settings.layout == LayoutMode.MINIMAL) R.string.layout_tabs_text_menu else R.string.layout_tabs_text), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
@@ -111,13 +109,13 @@ fun LayoutSheet(main: MainViewModel) {
                 val name = stringResource(tabLabel(tab))
                 Row(
                     Modifier.animateItem(Motion.itemFade(level), Motion.itemPlacement(level), Motion.itemFade(level))
-                        .fillMaxWidth().clickable { main.setTabs(Tabs.toggle(settings.tabs, tab)) }
+                        .fillMaxWidth().toggleable(on, enabled = if (on) settings.tabs.size > 1 else settings.tabs.size < Tabs.MAX, role = Role.Checkbox) { main.setTabs(Tabs.toggle(settings.tabs, tab)) }
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Checkbox(checked = on, onCheckedChange = { main.setTabs(Tabs.toggle(settings.tabs, tab)) }, enabled = !on || settings.tabs.size > 1)
+                    Checkbox(checked = on, onCheckedChange = null, enabled = if (on) settings.tabs.size > 1 else settings.tabs.size < Tabs.MAX, modifier = Modifier.padding(12.dp))
                     Icon(tabIcon(tab), null, Modifier.padding(horizontal = 8.dp))
-                    Text(name, Modifier.weight(1f))
+                    TabText(name, Modifier.weight(1f), grow = Float.MAX_VALUE)
                     IconButton(enabled = on && index > 0, onClick = { main.setTabs(Tabs.move(settings.tabs, tab, -1)) }) {
                         Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.layout_move_up, name))
                     }
@@ -127,8 +125,13 @@ fun LayoutSheet(main: MainViewModel) {
                 }
             }
             item {
-                SheetHeader(stringResource(R.string.layout_labels))
-                Choice(
+                if (settings.tabs.size >= Tabs.MAX) Text(
+                    stringResource(R.string.arrange_full, Tabs.MAX), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                )
+                // the menu always says the names
+                if (settings.layout != LayoutMode.MINIMAL) SheetHeader(stringResource(R.string.layout_labels))
+                if (settings.layout != LayoutMode.MINIMAL) Choice(
                     TabLabels.entries, settings.tabLabels,
                     label = { when (it) { TabLabels.ALWAYS -> R.string.layout_labels_always; TabLabels.SELECTED -> R.string.layout_labels_selected; TabLabels.NEVER -> R.string.layout_labels_never } },
                 ) { value -> AppGraph.settings.update { it.copy(tabLabels = value) } }
@@ -151,17 +154,8 @@ private fun SheetHeader(text: String) {
 }
 
 @Composable
-private fun <T> Choice(options: List<T>, selected: T, label: (T) -> Int, onSelect: (T) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        options.forEachIndexed { i, option ->
-            SegmentedButton(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                shape = SegmentedButtonDefaults.itemShape(i, options.size),
-            ) { Text(stringResource(label(option)), maxLines = 1) }
-        }
-    }
-}
+private fun <T> Choice(options: List<T>, selected: T, label: (T) -> Int, onSelect: (T) -> Unit) =
+    Segments(selected, options, { stringResource(label(it)) }, Modifier.padding(horizontal = 20.dp), onSelect = onSelect)
 
 @Composable
 private fun LayoutChoice(mode: LayoutMode, selected: Boolean, level: MotionLevel, modifier: Modifier, onClick: () -> Unit) {
@@ -181,10 +175,9 @@ private fun LayoutChoice(mode: LayoutMode, selected: Boolean, level: MotionLevel
             LayoutPreview(mode, Modifier.padding(10.dp).size(width = 52.dp, height = 92.dp))
         }
         Spacer(Modifier.height(6.dp))
-        Text(
-            stringResource(layoutName(mode)), style = MaterialTheme.typography.labelMedium, maxLines = 1,
-            color = if (selected) colors.primary else colors.onSurface,
-        )
+        CompositionLocalProvider(LocalContentColor provides if (selected) colors.primary else colors.onSurface) {
+            TabText(stringResource(layoutName(mode)), style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 

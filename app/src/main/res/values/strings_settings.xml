@@ -26,7 +26,6 @@
     <string name="settings_area_people_summary">Diagrams, maths, READMEs</string>
 
     <!-- Appearance -->
-    <string name="settings_header_theme">Theme</string>
     <string name="settings_header_layout">Shape and layout</string>
     <string name="theme_system_short">System</string>
     <string name="palette_wallpaper_short">Wallpaper</string>
@@ -75,7 +74,7 @@
     <string name="set_confirm_bulk">Changing many at once</string>
     <string name="set_confirm_bulk_summary">Marking several notifications done or read</string>
     <string name="set_confirm_send">Sending</string>
-    <string name="set_confirm_send_summary">Comments, reviews and new issues</string>
+    <string name="set_confirm_send_summary">Comments, reviews, new issues and discussions</string>
     <string name="set_confirm_note">Merging, closing and deleting always ask first.</string>
     <string name="set_undo_summary">How long Undo shows after done and sending</string>
     <string name="undo_off_short">Off</string>
@@ -144,4 +143,38 @@
     <string name="set_language">Language</string>
     <string name="set_language_system">Phone language</string>
     <string name="search_terms_language">language translation english german chinese sprache 语言 中文</string>
+    <string name="set_to_top">“Back to top” button</string>
+    <string name="set_to_top_summary">Shows on long pages after scrolling down. Touch the page to stop on the way up.</string>
+    <string name="set_drafts">Saved drafts</string>
+    <string name="set_drafts_summary">Unsent issues, comments and edits on this device. Tap to delete them.</string>
+    <string name="set_drafts_none">None</string>
+    <string name="set_drafts_title">Delete all drafts?</string>
+    <string name="set_drafts_text">Everything you have written but not sent is deleted from this device. This cannot be undone.</string>
+    <string name="set_drafts_delete">Delete</string>
+    <string name="rel_header">New releases</string>
+    <string name="rel_starred">Starred repositories</string>
+    <string name="rel_starred_off">Off</string>
+    <string name="rel_starred_all">All</string>
+    <string name="rel_starred_lists">Chosen lists</string>
+    <string name="rel_lists_none">You have no star lists yet. Create one under Explore, Your stars.</string>
+    <string name="rel_pre">Include pre-releases</string>
+    <string name="rel_hours">Check every</string>
+    <string name="rel_repo_remove">Tap to stop notifications for this repository</string>
+    <string name="rel_note">You can also pick single repositories: open one and choose “Notify about releases” in its menu. Up to 2000 starred repositories are checked. Quiet hours apply.</string>
+    <string name="rel_channel">New releases</string>
+    <string name="rel_notify">Notify about releases</string>
+    <string name="rel_off">No more release notifications for %1$s</string>
+    <string name="rel_text">New release</string>
+    <string name="rel_text_pre">New pre-release</string>
+    <plurals name="rel_hours_n">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="rel_summary">
+        <item quantity="one">%d new release</item>
+        <item quantity="other">%d new releases</item>
+    </plurals>
+    <string name="set_start_fixed">The maintainer layout always starts with the dashboard</string>
+    <string name="set_layout_now">%1$s: %2$s</string>
+    <string name="set_layout_comma">,\u0020</string>
 </resources>

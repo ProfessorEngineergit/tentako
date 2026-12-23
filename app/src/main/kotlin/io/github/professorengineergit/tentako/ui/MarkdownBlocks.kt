@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -33,8 +34,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -77,10 +78,11 @@ fun CodeBlock(block: MdBlock.Code) {
         }
     }
     Surface(color = colors.background, contentColor = colors.text, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-        Box {
+        // the button has its own column, on top of the code it hid the end of lines
+        Row(verticalAlignment = Alignment.Top) {
             Text(
-                text, style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp), softWrap = false,
-                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 52.dp),
+                text, style = TextStyle(fontFamily = CodeFont, fontSize = 13.sp, lineHeight = 19.sp), softWrap = false,
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
             )
             IconButton(
                 onClick = {
@@ -89,7 +91,7 @@ fun CodeBlock(block: MdBlock.Code) {
                     // android 13+ shows its own confirmation
                     if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
                 },
-                modifier = Modifier.align(Alignment.TopEnd).size(44.dp),
+                modifier = Modifier.size(44.dp),
             ) { Icon(TentakoIcons.Copy, stringResource(R.string.md_copy_code), tint = colors.lineNumber, modifier = Modifier.size(18.dp)) }
         }
     }
@@ -104,15 +106,16 @@ fun MdTable(block: MdBlock.Table) {
     val body = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
     val columns = block.header.size
     val widths = remember(block, body, density) {
-        val plain = Regex("!\\[[^\\]]*]\\([^)]*\\)|<[^>]+>|[*_`~]|\\[([^\\]]*)]\\([^)]*\\)")
+        val plain = Regex("!\\[[^\\]]{0,500}+]\\([^)]{0,2000}+\\)|<[^<>]+>|[*_`~]|\\[([^\\]]{0,500}+)]\\([^)]{0,2000}+\\)")
         List(columns) { c ->
             val cells = listOf(block.header[c]) + block.rows.map { it.getOrElse(c) { "" } }
-            val widest = cells.maxOf { cell ->
+            // the longest texts decide, measuring each of a thousand cells takes a while
+            val widest = cells.sortedByDescending { it.length }.take(12).maxOf { cell ->
                 val images = Regex("!\\[").findAll(cell).count()
                 val parts = cell.split("<br>")
                 parts.maxOf { part ->
                     val t = plain.replace(part) { m -> m.groupValues.getOrNull(1).orEmpty() }.trim()
-                    if (t.isEmpty()) 0 else measurer.measure(t, body, softWrap = false).size.width
+                    if (t.isEmpty()) 0 else measurer.measure(t.take(80), body, softWrap = false).size.width
                 } + with(density) { (images * 28).dp.roundToPx() }
             }
             with(density) { (widest.toDp() + 32.dp).coerceIn(56.dp, 300.dp) }
@@ -125,13 +128,20 @@ fun MdTable(block: MdBlock.Table) {
     ) {
         Column(Modifier.horizontalScroll(rememberScrollState())) {
             TableRow(block.header, widths, block.align, header = true)
-            block.rows.forEachIndexed { i, row ->
+            var all by androidx.compose.runtime.saveable.rememberSaveable(block.rows.size) { androidx.compose.runtime.mutableStateOf(block.rows.size <= 80) }
+            block.rows.take(if (all) block.rows.size else 60).forEachIndexed { i, row ->
                 HorizontalDivider(Modifier.width(widths.fold(0.dp) { a, b -> a + b }), color = line)
                 TableRow(row, widths, block.align, header = false, stripe = i % 2 == 1)
+            }
+            if (!all) androidx.compose.material3.TextButton(onClick = { all = true }, modifier = Modifier.padding(horizontal = 4.dp)) {
+                Text(stringResource(R.string.people_show_more))
             }
         }
     }
 }
+
+/** without any of these a cell is just text */
+private const val MARKUP = "*_`~[]<>&\\!#:|\n"
 
 @Composable
 private fun TableRow(cells: List<String>, widths: List<androidx.compose.ui.unit.Dp>, align: List<Char>, header: Boolean, stripe: Boolean = false) {
@@ -146,7 +156,15 @@ private fun TableRow(cells: List<String>, widths: List<androidx.compose.ui.unit.
             val text = if (header && raw.isNotBlank()) "**$raw**" else raw
             val alignment = when (align.getOrElse(c) { 'l' }) { 'c' -> Alignment.TopCenter; 'r' -> Alignment.TopEnd; else -> Alignment.TopStart }
             Box(Modifier.width(w).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = alignment) {
-                if (text.isNotBlank()) PlainMarkdown(text)
+                when {
+                    text.isBlank() -> Unit
+                    raw.none { it in MARKUP } -> Text(
+                        raw, style = MaterialTheme.typography.bodyLarge, fontWeight = if (header) FontWeight.Bold else null,
+                        modifier = Modifier.padding(vertical = 2.dp),
+                        textAlign = when (alignment) { Alignment.TopCenter -> TextAlign.Center; Alignment.TopEnd -> TextAlign.End; else -> null },
+                    )
+                    else -> PlainMarkdown(text, align = when (alignment) { Alignment.TopCenter -> TextAlign.Center; Alignment.TopEnd -> TextAlign.End; else -> null })
+                }
             }
         }
     }

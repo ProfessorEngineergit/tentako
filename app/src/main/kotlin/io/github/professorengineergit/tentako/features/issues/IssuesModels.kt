@@ -1,7 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
 import io.github.professorengineergit.tentako.core.ItemState
-import kotlinx.serialization.Serializable
 
 enum class Reaction(val emoji: String, val rest: String) {
     THUMBS_UP("👍", "+1"),
@@ -31,7 +30,10 @@ data class Person(val login: String, val avatarUrl: String = "")
 
 data class LabelInfo(val name: String, val color: String, val description: String = "")
 
-data class MilestoneInfo(val number: Int, val title: String, val dueOn: Long? = null, val open: Boolean = true)
+data class MilestoneInfo(
+    val number: Int, val title: String, val dueOn: Long? = null, val open: Boolean = true,
+    val description: String = "", val openIssues: Int = 0, val closedIssues: Int = 0,
+)
 
 data class IssueTypeInfo(val name: String, val color: String = "", val description: String = "")
 
@@ -97,6 +99,9 @@ data class ThreadMeta(
     val relations: Relations = Relations(),
 )
 
+/** something `#12` may stand for */
+data class Reference(val number: Int, val title: String, val state: ItemState, val isPullRequest: Boolean)
+
 data class IssueRow(
     val repository: String,
     val number: Int,
@@ -110,7 +115,11 @@ data class IssueRow(
     val createdAt: Long,
     val updatedAt: Long,
     val body: String,
-)
+    val isPullRequest: Boolean = false,
+    val locked: Boolean = false,
+) {
+    val key: String get() = "$repository#$number"
+}
 
 data class SearchPage(val total: Int, val items: List<IssueRow>)
 
@@ -127,10 +136,6 @@ data class TimelineEvent(
     // frequent and say little
     val minor: Boolean get() = kind in setOf("mentioned", "subscribed", "unsubscribed", "base_ref_force_pushed")
 }
-
-/** from GitHub or a local snippet */
-@Serializable
-data class Snippet(val title: String, val body: String, val id: String = "")
 
 data class RepoChoice(val fullName: String, val nodeId: String, val private: Boolean)
 

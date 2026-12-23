@@ -38,6 +38,7 @@ object ActionsWrites {
         idempotent: Boolean = true,
         @StringRes snack: Int,
         snackArgs: List<Any> = emptyList(),
+        onUndo: () -> Unit = {},
     ) {
         val tag = tag(repo, change, id)
         if (AppGraph.session.demo) {
@@ -48,7 +49,7 @@ object ActionsWrites {
         val delay = AppGraph.settings.value.undoSeconds * 1000L
         val pending = AppGraph.outbox.add(Outbox.Kind.REQUEST, delay, method = method, path = path, body = body, idempotent = idempotent, tag = tag)
         Snacks.show(Snack(snack, snackArgs, action = if (delay > 0) R.string.undo else null) {
-            if (AppGraph.outbox.cancel(pending.id) == null) Snacks.show(Snack(R.string.too_late_to_undo))
+            if (AppGraph.outbox.cancel(pending.id) == null) Snacks.show(Snack(R.string.too_late_to_undo)) else onUndo()
         })
     }
 

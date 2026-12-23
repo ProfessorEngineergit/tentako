@@ -59,6 +59,28 @@ class GapsTest {
         assertEquals(11, loaded.filterIsInstance<DiffRow.Extra>().size)
         assertEquals(listOf(1, 2), loaded.filterIsInstance<DiffRow.Expand>().map { it.hunk })
     }
+
+    @Test
+    fun anEmptiedFileHasNothingToShow() {
+        val hunks = Diff.parse("@@ -1,3 +0,0 @@\n-a\n-b\n-c")
+        val lines = Diff.fileLines("")
+        for (h in 0..1) {
+            val gap = Gaps.of(hunks, h, lines.size)!!
+            assertEquals(emptyList<DiffLine>() to 0, Gaps.revealed(gap, h, hunks.size, 20, lines, 0))
+        }
+    }
+
+    @Test
+    fun aRemovedPartKeepsTheNumbersAround() {
+        // three lines gone after line 5
+        val hunks = Diff.parse("@@ -6,3 +5,0 @@\n-a\n-b\n-c")
+        val above = Gaps.revealed(Gaps.of(hunks, 0, 10)!!, 0, 1, 20, (1..10).map { "$it" }, 0).first
+        assertEquals((1..5).toList(), above.map { it.newNumber })
+        assertEquals((1..5).toList(), above.map { it.oldNumber })
+        val below = Gaps.revealed(Gaps.of(hunks, 1, 10)!!, 1, 1, 20, (1..10).map { "$it" }, 0).first
+        assertEquals((6..10).toList(), below.map { it.newNumber })
+        assertEquals((9..13).toList(), below.map { it.oldNumber })
+    }
 }
 
 class FileTypeTest {

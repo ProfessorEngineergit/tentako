@@ -6,11 +6,25 @@ import kotlinx.serialization.json.put
 
 /** stuff REST can't do: resolve threads, viewed files, drafts, auto-merge */
 object PullsQueries {
-    val META = """query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}number: Int!) {
+    val META = """query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}number: Int!, ${'$'}threads: String, ${'$'}files: String) {
   repository(owner: ${'$'}owner, name: ${'$'}name) { pullRequest(number: ${'$'}number) {
-    reviewThreads(first: 100) { nodes { id isResolved isOutdated viewerCanResolve viewerCanUnresolve comments(first: 1) { nodes { databaseId } } } }
-    files(first: 100) { nodes { path viewerViewedState } }
+    reviewThreads(first: 100, after: ${'$'}threads) { pageInfo { hasNextPage endCursor } nodes { id isResolved isOutdated viewerCanResolve viewerCanUnresolve comments(first: 1) { nodes { databaseId } } } }
+    files(first: 100, after: ${'$'}files) { pageInfo { hasNextPage endCursor } nodes { path viewerViewedState } }
   } }
+}"""
+
+    val ACCESS = """query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}number: Int!) {
+  repository(owner: ${'$'}owner, name: ${'$'}name) { pullRequest(number: ${'$'}number) {
+    viewerCanDeleteHeadRef viewerCanEnableAutoMerge headRef { id } baseRef { name } isInMergeQueue mergeQueueEntry { position }
+  } }
+}"""
+
+    val QUEUE = """query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}branch: String!) {
+  repository(owner: ${'$'}owner, name: ${'$'}name) { mergeQueue(branch: ${'$'}branch) { id } }
+}"""
+
+    val TEMPLATES = """query(${'$'}owner: String!, ${'$'}name: String!) {
+  repository(owner: ${'$'}owner, name: ${'$'}name) { pullRequestTemplates { filename body } }
 }"""
 
     val ROLLUP = """query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}number: Int!) {
@@ -19,10 +33,10 @@ object PullsQueries {
   } }
 }"""
 
-    fun variables(repository: String, number: Int): JsonObject = buildJsonObject {
+    fun variables(repository: String, number: Int?): JsonObject = buildJsonObject {
         put("owner", repository.substringBefore('/'))
         put("name", repository.substringAfter('/'))
-        put("number", number)
+        if (number != null) put("number", number)
     }
 
     /** body for the outbox, which posts it to /graphql */
@@ -49,7 +63,7 @@ object PullsQueries {
         buildJsonObject { put("pullRequestId", pullId) },
     )
 
-    fun autoMerge(pullId: String, method: MergeMethod?, title: String?, message: String?) = if (method == null) {
+    fun autoMerge(pullId: String, method: MergeMethod?, title: String?, message: String?, headSha: String? = null) = if (method == null) {
         mutation("disablePullRequestAutoMerge", buildJsonObject { put("pullRequestId", pullId) })
     } else {
         mutation(
@@ -57,6 +71,7 @@ object PullsQueries {
             buildJsonObject {
                 put("pullRequestId", pullId)
                 put("mergeMethod", method.graphql)
+                if (headSha != null) put("expectedHeadOid", headSha)
                 if (!title.isNullOrBlank() && method != MergeMethod.REBASE) put("commitHeadline", title)
                 if (!message.isNullOrBlank() && method != MergeMethod.REBASE) put("commitBody", message)
             },

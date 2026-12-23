@@ -1,5 +1,16 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.Tabs
+import io.github.professorengineergit.tentako.data.Session
+import io.github.professorengineergit.tentako.data.LayoutMode
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import io.github.professorengineergit.tentako.features.repos.StarsSource
+import io.github.professorengineergit.tentako.features.repos.StarList
+import io.github.professorengineergit.tentako.background.StarredReleases
+import io.github.professorengineergit.tentako.background.ReleaseWatch
+import io.github.professorengineergit.tentako.background.ReleaseSettings
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -74,7 +85,7 @@ private fun settingsState(): Pair<Settings, ((Settings) -> Settings) -> Unit> {
 internal fun AppearancePage() {
     val (s, set) = settingsState()
     AppearancePreview(s)
-    SettingsGroup(title = stringResource(R.string.settings_header_theme)) {
+    SettingsGroup {
         row("theme") {
             SegmentRow(stringResource(R.string.set_theme), null, s.theme, ThemeMode.entries, { stringResource(themeShort(it)) }) { v -> set { it.copy(theme = v) } }
         }
@@ -203,12 +214,15 @@ internal fun GeneralPage(main: MainViewModel) {
     val (s, set) = settingsState()
     SettingsGroup(title = stringResource(R.string.settings_header_start)) {
         row("layout") {
-            NavRow(stringResource(R.string.layout_title), stringResource(R.string.set_layout_summary)) { main.layoutSheet = true }
+            val tabs = Tabs.visible(s.layout, s.tabs).map { stringResource(tabLabel(it)) }
+            NavRow(stringResource(R.string.layout_title), stringResource(R.string.set_layout_now, stringResource(layoutName(s.layout)), tabs.joinToString(stringResource(R.string.set_layout_comma)))) { main.layoutSheet = true }
         }
         row("startTab") {
-            SegmentRow(stringResource(R.string.set_start), null, s.startTab, StartTab.entries, {
+            // this layout has a start of its own
+            val fixed = s.layout == LayoutMode.MAINTAINER
+            SegmentRow(stringResource(R.string.set_start), if (fixed) stringResource(R.string.set_start_fixed) else null, s.startTab, StartTab.entries, {
                 stringResource(if (it == StartTab.WORK) R.string.tab_work else R.string.tab_inbox)
-            }) { v -> set { it.copy(startTab = v) } }
+            }, enabled = !fixed) { v -> set { it.copy(startTab = v) } }
         }
     }
     SettingsGroup(title = stringResource(R.string.settings_header_confirm)) {
@@ -228,7 +242,12 @@ internal fun GeneralPage(main: MainViewModel) {
                 stringResource(R.string.set_app_lock),
                 stringResource(if (available) R.string.set_app_lock_summary else R.string.set_app_lock_unavailable),
                 s.appLock && available,
-            ) { v -> if (available) set { it.copy(appLock = v) } }
+            ) { v ->
+                if (available) {
+                    if (v) AppLock.switchedOn()
+                    set { it.copy(appLock = v) }
+                }
+            }
         }
     }
     SettingsNote(stringResource(R.string.set_confirm_note))
@@ -300,9 +319,6 @@ internal fun InboxPage() {
             ) { Text(stringResource(R.string.set_swipe_look_reset)) }
         }
     }
-    SettingsGroup(title = stringResource(R.string.header_behaviour)) {
-        row("undo") { UndoRow(s, set) }
-    }
 }
 
 @Composable
@@ -315,6 +331,11 @@ internal fun ReadingPage() {
         }
     }
     SettingsNote(stringResource(R.string.set_images_note))
+    SettingsGroup {
+        row("toTop") {
+            ToggleRow(stringResource(R.string.set_to_top), stringResource(R.string.set_to_top_summary), s.toTop) { v -> set { it.copy(toTop = v) } }
+        }
+    }
     SettingsGroup(title = stringResource(R.string.header_links)) {
         row("linksInApp") {
             ToggleRow(stringResource(R.string.set_links_in_app), stringResource(R.string.set_links_in_app_summary), s.linksInApp) { v -> set { it.copy(linksInApp = v) } }
@@ -326,32 +347,50 @@ internal fun ReadingPage() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             row("openByDefault") {
-                NavRow(stringResource(R.string.set_open_by_default), stringResource(R.string.set_open_by_default_summary)) {
-                    context.startActivity(Intent(AndroidSettings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, "package:${context.packageName}".toUri()))
-                }
+                val owner = rememberLinkOwner()
+                NavRow(
+                    stringResource(R.string.set_open_by_default),
+                    stringResource(when (owner) { LinkOwner.TENTAKO -> R.string.links_on; LinkOwner.GITHUB_APP -> R.string.links_theirs; LinkOwner.NOBODY -> R.string.links_free }),
+                ) { LinkDefault.openSettings(context, owner) }
             }
         }
     }
+    SettingsNote(stringResource(R.string.links_two_factor))
 }
 
 @Composable
 internal fun NotificationsPage() {
     val (s, set) = settingsState()
     val context = LocalContext.current
+    val session by AppGraph.session.state.collectAsStateWithLifecycle()
+    val accounts by AppGraph.session.accounts.collectAsStateWithLifecycle()
+    // android stops asking after two refusals and answers no by itself, then only its own page helps
+    val mayExplain = { (context as? android.app.Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true }
+    var explained by rememberSaveable { mutableStateOf(false) }
+    var tapped by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) Snacks.show(Snack(R.string.permission_denied))
+        if (!granted) {
+            if (tapped && !explained && !mayExplain()) context.startActivity(appNotificationSettings(context))
+            else Snacks.show(Snack(R.string.permission_denied))
+        }
+    }
+    val ask = { byRow: Boolean ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            explained = mayExplain(); tapped = byRow
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
     // re-read when coming back from system settings
     var resumed by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { resumed++; onPauseOrDispose {} }
     val canPost = remember(resumed) { Notifier(context).canPost() }
     val batteryFree = remember(resumed) { context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true }
-    val lastCheck = remember(resumed) { BackgroundState(context).lastCheck }
+    val lastCheck = remember(resumed, accounts) { accounts.maxOfOrNull { BackgroundState(context, it).lastCheck } ?: 0 }
     SettingsGroup(title = stringResource(R.string.settings_header_status)) {
         row("status_permission") {
             if (canPost) InfoRow(stringResource(R.string.set_status_allowed), stringResource(R.string.set_status_allowed_text))
             else NavRow(stringResource(R.string.set_status_blocked), stringResource(R.string.set_status_blocked_text)) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ask(true)
                 else context.startActivity(appNotificationSettings(context))
             }
         }
@@ -365,19 +404,19 @@ internal fun NotificationsPage() {
                 },
             )
         }
-        if (!batteryFree && s.backgroundMinutes > 0) row("status_battery") {
+        if (!batteryFree && s.backgroundMinutes > 0 && session == Session.Kind.ACCOUNT) row("status_battery") {
             NavRow(stringResource(R.string.set_status_battery), stringResource(R.string.set_status_battery_text)) {
                 io.github.professorengineergit.tentako.background.Battery.ask(context)
             }
         }
         row("status_check") {
-            NavRow(stringResource(R.string.set_status_check), stringResource(R.string.set_status_check_text)) {
+            NavRow(stringResource(R.string.set_status_check), stringResource(R.string.set_status_check_text), trailing = null) {
                 BackgroundSync.checkNow(context)
                 Snacks.show(Snack(R.string.set_status_checking))
             }
         }
         row("status_test") {
-            NavRow(stringResource(R.string.set_status_test), null) {
+            NavRow(stringResource(R.string.set_status_test), null, trailing = null) {
                 if (canPost) Notifier(context).test() else Snacks.show(Snack(R.string.set_status_blocked))
             }
         }
@@ -388,7 +427,7 @@ internal fun NotificationsPage() {
                 if (it == 0) stringResource(R.string.interval_off) else pluralStringResource(R.plurals.interval_minutes, it, it)
             }) { v ->
                 set { it.copy(backgroundMinutes = v) }
-                if (v > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                if (asksForNotifications(v, AppGraph.session.demo, AppGraph.session.guest, canPost)) ask(false)
             }
         }
         row("unmetered") {
@@ -411,6 +450,7 @@ internal fun NotificationsPage() {
             ToggleRow(stringResource(R.string.set_quiet_bots), stringResource(R.string.set_quiet_bots_summary), s.quietBots) { v -> set { it.copy(quietBots = v) } }
         }
     }
+    ReleaseGroup { if (!canPost) ask(false) }
     SettingsGroup(title = stringResource(R.string.settings_header_quiet)) {
         val hours = (0..23).toList()
         row("quietFrom") { ChoiceRow(stringResource(R.string.set_quiet_from), s.quietFrom, hours, { "%02d:00".format(it) }) { v -> set { it.copy(quietFrom = v) } } }
@@ -419,8 +459,11 @@ internal fun NotificationsPage() {
     SettingsGroup(title = stringResource(R.string.settings_header_channels)) {
         ReasonGroup.entries.forEach { group ->
             row("channel_${group.name}") {
-                NavRow(stringResource(channelText(group)), stringResource(R.string.set_channel_summary)) { openChannel(context, group) }
+                NavRow(stringResource(channelText(group)), stringResource(R.string.set_channel_summary)) { openChannel(context, "threads_" + group.name.lowercase()) }
             }
+        }
+        row("channel_releases") {
+            NavRow(stringResource(R.string.rel_channel), stringResource(R.string.set_channel_summary)) { openChannel(context, Notifier.RELEASE_CHANNEL) }
         }
         row("systemNotifications") {
             NavRow(stringResource(R.string.set_system_notifications), stringResource(R.string.set_system_notifications_summary)) {
@@ -430,9 +473,55 @@ internal fun NotificationsPage() {
     }
 }
 
+/** releases of starred and picked repositories */
+@Composable
+private fun ReleaseGroup(askPermission: () -> Unit) {
+    val watch by ReleaseWatch.state.collectAsStateWithLifecycle()
+    var lists by remember { mutableStateOf<List<StarList>?>(null) }
+    LaunchedEffect(watch.starred) { if (watch.starred == StarredReleases.LISTS) lists = StarsSource.lists() }
+    SettingsGroup(title = stringResource(R.string.rel_header)) {
+        row("releases") {
+            ChoiceRow(stringResource(R.string.rel_starred), watch.starred, StarredReleases.entries, {
+                stringResource(
+                    when (it) {
+                        StarredReleases.OFF -> R.string.rel_starred_off
+                        StarredReleases.ALL -> R.string.rel_starred_all
+                        StarredReleases.LISTS -> R.string.rel_starred_lists
+                    },
+                )
+            }) { v ->
+                ReleaseWatch.update { it.copy(starred = v) }
+                if (v != StarredReleases.OFF) askPermission()
+            }
+        }
+        if (watch.starred == StarredReleases.LISTS) {
+            if (lists?.isEmpty() == true) row("releases_none") { InfoRow(stringResource(R.string.rel_lists_none)) }
+            lists?.forEach { l ->
+                row("releases_list_${l.id}") {
+                    ToggleRow(l.name, null, l.id in watch.lists) { on -> ReleaseWatch.update { it.copy(lists = if (on) it.lists + l.id else it.lists - l.id) } }
+                }
+            }
+        }
+        watch.repos.sorted().forEach { repo ->
+            row("releases_repo_$repo") {
+                NavRow(repo, stringResource(R.string.rel_repo_remove), trailing = null) {
+                    ReleaseWatch.toggle(repo)
+                    Snacks.show(Snack(R.string.rel_off, listOf(repo), R.string.undo) { ReleaseWatch.toggle(repo) })
+                }
+            }
+        }
+        if (watch.active) {
+            row("releases_pre") { ToggleRow(stringResource(R.string.rel_pre), null, watch.preReleases) { v -> ReleaseWatch.update { it.copy(preReleases = v) } } }
+            row("releases_hours") {
+                ChoiceRow(stringResource(R.string.rel_hours), watch.hours, ReleaseSettings.HOURS, { pluralStringResource(R.plurals.rel_hours_n, it, it) }) { v -> ReleaseWatch.update { it.copy(hours = v) } }
+            }
+        }
+    }
+    SettingsNote(stringResource(R.string.rel_note))
+}
+
 /** channels only exist after the first notification, falls back to the app's notification page */
-private fun openChannel(context: android.content.Context, group: ReasonGroup) {
-    val id = "threads_" + group.name.lowercase() // same ids as background/Notifier.kt
+private fun openChannel(context: android.content.Context, id: String) { // same ids as background/Notifier.kt
     val exists = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && NotificationManagerCompat.from(context).getNotificationChannelCompat(id) != null
     val intent = if (exists) {
         Intent(AndroidSettings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)

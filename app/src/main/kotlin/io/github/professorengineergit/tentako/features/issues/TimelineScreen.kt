@@ -1,23 +1,24 @@
 package io.github.professorengineergit.tentako.features.issues
 
-import io.github.professorengineergit.tentako.ui.TentakoLoader
-import io.github.professorengineergit.tentako.ui.RefreshBox
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
@@ -26,62 +27,54 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.ItemState
-import io.github.professorengineergit.tentako.core.Loaded
+import io.github.professorengineergit.tentako.features.repos.LoadModel
 import io.github.professorengineergit.tentako.ui.EmptyState
 import io.github.professorengineergit.tentako.ui.LabelChip
+import io.github.professorengineergit.tentako.ui.LocalStateColors
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.MarkdownText
-import io.github.professorengineergit.tentako.ui.Problem
+import io.github.professorengineergit.tentako.ui.RefreshBox
+import io.github.professorengineergit.tentako.ui.RefreshFailed
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.StaleBanner
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.TentakoLoader
+import io.github.professorengineergit.tentako.ui.ThreadSeeds
+import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.ui.problem
 import io.github.professorengineergit.tentako.ui.stateIcon
 import io.github.professorengineergit.tentako.ui.timeText
-import kotlin.coroutines.cancellation.CancellationException
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TimelineScreen(repository: String, number: Int, main: MainViewModel) {
-    val context = LocalContext.current
     val prefs by IssuesSettings.state.collectAsState()
-    var loaded by remember { mutableStateOf<Loaded<List<TimelineEvent>>?>(null) }
-    var problem by remember { mutableStateOf<Problem?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var attempt by remember { mutableIntStateOf(0) }
+    val model = viewModel(key = "issues:timeline:$repository#$number") { LoadModel { IssuesStore.timeline(repository, number, it) } }
+    val state by model.state.collectAsStateWithLifecycle()
+    val (loaded, loading, problem) = state
     var comments by rememberSaveable { mutableStateOf(true) }
-    LaunchedEffect(attempt) {
-        loading = true
-        problem = null
-        try {
-            loaded = IssuesStore.timeline(repository, number, refresh = attempt > 0)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            problem = e.problem(context)
-        }
-        loading = false
-    }
+    val list = rememberLazyListState()
+    val pull = ThreadSeeds.of(repository, number)?.isPullRequest ?: loaded?.value.orEmpty().any { it.kind == "committed" || it.kind == "merged" }
     ScreenScaffold(stringResource(R.string.issues_timeline), main, subtitle = "$repository #$number") { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxSize().underBars(padding)) {
+            FlowRow(Modifier.readable().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = comments, onClick = { comments = !comments }, label = { Text(stringResource(R.string.issues_show_comments)) })
                 FilterChip(
                     selected = prefs.minorEvents, onClick = { IssuesSettings.update { it.copy(minorEvents = !it.minorEvents) } },
@@ -89,40 +82,59 @@ fun TimelineScreen(repository: String, number: Int, main: MainViewModel) {
                 )
             }
             StaleBanner(loaded?.stale, loaded?.fetchedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-            RefreshBox(isRefreshing = loading && loaded != null, onRefresh = { attempt++ }, modifier = Modifier.fillMaxSize()) {
-                val events = loaded?.value?.filter { (comments || it.kind != "commented") && (prefs.minorEvents || !it.minor) }
+            if (loaded != null && loaded.stale == null) problem?.let { RefreshFailed(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { model.load(true) } }
+            RefreshBox(isRefreshing = loading && loaded != null, onRefresh = { model.load(true) }, modifier = Modifier.fillMaxSize()) {
+                val all = loaded?.value
+                val events = remember(all, comments, prefs.minorEvents) { all?.shown(comments, prefs.minorEvents) }
                 when {
-                    events == null && problem != null -> EmptyState(TentakoIcons.CloudOff, problem!!.message(), action = stringResource(R.string.retry)) { attempt++ }
+                    events == null && problem != null -> EmptyState(TentakoIcons.CloudOff, problem.message(), action = stringResource(R.string.retry)) { model.load(true) }
                     events == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
                     events.isEmpty() -> EmptyState(IssueIcons.Timeline, stringResource(R.string.issues_timeline_empty))
-                    else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+                    else -> LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = LocalCoveredEnd.current + 16.dp)) {
                         items(events) { event ->
-                            EventRow(event, compact = false, main = main)
-                            if (event.kind == "commented" || event.kind == "reviewed") HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Column(Modifier.readable()) {
+                                EventRow(event, compact = false, main = main, isPullRequest = pull, repository = repository)
+                                if (event.kind == "commented" || event.kind == "reviewed") HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
                         }
                     }
                 }
+                ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
             }
         }
     }
 }
 
+/** what is worth a row. A merge also closes, that is one event and not two */
+internal fun List<TimelineEvent>.shown(comments: Boolean, minor: Boolean): List<TimelineEvent> {
+    val merges = filter { it.kind == "merged" }.map { it.createdAt }
+    return filter { e ->
+        (comments || e.kind != "commented") && (minor || !e.minor) &&
+            !(e.kind == "closed" && merges.any { kotlin.math.abs(it - e.createdAt) < 60_000 })
+    }
+}
+
+/** "#12" inside the same repository */
+internal fun shortReference(reference: String, repository: String): String =
+    if (repository.isNotEmpty() && reference.startsWith("$repository#", ignoreCase = true)) reference.drop(repository.length) else reference
+
 // comments show full text in full screen mode
 @Composable
-fun EventRow(event: TimelineEvent, compact: Boolean, main: MainViewModel) {
+fun EventRow(event: TimelineEvent, compact: Boolean, main: MainViewModel, isPullRequest: Boolean, modifier: Modifier = Modifier, repository: String = "") {
     val url = event.url
-    val modifier = if (url != null) Modifier.clickable { main.openLink(url) } else Modifier
-    Row(modifier.fillMaxWidth().padding(vertical = if (compact) 3.dp else 6.dp), verticalAlignment = Alignment.Top) {
-        Icon(eventIcon(event.kind), null, Modifier.size(18.dp).padding(top = 2.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(Modifier.padding(start = 10.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    val label = event.kind == "labeled" || event.kind == "unlabeled"
+    Row(
+        (if (url != null) Modifier.clickable { main.openLink(url) } else Modifier).then(modifier).fillMaxWidth().padding(vertical = if (compact) 4.dp else 8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(eventIcon(event, isPullRequest), null, Modifier.padding(top = 2.dp).size(20.dp), tint = eventTint(event, isPullRequest))
+        Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    eventText(event), style = MaterialTheme.typography.bodyMedium,
-                    maxLines = if (compact) 1 else 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    eventText(event, repository), style = MaterialTheme.typography.bodyMedium,
+                    maxLines = if (compact) 3 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
                 )
-                if ((event.kind == "labeled" || event.kind == "unlabeled") && event.subject.isNotEmpty()) {
-                    Box(Modifier.padding(start = 6.dp).widthIn(max = 160.dp)) { LabelChip(event.subject, event.detail) }
-                }
+                if (label && event.subject.isNotEmpty()) LabelChip(event.subject, event.detail)
             }
             Text(timeText(event.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!compact && (event.kind == "commented" || event.kind == "reviewed") && event.detail.isNotBlank()) MarkdownText(event.detail)
@@ -130,14 +142,23 @@ fun EventRow(event: TimelineEvent, compact: Boolean, main: MainViewModel) {
     }
 }
 
-private fun eventIcon(kind: String): ImageVector = when (kind) {
+private fun eventState(event: TimelineEvent): ItemState? = when (event.kind) {
+    "closed" -> if (event.subject == "not_planned" || event.subject == "duplicate") ItemState.NOT_PLANNED else ItemState.CLOSED
+    "reopened", "ready_for_review" -> ItemState.OPEN
+    "merged" -> ItemState.MERGED
+    "convert_to_draft" -> ItemState.DRAFT
+    else -> null
+}
+
+/** changes of the state wear its colour, the rest stays quiet */
+@Composable
+private fun eventTint(event: TimelineEvent, isPullRequest: Boolean): Color = eventState(event)?.let { LocalStateColors.current.of(it, isPullRequest) } ?: MaterialTheme.colorScheme.onSurfaceVariant
+
+private fun eventIcon(event: TimelineEvent, isPullRequest: Boolean): ImageVector = eventState(event)?.let { stateIcon(it, isPullRequest) } ?: when (event.kind) {
     "labeled", "unlabeled" -> IssueIcons.Label
-    "assigned", "unassigned", "review_requested", "review_request_removed" -> Icons.Filled.Person
+    "assigned", "unassigned", "review_requested", "review_request_removed" -> Icons.Outlined.Person
     "milestoned", "demilestoned" -> IssueIcons.Milestone
-    "renamed" -> Icons.Filled.Edit
-    "closed" -> stateIcon(ItemState.CLOSED, false)
-    "reopened" -> stateIcon(ItemState.OPEN, false)
-    "merged" -> stateIcon(ItemState.MERGED, true)
+    "renamed" -> Icons.Outlined.Edit
     "referenced", "committed" -> TentakoIcons.Commit
     "cross-referenced", "connected", "disconnected", "marked_as_duplicate", "unmarked_as_duplicate" -> IssueIcons.Link
     "locked", "unlocked" -> IssueIcons.Lock
@@ -149,7 +170,7 @@ private fun eventIcon(kind: String): ImageVector = when (kind) {
 }
 
 @Composable
-private fun eventText(e: TimelineEvent): String {
+private fun eventText(e: TimelineEvent, repository: String): String {
     val who = e.actor
     return when (e.kind) {
         "labeled" -> stringResource(R.string.issues_event_labeled, who)
@@ -167,7 +188,7 @@ private fun eventText(e: TimelineEvent): String {
         "reopened" -> stringResource(R.string.issues_event_reopened, who)
         "merged" -> stringResource(R.string.issues_event_merged, who, e.detail)
         "referenced" -> stringResource(R.string.issues_event_referenced, who, e.subject)
-        "cross-referenced" -> stringResource(R.string.issues_event_cross_referenced, who, e.subject, e.detail)
+        "cross-referenced" -> stringResource(R.string.issues_event_cross_referenced, who, shortReference(e.subject, repository), e.detail)
         "review_requested" -> stringResource(R.string.issues_event_review_requested, who, e.subject)
         "review_request_removed" -> stringResource(R.string.issues_event_review_request_removed, who, e.subject)
         "reviewed" -> when (e.subject) {

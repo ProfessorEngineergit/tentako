@@ -1,5 +1,19 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.listEnd
+import io.github.professorengineergit.tentako.ui.underBars
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import io.github.professorengineergit.tentako.core.GitHubLinks
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -16,20 +30,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,14 +60,20 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.GitHubApi
 import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.data.Freshness
 import io.github.professorengineergit.tentako.data.Outbox
+import io.github.professorengineergit.tentako.ui.GroupBuilder
+import io.github.professorengineergit.tentako.ui.KeepFresh
 import io.github.professorengineergit.tentako.ui.MainViewModel
+import io.github.professorengineergit.tentako.ui.NavRow
 import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
-import io.github.professorengineergit.tentako.ui.SectionHeader
+import io.github.professorengineergit.tentako.ui.SettingsGroup
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.ToggleRow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -76,6 +92,21 @@ object RepoSettingsLogic {
             patch.forEach { (k, v) -> out[if (k == "names") "topics" else k] = v }
         }
         return JsonObject(out)
+    }
+
+    /** what we sent, also what arrived after [loadedAt], or a switch would jump back until the next answer */
+    fun bodies(waiting: List<Outbox.Pending>, delivered: List<Freshness.Delivered>, loadedAt: Long, tag: String): List<String> =
+        (delivered.filter { it.item.tag == tag && it.at > loadedAt }.map { it.item } + waiting.filter { it.error == null })
+            .filter { it.method == "PATCH" || it.path?.endsWith("/topics") == true }.mapNotNull { it.body }
+
+    /** logins taken off the list and not invited again since */
+    fun removed(items: List<Outbox.Pending>, repo: String): Set<String> {
+        val last = mutableMapOf<String, String?>()
+        items.sortedBy { it.createdAt }.forEach { item ->
+            val login = item.path?.takeIf { it.startsWith("/repos/$repo/collaborators/") }?.substringAfterLast('/')
+            if (login != null && item.error == null) last[login] = item.method
+        }
+        return last.filterValues { it == "DELETE" }.keys
     }
 
     fun bool(json: JsonObject, key: String) = (json[key] as? JsonPrimitive)?.booleanOrNull == true
@@ -112,6 +143,7 @@ private enum class Danger { VISIBILITY, RENAME, ARCHIVE }
 fun RepoSettingsScreen(repo: String, main: MainViewModel) {
     val model: LoadModel<JsonObject> = viewModel(key = "repos:settings:$repo") { LoadModel { ReposSource.repoJson(repo, it) } }
     val pending by AppGraph.outbox.state.collectAsStateWithLifecycle()
+    val delivered by Freshness.recent.collectAsStateWithLifecycle()
     val mine = pending.filter { it.tag == tag(repo) }
     val failed = mine.filter { it.error != null }
     var danger by rememberSaveable { mutableStateOf<Danger?>(null) }
@@ -120,9 +152,9 @@ fun RepoSettingsScreen(repo: String, main: MainViewModel) {
     val web = "${Hosts.web}/$repo/settings"
 
     ScreenScaffold(stringResource(R.string.repos_settings_repo), main, subtitle = repo) { padding ->
-        Loadable(model, Modifier.padding(padding), onWeb = { main.webLink = web }) { loaded ->
-            val s = RepoSettingsLogic.effective(loaded, mine.filter { it.error == null && (it.method == "PATCH" || it.path?.endsWith("/topics") == true) }.mapNotNull { it.body })
-            LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Loadable(model, Modifier.underBars(padding).consumeWindowInsets(padding).imePadding(), onWeb = { main.webLink = web }) { loaded ->
+            val s = RepoSettingsLogic.effective(loaded, RepoSettingsLogic.bodies(mine, delivered, model.loadedAt ?: 0L, tag(repo)))
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
                 failed.forEach { item ->
                     item(key = item.id) {
                         Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
@@ -134,66 +166,41 @@ fun RepoSettingsScreen(repo: String, main: MainViewModel) {
                         }
                     }
                 }
-                item { Section(R.string.repos_general) }
-                item { General(repo, s) }
-                item { Section(R.string.repos_topics) }
-                item { Topics(repo, RepoSettingsLogic.list(s, "topics")) }
-                item { Section(R.string.repos_features) }
-                listOf(
-                    "has_issues" to R.string.repos_issues, "has_wiki" to R.string.repos_wiki,
+                item(key = "general") { Group(R.string.repos_general) { row { General(repo, s) } } }
+                item(key = "topics") { Group(R.string.repos_topics) { row { Topics(repo, RepoSettingsLogic.list(s, "topics")) } } }
+                fun switches(@StringRes title: Int, vararg rows: Pair<String, Int>, more: GroupBuilder.() -> Unit = {}) = item(key = title) {
+                    Group(title) {
+                        rows.forEach { (key, label) -> row { ToggleRow(stringResource(label), null, RepoSettingsLogic.bool(s, key)) { v -> patch(repo) { put(key, v) } } } }
+                        more()
+                    }
+                }
+                switches(
+                    R.string.repos_features, "has_issues" to R.string.repos_issues, "has_wiki" to R.string.repos_wiki,
                     "has_projects" to R.string.repos_projects, "has_discussions" to R.string.repos_discussions,
-                ).forEach { (key, label) -> item(key = key) { Toggle(label, RepoSettingsLogic.bool(s, key)) { v -> patch(repo) { put(key, v) } } } }
-                item { Section(R.string.repos_pull_requests_settings) }
-                listOf(
-                    "allow_merge_commit" to R.string.repos_allow_merge, "allow_squash_merge" to R.string.repos_allow_squash,
+                )
+                switches(
+                    R.string.repos_pull_requests_settings, "allow_merge_commit" to R.string.repos_allow_merge, "allow_squash_merge" to R.string.repos_allow_squash,
                     "allow_rebase_merge" to R.string.repos_allow_rebase, "allow_auto_merge" to R.string.repos_allow_auto_merge,
                     "delete_branch_on_merge" to R.string.repos_delete_head,
-                ).forEach { (key, label) -> item(key = key) { Toggle(label, RepoSettingsLogic.bool(s, key)) { v -> patch(repo) { put(key, v) } } } }
-                item {
-                    Row(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().clickable { branchPicker = true }.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.repos_default_branch), style = MaterialTheme.typography.bodyLarge)
-                            Text(RepoSettingsLogic.text(s, "default_branch"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Icon(RepoIcons.Branch, null)
+                ) { row { NavRow(stringResource(R.string.repos_default_branch), RepoSettingsLogic.text(s, "default_branch")) { branchPicker = true } } }
+                item(key = "people") { Collaborators(repo, mine + delivered.map { it.item }, onInvite = { invite = true }) }
+                item(key = "web") {
+                    Group(R.string.repos_more_on_web) {
+                        listOf(
+                            "$web/branches" to R.string.repos_web_branch_rules, "$web/secrets/actions" to R.string.repos_web_secrets,
+                            "$web/pages" to R.string.repos_web_pages, "$web/hooks" to R.string.repos_web_hooks, web to R.string.repos_web_all,
+                        ).forEach { (url, label) -> row { NavRow(stringResource(label), null, trailing = { WebMark() }) { main.webLink = url } } }
                     }
                 }
-                item { Section(R.string.repos_collaborators) }
-                item { Collaborators(repo, onInvite = { invite = true }) }
-                item { Section(R.string.repos_more_on_web) }
-                listOf(
-                    "$web/branches" to R.string.repos_web_branch_rules, "$web/secrets/actions" to R.string.repos_web_secrets,
-                    "$web/pages" to R.string.repos_web_pages, "$web/hooks" to R.string.repos_web_hooks, web to R.string.repos_web_all,
-                ).forEach { (url, label) ->
-                    item(key = url) {
-                        Row(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().clickable { main.webLink = url }.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-                item { Section(R.string.repos_danger_zone) }
                 val isPrivate = RepoSettingsLogic.text(s, "visibility") != "public"
                 val archived = RepoSettingsLogic.bool(s, "archived")
-                listOf(
-                    Danger.VISIBILITY to if (isPrivate) R.string.repos_make_public else R.string.repos_make_private,
-                    Danger.RENAME to R.string.repos_rename,
-                    Danger.ARCHIVE to if (archived) R.string.repos_unarchive else R.string.repos_archive,
-                ).forEach { (kind, label) ->
-                    item(key = kind.name) {
-                        Row(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().clickable { danger = kind }.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                            Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-                // needs delete_repo scope, which we don't request, so GitHub's page does it
-                item(key = "delete") {
-                    Row(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().clickable { main.webLink = web }.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.repos_delete_repo), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
-                            Text(stringResource(R.string.repos_delete_repo_web), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                item(key = "danger") {
+                    Group(R.string.repos_danger_zone) {
+                        row { DangerRow(if (isPrivate) R.string.repos_make_public else R.string.repos_make_private) { danger = Danger.VISIBILITY } }
+                        row { DangerRow(R.string.repos_rename) { danger = Danger.RENAME } }
+                        row { DangerRow(if (archived) R.string.repos_unarchive else R.string.repos_archive) { danger = Danger.ARCHIVE } }
+                        // needs delete_repo scope, which we don't request, so GitHub's page does it
+                        row { DangerRow(R.string.repos_delete_repo, R.string.repos_delete_repo_web) { main.webLink = web } }
                     }
                 }
                 item { Box(Modifier.size(24.dp)) }
@@ -208,18 +215,20 @@ fun RepoSettingsScreen(repo: String, main: MainViewModel) {
 }
 
 @Composable
-private fun Section(@StringRes text: Int) {
-    Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) { SectionHeader(stringResource(text)) }
-}
+private fun Group(@StringRes title: Int, build: GroupBuilder.() -> Unit) =
+    SettingsGroup(Modifier.widthIn(max = ReadableWidth), stringResource(title), build)
 
 @Composable
-private fun Toggle(@StringRes title: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.widthIn(max = ReadableWidth).fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(title), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked, onCheckedChange = null)
+private fun WebMark() = Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+private fun DangerRow(@StringRes title: Int, @StringRes web: Int? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
+            web?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (web != null) WebMark()
     }
 }
 
@@ -229,14 +238,15 @@ private fun General(repo: String, s: JsonObject) {
     val homepage0 = RepoSettingsLogic.text(s, "homepage")
     var description by rememberSaveable(description0) { mutableStateOf(description0) }
     var homepage by rememberSaveable(homepage0) { mutableStateOf(homepage0) }
-    Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(description, { description = it }, label = { Text(stringResource(R.string.repos_description)) }, modifier = Modifier.fillMaxWidth(), maxLines = 4)
         OutlinedTextField(
             homepage, { homepage = it.trim() }, label = { Text(stringResource(R.string.repos_website)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
         )
-        Button(
-            enabled = description != description0 || homepage != homepage0, modifier = Modifier.align(Alignment.End),
+        // the switches below act at once, text waits for this
+        if (description != description0 || homepage != homepage0) Button(
+            modifier = Modifier.align(Alignment.End),
             onClick = { patch(repo) { put("description", description.trim()); put("homepage", homepage) } },
         ) { Text(stringResource(R.string.repos_save)) }
     }
@@ -246,46 +256,60 @@ private fun General(repo: String, s: JsonObject) {
 @Composable
 private fun Topics(repo: String, topics: List<String>) {
     var input by rememberSaveable { mutableStateOf("") }
+    val topic = RepoSettingsLogic.topic(input)
     fun save(next: List<String>) {
         val body = buildJsonObject { put("names", JsonArray(next.map { JsonPrimitive(it) })) }.toString()
         send(repo, "PUT", "/repos/$repo/topics", body, R.string.repos_snack_saving)
     }
-    Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().padding(horizontal = 20.dp)) {
+    fun add() {
+        if (topic.isEmpty()) return
+        input = ""
+        if (topic !in topics) save(topics + topic)
+    }
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             topics.forEach { t ->
                 InputChip(selected = false, onClick = { save(topics - t) }, label = { Text(t) }, trailingIcon = { Icon(Icons.Outlined.Clear, stringResource(R.string.repos_remove_topic, t), Modifier.size(16.dp)) })
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                input, { input = it }, singleLine = true, modifier = Modifier.weight(1f), label = { Text(stringResource(R.string.repos_add_topic)) },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
-            )
-            TextButton(enabled = RepoSettingsLogic.topic(input).isNotEmpty(), onClick = {
-                val t = RepoSettingsLogic.topic(input)
-                input = ""
-                if (t !in topics) save(topics + t)
-            }) { Text(stringResource(R.string.repos_add)) }
-        }
+        OutlinedTextField(
+            input, { input = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.repos_add_topic)) },
+            trailingIcon = if (topic.isEmpty()) null else { { IconButton(onClick = ::add) { Icon(Icons.Outlined.Add, stringResource(R.string.repos_add)) } } },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions { add() },
+        )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Collaborators(repo: String, onInvite: () -> Unit) {
+private fun Collaborators(repo: String, sent: List<Outbox.Pending>, onInvite: () -> Unit) {
     val model: PagedModel<Person> = viewModel(key = "repos:collaborators:$repo") { PagedModel { p, r -> ReposSource.collaborators(repo, p, r).chunk() } }
     val state by model.state.collectAsStateWithLifecycle()
-    var remove by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { if (!state.end && state.loadedOnce) model.more() }
-    Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
-        state.problem?.let { Text(it.message(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp)) }
-        state.items.forEach { person ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { PersonRow(person) {} }
-                IconButton(onClick = { remove = person.login }) { Icon(Icons.Outlined.Clear, stringResource(R.string.repos_remove_collaborator, person.login)) }
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    val invited: LoadModel<List<Invited>> = viewModel(key = "repos:invitations:$repo") { LoadModel { ReposSource.invitations(repo, it) } }
+    val waiting by invited.state.collectAsStateWithLifecycle()
+    var remove by rememberSaveable { mutableStateOf<String?>(null) }
+    KeepFresh(state.fetchedAt, busy = state.loading, scopes = setOf(Freshness.repo(repo))) { model.revalidate(it) }
+    KeepFresh(invited, setOf(Freshness.repo(repo)))
+    val gone = RepoSettingsLogic.removed(sent, repo)
+    val withdrawn = sent.filter { it.method == "DELETE" && it.error == null }.mapNotNull { it.path?.substringAfter("/invitations/", "")?.toLongOrNull() }.toSet()
+    Group(R.string.repos_collaborators) {
+        state.items.filter { it.login !in gone }.forEach { person ->
+            row(person.login) { Member(person, null, stringResource(R.string.repos_remove_collaborator, person.login)) { remove = person.login } }
         }
-        TextButton(onClick = onInvite, modifier = Modifier.padding(horizontal = 12.dp)) { Text(stringResource(R.string.repos_invite)) }
+        waiting.loaded?.value.orEmpty().filter { it.id !in withdrawn }.forEach { (id, person) ->
+            row("invited:$id") {
+                Member(person, stringResource(R.string.repos_invited), stringResource(R.string.repos_withdraw_invite, person.login)) {
+                    send(repo, "DELETE", "/repos/$repo/invitations/$id", null, R.string.repos_snack_saving)
+                }
+            }
+        }
+        state.problem?.let { p -> row("problem") { ProblemLine(p) { model.retry() } } }
+        if (state.problem == null && !state.end) row("more") {
+            if (state.loading) Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(32.dp)) }
+            else NavRow(stringResource(R.string.repos_more_people), null, trailing = null) { model.more() }
+        }
+        row("invite") { NavRow(stringResource(R.string.repos_invite), null, trailing = { Icon(Icons.Outlined.Add, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }, onClick = onInvite) }
     }
     remove?.let { login ->
         AlertDialog(
@@ -303,19 +327,28 @@ private fun Collaborators(repo: String, onInvite: () -> Unit) {
     }
 }
 
+@Composable
+private fun Member(person: Person, detail: String?, removeLabel: String, onRemove: () -> Unit) {
+    val links = LocalUriHandler.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { PersonRow(person, detail) { links.openUri(profileUrl(person.login)) } }
+        IconButton(onClick = onRemove, modifier = Modifier.padding(end = 4.dp)) { Icon(Icons.Outlined.Clear, removeLabel) }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InviteDialog(repo: String, onDismiss: () -> Unit) {
     var login by rememberSaveable { mutableStateOf("") }
     var permission by rememberSaveable { mutableStateOf("push") }
-    val valid = io.github.professorengineergit.tentako.core.GitHubLinks.isLogin(login.trim().removePrefix("@"))
+    val valid = GitHubLinks.isLogin(login.trim().removePrefix("@"))
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.repos_invite)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    login, { login = it }, singleLine = true, label = { Text(stringResource(R.string.repos_user_name)) },
+                    login, { login = it }, singleLine = true, label = { Text(stringResource(R.string.repos_user_name)) }, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
                 )
                 Text(stringResource(R.string.repos_role), style = MaterialTheme.typography.labelLarge)
@@ -353,7 +386,8 @@ private fun DefaultBranchDialog(repo: String, current: String, onDismiss: () -> 
                         val name = state.items[i].name
                         Row(Modifier.fillMaxWidth().clickable { chosen = name }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.RadioButton(selected = (chosen ?: current) == name, onClick = null)
-                            Text(name, modifier = Modifier.padding(start = 12.dp))
+                            Text(name, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                            if (state.items[i].protected) Mark(RepoIcons.Lock, stringResource(R.string.repos_protected))
                         }
                     }
                     if (!state.end) item { LaunchedEffect(state.items.size) { model.more() } }
@@ -391,7 +425,7 @@ private fun DangerDialog(repo: String, kind: Danger, isPrivate: Boolean, archive
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(text, repo))
                 if (kind == Danger.RENAME) {
                     OutlinedTextField(newName, { newName = it.trim() }, singleLine = true, label = { Text(stringResource(R.string.repos_repo_name)) }, isError = !validName)
@@ -411,7 +445,10 @@ private fun DangerDialog(repo: String, kind: Danger, isPrivate: Boolean, archive
                     Danger.VISIBILITY -> patch(repo) { put("visibility", if (isPrivate) "public" else "private") }
                     Danger.ARCHIVE -> patch(repo) { put("archived", !archived) }
                     Danger.RENAME -> {
-                        patch(repo, R.string.repos_snack_renaming) { put("name", newName) }
+                        val sent = patch(repo, R.string.repos_snack_renaming) { put("name", newName) }
+                        if (sent != null) AppGraph.scope.launch {
+                            if (ReposEdits.delivered(sent.id)) ReposNames.renamed(repo, repo.substringBefore('/') + "/" + newName)
+                        }
                         main.selectTab(Route.Explore)
                     }
                 }

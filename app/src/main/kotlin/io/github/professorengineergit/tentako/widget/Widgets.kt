@@ -11,12 +11,21 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.data.Freshness
 import io.github.professorengineergit.tentako.data.Outbox
 import io.github.professorengineergit.tentako.data.Session
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 object Widgets {
@@ -46,6 +55,8 @@ object Widgets {
         WidgetKind.ACTIONS to ActionsWidgetReceiver::class.java,
     )
 
+    fun receiver(kind: WidgetKind): Class<out GlanceAppWidgetReceiver> = receivers.getValue(kind)
+
     /** from the receiver Android has for the id */
     fun kindOf(context: Context, appWidgetId: Int): WidgetKind? {
         val provider = AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId)?.provider ?: return null
@@ -54,20 +65,20 @@ object Widgets {
 
     /** Each login/search is fetched once, however many widgets show it. */
     suspend fun refreshAll(context: Context, force: Boolean = false) {
-        watchSession(context)
+        watch(context)
         WidgetSync.refresh(context.applicationContext, force)
         publishPreviews(context.applicationContext)
     }
 
     internal fun onWidgetsChanged(context: Context) {
-        watchSession(context)
-        WidgetSync.schedule(context)
+        watch(context)
+        // plans the next ones too, with the interval the widgets ask for
         WidgetSync.refreshSoon(context)
     }
 
     /** stops refreshing once no widgets are left */
     internal fun onWidgetRemoved(context: Context) {
-        AppGraph.scope.launch { if (!WidgetSync.anyWidgets(context)) WidgetSync.cancel(context) }
+        AppGraph.scope.launch { if (!WidgetSync.anyWidgets(context)) WidgetSync.refresh(context) }
     }
 
     internal fun onWidgetsDeleted(context: Context, appWidgetIds: IntArray) {
@@ -82,16 +93,36 @@ object Widgets {
         widget(kind).update(context, id)
     }
 
-    /** sign in/out/demo changes every widget right away */
-    private fun watchSession(context: Context) {
+    /** another account and changes in the inbox show on the home screen without waiting for the next refresh */
+    @OptIn(FlowPreview::class)
+    private fun watch(context: Context) {
         if (!watching.compareAndSet(false, true)) return
         val app = context.applicationContext
+        val session = AppGraph.session
         AppGraph.scope.launch {
-            AppGraph.session.state.drop(1).collect {
-                if (WidgetSync.anyWidgets(app)) WidgetSync.refresh(app)
+            combine(session.state, session.active) { kind, _ -> kind to session.owner }.distinctUntilChanged().drop(1).collect {
+                WidgetSync.refresh(app)
             }
         }
+        AppGraph.scope.launch {
+            combine(AppGraph.doneThreads.state, AppGraph.snoozes.state, AppGraph.outbox.state, inboxSeen) { done, snoozed, outbox, seen ->
+                listOf(done, snoozed, outbox.filter { it.kind == Outbox.Kind.READ || it.kind == Outbox.Kind.DONE }.map { it.id }, seen)
+            }.distinctUntilChanged().drop(1).debounce(SETTLE_MS).collect { WidgetSync.refreshInbox(app, ask = false) }
+        }
+        AppGraph.scope.launch {
+            AppGraph.settings.state.map { it.palette }.distinctUntilChanged().drop(1).collect { WidgetSync.updateWidgets(app) }
+        }
+        AppGraph.scope.launch {
+            Freshness.recent.map { list -> list.lastOrNull { Freshness.INBOX in it.scopes }?.at }.distinctUntilChanged().drop(1)
+                .filterNotNull().debounce(SETTLE_MS * 2).collect { WidgetSync.refreshInbox(app, ask = true) }
+        }
     }
+
+    private const val SETTLE_MS = 2_000L
+    private val inboxSeen = MutableStateFlow(0)
+
+    /** the app has loaded the inbox, widgets can show the same without a request of their own */
+    fun onInboxLoaded() = inboxSeen.update { it + 1 }
 
     /** Android 15+ picker previews. Never real GitHub data. */
     private suspend fun publishPreviews(context: Context) {
@@ -111,7 +142,7 @@ object Widgets {
 /** still within [WidgetSync]'s limits */
 class RefreshCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        Widgets.refreshAll(context, force = true)
+        WidgetSync.refreshNow(context.applicationContext)
     }
 }
 
@@ -142,18 +173,22 @@ class MarkAllReadCallback : ActionCallback {
             when (AppGraph.session.state.value) {
                 Session.Kind.DEMO -> WidgetStore.markDemoRead(System.currentTimeMillis())
                 Session.Kind.ACCOUNT -> {
-                    val inbox = WidgetStore.snapshot.value.inbox ?: return
+                    val session = AppGraph.session
+                    val snapshot = WidgetStore.snapshot.value
+                    // the list on the home screen may still be another account's
+                    if (snapshot.owner != session.owner) return
+                    val inbox = snapshot.inbox ?: return
                     val upTo = inbox.fetchedAt.takeIf { it > 0 } ?: return
                     val body = """{"last_read_at":"${Instant.ofEpochMilli(upTo)}","read":true}"""
                     AppGraph.outbox.add(
                         Outbox.Kind.REQUEST, 0, method = "PUT", path = "/notifications", body = body,
-                        idempotent = true, tag = "widget:mark-all-read",
+                        idempotent = true, tag = WidgetSync.MARK_ALL, account = session.account,
                     )
-                    WidgetStore.updateSnapshot { it.copy(readBefore = maxOf(it.readBefore, upTo)) }
+                    WidgetStore.updateSnapshot { if (it.owner == snapshot.owner) it.copy(readBefore = maxOf(it.readBefore, upTo)) else it }
                 }
                 Session.Kind.SIGNED_OUT, Session.Kind.GUEST -> Unit
             }
-            WidgetSync.updateWidgets(context)
+            WidgetSync.updateWidgets(context, listOf(WidgetKind.INBOX, WidgetKind.BADGE))
         }
     }
 }

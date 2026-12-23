@@ -1,5 +1,13 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.ui.rememberConfirm
+import io.github.professorengineergit.tentako.features.repos.ReadableWidth
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,26 +54,37 @@ import kotlinx.coroutines.launch
 @Composable
 fun NewDiscussionScreen(repository: String, main: MainViewModel) {
     val categories = rememberLoader("categories:$repository") { PeopleApi.categories(repository, it) }
-    val cats = categories.state.collectAsStateWithLifecycle().value.loaded?.value.orEmpty()
+    val categoryState by categories.state.collectAsStateWithLifecycle()
+    val cats = categoryState.loaded?.value.orEmpty()
     val prefix = "discussion:new:$repository"
     var category by rememberSaveable { mutableStateOf(AppGraph.drafts.get("$prefix:category").ifEmpty { null }) }
     var title by rememberSaveable { mutableStateOf(AppGraph.drafts.get("$prefix:title")) }
     var body by rememberSaveable { mutableStateOf(AppGraph.drafts.get("$prefix:body")) }
     var preview by rememberSaveable { mutableStateOf(false) }
-    var sending by rememberSaveable { mutableStateOf(false) }
-    var problem by androidx.compose.runtime.remember { mutableStateOf<Problem?>(null) }
+    // not kept over a rotation, that ends the request too
+    var sending by remember { mutableStateOf(false) }
+    val left = remember { booleanArrayOf(false) }
+    var problem by remember { mutableStateOf<Problem?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(category, title, body) {
         delay(300)
+        if (left[0]) return@LaunchedEffect
         AppGraph.drafts.put("$prefix:category", category.orEmpty())
         AppGraph.drafts.put("$prefix:title", title)
         AppGraph.drafts.put("$prefix:body", body)
     }
-    fun clearDraft() = listOf("category", "title", "body").forEach { AppGraph.drafts.put("$prefix:$it", "") }
+    fun clearDraft() {
+        left[0] = true
+        listOf("category", "title", "body").forEach { AppGraph.drafts.put("$prefix:$it", "") }
+    }
+    // the API cannot create one
+    val poll = cats.any { it.id == category && it.name.contains("poll", ignoreCase = true) }
 
     fun create() {
         val cat = category ?: return
+        if (sending || left[0]) return
         sending = true
+        problem = null
         scope.launch {
             try {
                 val id = PeopleApi.repositoryId(repository)
@@ -90,15 +109,17 @@ fun NewDiscussionScreen(repository: String, main: MainViewModel) {
         }
     }
 
+    val confirm = rememberConfirm()
     EditorScaffold(
         stringResource(R.string.people_new_discussion), main, dirty = title.isNotBlank() || body.isNotBlank(),
         actionLabel = stringResource(R.string.people_start_discussion),
-        actionEnabled = !sending && category != null && title.isNotBlank() && body.isNotBlank(),
-        onAction = ::create,
+        actionEnabled = !sending && !poll && category != null && title.isNotBlank() && body.isNotBlank(),
+        // stays open until the repository is known
+        onAction = { confirm.send { create() }; false },
         onDiscard = ::clearDraft,
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max = ReadableWidth).padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(repository, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -111,12 +132,22 @@ fun NewDiscussionScreen(repository: String, main: MainViewModel) {
                     )
                 }
             }
-            if (cats.any { it.id == category && it.name.contains("poll", ignoreCase = true) }) {
+            when {
+                cats.isNotEmpty() -> Unit
+                categoryState.problem != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(categoryState.problem!!.message(), color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { categories.load(true) }) { Text(stringResource(R.string.retry)) }
+                }
+                categoryState.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                else -> Text(stringResource(R.string.people_no_categories), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            problem?.let { Text(it.message(), color = MaterialTheme.colorScheme.error) }
+            if (poll) {
                 Text(stringResource(R.string.people_polls_on_web), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedTextField(
                 title, { title = it }, label = { Text(stringResource(R.string.people_title)) }, singleLine = true,
-                modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(selected = !preview, onClick = { preview = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.write)) }
@@ -130,10 +161,9 @@ fun NewDiscussionScreen(repository: String, main: MainViewModel) {
             } else {
                 OutlinedTextField(
                     body, { body = it }, minLines = 8, label = { Text(stringResource(R.string.people_body)) },
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
-            problem?.let { Text(it.message(), color = MaterialTheme.colorScheme.error) }
         }
     }
 }

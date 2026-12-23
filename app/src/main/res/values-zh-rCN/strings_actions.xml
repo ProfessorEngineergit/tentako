@@ -16,15 +16,14 @@
     <string name="actions_run_line">%1$s #%2$d · %3$s</string>
     <string name="actions_run_number">%1$s #%2$d</string>
     <string name="actions_attempt">第 %1$d 次尝试</string>
-    <string name="actions_triggered">%2$s %3$s 通过 %1$s 触发</string>
+    <string name="actions_triggered">%2$s 通过 %1$s 触发 · %3$s</string>
     <string name="actions_total_duration">总耗时 %1$s</string>
     <string name="actions_from_fork">来自复刻 %1$s</string>
     <string name="actions_earlier_attempts">之前的尝试</string>
     <string name="actions_duration_hm">%1$d 小时 %2$d 分</string>
     <string name="actions_duration_ms">%1$d 分 %2$d 秒</string>
     <string name="actions_duration_s">%1$d 秒</string>
-    <string name="actions_auto_refresh">打开时每 %1$d 秒刷新一次</string>
-    <string name="actions_auto_refresh_note">默认关闭，以节省 GitHub 的请求额度。内容未变化的响应不计入额度。</string>
+    <string name="actions_auto_refresh">每 %1$d 秒刷新</string>
     <string name="actions_filter_workflow">工作流</string>
     <string name="actions_filter_branch">分支</string>
     <string name="actions_filter_branch_other">其他分支…</string>
@@ -105,7 +104,6 @@
     <string name="actions_download_on_web">在网页上下载</string>
     <string name="actions_log_running">此作业仍在运行</string>
     <string name="actions_log_running_text">GitHub 仅在作业完成后提供日志。网页上可实时查看。</string>
-    <string name="actions_log_web_hint">也可以在网页上查看日志。</string>
     <string name="actions_log_empty">此日志为空</string>
     <string name="actions_log_cut">仅显示前 %1$d MB，其余内容请在网页上查看。</string>
     <string name="actions_log_error_prefix">错误：</string>
@@ -124,7 +122,7 @@
     <string name="actions_font_bigger">增大字号</string>
     <string name="actions_font_smaller">减小字号</string>
     <string name="actions_share_log">分享日志</string>
-    <string name="actions_share_cut">日志较长，仅分享末尾部分。</string>
+    <string name="actions_share_cut">日志较长，因此只分享末尾部分。</string>
     <string name="actions_copy_line">复制此行</string>
     <string name="actions_line_copied">已复制第 %1$d 行</string>
     <string name="actions_run_workflow">运行工作流</string>
@@ -176,4 +174,13 @@
     <plurals name="actions_artifacts_count">
         <item quantity="other">%1$d 个产物</item>
     </plurals>
+    <string name="actions_dispatch_missing">%1$s 上没有这个工作流文件。</string>
+    <string name="actions_dispatch_preview_plain">在 %2$s 上运行 %1$s</string>
+    <string name="actions_input_empty">（空）</string>
+    <string name="actions_part_annotations">无法加载注释</string>
+    <string name="actions_part_artifacts">无法加载产物</string>
+    <string name="actions_part_deployments">无法加载待批准的部署</string>
+    <string name="actions_duration_m">%1$d 分</string>
+    <string name="actions_duration_h">%1$d 小时</string>
+    <string name="actions_pull">拉取请求 #%1$s</string>
 </resources>

@@ -20,4 +20,14 @@
     <string name="bg_replied_text">You: %1$s</string>
     <string name="bg_test_title">Tentako notifications work</string>
     <string name="bg_test_text">This is how a mention will look.</string>
+    <string name="bg_reply_sending">Sending your reply…</string>
+    <string name="bg_reply_waiting">Your reply goes out once you\'re online</string>
+    <plurals name="bg_run_passed">
+        <item quantity="one">Passed, %d job</item>
+        <item quantity="other">Passed, all %d jobs</item>
+    </plurals>
+    <plurals name="bg_run_failed">
+        <item quantity="one">Failed, %d job</item>
+        <item quantity="other">Failed, %d jobs</item>
+    </plurals>
 </resources>

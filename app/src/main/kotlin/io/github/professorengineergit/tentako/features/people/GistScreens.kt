@@ -1,5 +1,14 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.underBars
+import androidx.compose.foundation.layout.widthIn
+import io.github.professorengineergit.tentako.ui.CodeFont
+import io.github.professorengineergit.tentako.ui.PopIcon
+import io.github.professorengineergit.tentako.features.repos.ReadableWidth
+import io.github.professorengineergit.tentako.features.repos.StarColor
+import io.github.professorengineergit.tentako.features.repos.RepoIcons
 import io.github.professorengineergit.tentako.features.repos.profileTap
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -31,14 +40,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -47,12 +52,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,10 +64,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +83,7 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.groupShape
 import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 import kotlinx.serialization.json.JsonObject
@@ -104,13 +107,13 @@ fun GistsScreen(owner: String?, main: MainViewModel) {
         },
         floatingActionButton = {
             if (who == null) {
-                ExtendedFloatingActionButton(onClick = { main.navigate(PeopleFeature.screen("gist-new")) }, icon = { Icon(Icons.Outlined.Add, null) }, text = {
+                ExtendedFloatingActionButton(onClick = { main.navigate(PeopleFeature.screen("gist-new")) }, icon = { Icon(Icons.Outlined.Add, stringResource(R.string.people_new_gist)) }, text = {
                     Text(stringResource(R.string.people_new_gist))
                 })
             }
         },
     ) { padding ->
-        Box(Modifier.padding(padding)) {
+        Box(Modifier.underBars(padding)) {
             PagedList(
                 pager, main, "https://gist.github.com/", R.string.people_no_gists, key = { it.id },
                 visible = { it.id !in deleted },
@@ -145,13 +148,19 @@ private fun GistRow(gist: Gist, onClick: () -> Unit) {
             if (!gist.public) Badge(stringResource(R.string.people_secret))
         }
         Text(gist.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(
-            listOf(
-                androidx.compose.ui.res.pluralStringResource(R.plurals.people_files, gist.files.size, gist.files.size),
-                timeText(gist.updatedAt),
-            ).joinToString(" · ") + if (gist.comments > 0) " · 💬 ${gist.comments}" else "",
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                listOf(
+                    androidx.compose.ui.res.pluralStringResource(R.plurals.people_files, gist.files.size, gist.files.size),
+                    timeText(gist.updatedAt),
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (gist.comments > 0) io.github.professorengineergit.tentako.ui.Counted(
+                io.github.professorengineergit.tentako.ui.TentakoIcons.Discussion, gist.comments,
+                androidx.compose.ui.res.pluralStringResource(R.plurals.repos_comments, gist.comments, gist.comments), 14.dp,
+            )
+        }
     }
 }
 
@@ -165,19 +174,24 @@ fun GistScreen(id: String, revision: String?, main: MainViewModel) {
     val mine = gist != null && gist.owner != null && gist.owner == me.loaded?.value?.login
     val starLoader = rememberLoader("gist-star:$id") { Loaded(PeopleApi.gistStarred(id), System.currentTimeMillis(), null) }
     val starState by starLoader.state.collectAsStateWithLifecycle()
-    val pendingStar = pendingWith("gist-star:$id").lastOrNull { it.error == null }
-    val isStarred = pendingStar?.let { it.method == "PUT" } ?: starState.loaded?.value ?: false
+    val isStarred = ownChanges("gist-star:$id", starState.loaded?.fetchedAt).lastOrNull()?.let { it.method == "PUT" } ?: starState.loaded?.value ?: false
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val webUrl = gist?.url ?: "https://gist.github.com/$id"
-    OnSent("gist-edit:$id") { loader.load(true) }
+    OnSent("gist-edit:$id") {
+        // a refused one still needs its text
+        if (AppGraph.outbox.state.value.none { it.tag == "gist-edit:$id" }) AppGraph.drafts.put(PeopleDrafts.sentGist(id), "")
+        loader.load(true)
+    }
+    OnSent("gist-star:$id") { starLoader.load(true) }
     val comments = rememberLoader("gist-comments:$id") { PeopleApi.gistComments(id, it) }
     OnSent("gist-comment:$id") { comments.load(true) }
-    var composing by remember { mutableStateOf(false) }
+    var composing by rememberSaveable { mutableStateOf(false) }
 
     ScreenScaffold(
-        gist?.title ?: stringResource(R.string.people_gist), main,
+        // the description stands below in full
+        gist?.files?.firstOrNull()?.filename ?: stringResource(R.string.people_gist), main,
         subtitle = revision?.let { stringResource(R.string.people_revision, it.take(7)) } ?: gist?.owner,
         actions = {
             if (revision == null) {
@@ -187,7 +201,7 @@ fun GistScreen(id: String, revision: String?, main: MainViewModel) {
                     PeopleWrites.send(if (next) "PUT" else "DELETE", "/gists/$id/star", null, "gist-star:$id",
                         if (next) R.string.people_snack_starred else R.string.people_snack_unstarred)
                 }) {
-                    Icon(if (isStarred) Icons.Filled.Star else Icons.Outlined.Star, stringResource(if (isStarred) R.string.people_unstar else R.string.people_star))
+                    PopIcon(isStarred, RepoIcons.StarFilled, RepoIcons.Star, StarColor, MaterialTheme.colorScheme.onSurfaceVariant, stringResource(if (isStarred) R.string.people_unstar else R.string.people_star))
                 }
             }
             IconButton(onClick = {
@@ -220,9 +234,14 @@ fun GistScreen(id: String, revision: String?, main: MainViewModel) {
             }
         },
     ) { padding ->
-        LoadedBody(loader, main, webUrl, Modifier.padding(padding)) { g -> GistBody(g, main, if (revision == null) comments else null, me.loaded?.value?.login) { composing = true } }
+        LoadedBody(loader, main, webUrl, Modifier.underBars(padding)) { g -> GistBody(g, main, if (revision == null) comments else null, me.loaded?.value?.login) { composing = true } }
     }
-    if (composing) GistCommentComposer(id, comments) { composing = false }
+    if (composing) CommentSheet("gist-comment:$id", stringResource(R.string.comment), onDismiss = { composing = false }) { body ->
+        val key = "gist-comment:$id"
+        if (PeopleApi.demo) comments.edit { it + GistComment(System.currentTimeMillis(), PeopleDemo.ME, body, System.currentTimeMillis()) }
+        PeopleWrites.send("POST", "/gists/$id/comments", PeopleBodies.gistComment(body), key, R.string.snack_sending, idempotent = false,
+            onUndo = { AppGraph.drafts.put(key, body) })
+    }
     if (confirmDelete && gist != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -243,10 +262,11 @@ fun GistScreen(id: String, revision: String?, main: MainViewModel) {
 @Composable
 private fun GistBody(g: Gist, main: MainViewModel, comments: Loader<List<GistComment>>?, me: String?, compose: () -> Unit) {
     val options by PeopleSettings.state.collectAsStateWithLifecycle()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = LocalCoveredEnd.current + 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         item {
-            Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                g.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+            Column(readable.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                g.description?.takeIf { it.isNotBlank() }?.let { Text(Emoji.replace(it), style = MaterialTheme.typography.bodyLarge) }
                 Text(
                     listOfNotNull(
                         g.owner, stringResource(if (g.public) R.string.people_public else R.string.people_secret),
@@ -257,8 +277,8 @@ private fun GistBody(g: Gist, main: MainViewModel, comments: Loader<List<GistCom
                 g.forkOf?.let { TextButton(onClick = { main.navigate(PeopleFeature.screen("gist", it)) }) { Text(stringResource(R.string.people_forked_from)) } }
             }
         }
-        items(g.files, key = { it.filename }) { file -> GistFileCard(file, options.wrapCode, main) }
-        if (comments != null) gistComments(comments, g.id, me, compose)
+        items(g.files, key = { it.filename }) { file -> Box(readable) { GistFileCard(file, options.wrapCode, main) } }
+        if (comments != null) gistComments(readable, comments, g.id, me, compose)
     }
 }
 
@@ -291,7 +311,7 @@ fun CodeView(code: String, wrap: Boolean, maxLines: Int = 3000) {
     val shown = if (lines.size > maxLines) lines.take(maxLines) else lines
     val numbers = remember(shown.size) { AnnotatedString((1..shown.size).joinToString("\n")) }
     val text = remember(code, shown.size) { shown.joinToString("\n") }
-    val style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+    val style = MaterialTheme.typography.bodySmall.copy(fontFamily = CodeFont)
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(
             numbers, style = style.copy(textAlign = TextAlign.End), color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -314,14 +334,14 @@ fun CodeView(code: String, wrap: Boolean, maxLines: Int = 3000) {
 fun GistRevisionsScreen(id: String, main: MainViewModel) {
     val loader = rememberLoader("gist-revisions:$id") { PeopleApi.revisions(id, it) }
     ScreenScaffold(stringResource(R.string.people_revisions), main) { padding ->
-        LoadedBody(loader, main, "https://gist.github.com/$id/revisions", Modifier.padding(padding)) { revisions ->
-            LazyColumn(Modifier.fillMaxSize()) {
+        LoadedBody(loader, main, "https://gist.github.com/$id/revisions", Modifier.underBars(padding)) { revisions ->
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalCoveredEnd.current + 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 itemsIndexed(revisions, key = { _, it -> it.version }) { index, r ->
                     Column(
-                        Modifier.fillMaxWidth().grouped(index, revisions.size).clickable { main.navigate(PeopleFeature.screen("gist", id, "rev", r.version)) }
+                        Modifier.widthIn(max = ReadableWidth).fillMaxWidth().grouped(index, revisions.size).clickable { main.navigate(PeopleFeature.screen("gist", id, "rev", r.version)) }
                             .padding(horizontal = 20.dp, vertical = 12.dp),
                     ) {
-                        Text(r.version.take(7), style = MaterialTheme.typography.bodyLarge, fontFamily = FontFamily.Monospace)
+                        Text(r.version.take(7), style = MaterialTheme.typography.bodyLarge, fontFamily = CodeFont)
                         Text(
                             listOfNotNull(r.user, timeText(r.committedAt), "+${r.additions} −${r.deletions}").joinToString(" · "),
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -334,30 +354,37 @@ fun GistRevisionsScreen(id: String, main: MainViewModel) {
 }
 
 /** newest last; can delete your own */
-private fun LazyListScope.gistComments(loader: Loader<List<GistComment>>, id: String, me: String?, compose: () -> Unit) {
+private fun LazyListScope.gistComments(readable: Modifier, loader: Loader<List<GistComment>>, id: String, me: String?, compose: () -> Unit) {
     item(key = "comments-header") {
         val list = loader.state.collectAsStateWithLifecycle().value.loaded?.value.orEmpty()
         Text(
             androidx.compose.ui.res.pluralStringResource(R.plurals.people_gist_comments, list.size, list.size),
-            style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp, top = 12.dp),
+            style = MaterialTheme.typography.titleMedium, modifier = readable.padding(start = 8.dp, top = 12.dp),
         )
     }
     item(key = "comments") {
         val state by loader.state.collectAsStateWithLifecycle()
         val list = state.loaded?.value.orEmpty()
-        val pending = pendingWith("gist-comment:$id").filter { it.method == "POST" }
-        Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+        val pending = ownChanges("gist-comment:$id", state.loaded?.fetchedAt).filter { it.method == "POST" }
+        Column(readable, verticalArrangement = Arrangement.spacedBy(GroupGap), horizontalAlignment = Alignment.CenterHorizontally) {
+            FailedChanges("gist-comment:$id")
             val count = list.size + pending.size
-            list.forEachIndexed { i, c -> GistCommentItem(c, mine = c.author == me, id = id, loader = loader, modifier = Modifier.grouped(i, count)) }
+            list.forEachIndexed { i, c -> GistCommentItem(c, mine = c.author == me, id = id, loader = loader, modifier = Modifier.groupedHere(i, count)) }
             pending.forEachIndexed { i, p ->
                 val body = remember(p.body) { runCatching { (GitHubApi.decoder.parseToJsonElement(p.body.orEmpty()) as JsonObject)["body"]?.let { (it as JsonPrimitive).content } }.getOrNull().orEmpty() }
-                Column(Modifier.grouped(list.size + i, count).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.groupedHere(list.size + i, count).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(if (p.notBefore > System.currentTimeMillis()) R.string.pending_soon else R.string.pending_sending), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     MarkdownText(body)
                 }
             }
             if (state.loading && list.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 8.dp))
-            FilledTonalButton(onClick = compose, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            state.problem?.takeIf { list.isEmpty() }?.let {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(it.message(), Modifier.weight(1f).padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = { loader.load(true) }) { Text(stringResource(R.string.retry)) }
+                }
+            }
+            if (!AppGraph.session.guest) FilledTonalButton(onClick = compose, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.write_comment))
@@ -398,37 +425,7 @@ private fun GistCommentItem(c: GistComment, mine: Boolean, id: String, loader: L
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** the list already keeps the distance from the screen edge */
 @Composable
-private fun GistCommentComposer(id: String, loader: Loader<List<GistComment>>, onDismiss: () -> Unit) {
-    val key = "gist-comment:$id"
-    var text by rememberSaveable(key) { mutableStateOf(AppGraph.drafts.get(key)) }
-    LaunchedEffect(text) {
-        kotlinx.coroutines.delay(300)
-        AppGraph.drafts.put(key, text)
-    }
-    ModalBottomSheet(onDismissRequest = { AppGraph.drafts.put(key, text); onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(
-                text, { text = it }, minLines = 5, maxLines = 14, placeholder = { Text(stringResource(R.string.comment_placeholder)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                Button(onClick = {
-                    val body = text.trim()
-                    AppGraph.drafts.put(key, "")
-                    if (PeopleApi.demo) loader.edit { it + GistComment(System.currentTimeMillis(), PeopleDemo.ME, body, System.currentTimeMillis()) }
-                    PeopleWrites.send("POST", "/gists/$id/comments", PeopleBodies.gistComment(body), key, R.string.snack_sending, idempotent = false,
-                        onUndo = { AppGraph.drafts.put(key, body) })
-                    text = ""
-                    onDismiss()
-                }, enabled = text.isNotBlank()) {
-                    Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.comment))
-                }
-            }
-        }
-    }
-}
+private fun Modifier.groupedHere(index: Int, count: Int): Modifier =
+    fillMaxWidth().clip(groupShape(index, count)).background(MaterialTheme.colorScheme.surfaceContainerLow)

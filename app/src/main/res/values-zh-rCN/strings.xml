@@ -9,7 +9,7 @@
     <string name="token_help">仅加密保存在本设备上。</string>
     <string name="create_token">在 GitHub 上创建令牌</string>
     <string name="use_token">登录</string>
-    <string name="try_demo">使用演示数据试用</string>
+    <string name="try_demo">试用演示</string>
     <string name="cancel">取消</string>
     <string name="tab_inbox">收件箱</string>
     <string name="tab_work">我的工作</string>
@@ -69,6 +69,7 @@
     <string name="stale_limited">已达到 GitHub 的限制。显示的是 %1$s 的副本。</string>
     <string name="problem_offline">没有网络连接，也没有已保存的内容。</string>
     <string name="problem_rate_limit">已达到 GitHub 的请求限制，将于 %1$s 重置。</string>
+    <string name="problem_needs_account">GitHub 仅向已登录的用户显示此内容。</string>
     <string name="problem_unauthorized">GitHub 未接受此次登录，请重新登录。</string>
     <string name="problem_forbidden">GitHub 拒绝了请求：%1$s</string>
     <string name="problem_not_found">未找到，或你没有访问权限。</string>
@@ -118,7 +119,7 @@
     <string name="settings_appearance">外观</string>
     <string name="settings_appearance_summary">主题、颜色、密度、日期</string>
     <string name="settings_inbox">收件箱</string>
-    <string name="settings_inbox_summary">分组、滑动、撤销</string>
+    <string name="settings_inbox_summary">显示内容、分组、滑动</string>
     <string name="settings_reading">阅读与链接</string>
     <string name="settings_reading_summary">图片、链接打开方式</string>
     <string name="settings_notifications">通知</string>
@@ -130,11 +131,9 @@
     <string name="settings_about">关于</string>
     <string name="settings_about_summary">版本、源代码、许可证</string>
     <string name="set_theme">主题</string>
-    <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
     <string name="set_palette">颜色</string>
-    <string name="palette_wallpaper">取自壁纸</string>
     <string name="palette_github">GitHub</string>
     <string name="palette_tentako">Tentako</string>
     <string name="set_pure_black">纯黑</string>
@@ -156,10 +155,8 @@
     <string name="header_swipe">滑动</string>
     <string name="set_swipe_right">向右滑动</string>
     <string name="set_swipe_left">向左滑动</string>
-    <string name="header_behaviour">行为</string>
     <string name="set_open_marks_read">打开即标记为已读</string>
     <string name="set_undo">撤销时限</string>
-    <string name="undo_off">立即发送</string>
     <string name="set_images">加载图片</string>
     <string name="images_always">始终</string>
     <string name="images_unmetered">仅限 Wi-Fi</string>
@@ -171,8 +168,17 @@
     <string name="set_web">网页打开方式</string>
     <string name="web_in_app">Tentako 内的标签页</string>
     <string name="web_browser">你的浏览器</string>
+    <string name="links_ours">完成。github.com 链接将在 Tentako 中打开。</string>
+    <string name="links_on">已开启</string>
+    <string name="links_theirs">目前所有 github.com 链接都由 GitHub 官方应用打开，这是 Android 的绑定。第 1 步（共 2 步）：打开它的设置，关闭在应用中打开链接，或选择“在浏览器中”。</string>
+    <string name="links_theirs_button">打开 GitHub 应用的设置</string>
+    <string name="links_free">在那里点按“添加链接”并选择 github.com。Android 要求由你亲自完成这一步。</string>
+    <string name="links_free_button">在 Tentako 中打开链接</string>
+    <string name="links_theirs_old">目前所有 github.com 链接都由 GitHub 官方应用打开。请在系统设置中清除其默认打开方式，之后 Android 会在下次打开链接时询问。</string>
+    <string name="links_free_old">下次打开 github.com 链接时，Android 会询问使用哪个应用。请选择 Tentako 和“始终”。</string>
+    <string name="links_two_factor">你是否用 GitHub 官方应用确认登录（双重验证）？请保留它，只有它能做到。链接仍可在这里打开。</string>
+    <string name="links_no_settings">此设备没有该设置页面。请在系统设置的“应用”中查看。</string>
     <string name="set_open_by_default">使用 Tentako 打开 github.com 链接</string>
-    <string name="set_open_by_default_summary">Android 会要求你在系统设置中允许</string>
     <string name="set_interval">检查新通知</string>
     <string name="interval_off">从不在后台检查</string>
     <string name="set_interval_note">没有 Google 服务就无法接收 GitHub 推送，因此 Tentako 会定期向 GitHub 查询。Android 可能会为了省电而推迟检查。</string>
@@ -190,7 +196,6 @@
     <string name="clear_cache_text">离线时将看不到任何内容，直到页面重新加载。草稿和未发送的更改会保留。</string>
     <string name="clear">清除</string>
     <string name="header_pending">尚未发送</string>
-    <string name="pending_count">%1$d 个等待中，%2$d 个失败</string>
     <string name="send_now">立即发送</string>
     <string name="header_rate_limits">GitHub 限制</string>
     <string name="rate_unknown">首次请求后可知。</string>
@@ -203,7 +208,6 @@
     <string name="sign_out">退出登录</string>
     <string name="account_note">退出登录会从本设备移除令牌、已保存的副本、草稿和未发送的更改。</string>
     <string name="sign_out_title">退出登录？</string>
-    <string name="sign_out_text">尚未发送的草稿和更改将会丢失。</string>
     <string name="about_version">版本 %1$s</string>
     <string name="about_source">源代码</string>
     <string name="about_report">报告问题或提出建议</string>
@@ -211,9 +215,6 @@
     <string name="about_license">许可证</string>
     <string name="about_license_summary">GNU GPL 3.0</string>
     <string name="about_privacy">Tentako 只与 GitHub 通信。无跟踪、无广告、无统计分析。</string>
-    <plurals name="seconds">
-        <item quantity="other">%1$d 秒</item>
-    </plurals>
     <plurals name="interval_minutes">
         <item quantity="other">每 %1$d 分钟</item>
     </plurals>
@@ -268,9 +269,6 @@
     <string name="live_run_step">%1$s：%2$s</string>
     <string name="live_run_queued">正在等待运行器</string>
     <string name="live_run_stop">停止跟踪</string>
-    <string name="live_run_success">已通过，全部 %1$d 个作业</string>
-    <string name="live_run_cancelled">已取消</string>
-    <string name="live_run_failed">失败，%1$d 个作业</string>
     <string name="live_run_stopped_following">一段时间后已停止跟踪，已完成 %1$d / %2$d 个作业</string>
     <string name="live_run_follow">实时跟踪</string>
     <string name="live_run_following">跟踪中</string>
@@ -279,10 +277,17 @@
     <string name="saved_replies_empty">还没有保存任何内容。写一条回复并保存在这里，或在 GitHub 上添加已保存的回复，它们也会显示在这里。</string>
     <string name="saved_replies_from_github">来自 GitHub</string>
     <string name="saved_replies_remove">移除</string>
-    <string name="guest_browse">无需账号随便看看</string>
+    <string name="guest_browse">无需账号</string>
     <string name="guest_title">以访客身份浏览</string>
     <string name="guest_left">本小时剩余 %1$d / %2$d 次请求</string>
     <string name="guest_left_until">剩余 %1$d / %2$d 次请求，将于 %3$s 恢复</string>
+    <string name="guest_limit">GitHub 限额：剩余 %1$d / %2$d</string>
+    <string name="guest_limit_until">GitHub 限额：剩余 %1$d / %2$d，%3$s 恢复</string>
+    <string name="guest_why">此限额由 GitHub 设定</string>
+    <string name="guest_why_text">未登录时，GitHub 对每个网络连接每小时只响应 60 次请求，所有应用都一样。Tentako 无法更改，你登录与否对 Tentako 也没有任何好处。登录后为 5,000 次。</string>
+    <string name="guest_why_saved">已加载的内容仍可继续阅读。</string>
+    <string name="guest_why_ok">知道了</string>
+    <string name="guest_comment">登录后即可评论</string>
     <string name="guest_sign_in">登录</string>
     <string name="signin_enterprise">GitHub Enterprise Server</string>
     <string name="signin_enterprise_server">服务器地址</string>
@@ -328,4 +333,26 @@
     <string name="palette_github_contrast">GitHub 高对比度</string>
     <string name="palette_github_colorblind">GitHub 色盲</string>
     <string name="palette_github_tritanopia">GitHub 蓝色盲</string>
+    <string name="problem_scopes">你的登录缺少 GitHub 要求的权限。请重新登录以补上；如果使用自己的令牌，请在 GitHub 上勾选缺少的权限范围。</string>
+    <string name="to_top">返回顶部</string>
+    <string name="signin_enterprise_invalid">这不是服务器地址。如需使用 github.com，请关闭上方开关。</string>
+    <string name="share_no_link">此文本中没有 GitHub 链接</string>
+    <string name="download_ask_title">下载此文件？</string>
+    <string name="download_ask_text">%1$s\n\nTentako 以外的链接请求下载此文件。</string>
+    <string name="time_now">刚刚</string>
+    <string name="updated_now">刚刚更新</string>
+    <string name="confirm_send_title">现在发送？</string>
+    <string name="confirm_send">发送</string>
+    <plurals name="confirm_bulk_title">
+        <item quantity="other">更改 %1$d 条通知？</item>
+    </plurals>
+    <string name="saved_replies_failed">无法加载你 GitHub 账户中已保存的回复。</string>
+    <string name="problem_empty_repository">此仓库还是空的，尚无提交。</string>
+    <string name="account_guest">你正在未登录状态下浏览。</string>
+    <plurals name="pending_waiting">
+        <item quantity="other">%1$d 项更改等待中</item>
+    </plurals>
+    <plurals name="pending_refused">
+        <item quantity="other">%1$d 项被拒绝</item>
+    </plurals>
 </resources>

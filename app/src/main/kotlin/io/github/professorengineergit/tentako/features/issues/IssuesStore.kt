@@ -3,24 +3,36 @@ package io.github.professorengineergit.tentako.features.issues
 import androidx.annotation.StringRes
 import androidx.core.content.edit
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.core.GitHubException
 import io.github.professorengineergit.tentako.core.GitHubLinks
 import io.github.professorengineergit.tentako.core.ItemState
 import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.data.Demo
+import io.github.professorengineergit.tentako.data.Drafts
+import io.github.professorengineergit.tentako.data.Freshness
 import io.github.professorengineergit.tentako.data.Outbox
+import io.github.professorengineergit.tentako.ui.Problem
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
+import io.github.professorengineergit.tentako.ui.problem
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -35,15 +47,23 @@ object IssuesStore {
 
     // persisted so comment menus know "own" comments from the first frame
     private val prefs by lazy { graph.context.getSharedPreferences("issues_account", android.content.Context.MODE_PRIVATE) }
+    private val viewerFailure = MutableStateFlow<Problem?>(null)
+    val viewerProblem: StateFlow<Problem?> = viewerFailure.asStateFlow()
     private val viewerLogin = MutableStateFlow(if (graph.session.demo) IssuesDemo.VIEWER else prefs.getString("viewer", null))
     val viewer: StateFlow<String?> = viewerLogin.asStateFlow()
     @Volatile private var viewerLoading = false
 
+    /** goes up when another account takes over, answers asked for before that are dropped */
+    @Volatile private var epoch = 0
+
     fun clear() {
+        epoch++
         viewerLogin.value = null
         prefs.edit { remove("viewer") }
-        synchronized(permissions) { permissions.clear() }
+        permissions.clear()
         metas.value = emptyMap()
+        running.clear()
+        again.clear()
     }
 
     fun loadViewer() {
@@ -53,41 +73,45 @@ object IssuesStore {
             return
         }
         viewerLoading = true
+        viewerFailure.value = null
+        val mine = epoch
         graph.scope.launch {
             runCatching { graph.api.viewer() }.onSuccess { login ->
+                if (mine != epoch) return@onSuccess
                 viewerLogin.value = login
                 prefs.edit { putString("viewer", login) }
-            }
+            }.onFailure { if (mine == epoch) viewerFailure.value = it.problem(graph.context) }
             viewerLoading = false
         }
     }
 
-    private val permissions = mutableMapOf<String, Permission>()
+    private val permissions = ConcurrentHashMap<String, Permission>()
 
     /** NONE when unknown -> nothing editable */
     suspend fun permission(repository: String, refresh: Boolean = false): Permission {
         if (demo) return Permission.ADMIN
         if (!refresh) permissions[repository]?.let { return it }
-        return graph.api.read("/repos/$repository", refresh) { IssuesParsing.parsePermission(it) }.value.also { permissions[repository] = it }
+        val mine = epoch
+        return graph.api.read("/repos/$repository", refresh) { IssuesParsing.parsePermission(it) }.value.also { if (mine == epoch) permissions[repository] = it }
     }
 
     fun knownPermission(repository: String): Permission = if (demo) Permission.ADMIN else permissions[repository] ?: Permission.NONE
 
     // Thread details
 
-    data class MetaState(val loaded: Loaded<ThreadMeta>? = null, val loading: Boolean = false, val failed: Boolean = false)
+    data class MetaState(val loaded: Loaded<ThreadMeta>? = null, val loading: Boolean = false, val problem: Problem? = null) {
+        val failed: Boolean get() = problem != null
+    }
 
+    private val running: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    // a change was delivered while its thread was loading, that answer may miss it
+    private val again: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val metas = MutableStateFlow<Map<String, MetaState>>(emptyMap())
 
     init {
         // don't show the previous account's (or demo's) cache
         graph.scope.launch {
-            graph.session.state.drop(1).collect {
-                prefs.edit { remove("viewer") }
-                viewerLogin.value = null
-                permissions.clear()
-                metas.value = emptyMap()
-            }
+            graph.session.state.drop(1).collect { clear() }
         }
         // refetch once one of our changes reached GitHub
         graph.scope.launch {
@@ -112,14 +136,19 @@ object IssuesStore {
             .filter { (_, c) -> c.repository == repository && (number == null || c.number == number) }
     }
 
-    fun meta(repository: String, number: Int): Flow<MetaState> = combine(metas, pending(repository, number)) { all, pending ->
-        val state = all[key(repository, number)] ?: MetaState()
-        val loaded = state.loaded ?: return@combine state
-        val applied = pending.filter { it.first.error == null }.fold(loaded.value) { meta, (_, change) -> change.apply(meta) }
-        state.copy(loaded = loaded.copy(value = applied))
+    fun meta(repository: String, number: Int): Flow<MetaState> = combine(metas, OwnChanges.flow) { all, own ->
+        overlaid(all[key(repository, number)] ?: MetaState(), own, repository, number)
+    }.distinctUntilChanged()
+
+    private fun overlaid(state: MetaState, own: OwnChanges, repository: String, number: Int): MetaState {
+        val loaded = state.loaded ?: return state
+        val changes = own.since(loaded.fetchedAt).mapNotNull { Change.fromTag(it.tag) }.filter { it.repository == repository && it.number == number }
+        return if (changes.isEmpty()) state else state.copy(loaded = loaded.copy(value = changes.fold(loaded.value) { meta, change -> change.apply(meta) }))
     }
 
-    fun currentMeta(repository: String, number: Int): ThreadMeta? = metas.value[key(repository, number)]?.loaded?.value
+    /** as shown, own changes included */
+    fun currentMeta(repository: String, number: Int): ThreadMeta? =
+        metas.value[key(repository, number)]?.let { overlaid(it, OwnChanges.now, repository, number) }?.loaded?.value
 
     fun loadMeta(repository: String, number: Int, refresh: Boolean) {
         if (!GitHubLinks.isRepository(repository)) return
@@ -130,33 +159,65 @@ object IssuesStore {
             }
             return
         }
-        if (metas.value[k]?.loading == true) return
-        metas.update { it + (k to (it[k] ?: MetaState()).copy(loading = true, failed = false)) }
+        if (!running.add(k)) {
+            if (refresh) again += k
+            return
+        }
+        metas.update { it + (k to (it[k] ?: MetaState()).copy(loading = true, problem = null)) }
+        val mine = epoch
         graph.scope.launch {
             try {
-                val (owner, name) = repository.split('/')
-                val vars = buildJsonObject { put("owner", owner); put("name", name); put("number", number) }
-                val loaded = graph.api.query(IssuesParsing.META_QUERY, vars, "issues:meta:$k")
-                var meta = IssuesParsing.parseMeta(loaded.value, repository)
-                permissions[repository] = meta.permission
-                // newer / scope-dependent bits, a failure here mustn't hide the rest
-                if (!meta.isPullRequest) {
-                    runCatching { graph.api.query(IssuesParsing.RELATIONS_QUERY, vars, "issues:relations:$k") }.getOrNull()?.let { rel ->
-                        runCatching { IssuesParsing.parseRelations(rel.value) }.getOrNull()?.let { meta = meta.copy(relations = it) }
-                    }
-                    runCatching { graph.api.query(IssuesParsing.TYPES_QUERY, vars, "issues:types:$k") }.getOrNull()?.let { types ->
-                        runCatching { IssuesParsing.parseTypes(types.value) }.getOrNull()?.let { (all, own) -> meta = meta.copy(types = all, type = own) }
-                    }
-                }
-                runCatching { graph.api.query(IssuesParsing.PROJECTS_QUERY, vars, "issues:projects:$k") }.getOrNull()?.let { projects ->
-                    runCatching { IssuesParsing.parseProjects(projects.value) }.getOrNull()?.let { meta = meta.copy(projects = it) }
-                }
-                metas.update { it + (k to MetaState(Loaded(meta, loaded.fetchedAt, loaded.stale))) }
+                fetchMeta(repository, number, k, mine)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                metas.update { it + (k to (it[k] ?: MetaState()).copy(loading = false, failed = true)) }
+                if (mine == epoch) metas.update { it + (k to (it[k] ?: MetaState()).copy(loading = false, problem = e.problem(graph.context))) }
+            } finally {
+                if (mine == epoch) running.remove(k)
             }
+            if (mine == epoch && again.remove(k)) loadMeta(repository, number, refresh = true)
+        }
+    }
+
+    // labels, people and reactions show as soon as they are here. Newer and scope-dependent bits come beside them, a failure there hides nothing
+    private suspend fun fetchMeta(repository: String, number: Int, k: String, mine: Int) = coroutineScope {
+        val (owner, name) = repository.split('/')
+        val vars = buildJsonObject { put("owner", owner); put("name", name); put("number", number) }
+        suspend fun <T> extra(query: String, key: String, vars: JsonObject, parse: (String) -> T): T? = try {
+            parse(graph.api.query(query, vars, "issues:$key:$k").value)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        val relations = async { extra(IssuesParsing.RELATIONS_QUERY, "relations", vars, IssuesParsing::parseRelations) }
+        val types = async { extra(IssuesParsing.TYPES_QUERY, "types", vars, IssuesParsing::parseTypes) }
+        val projects = async { extra(IssuesParsing.PROJECTS_QUERY, "projects", vars, IssuesParsing::parseProjects) }
+        val loaded = graph.api.query(IssuesParsing.META_QUERY, vars, "issues:meta:$k")
+        val base = IssuesParsing.parseMeta(loaded.value, repository)
+        if (mine != epoch) return@coroutineScope
+        permissions[repository] = base.permission
+        fun show(meta: ThreadMeta, loading: Boolean) {
+            if (mine == epoch) metas.update { it + (k to MetaState(Loaded(meta, loaded.fetchedAt, loaded.stale), loading)) }
+        }
+        val before = metas.value[k]?.loaded?.value
+        // one answer carries the newest 100 comments. Older ones stay as they were until theirs is here
+        var comments = before?.comments.orEmpty() + base.comments
+        show(base.copy(comments = comments, relations = before?.relations ?: base.relations, types = before?.types.orEmpty(), type = before?.type, projects = before?.projects.orEmpty()), loading = true)
+        val pair = types.await()
+        val known = base.copy(
+            relations = relations.await() ?: before?.relations ?: base.relations,
+            types = pair?.first ?: before?.types.orEmpty(), type = if (pair != null) pair.second else before?.type,
+            projects = projects.await() ?: before?.projects.orEmpty(),
+        )
+        show(known.copy(comments = comments), loading = false)
+        var cursor = IssuesParsing.olderComments(loaded.value)
+        repeat(OLDER_PAGES) {
+            val at = cursor ?: return@coroutineScope
+            val page = extra(IssuesParsing.OLDER_COMMENTS_QUERY, "older:$at", JsonObject(vars + ("before" to JsonPrimitive(at)))) { it } ?: return@coroutineScope
+            comments = comments + IssuesParsing.parseComments(page)
+            show(known.copy(comments = comments), loading = false)
+            cursor = IssuesParsing.olderComments(page)
         }
     }
 
@@ -181,6 +242,21 @@ object IssuesStore {
         if (demo) IssuesDemo.milestones
         else graph.api.readAll("/repos/$repository/milestones?state=open&sort=due_on&per_page=100", refresh, 2) { IssuesParsing.parseMilestones(it) }.value
 
+    // the same with their age, for the screens about them. closed milestones too
+
+    suspend fun loadLabels(repository: String, refresh: Boolean): Loaded<List<LabelInfo>> =
+        if (demo) demo(IssuesDemo.labels) else graph.api.readAll("/repos/$repository/labels?per_page=100", refresh, 5) { IssuesParsing.parseLabels(it) }
+
+    suspend fun loadMilestones(repository: String, refresh: Boolean): Loaded<List<MilestoneInfo>> =
+        if (demo) demo(IssuesDemo.milestones) else graph.api.readAll("/repos/$repository/milestones?state=all&sort=due_on&per_page=100", refresh, 5) { IssuesParsing.parseMilestones(it) }
+
+    suspend fun loadMilestone(repository: String, number: Int, refresh: Boolean): Loaded<MilestoneInfo> =
+        if (demo) demo(IssuesDemo.milestones.firstOrNull { it.number == number } ?: IssuesDemo.milestones.first())
+        else graph.api.read("/repos/$repository/milestones/$number", refresh) { IssuesParsing.parseMilestone(it) }
+
+    // older than any change made here, so those stay on top
+    private fun <T> demo(value: T) = Loaded(value, 1L, null)
+
     suspend fun types(repository: String): List<IssueTypeInfo> {
         if (demo) return IssuesDemo.types
         val (owner, name) = repository.split('/')
@@ -192,7 +268,7 @@ object IssuesStore {
 
     suspend fun timeline(repository: String, number: Int, refresh: Boolean): Loaded<List<TimelineEvent>> =
         if (demo) Loaded(IssuesDemo.timeline(), System.currentTimeMillis(), null)
-        else graph.api.readAll("/repos/$repository/issues/$number/timeline?per_page=100", refresh, 5) { IssuesParsing.parseTimeline(it) }
+        else graph.api.readAll("/repos/$repository/issues/$number/timeline?per_page=100", refresh, 20) { IssuesParsing.parseTimeline(it) }
 
     /** scope e.g. `repo:o/r`, several repos, `org:x` */
     suspend fun search(filter: IssueFilter, scope: List<String>, page: Int, refresh: Boolean): Loaded<SearchPage> {
@@ -200,15 +276,53 @@ object IssuesStore {
             val repository = scope.firstOrNull { it.startsWith("repo:") }?.removePrefix("repo:") ?: "example/reef"
             return Loaded(IssuesDemo.search(filter, repository, page), System.currentTimeMillis(), null)
         }
-        val q = URLEncoder.encode(filter.queryIn(scope), "UTF-8")
-        val path = "/search/issues?q=$q&sort=${filter.sort.field}&order=${filter.sort.order}&per_page=$PAGE&page=$page"
-        return graph.api.read(path, refresh) { IssuesParsing.parseSearch(it) }
+        suspend fun ask(scope: List<String>): Loaded<SearchPage> {
+            val q = URLEncoder.encode(filter.queryIn(scope), "UTF-8")
+            val path = "/search/issues?q=$q&sort=${filter.sort.field}&order=${filter.sort.order}&per_page=$PAGE&page=$page"
+            return graph.api.read(path, refresh) { IssuesParsing.parseSearch(it) }
+        }
+        return try {
+            ask(scope)
+        } catch (e: GitHubException) {
+            // the search does not know old names of renamed repositories, everything else on GitHub does
+            val now = if (e.code == 422) scope.map { currentName(it) } else scope
+            if (now == scope) throw e
+            ask(now)
+        }
     }
 
-    suspend fun savedReplies(): List<Snippet> {
-        if (demo) return IssuesDemo.savedReplies
-        val query = "query { viewer { savedReplies(first: 50) { nodes { id title body } } } }"
-        return IssuesParsing.parseSavedReplies(graph.api.query(query, key = "issues:savedReplies").value)
+    private suspend fun currentName(scope: String): String {
+        val repository = scope.removePrefix("repo:")
+        if (repository == scope || !GitHubLinks.isRepository(repository)) return scope
+        return "repo:" + graph.api.read("/repos/$repository", false) { IssuesParsing.parseFullName(it) }.value.ifEmpty { repository }
+    }
+
+    /** newest activity first, a number finds itself */
+    suspend fun references(repository: String, query: String): List<Reference> {
+        fun List<IssueRow>.short() = map { Reference(it.number, it.title, it.state, it.isPullRequest) }
+        if (demo) return IssuesDemo.search(IssueFilter(state = StateFilter.ALL, text = query), repository, 1).items.short()
+        if (query.isNotEmpty() && query.all { it.isDigit() }) {
+            return graph.api.read("/repos/$repository/issues/$query", false) { listOf(IssuesParsing.parseRow(it)) }.value.short()
+        }
+        val q = URLEncoder.encode("repo:$repository $query in:title".replace("  ", " "), "UTF-8")
+        return graph.api.read("/search/issues?q=$q&sort=updated&order=desc&per_page=8", false) { IssuesParsing.parseSearch(it) }.value.items.short()
+    }
+
+    /** title and description as typed, with our own edits that are still on their way */
+    suspend fun raw(repository: String, number: Int, refresh: Boolean): Loaded<IssuesParsing.RawIssue> {
+        val loaded = if (demo) Demo.thread(repository, number, null).let { Loaded(IssuesParsing.RawIssue(it.title, it.body, "demo", it.author), System.currentTimeMillis(), null) }
+        else graph.api.read("/repos/$repository/issues/$number", refresh) { IssuesParsing.parseIssue(it) }
+        val edits = graph.outbox.state.value.filter { it.error == null }.mapNotNull { Change.fromTag(it.tag) as? Change.EditThread }.filter { it.repository == repository && it.number == number }
+        return loaded.copy(value = edits.fold(loaded.value) { raw, edit -> raw.copy(title = edit.title ?: raw.title, body = edit.body ?: raw.body) })
+    }
+
+    /** numbers of the pinned issues. Search answers don't say it */
+    suspend fun pinned(repository: String): Set<Int> {
+        if (demo) return setOf(10)
+        if (!GitHubLinks.isRepository(repository) || graph.session.guest) return emptySet()
+        val (owner, name) = repository.split('/')
+        val query = "query(\$owner: String!, \$name: String!) { repository(owner: \$owner, name: \$name) { pinnedIssues(first: 10) { nodes { issue { number } } } } }"
+        return IssuesParsing.parsePinned(graph.api.query(query, buildJsonObject { put("owner", owner); put("name", name) }, "issues:pinned:$repository").value)
     }
 
     /** node id + title, to confirm a duplicate first */
@@ -233,6 +347,13 @@ object IssuesStore {
             all + (k to MetaState(state.copy(value = change.apply(state.value))))
         }
         IssuesDemo.apply(change)
+        // lists show it like something that was sent
+        Freshness.delivered(
+            Outbox.Pending(
+                java.util.UUID.randomUUID().toString(), Outbox.Kind.REQUEST, repository = change.repository, number = change.number,
+                createdAt = System.currentTimeMillis(), notBefore = 0, tag = Change.tag(change),
+            ),
+        )
     }
 
     /** sent after the undo window. null in demo mode */
@@ -251,50 +372,84 @@ object IssuesStore {
             idempotent = request.idempotent, tag = Change.tag(change),
         )
         Snacks.show(Snack(message, args, action = if (delay > 0) R.string.undo else null) {
-            if (graph.outbox.cancel(pending.id) == null) Snacks.show(Snack(R.string.too_late_to_undo))
+            if (!cancel(pending.id)) Snacks.show(Snack(R.string.too_late_to_undo))
         })
         return pending
     }
 
-    /** triage; undone together */
-    fun changeAll(changes: List<Change>, @StringRes message: Int, args: List<Any> = emptyList(), onUndo: () -> Unit = {}) {
+    /** not sent after all. What was typed is a draft again. false = too late */
+    fun cancel(id: String): Boolean {
+        val item = graph.outbox.state.value.firstOrNull { it.id == id } ?: return false
+        val drop = { graph.outbox.cancel(id) != null }
+        if (item.kind == Outbox.Kind.COMMENT) {
+            return takeBack(Drafts.comment(item.repository ?: return drop(), item.number ?: return drop()), item.body.orEmpty(), drop)
+        }
+        return when (val change = Change.fromTag(item.tag)) {
+            is Change.EditThread -> {
+                val titleKey = EditDrafts.title(change.repository, change.number)
+                val body = { change.body?.let { takeBack(EditDrafts.body(change.repository, change.number), it, drop) } ?: drop() }
+                body().also { if (it && change.title != null && graph.drafts.get(titleKey).isBlank()) graph.drafts.put(titleKey, change.title) }
+            }
+            is Change.EditComment -> takeBack(EditDrafts.comment(change.commentId), change.body, drop)
+            is Change.Create -> takeBackIssue(change, drop)
+            else -> drop()
+        }
+    }
+
+    /** undone together */
+    fun changeAll(changes: List<Change>, @StringRes message: Int, args: List<Any> = emptyList()) {
         if (changes.isEmpty()) return
         if (demo) {
             changes.forEach(::applyDemo)
             Snacks.show(Snack(message, args))
             return
         }
-        val ids = changes.map { change ->
-            val request = change.request()
-            graph.outbox.add(
-                Outbox.Kind.REQUEST, undoMillis, repository = change.repository, number = change.number,
-                method = request.method, path = request.path, body = request.body, idempotent = request.idempotent, tag = Change.tag(change),
-            ).id
+        val ids = graph.outbox.together {
+            changes.map { change ->
+                val request = change.request()
+                graph.outbox.add(
+                    Outbox.Kind.REQUEST, undoMillis, repository = change.repository, number = change.number,
+                    method = request.method, path = request.path, body = request.body, idempotent = request.idempotent, tag = Change.tag(change),
+                ).id
+            }
         }
         Snacks.show(Snack(message, args, action = if (undoMillis > 0) R.string.undo else null) {
-            val undone = ids.mapNotNull { graph.outbox.cancel(it) }
-            if (undone.isNotEmpty()) onUndo()
-            if (undone.size < ids.size) Snacks.show(Snack(R.string.too_late_to_undo))
+            if (ids.count(::cancel) < ids.size) Snacks.show(Snack(R.string.too_late_to_undo))
         })
     }
 
-    /** comments go through the outbox's never-twice path */
-    fun comment(repository: String, number: Int, body: String, @StringRes message: Int) {
+    /** the comment is what links the two on GitHub. With [close] both are undone together */
+    fun duplicate(repository: String, number: Int, of: Int, close: Boolean) {
+        val change = Change.Close(repository, number, "duplicate")
+        val message = if (close) R.string.issues_snack_closed_duplicate else R.string.issues_snack_marked_duplicate
         if (demo) {
+            if (close) applyDemo(change)
             Snacks.show(Snack(message))
             return
         }
-        val pending = graph.outbox.add(Outbox.Kind.COMMENT, undoMillis, repository = repository, number = number, body = body)
+        val ids = buildList {
+            add(graph.outbox.add(Outbox.Kind.COMMENT, undoMillis, repository = repository, number = number, body = "Duplicate of #$of").id)
+            if (close) change.request().let { request ->
+                add(
+                    graph.outbox.add(
+                        Outbox.Kind.REQUEST, undoMillis, repository = repository, number = number,
+                        method = request.method, path = request.path, body = request.body, idempotent = request.idempotent, tag = Change.tag(change),
+                    ).id,
+                )
+            }
+        }
         Snacks.show(Snack(message, action = if (undoMillis > 0) R.string.undo else null) {
-            if (graph.outbox.cancel(pending.id) == null) Snacks.show(Snack(R.string.too_late_to_undo))
+            if (ids.count { graph.outbox.cancel(it) != null } < ids.size) Snacks.show(Snack(R.string.too_late_to_undo))
         })
     }
 
     fun retry(id: String) = graph.outbox.retry(id)
 
     fun discard(id: String) {
-        graph.outbox.cancel(id)
+        if (!cancel(id)) Snacks.show(Snack(R.string.too_late_to_undo))
     }
 
     const val PAGE = 30
+    /** a thread shows up to 1000 comments */
+    private const val OLDER_PAGES = 9
 }

@@ -107,6 +107,15 @@ data class WidgetConfig(
     /** quick actions: repo for "New issue", empty asks in the app */
     val issueRepo: String = "",
 ) {
+    /** typed, but not a repository */
+    val issueRepoWrong: Boolean
+        get() = QuickAction.NEW_ISSUE in actions && issueRepo.isNotBlank() && !GitHubLinks.isRepository(issueRepo.trim())
+
+    fun renamed(old: String, new: String): WidgetConfig {
+        val name = { repo: String -> if (repo.equals(old, ignoreCase = true)) new else repo }
+        return copy(repos = repos.map(name), issueRepo = name(issueRepo))
+    }
+
     fun normalized() = copy(
         style = style.normalized(),
         rows = rows.coerceIn(0, MAX_ROWS),

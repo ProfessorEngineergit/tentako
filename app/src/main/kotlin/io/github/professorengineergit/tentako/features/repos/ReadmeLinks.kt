@@ -73,6 +73,8 @@ object ReadmeLinks {
         val decoded = runCatching { URLDecoder.decode(withoutFragment.replace("+", "%2B"), "UTF-8") }.getOrDefault(withoutFragment)
         val folder = decoded.endsWith("/")
         val path = normalize(if (decoded.startsWith("/")) decoded else if (dir.isEmpty()) decoded else "$dir/$decoded")
+        // a server's pictures never come from github.com
+        if (image && Hosts.enterprise) return "${Hosts.web}/$repo/raw/${RepoPaths.encodePath(ref)}/${RepoPaths.encodePath(path)}"
         if (image) return "https://raw.githubusercontent.com/$repo/${RepoPaths.encodePath(ref)}/${RepoPaths.encodePath(path)}"
         if (path.isEmpty()) return "${Hosts.web}/$repo/tree/${RepoPaths.encodePath(ref)}$fragment"
         val kind = if (folder) "tree" else "blob"

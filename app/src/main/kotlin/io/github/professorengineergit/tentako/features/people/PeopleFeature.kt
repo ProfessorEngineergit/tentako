@@ -1,6 +1,7 @@
 package io.github.professorengineergit.tentako.features.people
 
 import androidx.compose.runtime.Composable
+import io.github.professorengineergit.tentako.features.repos.StarsScreen
 import io.github.professorengineergit.tentako.core.GitHubLinks
 import io.github.professorengineergit.tentako.features.Feature
 import io.github.professorengineergit.tentako.ui.ComingSoon
@@ -31,6 +32,8 @@ object PeopleFeature : Feature {
             first == "edit" -> EditProfileScreen(main)
             first == "feed" -> FeedScreen(main)
             first == "repos" -> RepoListScreen(RepoList.REPOS, second, main)
+            // your own stars have lists and search
+            first == "starred" && (second == null || PeopleApi.isMe(second)) -> StarsScreen(main)
             first == "starred" -> RepoListScreen(RepoList.STARRED, second, main)
             first == "followers" -> AccountListScreen(AccountList.FOLLOWERS, second, main)
             first == "following" -> AccountListScreen(AccountList.FOLLOWING, second, main)

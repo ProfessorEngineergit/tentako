@@ -44,7 +44,14 @@ data class Comment(
     /** OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR, NONE... */
     val association: String = "NONE",
     val url: String = "",
-)
+    /** as written, where [body] has other picture addresses */
+    val raw: String? = null,
+) {
+    val written get() = raw ?: body
+}
+
+/** very long threads come without their middle: [count] comments are missing behind the one with the id [after] */
+data class LeftOut(val after: Long, val count: Int)
 
 data class Thread(
     val repository: String,
@@ -60,7 +67,11 @@ data class Thread(
     val webUrl: String,
     val locked: Boolean = false,
     val authorAssociation: String = "NONE",
-)
+    val raw: String? = null,
+    val leftOut: LeftOut? = null,
+) {
+    val written get() = raw ?: body
+}
 
 data class WorkItem(
     val repository: String,

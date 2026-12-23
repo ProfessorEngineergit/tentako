@@ -7,6 +7,7 @@
     <string name="md_warning">Warning</string>
     <string name="md_caution">Caution</string>
     <string name="md_diagram">Diagram</string>
+    <string name="md_diagram_large">Show large</string>
     <string name="md_show_diagram">Show diagram</string>
     <string name="md_diagram_as_source">This kind of diagram is shown as its source.</string>
     <string name="md_expand">Expand</string>
@@ -18,9 +19,7 @@
     <string name="people_add_file">Add file</string>
     <string name="people_answer">Answer</string>
     <string name="people_answered">Answered</string>
-    <string name="people_app_settings">App settings</string>
     <string name="people_archived">Archived</string>
-    <string name="people_block_on_web">Block or report on the web</string>
     <string name="people_body">Text</string>
     <string name="people_busy">Busy</string>
     <string name="people_busy_hint">Others see that you may answer late.</string>
@@ -61,9 +60,9 @@
     <string name="people_filename">Filename</string>
     <string name="people_filename_hint">notes.md</string>
     <string name="people_filter_all">All</string>
-    <string name="people_filter_collaborator">Collaborator</string>
+    <string name="people_filter_collaborator">Collaborating</string>
     <string name="people_filter_org">Organisations</string>
-    <string name="people_filter_owner">Owner</string>
+    <string name="people_filter_owner">Own</string>
     <string name="people_follow">Follow</string>
     <string name="people_followers_title">Followers</string>
     <string name="people_following_title">Following</string>
@@ -87,7 +86,6 @@
     <string name="people_no_gists">No gists yet</string>
     <string name="people_no_repositories">No repositories</string>
     <string name="people_no_stars">No stars yet</string>
-    <string name="people_nobody">Nobody here yet</string>
     <string name="people_organisations">Organisations</string>
     <string name="people_paste">Paste from clipboard</string>
     <string name="people_people">People</string>
@@ -101,14 +99,13 @@
     <string name="people_profile">Profile</string>
     <string name="people_projects">Projects</string>
     <string name="people_public">Public</string>
-    <string name="people_public_members_note">Only members who show their membership publicly are listed.</string>
+    <string name="people_public_members_note">If you are not a member, GitHub only lists people who show their membership publicly.</string>
     <string name="people_public_warning">Anyone can find a public gist, and it is shown on your profile.</string>
     <string name="people_remove_file">Remove file</string>
     <string name="people_remove_upvote">Remove upvote</string>
     <string name="people_reply">Reply</string>
     <string name="people_replying_to">Replying to %1$s</string>
     <string name="people_repositories">Repositories</string>
-    <string name="people_repositories_count">Repositories (%1$d)</string>
     <string name="people_revision">Revision %1$s</string>
     <string name="people_revisions">Revisions</string>
     <string name="people_save">Save</string>
@@ -128,8 +125,6 @@
     <string name="people_set_wrap">Wrap long lines in code</string>
     <string name="people_settings_markdown">Markdown</string>
     <string name="people_settings_profiles">Profiles</string>
-    <string name="people_show_archived">Archived</string>
-    <string name="people_show_forks">Forks</string>
     <string name="people_snack_discussion_creating">Starting discussion…</string>
     <string name="people_snack_following">Following</string>
     <string name="people_snack_forking">Forking gist…</string>
@@ -150,14 +145,12 @@
     <string name="people_sort_pushed">Last push</string>
     <string name="people_sort_updated">Recently updated</string>
     <string name="people_star">Star</string>
-    <string name="people_star_lists_on_web">Your lists are on the web</string>
     <string name="people_starred">Starred</string>
     <string name="people_stars">Stars</string>
     <string name="people_start_discussion">Start</string>
     <string name="people_status">Status</string>
     <string name="people_teams">Teams</string>
     <string name="people_title">Title</string>
-    <string name="people_unfollow">Unfollow</string>
     <string name="people_unmark_answer">Unmark as answer</string>
     <string name="people_unstar">Remove star</string>
     <string name="people_updated">updated %1$s</string>
@@ -168,16 +161,16 @@
     <string name="people_your_repositories">Your repositories</string>
     <string name="people_yours">Yours</string>
     <plurals name="people_contributions">
-        <item quantity="one">%1$d contribution in the last year</item>
-        <item quantity="other">%1$d contributions in the last year</item>
+        <item quantity="one">%1$s contribution in the last year</item>
+        <item quantity="other">%1$s contributions in the last year</item>
     </plurals>
     <plurals name="people_files">
         <item quantity="one">%1$d file</item>
         <item quantity="other">%1$d files</item>
     </plurals>
     <plurals name="people_followers">
-        <item quantity="one">%1$d follower</item>
-        <item quantity="other">%1$d followers</item>
+        <item quantity="one">%1$s follower</item>
+        <item quantity="other">%1$s followers</item>
     </plurals>
     <plurals name="people_votes">
         <item quantity="one">%1$d vote</item>
@@ -188,8 +181,8 @@
         <item quantity="other">Showing the first %1$d lines.</item>
     </plurals>
     <plurals name="people_following_count">
-        <item quantity="one">%1$d following</item>
-        <item quantity="other">%1$d following</item>
+        <item quantity="one">%1$s following</item>
+        <item quantity="other">%1$s following</item>
     </plurals>
     <string name="feed_title">Feed</string>
     <string name="feed_source_following">Following</string>
@@ -201,6 +194,14 @@
     <string name="feed_empty">Nothing here yet</string>
     <string name="feed_empty_text">Follow people or star repositories to see what they do.</string>
     <string name="feed_starred">%1$s starred %2$s</string>
+    <plurals name="feed_starred_people">
+        <item quantity="one">%1$s and %2$d other starred %3$s</item>
+        <item quantity="other">%1$s and %2$d others starred %3$s</item>
+    </plurals>
+    <plurals name="feed_forked_people">
+        <item quantity="one">%1$s and %2$d other forked %3$s</item>
+        <item quantity="other">%1$s and %2$d others forked %3$s</item>
+    </plurals>
     <plurals name="feed_starred_many">
         <item quantity="one">%1$s starred %2$d repository</item>
         <item quantity="other">%1$s starred %2$d repositories</item>
@@ -245,4 +246,44 @@
     <string name="people_snack_comment_deleted">Comment deleted</string>
     <string name="feed_source_repos">On your repos</string>
     <string name="people_file_locked">Too large to edit here. Its content stays as it is; only the name can change.</string>
+    <string name="people_org_missing">An organisation is missing?</string>
+    <string name="people_org_missing_app">GitHub hides organisations that have not approved this app. On GitHub you can ask for approval or grant it yourself.</string>
+    <string name="people_org_missing_token">Your token decides which organisations appear: it needs the read:org permission and, with single sign-on, an approval for that organisation.</string>
+    <string name="people_show_all">Show all (%1$d)</string>
+    <string name="people_nothing_matches">Nothing matches the filters</string>
+    <string name="people_sort">Sort</string>
+    <string name="people_hide_forks">Hide forks</string>
+    <string name="people_hide_archived">Hide archived</string>
+    <string name="people_no_organisations_own">No organisations to show</string>
+    <string name="people_no_organisations">No public organisations</string>
+    <string name="people_no_followers">No followers yet</string>
+    <string name="people_no_following">Not following anyone yet</string>
+    <string name="people_no_members">No members to show</string>
+    <string name="people_show_more">Show more</string>
+    <string name="people_show_less">Show less</string>
+    <string name="people_following_state">Following</string>
+    <string name="people_show_picture">Show picture large</string>
+    <string name="feed_pushed_some">%1$s pushed to %3$s in %2$s</string>
+    <string name="md_picture">Picture</string>
+    <string name="md_picture_link">Picture, opens %1$s</string>
+    <string name="md_picture_failed">Try again</string>
+    <string name="md_diagram_partial">Parts of this diagram can\'t be drawn here.</string>
+    <string name="md_show_source">Show source</string>
+    <string name="md_picture_error">The picture could not be loaded.</string>
+    <string name="md_picture_load">Load</string>
+    <plurals name="people_more_comments">
+        <item quantity="one">%1$d more comment on GitHub</item>
+        <item quantity="other">%1$d more comments on GitHub</item>
+    </plurals>
+    <plurals name="people_more_replies">
+        <item quantity="one">%1$d more reply on GitHub</item>
+        <item quantity="other">%1$d more replies on GitHub</item>
+    </plurals>
+    <string name="people_expiry_keep">Unchanged (%1$s)</string>
+    <string name="people_no_categories">Discussions are turned off here, or this account can\'t start one.</string>
+    <string name="people_delete_comment_text">The comment by %1$s will be deleted. GitHub cannot bring it back.</string>
+    <plurals name="people_upvotes">
+        <item quantity="one">%d upvote</item>
+        <item quantity="other">%d upvotes</item>
+    </plurals>
 </resources>

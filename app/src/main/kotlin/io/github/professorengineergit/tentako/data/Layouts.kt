@@ -22,6 +22,15 @@ enum class TabId(val choosable: Boolean = true) {
 
 enum class NavKind { BAR, RAIL, TOP_TABS, DRAWER }
 
+/**
+ * What a screen has to work with, in dp: the window without system bars and cutout. The keyboard doesn't count,
+ * the layout would jump while typing.
+ */
+data class WindowShape(val width: Int, val height: Int) {
+    /** a phone on its side or a short split: height is scarce, large titles and fixed rows go */
+    val low: Boolean get() = height < 480
+}
+
 /** no Compose in here, so it's testable */
 object Tabs {
     val DEFAULT = listOf(TabId.INBOX, TabId.WORK, TabId.EXPLORE, TabId.YOU)
@@ -58,10 +67,11 @@ object Tabs {
         return ((x - left) / (width / count)).toInt().coerceIn(0, count - 1)
     }
 
-    /** last tab can't be hidden; new tabs go at the end */
+    /** last tab can't be hidden; new tabs go at the end, while there is room */
     fun toggle(tabs: List<TabId>, tab: TabId): List<TabId> = when {
         !tab.choosable -> tabs
         tab in tabs -> if (tabs.size > 1) tabs - tab else tabs
+        tabs.size >= MAX -> tabs
         else -> tabs + tab
     }
 
@@ -73,21 +83,28 @@ object Tabs {
     fun start(layout: LayoutMode, chosen: List<TabId>, startTab: StartTab): TabId {
         val tabs = visible(layout, chosen)
         if (layout == LayoutMode.MAINTAINER) return TabId.DASHBOARD
-        if (layout == LayoutMode.MINIMAL) return TabId.INBOX
         val preferred = if (startTab == StartTab.WORK) TabId.WORK else TabId.INBOX
         return if (preferred in tabs) preferred else tabs.first()
     }
 
-    /** rail for wide windows and landscape phones, where a bar would eat what little height there is */
-    fun navigation(layout: LayoutMode, widthDp: Int, heightDp: Int): NavKind = when {
+    /** rail for wide windows and phones on their side, where a bar would eat what little height there is */
+    fun navigation(layout: LayoutMode, window: WindowShape): NavKind = when {
         layout == LayoutMode.MINIMAL -> NavKind.DRAWER
-        widthDp >= WIDE || (widthDp > heightDp && heightDp < WIDE) -> NavKind.RAIL
+        window.width >= WIDE || (window.low && window.width >= WIDE_LOW) -> NavKind.RAIL
         layout == LayoutMode.TOP_TABS -> NavKind.TOP_TABS
         else -> NavKind.BAR
     }
 
-    fun twoPane(widthDp: Int): Boolean = widthDp >= TWO_PANE
+    /** [room]: what is left beside the rail */
+    fun twoPane(room: Int): Boolean = room >= TWO_PANE
+
+    /** the detail always gets the larger part */
+    fun listPane(room: Int): Int = (room * 2 / 5).coerceIn(300, 400)
 
     const val WIDE = 600
-    const val TWO_PANE = 700
+    const val WIDE_LOW = 520
+    const val TWO_PANE = 720
+    const val RAIL = 80
+    /** more than this can't be hit in the bar */
+    const val MAX = 6
 }

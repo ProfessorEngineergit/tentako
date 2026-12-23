@@ -67,6 +67,19 @@ object LogRows {
         return log.allLines.filter { it.text.contains(query, ignoreCase = true) }.map { it.number }
     }
 
+    /** the end of the log as text, whole lines, and whether something is missing */
+    fun tail(log: ParsedLog, limit: Int): Pair<String, Boolean> {
+        val lines = log.allLines
+        var from = lines.size
+        var length = 0
+        while (from > 0 && length + lines[from - 1].text.length + 1 <= limit) {
+            from--
+            length += lines[from].text.length + 1
+        }
+        if (from == lines.size && lines.isNotEmpty()) return lines.last().text.takeLast(limit) to true
+        return lines.subList(from, lines.size).joinToString("\n") { it.text } to (from > 0)
+    }
+
     fun firstError(log: ParsedLog): Int? = log.allLines.firstOrNull { it.kind == LineKind.ERROR }?.number
 
     /** failed steps, or all if nothing failed and there are few */

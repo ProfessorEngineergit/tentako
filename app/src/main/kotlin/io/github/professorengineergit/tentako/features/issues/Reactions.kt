@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -20,15 +21,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.togetherWith
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import io.github.professorengineergit.tentako.R
 
 /** filled when the viewer gave it */
@@ -98,11 +96,12 @@ fun ReactionBar(reactions: Reactions, enabled: Boolean, showAll: Boolean = false
         }
         if (!showAll && enabled) {
             Box {
-                IconButton(onClick = { picking = true }, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = { picking = true }) {
                     Icon(IssueIcons.AddReaction, stringResource(R.string.issues_add_reaction), Modifier.size(20.dp))
                 }
                 DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
-                    Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    // two rows of four, big enough for a thumb and narrow enough for small phones
+                    FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 4) {
                         Reaction.entries.forEach { r ->
                             val mine = r in reactions.mine
                             val name = reactionName(r)
@@ -110,10 +109,10 @@ fun ReactionBar(reactions: Reactions, enabled: Boolean, showAll: Boolean = false
                                 onClick = { picking = false; onToggle(r, !mine) },
                                 shape = CircleShape,
                                 color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = name }.size(40.dp),
+                                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = name }.size(48.dp),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text(r.emoji)
+                                    Text(r.emoji, style = MaterialTheme.typography.titleLarge)
                                 }
                             }
                         }

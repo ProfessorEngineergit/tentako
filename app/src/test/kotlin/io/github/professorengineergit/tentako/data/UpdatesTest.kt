@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.data
 
+import android.app.DownloadManager
+import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,5 +16,31 @@ class UpdatesTest {
         assertFalse(Updates.newer("1.3", "1.3.0"))
         assertFalse(Updates.newer("1.2.9", "1.3.0"))
         assertTrue(Updates.newer("2.0.0-beta", "1.9.0"))
+    }
+
+    @Test
+    fun aClockSetBackDoesNotStopTheChecks() {
+        val hour = 3_600_000L
+        assertFalse(Updates.due(now = 100 * hour, last = 99 * hour))
+        assertTrue(Updates.due(now = 100 * hour, last = 88 * hour))
+        assertTrue(Updates.due(now = 100 * hour, last = 200 * hour))
+    }
+
+    @Test
+    fun readsTheChecksumsGitHubGives() {
+        val body = """{"assets":[{"name":"a.apk","digest":"sha256:AB12"},{"name":"b.apk","digest":null},{"name":"c.apk"}]}"""
+        assertEquals(mapOf("a.apk" to "ab12"), Updates.digests(body))
+        assertEquals(emptyMap<String, String>(), Updates.digests("[]"))
+        val file = File.createTempFile("update", ".apk").apply { writeText("abc"); deleteOnExit() }
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Updates.sha256(file))
+    }
+
+    @Test
+    fun goesOnWithAnEarlierDownloadOnlyIfItIsOfUse() {
+        assertTrue(Updates.usable(DownloadManager.STATUS_RUNNING, file = false))
+        assertTrue(Updates.usable(DownloadManager.STATUS_SUCCESSFUL, file = true))
+        assertFalse(Updates.usable(DownloadManager.STATUS_SUCCESSFUL, file = false))
+        assertFalse(Updates.usable(DownloadManager.STATUS_FAILED, file = true))
+        assertFalse(Updates.usable(null, file = true))
     }
 }

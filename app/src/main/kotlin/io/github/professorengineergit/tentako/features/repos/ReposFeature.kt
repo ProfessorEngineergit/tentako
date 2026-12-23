@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.features.issues.IssueListScreen
 import androidx.compose.runtime.Composable
 import io.github.professorengineergit.tentako.features.Feature
 import io.github.professorengineergit.tentako.ui.ComingSoon
@@ -17,8 +18,9 @@ object ReposFeature : Feature {
             RepoPage.Settings -> ReposSettingsScreen(main)
             RepoPage.Stars -> StarsScreen(main)
             RepoPage.Rising -> RisingScreen(main)
-            RepoPage.Projects -> ProjectsScreen(main)
-            is RepoPage.Project -> ProjectBoardScreen(page.id, main)
+            is RepoPage.Projects -> ProjectsScreen(page.owner, page.org, main)
+            RepoPage.Bookmarks -> BookmarksScreen(main)
+            is RepoPage.Project -> ProjectScreen(page.id, main)
             is RepoPage.ProjectLink -> ProjectLinkScreen(page.owner, page.number, page.org, main)
             is RepoPage.Search -> SearchScreen(page, main)
             is RepoPage.Repository -> RepoScreen(page.repo, main)
@@ -26,16 +28,16 @@ object ReposFeature : Feature {
                 CodeKind.COMMITS -> CommitsScreen(page.repo, page.ref, page.path, main)
                 CodeKind.EDIT -> EditorScreen(page.repo, page.ref, page.path, isNew = false, main)
                 CodeKind.NEW -> EditorScreen(page.repo, page.ref, page.path, isNew = true, main)
-                else -> CodeScreen(page.repo, page.ref, page.path, page.lines, main)
+                else -> CodeScreen(page.repo, page.ref, page.path, page.lines, main, blame = page.kind == CodeKind.BLAME)
             }
             is RepoPage.Section -> when (page.section) {
-                RepoSection.PULLS -> PullsScreen(page.repo, main)
+                RepoSection.PULLS -> IssueListScreen(page.repo, "is:pr is:open", main)
                 RepoSection.RELEASES -> ReleasesScreen(page.repo, main)
                 RepoSection.BRANCHES -> BranchesScreen(page.repo, tags = false, main)
                 RepoSection.TAGS -> BranchesScreen(page.repo, tags = true, main)
                 else -> PeopleScreen(page.repo, page.section, main)
             }
-            is RepoPage.Release -> ReleaseScreen(page.repo, page.tag, main)
+            is RepoPage.Release -> ReleaseScreen(page.repo, page.tag, page.draft, main)
             is RepoPage.CreateRepo -> CreateRepoScreen(page.owner, main)
             is RepoPage.RepoSettings -> RepoSettingsScreen(page.repo, main)
             is RepoPage.Wiki -> WikiScreen(page.repo, page.page, main)
@@ -49,3 +51,6 @@ object ReposFeature : Feature {
 }
 
 fun MainViewModel.repos(path: List<String>) = navigate(Route.Screen(ReposFeature.id, path))
+
+/** see [MainViewModel.up] */
+fun MainViewModel.reposUp(path: List<String>) = up(Route.Screen(ReposFeature.id, path))

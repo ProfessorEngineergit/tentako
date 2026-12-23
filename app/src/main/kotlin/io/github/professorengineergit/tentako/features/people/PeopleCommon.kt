@@ -1,10 +1,21 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.data.Freshness
+import io.github.professorengineergit.tentako.ui.CodeFont
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
+import io.github.professorengineergit.tentako.core.Hosts
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.runtime.remember
 import io.github.professorengineergit.tentako.ui.TentakoLoader
 import io.github.professorengineergit.tentako.ui.RefreshBox
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -134,7 +145,9 @@ fun <T> LoadedBody(loader: Loader<T>, main: MainViewModel, webUrl: String?, modi
     io.github.professorengineergit.tentako.ui.KeepFresh(value?.fetchedAt, failed = value == null && state.problem != null, busy = state.loading) { loader.revalidate(it) }
     RefreshBox(isRefreshing = state.loading && value != null, onRefresh = { loader.load(true) }, modifier = modifier.fillMaxSize()) {
         when {
-            value == null && state.problem != null -> Failure(state.problem!!, state.forbidden, webUrl, main) { loader.load(true) }
+            value == null && state.problem != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+                Failure(state.problem!!, state.forbidden, webUrl, main) { loader.load(true) }
+            }
             value == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
             else -> Column(Modifier.fillMaxSize()) {
                 StaleBanner(value.stale, value.fetchedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
@@ -144,19 +157,16 @@ fun <T> LoadedBody(loader: Loader<T>, main: MainViewModel, webUrl: String?, modi
     }
 }
 
+/** as tall as its text, so it also works inside a list */
 @Composable
 fun Failure(problem: Problem, forbidden: Boolean, webUrl: String?, main: MainViewModel, retry: () -> Unit) {
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.weight(1f)) {
-            EmptyState(
-                TentakoIcons.CloudOff, problem.message(),
-                if (forbidden) stringResource(R.string.people_forbidden_hint) else stringResource(R.string.not_saved_yet),
-                stringResource(R.string.retry), retry,
-            )
-        }
-        if (webUrl != null) {
-            TextButton(onClick = { main.webLink = webUrl }, modifier = Modifier.padding(bottom = 24.dp)) { Text(stringResource(R.string.open_in_web)) }
-        }
+    Column(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        EmptyState(
+            TentakoIcons.CloudOff, problem.message(),
+            if (forbidden) stringResource(R.string.people_forbidden_hint) else null,
+            stringResource(R.string.retry), retry,
+        )
+        if (webUrl != null) TextButton(onClick = { main.webLink = webUrl }) { Text(stringResource(R.string.open_in_web)) }
     }
 }
 
@@ -170,14 +180,14 @@ fun Avatar(login: String, url: String?, size: Dp, modifier: Modifier = Modifier,
         ImageMode.UNMETERED -> network.unmetered
         ImageMode.NEVER -> false
     }
-    val shape = if (square) RoundedCornerShape(size / 6) else CircleShape
-    val src = url ?: if (PeopleApi.demo) null else "https://avatars.githubusercontent.com/$login?s=${(size.value * 3).toInt()}"
+    val shape = if (square) RoundedCornerShape(size / 5) else CircleShape
+    val src = url ?: if (PeopleApi.demo) null else "${Hosts.web}/${login.substringBefore('[')}.png?size=${(size.value * 3).toInt()}"
     Box(
-        modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
+        modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            login.take(1).uppercase(), color = MaterialTheme.colorScheme.onSecondaryContainer,
+            login.take(1).uppercase(), color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = if (size > 48.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
         )
@@ -185,11 +195,24 @@ fun Avatar(login: String, url: String?, size: Dp, modifier: Modifier = Modifier,
     }
 }
 
+/** `code` in titles and one-line texts, which are not worth a Markdown view */
 @Composable
-fun LanguageDot(color: String?, modifier: Modifier = Modifier) {
-    val c = color?.let { runCatching { Color(it.toColorInt()) }.getOrNull() } ?: MaterialTheme.colorScheme.outline
-    Box(modifier.size(10.dp).background(c, CircleShape))
+fun codeText(text: String): AnnotatedString {
+    val background = MaterialTheme.colorScheme.surfaceContainerHighest
+    return remember(text, background) {
+        buildAnnotatedString {
+            var at = 0
+            for (m in inlineCode.findAll(text)) {
+                append(Emoji.replace(text.substring(at, m.range.first)))
+                withStyle(SpanStyle(fontFamily = CodeFont, background = background)) { append(m.groupValues[1]) }
+                at = m.range.last + 1
+            }
+            append(Emoji.replace(text.substring(at)))
+        }
+    }
 }
+
+private val inlineCode = Regex("`([^`]+)`")
 
 /** via the outbox, Undo where it makes sense */
 object PeopleWrites {
@@ -221,13 +244,25 @@ object PeopleWrites {
         send("POST", "/graphql", body, tag, snack, idempotent, undo, onUndo)
 }
 
+/** a whole tag, or a family of them when it ends in ':' or '-'. "follow:ann" must not match "follow:anna" */
+internal fun tagMatches(tag: String?, wanted: String): Boolean =
+    tag != null && if (wanted.endsWith(':') || wanted.endsWith('-')) tag.startsWith(wanted) else tag == wanted
+
 /** ours, not on GitHub yet */
 @Composable
-fun pendingWith(prefix: String): List<Outbox.Pending> {
+fun pendingWith(tag: String): List<Outbox.Pending> {
     val all by AppGraph.outbox.state.collectAsStateWithLifecycle()
-    return all.filter { it.tag?.startsWith(prefix) == true }
+    return all.filter { tagMatches(it.tag, tag) }
 }
 
+/** ours that the data loaded at [since] cannot know yet: waiting, or sent after it */
+@Composable
+internal fun ownChanges(tag: String, since: Long?): List<Outbox.Pending> {
+    val sent by Freshness.recent.collectAsStateWithLifecycle()
+    return sent.filter { it.item.tag == tag && it.at > (since ?: 0) }.map { it.item } + pendingWith(tag).filter { it.error == null }
+}
+
+/** Discard puts a written text back into its draft */
 @Composable
 fun FailedChanges(prefix: String, modifier: Modifier = Modifier) {
     val failed = pendingWith(prefix).filter { it.error != null }
@@ -242,7 +277,7 @@ fun FailedChanges(prefix: String, modifier: Modifier = Modifier) {
                     )
                     Row {
                         TextButton(onClick = { AppGraph.outbox.retry(item.id) }) { Text(stringResource(R.string.retry)) }
-                        TextButton(onClick = { AppGraph.outbox.cancel(item.id) }) { Text(stringResource(R.string.people_discard)) }
+                        TextButton(onClick = { AppGraph.outbox.cancel(item.id)?.let(PeopleDrafts::restore) }) { Text(stringResource(R.string.people_discard)) }
                     }
                 }
             }
@@ -262,7 +297,7 @@ fun OnSent(prefix: String, action: () -> Unit) {
     }
 }
 
-/** Close confirms before discarding (back gesture too); [actionLabel] always visible */
+/** Close confirms before discarding (back gesture too); [actionLabel] always visible. [onAction] says whether the editor is done */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScaffold(
@@ -271,12 +306,19 @@ fun EditorScaffold(
     dirty: Boolean,
     actionLabel: String,
     actionEnabled: Boolean,
-    onAction: () -> Unit,
+    onAction: () -> Boolean,
     onDiscard: () -> Unit = {},
     content: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit,
 ) {
     var confirm by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    fun close() = if (dirty) confirm = true else { main.back(); Unit }
+    // the screen stays touchable while it slides away
+    val done = androidx.compose.runtime.remember { booleanArrayOf(false) }
+    fun leave() {
+        if (done[0]) return
+        done[0] = true
+        main.back()
+    }
+    fun close() = if (dirty) confirm = true else leave()
     androidx.activity.compose.BackHandler(enabled = dirty) { confirm = true }
     androidx.compose.material3.Scaffold(
         topBar = {
@@ -288,7 +330,7 @@ fun EditorScaffold(
                     }
                 },
                 actions = {
-                    androidx.compose.material3.Button(onClick = onAction, enabled = actionEnabled, modifier = Modifier.padding(end = 8.dp)) {
+                    androidx.compose.material3.Button(onClick = { if (!done[0]) done[0] = onAction() }, enabled = actionEnabled, modifier = Modifier.padding(end = 8.dp)) {
                         Text(actionLabel)
                     }
                 },
@@ -302,7 +344,7 @@ fun EditorScaffold(
             title = { Text(stringResource(R.string.people_discard_title)) },
             text = { Text(stringResource(R.string.people_discard_text)) },
             confirmButton = {
-                TextButton(onClick = { confirm = false; onDiscard(); main.back() }) { Text(stringResource(R.string.people_discard)) }
+                TextButton(onClick = { confirm = false; onDiscard(); leave() }) { Text(stringResource(R.string.people_discard)) }
             },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.people_keep_editing)) } },
         )

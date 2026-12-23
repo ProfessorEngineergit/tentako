@@ -16,7 +16,7 @@ object PullsFeature : Feature {
     override val id = "pulls"
 
     @Composable
-    override fun Screen(path: List<String>, main: MainViewModel) {
+    override fun Screen(path: List<String>, main: MainViewModel) = WithEntryStore(id, path, main) {
         when (val p = PullsRoutes.parse(path)) {
             PullsPath.Settings -> PullsSettingsScreen(main)
             is PullsPath.Files -> FilesScreen(p.repository, p.number, main)
@@ -24,7 +24,7 @@ object PullsFeature : Feature {
             is PullsPath.Checks -> ChecksScreen(p.repository, p.number, main)
             is PullsPath.Commit -> CommitScreen(p.repository, p.sha, main)
             is PullsPath.New -> CreatePullScreen(p.repository, p.base, p.head, main)
-            is PullsPath.Compare -> CompareScreen(p.repository, p.base, p.head, main)
+            is PullsPath.Compare -> CompareScreen(p, main)
             null -> ComingSoon(main)
         }
     }
@@ -47,11 +47,7 @@ object PullsFeature : Feature {
 
     override fun threadActions(thread: Thread): List<Action> {
         if (!thread.isPullRequest) return emptyList()
-        fun open(path: PullsPath) = { main: MainViewModel -> main.navigate(Route.Screen(id, path.parts())) }
-        return listOf(
-            Action(R.string.pulls_action_files, run = open(PullsPath.Files(thread.repository, thread.number))),
-            Action(R.string.pulls_action_commits, run = open(PullsPath.Commits(thread.repository, thread.number))),
-            Action(R.string.pulls_action_checks, run = open(PullsPath.Checks(thread.repository, thread.number))),
-        )
+        // the one thing worth a shortcut from far down a long conversation, the card has the rest
+        return listOf(Action(R.string.pulls_action_files) { main -> main.navigate(Route.Screen(id, PullsPath.Files(thread.repository, thread.number).parts())) })
     }
 }

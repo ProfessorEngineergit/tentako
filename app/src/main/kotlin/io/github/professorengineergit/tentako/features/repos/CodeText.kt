@@ -50,6 +50,20 @@ object CodeText {
         }
     }
 
+    /** these lines as they are in the file */
+    fun slice(text: String, range: LineRange): String {
+        val all = lines(text)
+        return if (range.first > all.size) "" else all.subList(range.first - 1, minOf(range.last, all.size)).joinToString("\n")
+    }
+
+    /** real size when the file is only a Git LFS pointer */
+    fun lfsSize(bytes: ByteArray?): Long? {
+        if (bytes == null || bytes.size > 1024) return null
+        val text = String(bytes, Charsets.UTF_8)
+        if (!text.startsWith("version https://git-lfs.github.com/spec/")) return null
+        return text.lineSequence().firstOrNull { it.startsWith("size ") }?.substring(5)?.trim()?.toLongOrNull()
+    }
+
     /** (line, start, end), case insensitive */
     fun find(lines: List<String>, query: String): List<Match> {
         if (query.isEmpty()) return emptyList()

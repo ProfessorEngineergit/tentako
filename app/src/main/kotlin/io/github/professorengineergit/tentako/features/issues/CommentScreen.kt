@@ -1,7 +1,5 @@
 package io.github.professorengineergit.tentako.features.issues
 
-import io.github.professorengineergit.tentako.core.Hosts
-import io.github.professorengineergit.tentako.ui.TentakoLoader
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,17 +7,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -34,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,19 +43,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.core.Hosts
+import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Demo
+import io.github.professorengineergit.tentako.features.repos.LoadModel
+import io.github.professorengineergit.tentako.features.repos.RepoIcons
 import io.github.professorengineergit.tentako.ui.EmptyState
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.MarkdownText
-import io.github.professorengineergit.tentako.ui.Problem
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
-import io.github.professorengineergit.tentako.ui.problem
+import io.github.professorengineergit.tentako.ui.TentakoLoader
 import io.github.professorengineergit.tentako.ui.timeText
-import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.delay
 
 val HideReasons = listOf(
     "OFF_TOPIC" to R.string.issues_hide_off_topic,
@@ -76,26 +75,21 @@ val HideReasons = listOf(
 fun CommentScreen(repository: String, number: Int, ref: String, mode: String?, main: MainViewModel) {
     val context = LocalContext.current
     val demo = AppGraph.session.demo
-    var comment by remember { mutableStateOf<IssuesParsing.RawComment?>(null) }
-    var problem by remember { mutableStateOf<Problem?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(attempt) {
-        problem = null
-        try {
-            comment = if (demo) {
+    val model = viewModel(key = "issues:comment:$repository#$number:$ref") {
+        LoadModel(autoLoad = false) { refresh ->
+            if (demo) {
                 val index = ref.removePrefix("i").toIntOrNull() ?: 0
-                Demo.thread(repository, number, null).comments.getOrNull(index)?.let {
+                val raw = Demo.thread(repository, number, null).comments.getOrNull(index)?.let {
                     IssuesParsing.RawComment(it.id, it.author, it.body, it.createdAt, "${Hosts.web}/$repository/issues/$number", "")
                 } ?: error("No such comment")
-            } else {
-                AppGraph.api.read("/repos/$repository/issues/comments/${ref.toLong()}", refresh = attempt > 0) { IssuesParsing.parseComment(it) }.value
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            problem = e.problem(context)
-        }
+                Loaded(raw, System.currentTimeMillis(), null)
+            } else AppGraph.api.read("/repos/$repository/issues/comments/${ref.toLong()}", refresh) { IssuesParsing.parseComment(it) }
+            // an edit starts from what is on GitHub now
+        }.also { it.load(refresh = mode == "edit") }
     }
+    val state by model.state.collectAsStateWithLifecycle()
+    val comment = state.loaded?.value
+    val problem = state.problem
     LaunchedEffect(Unit) {
         IssuesStore.loadViewer()
         if (IssuesStore.currentMeta(repository, number) == null) IssuesStore.loadMeta(repository, number, refresh = false)
@@ -110,7 +104,7 @@ fun CommentScreen(repository: String, number: Int, ref: String, mode: String?, m
         val c = comment
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
-                c == null && problem != null -> EmptyState(TentakoIcons.CloudOff, problem!!.message(), action = stringResource(R.string.retry)) { attempt++ }
+                c == null && problem != null -> EmptyState(TentakoIcons.CloudOff, problem.message(), action = stringResource(R.string.retry)) { model.load(refresh = true) }
                 c == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
                 editing -> CommentEditor(repository, number, c) { saved -> if (saved) main.back() else editing = false }
                 else -> {
@@ -119,8 +113,7 @@ fun CommentScreen(repository: String, number: Int, ref: String, mode: String?, m
                     val own = c.author == viewer
                     val canHide = extra?.canMinimize ?: (meta?.permission?.canTriage == true)
                     Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)
-                            .widthIn(max = 840.dp),
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readable().padding(vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -150,18 +143,18 @@ fun CommentScreen(repository: String, number: Int, ref: String, mode: String?, m
                             IssueActions.quote(repository, number, c.body)
                             main.back()
                         }
-                        ActionRow(TentakoIcons.Attach, stringResource(R.string.issues_copy_text)) { copyText(c.body) }
-                        ActionRow(Icons.Filled.Share, stringResource(R.string.copy_link)) { copyText(c.url, "link") }
+                        ActionRow(TentakoIcons.Copy, stringResource(R.string.issues_copy_text)) { copyText(c.body) }
+                        ActionRow(RepoIcons.Link, stringResource(R.string.copy_link)) { copyText(c.url, "link") }
                         if (own) {
-                            ActionRow(Icons.Filled.Edit, stringResource(R.string.issues_edit)) { editing = true }
-                            ActionRow(Icons.Filled.Delete, stringResource(R.string.issues_delete)) { deleting = true }
+                            ActionRow(Icons.Outlined.Edit, stringResource(R.string.issues_edit)) { editing = true }
+                            ActionRow(Icons.Outlined.Delete, stringResource(R.string.issues_delete)) { deleting = true }
                         }
                         if (canHide && extra != null) {
-                            if (extra.minimized) ActionRow(IssueIcons.Lock, stringResource(R.string.issues_unhide)) {
+                            if (extra.minimized) ActionRow(RepoIcons.Eye, stringResource(R.string.issues_unhide)) {
                                 IssuesStore.change(Change.Minimize(repository, number, c.id, extra.nodeId, null), R.string.issues_snack_unhidden)
-                            } else ActionRow(IssueIcons.Lock, stringResource(R.string.issues_hide)) { hiding = true }
+                            } else ActionRow(RepoIcons.EyeOff, stringResource(R.string.issues_hide)) { hiding = true }
                         }
-                        if (!own) ActionRow(Icons.Filled.Warning, stringResource(R.string.issues_report)) { main.webLink = IssueActions.reportUrl(c.url, c.author) }
+                        if (!own) ActionRow(Icons.Outlined.Warning, stringResource(R.string.issues_report)) { main.webLink = IssueActions.reportUrl(c.url, c.author) }
                     }
                     if (deleting) {
                         ConfirmDialog(
@@ -173,7 +166,7 @@ fun CommentScreen(repository: String, number: Int, ref: String, mode: String?, m
                                 IssuesStore.change(Change.DeleteComment(repository, number, c.id), R.string.issues_snack_comment_deleted)
                                 main.back()
                             },
-                            onDismiss = { deleting = false },
+                            onDismiss = { deleting = false }, danger = true,
                         )
                     }
                     if (hiding && extra != null) HideDialog(onDismiss = { hiding = false }) { reason ->
@@ -211,7 +204,7 @@ private fun HideDialog(onDismiss: () -> Unit, onHide: (String) -> Unit) {
         Column {
             HideReasons.forEach { (value, label) ->
                 Row(
-                    Modifier.fillMaxWidth().selectable(selected = reason == value, role = Role.RadioButton) { reason = value }.padding(vertical = 4.dp),
+                    Modifier.fillMaxWidth().selectable(selected = reason == value, role = Role.RadioButton) { reason = value }.heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected = reason == value, onClick = null)
@@ -222,27 +215,51 @@ private fun HideDialog(onDismiss: () -> Unit, onHide: (String) -> Unit) {
     }
 }
 
-/** starts from GitHub's text, drafts, saves after the undo window */
+/** what is typed, next to GitHub's version. Lives as a draft until saved */
+private class CommentEdit(val comment: IssuesParsing.RawComment) {
+    private val key = EditDrafts.comment(comment.id)
+    var text by mutableStateOf(AppGraph.drafts.get(key).ifEmpty { comment.body })
+    val changed: Boolean get() = text.trim() != comment.body.trim()
+    var restored by mutableStateOf(changed)
+    private var done = false
+
+    fun keep() {
+        if (!done) AppGraph.drafts.put(key, if (changed) text else "")
+    }
+
+    fun drop() {
+        done = true
+        AppGraph.drafts.put(key, "")
+    }
+
+    fun restore(text: String) = AppGraph.drafts.put(key, text)
+}
+
 @Composable
 private fun CommentEditor(repository: String, number: Int, comment: IssuesParsing.RawComment, onDone: (saved: Boolean) -> Unit) {
-    val key = "issues:edit-comment:${comment.id}"
-    var text by rememberSaveable { mutableStateOf(AppGraph.drafts.get(key).ifEmpty { comment.body }) }
-    LaunchedEffect(text) {
-        delay(300)
-        AppGraph.drafts.put(key, if (text == comment.body) "" else text)
-    }
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        MarkdownEditor(text, { text = it }, stringResource(R.string.comment_placeholder))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+    val edit = remember(comment) { CommentEdit(comment) }
+    KeepDraft(edit.text) { edit.keep() }
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).readable().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (edit.restored) DraftNotice(onStartOver = {
+            val text = edit.text
+            edit.text = comment.body
+            edit.restored = false
+            draftDiscarded { edit.text = text; edit.restore(text) }
+        })
+        MarkdownEditor(edit.text, { edit.text = it }, stringResource(R.string.comment_placeholder), repository)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = {
-                AppGraph.drafts.put(key, "")
+                val text = edit.text
+                val changed = edit.changed
+                edit.drop()
+                if (changed) draftDiscarded { edit.restore(text) }
                 onDone(false)
             }) { Text(stringResource(R.string.cancel)) }
             Button(onClick = {
-                AppGraph.drafts.put(key, "")
-                IssuesStore.change(Change.EditComment(repository, number, comment.id, text.trim()), R.string.issues_snack_comment_saved)
+                IssuesStore.change(Change.EditComment(repository, number, comment.id, edit.text.trim()), R.string.issues_snack_comment_saved)
+                edit.drop()
                 onDone(true)
-            }, enabled = text.isNotBlank() && text.trim() != comment.body.trim()) { Text(stringResource(R.string.issues_save)) }
+            }, enabled = edit.text.isNotBlank() && edit.changed) { Text(stringResource(R.string.issues_save)) }
         }
     }
 }

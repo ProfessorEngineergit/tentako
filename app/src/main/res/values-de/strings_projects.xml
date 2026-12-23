@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="projects_as_board">Als Board zeigen</string>
+    <string name="projects_as_table">Als Tabelle zeigen</string>
+    <string name="projects_add_draft">Entwurf hinzufügen</string>
+    <string name="projects_draft_added">„%1$s“ hinzugefügt</string>
+    <string name="projects_draft_saved">„%1$s“ gespeichert</string>
+    <string name="projects_changed">%1$s von „%2$s“ geändert</string>
+    <string name="projects_unfiltered">GitHub hat den Filter dieser Ansicht abgelehnt (%1$s), deshalb siehst du alles.</string>
+    <string name="projects_part">%1$d von %2$d Einträgen</string>
+    <string name="projects_empty">Hier ist noch nichts</string>
+    <string name="projects_title">Titel</string>
+    <string name="projects_text">Beschreibung</string>
+    <string name="projects_no_value">Ohne %1$s</string>
+    <string name="projects_sort">Sortieren</string>
+    <string name="projects_sorted_up">Aufsteigend</string>
+    <string name="projects_sorted_down">Absteigend</string>
+    <string name="projects_hidden">Kein Zugriff auf diesen Eintrag</string>
+    <string name="projects_change">%1$s ändern</string>
+    <string name="projects_save">Speichern</string>
+    <string name="projects_remove">Entfernen</string>
+    <string name="projects_not_a_number">Keine Zahl</string>
+</resources>

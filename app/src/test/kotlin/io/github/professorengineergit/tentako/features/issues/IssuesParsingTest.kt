@@ -54,10 +54,24 @@ class IssuesParsingTest {
     fun search() {
         val page = IssuesParsing.parseSearch(fixture("search.json"))
         assertEquals(2, page.total)
-        val row = page.items.single() // pull requests are left out
+        assertEquals(listOf(false, true), page.items.map { it.isPullRequest })
+        val row = page.items.first()
         assertEquals("o/r", row.repository)
         assertEquals(12, row.number)
         assertEquals(listOf("bug"), row.labels.map { it.name })
+    }
+
+    @Test
+    fun pinned() {
+        val body = """{"data":{"repository":{"pinnedIssues":{"nodes":[{"issue":{"number":3}},{"issue":{"number":8}}]}}}}"""
+        assertEquals(setOf(3, 8), IssuesParsing.parsePinned(body))
+        assertEquals(emptySet<Int>(), IssuesParsing.parsePinned("""{"data":{"repository":null}}"""))
+    }
+
+    @Test
+    fun pullRequestsCloseWithoutAReason() {
+        assertEquals("""{"state":"closed"}""", Change.Close("o/r", 4, "").request().body)
+        assertEquals("""{"state":"closed","state_reason":"completed"}""", Change.Close("o/r", 4, "completed").request().body)
     }
 
     @Test
@@ -80,5 +94,15 @@ class IssuesParsingTest {
         assertTrue(after.reactions.mine.isEmpty())
         val comment = Change.React("o/r", 42, "IC_7", 7001, Reaction.HEART, add = true).apply(meta).comments.getValue(7001)
         assertEquals(3, comment.reactions.counts[Reaction.HEART])
+    }
+
+    @Test
+    fun olderCommentsFollow() {
+        fun page(info: String) = """{"data":{"repository":{"issueOrPullRequest":{"__typename":"Issue","comments":{"pageInfo":$info,
+            "nodes":[{"id":"c5","databaseId":5,"isMinimized":true,"minimizedReason":"spam","viewerCanMinimize":true,"reactionGroups":[]}]}}}}}"""
+        val more = page("""{"hasPreviousPage":true,"startCursor":"abc"}""")
+        assertEquals("abc", IssuesParsing.olderComments(more))
+        assertEquals(true, IssuesParsing.parseComments(more)[5L]?.minimized)
+        assertEquals(null, IssuesParsing.olderComments(page("""{"hasPreviousPage":false,"startCursor":"abc"}""")))
     }
 }

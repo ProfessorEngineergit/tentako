@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import android.content.Context
 import android.os.Build
 import android.provider.Settings as AndroidSettings
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -39,10 +41,11 @@ import io.github.professorengineergit.tentako.data.effectiveMotion
 
 /** match the website's open/merged/closed */
 data class StateColors(val open: Color, val merged: Color, val closed: Color, val neutral: Color) {
-    fun of(state: ItemState) = when (state) {
+    /** a finished issue is purple like merged work, red is left for what was turned down */
+    fun of(state: ItemState, isPullRequest: Boolean = true) = when (state) {
         ItemState.OPEN -> open
         ItemState.MERGED -> merged
-        ItemState.CLOSED -> closed
+        ItemState.CLOSED -> if (isPullRequest) closed else merged
         ItemState.DRAFT, ItemState.NOT_PLANNED, ItemState.UNKNOWN -> neutral
     }
 }
@@ -50,7 +53,7 @@ data class StateColors(val open: Color, val merged: Color, val closed: Color, va
 private val LightStates = StateColors(Color(0xFF1A7F37), Color(0xFF8250DF), Color(0xFFCF222E), Color(0xFF59636E))
 private val DarkStates = StateColors(Color(0xFF3FB950), Color(0xFFAB7DF8), Color(0xFFF85149), Color(0xFF9198A1))
 
-private val DimmedStates = StateColors(Color(0xFF57AB5A), Color(0xFF986EE2), Color(0xFFE5534B), Color(0xFF768390))
+private val DimmedStates = StateColors(Color(0xFF57AB5A), Color(0xFF986EE2), Color(0xFFE5534B), Color(0xFF909DAB))
 private val ContrastDarkStates = StateColors(Color(0xFF26CD4D), Color(0xFFCB9EFF), Color(0xFFFF6A69), Color(0xFFB7BDC8))
 private val ContrastLightStates = StateColors(Color(0xFF055D20), Color(0xFF622CBC), Color(0xFFA0111F), Color(0xFF4B535D))
 // protanopia and deuteranopia: green becomes blue, red becomes orange
@@ -104,11 +107,11 @@ private val GitHubDark = darkColorScheme(
 private val GitHubDimmed = darkColorScheme(
     primary = Color(0xFF539BF5), onPrimary = Color(0xFF0F2D5C),
     primaryContainer = Color(0xFF1B3A66), onPrimaryContainer = Color(0xFFC6E6FF),
-    secondary = Color(0xFF768390), onSecondary = Color(0xFF22272E),
+    secondary = Color(0xFF909DAB), onSecondary = Color(0xFF22272E),
     secondaryContainer = Color(0xFF373E47), onSecondaryContainer = Color(0xFFCDD9E5),
     tertiary = Color(0xFF986EE2), tertiaryContainer = Color(0xFF3D2A63), onTertiaryContainer = Color(0xFFE6D6FF),
     background = Color(0xFF22272E), onBackground = Color(0xFFADBAC7),
-    surface = Color(0xFF22272E), onSurface = Color(0xFFADBAC7), onSurfaceVariant = Color(0xFF768390),
+    surface = Color(0xFF22272E), onSurface = Color(0xFFADBAC7), onSurfaceVariant = Color(0xFF909DAB),
     surfaceVariant = Color(0xFF2D333B),
     surfaceContainerLowest = Color(0xFF1C2128), surfaceContainerLow = Color(0xFF282E36),
     surfaceContainer = Color(0xFF2D333B), surfaceContainerHigh = Color(0xFF333A43), surfaceContainerHighest = Color(0xFF373E47),
@@ -168,20 +171,23 @@ fun isDark(settings: Settings, system: Boolean) = when (settings.theme) {
 @Composable
 fun paletteScheme(palette: Palette, dark: Boolean): ColorScheme {
     val context = LocalContext.current
-    return when {
-        palette == Palette.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        palette == Palette.TENTAKO -> if (dark) TentakoDark else TentakoLight
-        palette >= Palette.DRACULA -> editorScheme(palette, dark) ?: if (dark) GitHubDark else GitHubLight
-        palette == Palette.GITHUB_DIMMED -> if (dark) GitHubDimmed else GitHubLight
-        palette == Palette.GITHUB_CONTRAST -> if (dark) GitHubContrastDark else GitHubContrastLight
-        palette == Palette.GITHUB_COLORBLIND || palette == Palette.GITHUB_TRITANOPIA -> {
-            val base = if (dark) GitHubDark else GitHubLight
-            val st = stateColors(palette, dark)
-            base.copy(error = st.closed)
-        }
-        else -> if (dark) GitHubDark else GitHubLight
+    // the wallpaper's colours come with the configuration, looking them up takes dozens of resources
+    return remember(context, LocalConfiguration.current, palette, dark) { schemeOf(context, palette, dark) }
+}
+
+internal fun schemeOf(context: Context?, palette: Palette, dark: Boolean): ColorScheme = when {
+    palette == Palette.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        requireNotNull(context).let { if (dark) dynamicDarkColorScheme(it) else dynamicLightColorScheme(it) }
+    palette == Palette.TENTAKO -> if (dark) TentakoDark else TentakoLight
+    palette >= Palette.DRACULA -> editorScheme(palette, dark) ?: if (dark) GitHubDark else GitHubLight
+    palette == Palette.GITHUB_DIMMED -> if (dark) GitHubDimmed else GitHubLight
+    palette == Palette.GITHUB_CONTRAST -> if (dark) GitHubContrastDark else GitHubContrastLight
+    palette == Palette.GITHUB_COLORBLIND || palette == Palette.GITHUB_TRITANOPIA -> {
+        val base = if (dark) GitHubDark else GitHubLight
+        val st = stateColors(palette, dark)
+        base.copy(error = st.closed)
     }
+    else -> if (dark) GitHubDark else GitHubLight
 }
 
 /** readable text on it, soft container */
@@ -241,18 +247,21 @@ fun systemAnimatorScale(): Float {
     }
 }
 
+private fun ColorScheme.onBlack() = copy(
+    background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF0B0B0B), surfaceContainer = Color(0xFF121212),
+    surfaceContainerHigh = Color(0xFF1A1A1A), surfaceContainerHighest = Color(0xFF222222),
+)
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TentakoTheme(settings: Settings, content: @Composable () -> Unit) {
     val dark = isDark(settings, isSystemInDarkTheme())
-    var colors: ColorScheme = paletteScheme(settings.palette, dark).withAccent(settings.accent, dark)
-    if (dark && settings.pureBlack) {
-        colors = colors.copy(
-            background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black,
-            surfaceContainerLow = Color(0xFF0B0B0B), surfaceContainer = Color(0xFF121212),
-            surfaceContainerHigh = Color(0xFF1A1A1A), surfaceContainerHighest = Color(0xFF222222),
-        )
-    }
+    val base = paletteScheme(settings.palette, dark)
+    val black = dark && settings.pureBlack
+    val colors = remember(base, settings.accent, dark, black) { base.withAccent(settings.accent, dark).let { if (black) it.onBlack() else it }.legible(dark) }
+    val states = remember(settings.palette, dark) { stateColors(settings.palette, dark) }
+    val shapes = remember(settings.corners) { shapesFor(settings.corners) }
     // "remove animations" in android also stops the swarm and other endless loops
     val effective = effectiveMotion(settings.motion, systemAnimatorScale())
     val motion = when (effective) {
@@ -263,9 +272,9 @@ fun TentakoTheme(settings: Settings, content: @Composable () -> Unit) {
     val density = LocalDensity.current
     val scaled = remember(density, settings.textScale) { Density(density.density, density.fontScale * settings.textScale) }
     val haptics = if (settings.haptics) LocalHapticFeedback.current else NoHaptics
-    MaterialExpressiveTheme(colorScheme = colors, motionScheme = motion, shapes = shapesFor(settings.corners)) {
+    MaterialExpressiveTheme(colorScheme = colors, motionScheme = motion, shapes = shapes) {
         CompositionLocalProvider(
-            LocalStateColors provides stateColors(settings.palette, dark),
+            LocalStateColors provides states,
             LocalSettings provides if (effective == settings.motion) settings else settings.copy(motion = effective),
             LocalDensity provides scaled,
             LocalHapticFeedback provides haptics,

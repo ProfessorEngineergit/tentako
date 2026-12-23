@@ -1,43 +1,44 @@
 package io.github.professorengineergit.tentako.features.issues
 
-import io.github.professorengineergit.tentako.ui.TentakoLoader
-import io.github.professorengineergit.tentako.ui.RefreshBox
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.listEnd
+import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,17 +52,29 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.ui.EmptyState
+import io.github.professorengineergit.tentako.ui.KeepFresh
 import io.github.professorengineergit.tentako.ui.MainViewModel
+import io.github.professorengineergit.tentako.ui.PreloadRows
+import io.github.professorengineergit.tentako.ui.PreloadTarget
+import io.github.professorengineergit.tentako.ui.RefreshBox
+import io.github.professorengineergit.tentako.ui.RefreshFailed
 import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
+import io.github.professorengineergit.tentako.ui.SelectionBar
+import io.github.professorengineergit.tentako.ui.Snack
+import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.StaleBanner
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.TentakoLoader
+import io.github.professorengineergit.tentako.ui.ToTop
+import io.github.professorengineergit.tentako.ui.grouped
+import io.github.professorengineergit.tentako.ui.rememberSelection
 import kotlinx.coroutines.launch
 
 @Composable
 fun TriageScreen(repository: String, main: MainViewModel) {
     ScreenScaffold(stringResource(R.string.issues_triage), main, subtitle = repository) { padding ->
-        TriageList(listOf(repository), main, Modifier.padding(padding))
+        TriageList(listOf(repository), main, Modifier.underBars(padding))
     }
 }
 
@@ -78,142 +91,146 @@ fun triageScope(repos: List<String>?, owner: String?): List<String> = when {
 fun TriageList(repos: List<String>?, main: MainViewModel, modifier: Modifier = Modifier, owner: String? = null) {
     val prefs by IssuesSettings.state.collectAsState()
     val viewer by IssuesStore.viewer.collectAsState()
+    val viewerProblem by IssuesStore.viewerProblem.collectAsState()
     LaunchedEffect(Unit) { IssuesStore.loadViewer() }
     // no repos or owner: everything of the signed-in user
     val scope = triageScope(repos, owner ?: viewer.takeIf { repos.isNullOrEmpty() })
     if (scope.isEmpty()) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            viewerProblem?.let { EmptyState(TentakoIcons.CloudOff, it.message(), action = stringResource(R.string.retry)) { IssuesStore.loadViewer() } } ?: TentakoLoader()
+        }
         return
     }
     val model: IssueSearchModel = viewModel(key = "issues:triage:" + scope.joinToString(" ")) { IssueSearchModel(scope) }
     val filter = IssueFilter.triage(prefs.triageUnlabeled, prefs.triageUnassigned, prefs.triageLabel)
     LaunchedEffect(filter) { model.apply(filter) }
     val state by model.state.collectAsStateWithLifecycle()
-    io.github.professorengineergit.tentako.ui.KeepFresh(state.fetchedAt, busy = state.loading) { model.revalidate(it) }
+    KeepFresh(state.fetchedAt, busy = state.loading) { model.revalidate(it) }
     val multiRepo = scope.size != 1 || !scope[0].startsWith("repo:")
 
-    var handled by remember { mutableStateOf(emptySet<String>()) }
-    var selected by remember { mutableStateOf(emptySet<String>()) }
-    var picker by remember { mutableStateOf<Pair<Picker, List<IssueRow>>?>(null) }
-    var closing by remember { mutableStateOf<List<IssueRow>?>(null) }
-    val rows = state.rows.filter { it.key !in handled }
-    val selecting = selected.isNotEmpty()
+    // whatever got a label, somebody assigned or was closed is dealt with
+    val rows = rememberRows(state) { before, now -> now.labels == before.labels && now.assignees == before.assignees && filter.keeps(now, viewer) }
+    val selection = rememberSelection()
+    LaunchedEffect(rows) { if (state.loaded) selection.retain(rows.map { it.key }.toSet()) }
+    var sheet by rememberSaveable { mutableStateOf<TriageSheet?>(null) }
+    // one row, or all selected ones
+    var target by rememberSaveable { mutableStateOf<String?>(null) }
+    val open = (main.stack.last() as? Route.Thread)?.takeIf { main.twoPane }?.let { IssuesStore.key(it.repository, it.number) }
 
-    fun done(targets: List<IssueRow>, changes: List<Change>, message: Int, args: List<Any> = emptyList()) {
-        val keys = targets.map { it.key }.toSet()
-        handled = handled + keys
-        selected = selected - keys
-        IssuesStore.changeAll(changes, message, args) { handled = handled - keys }
+    fun ask(what: TriageSheet, row: IssueRow? = null) {
+        target = row?.key
+        sheet = what
     }
 
-    fun assignMe(targets: List<IssueRow>) {
-        val me = viewer ?: return
-        done(targets, targets.map { Change.AddAssignees(it.repository, it.number, listOf(me)) }, R.string.issues_snack_assigned)
+    fun done(changes: List<Change>, message: Int, args: List<Any> = emptyList()) {
+        sheet = null
+        if (target == null) selection.clear()
+        IssuesStore.changeAll(changes, message, args)
     }
 
-    fun closeNotPlanned(targets: List<IssueRow>) =
-        done(targets, targets.map { Change.Close(it.repository, it.number, "not_planned") }, R.string.issues_snack_closed_count, listOf(targets.size))
+    fun close(targets: List<IssueRow>, reason: String) =
+        done(targets.map { Change.Close(it.repository, it.number, reason) }, R.string.issues_snack_closed_many, listOf(targets.size))
 
-    fun swipe(action: TriageSwipe, row: IssueRow) = when (action) {
-        TriageSwipe.ASSIGN_ME -> assignMe(listOf(row))
-        TriageSwipe.CLOSE_NOT_PLANNED -> closeNotPlanned(listOf(row))
-        TriageSwipe.LABEL -> picker = Picker.LABELS to listOf(row)
-        TriageSwipe.NONE -> {}
+    fun swipe(action: TriageSwipe, row: IssueRow) {
+        target = row.key
+        when (action) {
+            TriageSwipe.ASSIGN_ME -> viewer?.let { done(listOf(Change.AddAssignees(row.repository, row.number, listOf(it))), R.string.issues_snack_assigned) }
+                ?: viewerProblem?.let { Snacks.show(Snack(it.text, listOfNotNull(it.arg))) }
+            TriageSwipe.CLOSE_NOT_PLANNED -> close(listOf(row), "not_planned")
+            TriageSwipe.LABEL -> ask(TriageSheet.LABELS, row)
+            TriageSwipe.NONE -> {}
+        }
     }
 
     Column(modifier.fillMaxSize()) {
-        if (selecting) {
-            val targets = rows.filter { it.key in selected }
+        if (selection.active) {
+            val targets = rows.filter { it.key in selection }
+            // labels and people belong to one repository
             val oneRepo = targets.map { it.repository }.distinct().size == 1
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { selected = emptySet() }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
-                    Text(pluralStringResource(R.plurals.issues_selected, targets.size, targets.size), Modifier.weight(1f))
-                    IconButton(enabled = oneRepo, onClick = { picker = Picker.LABELS to targets }) { Icon(IssueIcons.Label, stringResource(R.string.issues_add_labels)) }
-                    IconButton(enabled = oneRepo, onClick = { picker = Picker.ASSIGNEES to targets }) { Icon(Icons.Filled.Person, stringResource(R.string.issues_assign)) }
-                    IconButton(onClick = { closing = targets }) { Icon(TentakoIcons.NotPlanned, stringResource(R.string.issues_close_not_planned)) }
-                }
-            }
+            // below a bar that already keeps clear of the system bars
+            Box(Modifier.consumeWindowInsets(WindowInsets.safeDrawing)) { SelectionBar(selection, all = { rows.map { it.key } }) {
+                IconButton(enabled = oneRepo, onClick = { ask(TriageSheet.LABELS) }) { Icon(IssueIcons.Label, stringResource(R.string.issues_add_labels)) }
+                IconButton(enabled = oneRepo, onClick = { ask(TriageSheet.ASSIGNEES) }) { Icon(IssueIcons.People, stringResource(R.string.issues_assign)) }
+                IconButton(onClick = { ask(TriageSheet.CLOSE) }) { Icon(TentakoIcons.IssueClosed, stringResource(R.string.issues_close_short)) }
+            } }
         }
         StaleBanner(state.stale, state.fetchedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        if (state.failedPage == 1 && state.loaded && state.stale == null) state.problem?.let { RefreshFailed(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { model.refresh() } }
         val list = rememberLazyListState()
-        val nearEnd by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= list.layoutInfo.totalItemsCount - 5 } == true } }
-        LaunchedEffect(nearEnd) { if (nearEnd) model.more() }
-        RefreshBox(isRefreshing = state.loading && state.loaded, onRefresh = { handled = emptySet(); model.refresh() }, modifier = Modifier.fillMaxSize()) {
+        PreloadRows(list, remember(rows) { rows.associate { it.key to PreloadTarget(it.repository, it.number, it.updatedAt) } })
+        LoadMore(list, state, rows.size, model)
+        RefreshBox(isRefreshing = state.loading && state.loaded, onRefresh = { model.refresh() }, modifier = Modifier.fillMaxSize()) {
             when {
                 !state.loaded && state.problem != null -> EmptyState(TentakoIcons.CloudOff, state.problem!!.message(), action = stringResource(R.string.retry)) { model.refresh() }
-                !state.loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
+                !state.loaded || rows.isEmpty() && !state.end && state.problem == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
                 rows.isEmpty() -> EmptyState(TentakoIcons.Done, stringResource(R.string.issues_triage_empty), stringResource(R.string.issues_triage_empty_text))
-                else -> LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
+                else -> LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = listEnd()) {
                     item {
-                        Text(
-                            pluralStringResource(R.plurals.issues_triage_waiting, state.total, state.total),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                        )
+                        val total = (state.total - (state.rows.size - rows.size)).coerceAtLeast(rows.size)
+                        ListCount(pluralStringResource(R.plurals.issues_triage_waiting, total, total))
                     }
-                    items(rows, key = { it.key }) { row ->
-                        val toggle = { selected = if (row.key in selected) selected - row.key else selected + row.key }
-                        TriageSwipeRow(prefs, enabled = !selecting, onSwipe = { swipe(it, row) }) {
+                    itemsIndexed(rows, key = { _, it -> it.key }) { index, row ->
+                        TriageSwipeRow(prefs, enabled = !selection.active, modifier = Modifier.grouped(index, rows.size), onSwipe = { swipe(it, row) }) {
                             IssueRowItem(
-                                row, multiRepo, selected = row.key in selected, selecting = selecting,
-                                onClick = { if (selecting) toggle() else main.navigate(Route.Thread(row.repository, row.number, row.title)) },
-                                onLongClick = toggle,
+                                row, multiRepo, selection, highlighted = row.key == open,
+                                onOpen = { main.navigate(Route.Thread(row.repository, row.number, row.title)) },
                             ) {
-                                if (!selecting) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    TextButton(onClick = { picker = Picker.LABELS to listOf(row) }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(stringResource(R.string.issues_label_action)) }
-                                    TextButton(onClick = { picker = Picker.ASSIGNEES to listOf(row) }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(stringResource(R.string.issues_assign)) }
-                                    TextButton(onClick = { closeNotPlanned(listOf(row)) }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(stringResource(R.string.issues_close_short)) }
-                                    TextButton(
-                                        onClick = { main.navigate(IssuesFeature.screen(row.repository, row.number.toString(), "manage", "duplicate")) },
-                                        contentPadding = PaddingValues(horizontal = 8.dp),
-                                    ) { Text(stringResource(R.string.issues_duplicate_short)) }
-                                }
+                                if (!selection.active) TriageButtons(
+                                    onLabel = { ask(TriageSheet.LABELS, row) }, onAssign = { ask(TriageSheet.ASSIGNEES, row) }, onClose = { ask(TriageSheet.CLOSE, row) },
+                                    onDuplicate = { main.navigate(IssuesFeature.screen(row.repository, row.number.toString(), "manage", "duplicate")) },
+                                )
                             }
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
-                    if (!state.end) item { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
+                    listFooter(state, model)
                 }
             }
+            ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
         }
     }
 
-    picker?.let { (kind, targets) ->
-        val repository = targets.first().repository
-        when (kind) {
-            Picker.LABELS -> LabelPicker(repository, emptySet(), onDone = { chosen ->
-                picker = null
-                if (chosen.isNotEmpty()) done(targets, targets.map { Change.AddLabels(it.repository, it.number, chosen.map { l -> l.name }) }, R.string.issues_snack_labels)
-            }, onDismiss = { picker = null })
-            Picker.ASSIGNEES -> AssigneePicker(repository, emptySet(), onDone = { chosen ->
-                picker = null
-                if (chosen.isNotEmpty()) done(targets, targets.map { Change.AddAssignees(it.repository, it.number, chosen.map { p -> p.login }) }, R.string.issues_snack_assigned)
-            }, onDismiss = { picker = null })
-            else -> picker = null
-        }
+    val what = sheet ?: return
+    val targets = rows.filter { if (target != null) it.key == target else it.key in selection }
+    if (targets.isEmpty()) {
+        // dealt with elsewhere meanwhile
+        if (state.loaded) LaunchedEffect(Unit) { sheet = null }
+        return
     }
-    closing?.let { targets ->
-        ConfirmDialog(
-            stringResource(R.string.issues_close_confirm_title),
-            pluralStringResource(R.plurals.issues_close_confirm_text, targets.size, targets.size, targets.joinToString(", ") { "#${it.number}" }),
-            stringResource(R.string.issues_close_not_planned),
-            onConfirm = { closing = null; closeNotPlanned(targets) },
-            onDismiss = { closing = null },
-        )
+    val repository = targets.first().repository
+    when (what) {
+        TriageSheet.LABELS -> LabelPicker(repository, emptySet(), onDone = { chosen ->
+            if (chosen.isEmpty()) sheet = null
+            else done(targets.map { Change.AddLabels(it.repository, it.number, chosen.map { l -> l.name }, chosen.map { l -> l.color }) }, R.string.issues_snack_labels)
+        }, onDismiss = { sheet = null })
+        TriageSheet.ASSIGNEES -> AssigneePicker(repository, emptySet(), onDone = { chosen ->
+            if (chosen.isEmpty()) sheet = null
+            else done(targets.map { Change.AddAssignees(it.repository, it.number, chosen.map { p -> p.login }) }, R.string.issues_snack_assigned)
+        }, onDismiss = { sheet = null })
+        TriageSheet.CLOSE -> CloseSheet(targets.size, onDismiss = { sheet = null }) { reason -> close(targets, reason) }
     }
 }
 
-private val IssueRow.key get() = "$repository#$number"
+private enum class TriageSheet { LABELS, ASSIGNEES, CLOSE }
+
+@Composable
+private fun TriageButtons(onLabel: () -> Unit, onAssign: () -> Unit, onClose: () -> Unit, onDuplicate: () -> Unit) {
+    // the words line up with the title above
+    FlowRow(Modifier.offset(x = (-6).dp)) {
+        listOf(
+            R.string.issues_label_action to onLabel, R.string.issues_assign to onAssign, R.string.issues_close_short to onClose, R.string.issues_duplicate_short to onDuplicate,
+        ).forEach { (text, action) -> TextButton(onClick = action, modifier = Modifier.defaultMinSize(minWidth = 1.dp), contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(text)) } }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TriageSwipeRow(prefs: IssuesPrefs, enabled: Boolean, onSwipe: (TriageSwipe) -> Unit, content: @Composable () -> Unit) {
-    val state = rememberSwipeToDismissBoxState()
+private fun TriageSwipeRow(prefs: IssuesPrefs, enabled: Boolean, modifier: Modifier, onSwipe: (TriageSwipe) -> Unit, content: @Composable () -> Unit) {
+    // not saved: a row that undo brings back starts where it belongs
+    val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled) { it * 0.4f } }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     SwipeToDismissBox(
-        state = state,
+        state = state, modifier = modifier,
         enableDismissFromStartToEnd = enabled && prefs.swipeRight != TriageSwipe.NONE,
         enableDismissFromEndToStart = enabled && prefs.swipeLeft != TriageSwipe.NONE,
         onDismiss = { direction ->

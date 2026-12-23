@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="threads_inbox_missing">Nicht geladen: %1$s</string>
+    <string name="threads_unread">Ungelesen</string>
+    <string name="threads_wake">Aufwecken</string>
+    <string name="threads_show_all">Alles anzeigen</string>
+    <string name="threads_show_less">Weniger anzeigen</string>
+    <string name="threads_open_repository">Repository öffnen</string>
+    <string name="threads_refresh_failed">Aktualisieren fehlgeschlagen: %1$s</string>
+    <string name="threads_newest_comment">Zum neuesten Kommentar</string>
+    <string name="work_no_bots">Ohne Bots</string>
+    <plurals name="thread_left_out">
+        <item quantity="one">Dazwischen fehlt etwa %d Kommentar.</item>
+        <item quantity="other">Dazwischen fehlen etwa %d Kommentare.</item>
+    </plurals>
+    <string name="thread_left_out_load">Nachladen</string>
+    <string name="thread_left_out_loading">Lädt …</string>
+</resources>

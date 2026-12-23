@@ -1,8 +1,8 @@
 package io.github.professorengineergit.tentako.features.issues
 
-import io.github.professorengineergit.tentako.features.repos.profileTap
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -21,17 +23,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -46,11 +47,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -58,27 +59,23 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
-import coil3.compose.AsyncImage
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Outbox
 import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.PillField
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
+import io.github.professorengineergit.tentako.ui.lowWindow
 import io.github.professorengineergit.tentako.ui.problem
 import kotlin.coroutines.cancellation.CancellationException
 
-/** first letter while loading or with images off */
+/** a comfortable line length, in the middle on wide windows */
+internal fun Modifier.readable(): Modifier = fillMaxWidth().wrapContentWidth().widthIn(max = 840.dp).fillMaxWidth()
+
 @Composable
-fun Avatar(person: Person, size: Dp = 24.dp, profile: Boolean = false) {
-    Box(
-        Modifier.size(size).clip(CircleShape).profileTap(person.login, profile).background(MaterialTheme.colorScheme.surfaceContainerHighest),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(person.login.take(1).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (person.avatarUrl.isNotBlank()) AsyncImage(person.avatarUrl, null, Modifier.size(size))
-    }
-}
+fun Avatar(person: Person, size: Dp = 24.dp, profile: Boolean = false) =
+    io.github.professorengineergit.tentako.features.repos.Avatar(person.login, person.avatarUrl.ifBlank { null }, size, profile = profile)
 
 fun labelColor(hex: String): Color = runCatching { Color("#$hex".toColorInt()) }.getOrDefault(Color.Gray)
 
@@ -100,7 +97,7 @@ fun copyText(text: String, label: String = "text") {
 }
 
 @Composable
-fun MarkdownEditor(text: String, onText: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, minLines: Int = 8) {
+fun MarkdownEditor(text: String, onText: (String) -> Unit, placeholder: String, repository: String, modifier: Modifier = Modifier, minLines: Int = 8) {
     var preview by rememberSaveable { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -117,10 +114,7 @@ fun MarkdownEditor(text: String, onText: (String) -> Unit, placeholder: String, 
                 else MarkdownText(text)
             }
         } else {
-            OutlinedTextField(
-                value = text, onValueChange = onText, minLines = minLines, placeholder = { Text(placeholder) },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            MarkdownField(text, onText, placeholder, repository, minLines = minLines)
         }
     }
 }
@@ -139,8 +133,8 @@ fun PendingCard(items: List<Pair<Outbox.Pending, Change>>, modifier: Modifier = 
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            failed.forEach { (item, _) ->
-                Text(stringResource(R.string.pending_failed, item.error.orEmpty()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+            failed.forEach { (item, change) ->
+                Text(stringResource(R.string.issues_not_sent, stringResource(changeText(change)), item.error.orEmpty()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
                 Row {
                     TextButton(onClick = { IssuesStore.retry(item.id) }) { Text(stringResource(R.string.retry)) }
                     TextButton(onClick = { IssuesStore.discard(item.id) }) { Text(stringResource(R.string.issues_discard)) }
@@ -150,9 +144,44 @@ fun PendingCard(items: List<Pair<Outbox.Pending, Change>>, modifier: Modifier = 
     }
 }
 
+@StringRes
+private fun changeText(change: Change): Int = when (change) {
+    is Change.SetLabels, is Change.AddLabels, is Change.RemoveLabel -> R.string.issues_labels
+    is Change.SetAssignees, is Change.AddAssignees, is Change.RemoveAssignees -> R.string.issues_assignees
+    is Change.SetMilestone -> R.string.issues_milestone
+    is Change.SetType -> R.string.issues_type
+    is Change.Lock -> R.string.issues_lock
+    is Change.Unlock -> R.string.issues_unlock
+    is Change.Subscribe -> R.string.issues_notify_me
+    is Change.Pin -> if (change.pinned) R.string.issues_pin else R.string.issues_unpin
+    is Change.SubIssue -> R.string.issues_sub_issue
+    is Change.BlockedBy -> R.string.issues_blocked_by
+    is Change.React -> R.string.issues_react
+    is Change.EditThread -> R.string.issues_edit_thread
+    is Change.EditComment -> R.string.issues_edit_comment
+    is Change.DeleteComment -> R.string.issues_delete
+    is Change.Minimize -> if (change.reason != null) R.string.issues_hide else R.string.issues_unhide
+    is Change.Close -> when (change.reason) {
+        "completed" -> R.string.issues_close_completed
+        "not_planned" -> R.string.issues_close_not_planned
+        "duplicate" -> R.string.issues_close_duplicate
+        else -> R.string.issues_close_short
+    }
+    is Change.Reopen -> R.string.issues_reopen_short
+    is Change.Transfer -> R.string.issues_transfer
+    is Change.DeleteIssue -> R.string.issues_delete_issue
+    is Change.Unduplicate -> R.string.issues_unmark_duplicate
+    is Change.Create -> R.string.issues_new
+    is Change.SaveLabel -> if (change.was == null) R.string.issues_label_new else R.string.issues_label_edit
+    is Change.DeleteLabel -> R.string.issues_label_remove
+    is Change.SaveMilestone -> if (change.milestone == null) R.string.issues_milestone_new else R.string.issues_milestone_edit
+    is Change.OpenMilestone -> R.string.issues_milestone_edit
+    is Change.DeleteMilestone -> R.string.issues_milestone_remove
+}
+
 /** for anything big or hard to undo */
 @Composable
-fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, enabled: Boolean = true, extra: @Composable () -> Unit = {}) {
+fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, enabled: Boolean = true, danger: Boolean = false, extra: @Composable () -> Unit = {}) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -162,7 +191,12 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () ->
                 extra()
             }
         },
-        confirmButton = { TextButton(onClick = onConfirm, enabled = enabled) { Text(confirm) } },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm, enabled = enabled,
+                colors = if (danger) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error) else ButtonDefaults.textButtonColors(),
+            ) { Text(confirm) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
@@ -181,16 +215,22 @@ fun <T> PickerSheet(
     onDismiss: () -> Unit,
     /** keeps chosen values the loaded list lacks (beyond the page limit, no longer assignable) */
     missing: (String) -> T? = { null },
+    /** something else than what is listed, by its name */
+    typed: ((String) -> T)? = null,
     none: String? = null,
     onNone: () -> Unit = {},
     leading: @Composable (T) -> Unit = {},
     supporting: (T) -> String? = { null },
+    /** as many as [load] gets at most */
+    limit: Int = Int.MAX_VALUE,
 ) {
     var items by remember { mutableStateOf<List<T>?>(null) }
     var failure by remember { mutableStateOf<io.github.professorengineergit.tentako.ui.Problem?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
-    var chosen by remember { mutableStateOf(selected) }
+    var chosen by rememberSaveable(stateSaver = listSaver<Set<String>, String>({ it.toList() }, { it.toSet() })) { mutableStateOf(selected) }
+    // on a phone's side, with the keyboard open, every line counts
+    val low = lowWindow()
     val context = LocalContext.current
     val problemText = failure
     LaunchedEffect(attempt) {
@@ -204,9 +244,15 @@ fun <T> PickerSheet(
         }
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        val field: @Composable (Modifier) -> Unit = { modifier ->
+            PillField(
+                value = query, onValueChange = { query = it }, leadingIcon = { Icon(Icons.Filled.Search, null) },
+                placeholder = if (low) title else stringResource(R.string.issues_filter_items), modifier = modifier,
+            )
+        }
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (low) field(Modifier.weight(1f)) else Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 if (multi) {
                     Button(onClick = {
                         val loaded = items.orEmpty()
@@ -217,11 +263,7 @@ fun <T> PickerSheet(
                     }
                 }
             }
-            OutlinedTextField(
-                value = query, onValueChange = { query = it }, singleLine = true,
-                leadingIcon = { Icon(Icons.Filled.Search, null) },
-                placeholder = { Text(stringResource(R.string.issues_filter_items)) }, modifier = Modifier.fillMaxWidth(),
-            )
+            if (!low) field(Modifier.fillMaxWidth())
         }
         val list = items
         when {
@@ -243,7 +285,15 @@ fun <T> PickerSheet(
                             )
                         }
                     }
-                    if (shown.isEmpty()) {
+                    val name = query.trim()
+                    if (typed != null && name.isNotEmpty() && ' ' !in name && shown.none { key(it).equals(name, true) }) item(key = " typed") {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.issues_use_typed, name)) },
+                            leadingContent = { Icon(Icons.Filled.Search, null) },
+                            modifier = Modifier.clickable(role = Role.Button) { onDone(listOf(typed(name))) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        )
+                    } else if (shown.isEmpty()) {
                         item { Text(stringResource(R.string.issues_nothing_found), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     items(shown, key = { key(it) }) { item ->
@@ -263,7 +313,9 @@ fun <T> PickerSheet(
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    if (list.size >= limit) item {
+                        Text(stringResource(R.string.issues_picker_more, limit), Modifier.padding(20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

@@ -12,6 +12,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.provideContent
+import io.github.professorengineergit.tentako.data.Session
 import io.github.professorengineergit.tentako.screenshots.TestApplication
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
@@ -73,11 +74,44 @@ class WidgetScreenshotTest {
         }
     }
 
-    @Test @Config(qualifiers = "+notnight") fun graphLight() { variant = "-light"; graph() }
-    @Test fun graph() = shoot("graph", ContributionWidget(), WidgetState.preview(WidgetKind.GRAPH, graph = GraphConfig(weeks = 52)))
-    @Test fun inbox() = shoot("inbox", InboxWidget(), WidgetState.preview(WidgetKind.INBOX))
-    @Test fun badge() = shoot("badge", BadgeWidget(), WidgetState.preview(WidgetKind.BADGE))
-    @Test fun reviews() = shoot("reviews", ReviewsWidget(), WidgetState.preview(WidgetKind.REVIEWS))
-    @Test fun ci() = shoot("ci", CiWidget(), WidgetState.preview(WidgetKind.CI))
-    @Test fun actions() = shoot("actions", ActionsWidget(), WidgetState.preview(WidgetKind.ACTIONS))
+    private fun all(variant: String) {
+        this.variant = variant
+        for (kind in WidgetKind.entries) {
+            val config = WidgetConfig.defaultFor(kind).let { if (kind == WidgetKind.SEARCH) it.copy(query = "is:open") else it }
+            shoot(kind.name.lowercase(), Widgets.widget(kind) as TentakoWidget, WidgetState.preview(kind, config, GraphConfig(weeks = 52)))
+        }
+    }
+
+    @Test fun dark() = all("")
+    @Test @Config(qualifiers = "+notnight") fun light() = all("-light")
+
+    @Test @Config(qualifiers = "+de") fun germanLargeFont() {
+        RuntimeEnvironment.setFontScale(2f)
+        all("-de-font2")
+    }
+
+    private val OLD = System.currentTimeMillis() - 5 * 3_600_000L
+
+    /** signed out, loading, refused and empty */
+    @Test @Config(qualifiers = "+de") fun states() {
+        variant = "-states"
+        val account = Session.Kind.ACCOUNT
+        for (kind in listOf(WidgetKind.INBOX, WidgetKind.BADGE, WidgetKind.REVIEWS, WidgetKind.CI, WidgetKind.GRAPH, WidgetKind.SEARCH)) {
+            val widget = Widgets.widget(kind) as TentakoWidget
+            val config = WidgetConfig.defaultFor(kind).copy(query = "is:open", repos = listOf("example/ink", "example/reef"))
+            fun state(session: Session.Kind, snapshot: Snapshot) = WidgetState(1, config, GraphConfig(), snapshot, session, interactive = false, owner = "ann ")
+            fun loaded(problem: LoadProblem?, graph: GraphProblem?) = Snapshot(
+                kind = account, owner = "ann ", inbox = InboxEntry(0, false, emptyList(), OLD, false, problem = problem),
+                lists = listOf(WidgetSync.REVIEWS_QUERY, "is:open").associate { WidgetApi.key(SearchType.ISSUES, it) to ListEntry(problem = problem, fetchedAt = OLD) },
+                runs = config.repos.associateWith { RunsEntry(problem = problem, fetchedAt = OLD) },
+                calendars = mapOf(GraphConfig.ME to CalendarEntry(problem = graph)),
+            )
+            val name = kind.name.lowercase()
+            shoot("$name-signedout", widget, state(Session.Kind.SIGNED_OUT, Snapshot()))
+            shoot("$name-loading", widget, state(account, Snapshot(kind = account, owner = "ann ")))
+            shoot("$name-expired", widget, state(account, loaded(LoadProblem.SIGN_IN, GraphProblem.SIGN_IN)))
+            shoot("$name-down", widget, state(account, loaded(LoadProblem.UNAVAILABLE, GraphProblem.UNAVAILABLE)))
+            shoot("$name-empty", widget, state(account, loaded(null, null)))
+        }
+    }
 }

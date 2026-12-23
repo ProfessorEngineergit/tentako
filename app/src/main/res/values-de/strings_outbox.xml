@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outbox_nothing">Alles ist gesendet</string>
+    <string name="outbox_unclear">Unklar, ob das bei GitHub angekommen ist. Sieh dort nach, bevor du es erneut sendest.</string>
+    <string name="outbox_sign_in">%1$s muss sich neu anmelden</string>
+    <string name="outbox_read">Als gelesen markieren</string>
+    <string name="outbox_done">Als erledigt markieren</string>
+    <string name="outbox_comment">Kommentar zu %1$s</string>
+    <string name="outbox_close">%1$s schließen</string>
+    <string name="outbox_reopen">%1$s wieder öffnen</string>
+    <string name="outbox_change">Änderung</string>
+    <string name="outbox_change_in">Änderung in %1$s</string>
+    <string name="outbox_refused">Nicht gesendet: %1$s. %2$s</string>
+    <string name="outbox_show">Anzeigen</string>
+    <string name="outbox_reply_failed">Deine Antwort wurde nicht gesendet</string>
+    <string name="set_preload">Vorladen</string>
+    <string name="set_preload_smart">Überall</string>
+    <string name="set_preload_wifi">WLAN</string>
+    <string name="set_preload_off">Aus</string>
+    <string name="set_preload_smart_text">Was du ansiehst, ist schon da, bevor du tippst. Mobil nur das Wenige, bei dem du stehen bleibst.</string>
+    <string name="set_preload_wifi_text">Was du ansiehst, ist schon da, bevor du tippst. Nie über mobile Daten.</string>
+    <string name="set_preload_off_text">Alles lädt erst, wenn du es öffnest.</string>
+</resources>

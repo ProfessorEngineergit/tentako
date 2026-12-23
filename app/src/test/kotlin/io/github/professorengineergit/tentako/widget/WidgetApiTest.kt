@@ -77,7 +77,11 @@ class WidgetApiTest {
         assertEquals(CiState.SKIPPED, WidgetApi.ciState("completed", "skipped"))
         assertEquals(CiState.RUNNING, WidgetApi.ciState("in_progress", null))
         assertEquals(CiState.QUEUED, WidgetApi.ciState("waiting", null))
-        assertEquals(CiState.NEUTRAL, WidgetApi.ciState(null, null))
+        assertEquals(CiState.APPROVAL, WidgetApi.ciState("completed", "action_required"))
+        assertEquals(CiState.NEUTRAL, WidgetApi.ciState("completed", "stale"))
+        // completed, but GitHub hasn't written down how yet
+        assertEquals(CiState.NEUTRAL, WidgetApi.ciState("completed", null))
+        assertEquals(CiState.QUEUED, WidgetApi.ciState(null, null))
     }
 
     @Test fun keysAndPaths() {

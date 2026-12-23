@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+
 /** Tiny YAML reader, just enough for issue forms and their config. Scalars come back as strings, maps keep file order. Never throws; anything it can't read becomes a plain string */
 object Yaml {
     fun parse(text: String): Any? {

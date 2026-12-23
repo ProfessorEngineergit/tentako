@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -11,7 +13,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Surface
@@ -44,7 +49,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -85,6 +89,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.LayoutMode
 import io.github.professorengineergit.tentako.data.TabId
 import io.github.professorengineergit.tentako.data.TabLabels
@@ -164,23 +169,34 @@ fun Modifier.longPressAnywhere(holdFactor: Float = 1f, onLongPress: () -> Unit):
 }
 
 @Composable
-private fun TabIcon(tab: TabSpec, selected: Boolean) {
+private fun TabIcon(tab: TabSpec, selected: Boolean, named: Boolean) {
     val level = LocalSettings.current.motion
     val scale by animateFloatAsState(if (selected) 1.08f else 1f, Motion.bouncy(level), label = "tabIcon")
-    val icon = @Composable { Icon(tab.icon, null, Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) }
-    if (tab.badge > 0) BadgedBox(badge = { Badge { Text("${tab.badge}") } }) { icon() } else icon()
+    // without a label below, the icon has to say the name
+    val icon = @Composable { Icon(tab.icon, if (named) null else stringResource(tab.label), Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) }
+    if (tab.badge > 0) BadgedBox(badge = { Badge { Text(if (tab.badge > 99) "99+" else "${tab.badge}", style = MaterialTheme.typography.labelSmall.upTo(1.3f)) } }) { icon() } else icon()
 }
 
 private fun labelFor(labels: TabLabels, tab: TabSpec): (@Composable () -> Unit)? =
     if (labels == TabLabels.NEVER) null else ({ TabText(stringResource(tab.label)) })
 
-// shrinks a bit instead of getting cut off with many tabs
+/** grows with the system's font size only this far, for the few places that can't make room */
 @Composable
-private fun TabText(text: String) {
-    val style = LocalTextStyle.current
+internal fun TextStyle.upTo(scale: Float): TextStyle {
+    val now = LocalDensity.current.fontScale
+    return if (now <= scale) this else copy(fontSize = fontSize * (scale / now), lineHeight = lineHeight * (scale / now))
+}
+
+// shrinks a bit instead of getting cut off with many tabs or large text; [grow] caps the text size
+// so that short and long names in one bar don't end up far apart
+@Composable
+internal fun TabText(text: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, grow: Float = 1.3f) {
+    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val least = 9.sp / scale
+    val most = style.fontSize * (minOf(scale, grow) / scale)
     BasicText(
-        text, maxLines = 1, style = style.copy(color = LocalContentColor.current),
-        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+        text, modifier, maxLines = 1, style = style.copy(color = LocalContentColor.current),
+        autoSize = TextAutoSize.StepBased(minFontSize = least, maxFontSize = most, stepSize = 0.5.sp),
     )
 }
 
@@ -213,7 +229,7 @@ fun TabBar(tabs: List<TabSpec>, selected: TabId?, labels: TabLabels, onSelect: (
     }
     Surface(color = colors.surfaceContainer, tonalElevation = 0.dp) {
         Box(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(80.dp)
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(horizontal = 4.dp).height(80.dp)
                 .onSizeChanged { width = it.width }
                 .longPressAnywhere(ARRANGE_HOLD) { longPress() },
         ) {
@@ -247,14 +263,14 @@ fun TabBar(tabs: List<TabSpec>, selected: TabId?, labels: TabLabels, onSelect: (
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(Modifier.padding(top = 12.dp).height(32.dp).graphicsLayer { scaleX = squash; scaleY = squash }, contentAlignment = Alignment.Center) {
-                            CompositionLocalProvider(LocalContentColor provides content) { TabIcon(tab, isSelected) }
+                            CompositionLocalProvider(LocalContentColor provides content) { TabIcon(tab, isSelected, showLabel) }
                         }
                         AnimatedVisibility(showLabel || labels == TabLabels.ALWAYS) {
                             CompositionLocalProvider(
                                 LocalContentColor provides if (isSelected) colors.onSurface else colors.onSurfaceVariant,
                                 LocalTextStyle provides MaterialTheme.typography.labelMedium,
                             ) {
-                                Box(Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp)) { TabText(stringResource(tab.label)) }
+                                Box(Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp)) { TabText(stringResource(tab.label)) }
                             }
                         }
                     }
@@ -269,17 +285,20 @@ fun TabRail(tabs: List<TabSpec>, selected: TabId?, labels: TabLabels, onSelect: 
     val longPress by rememberUpdatedState(onLongPress)
     NavigationRail(
         Modifier.fillMaxHeight()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+            .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime).only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
             .longPressAnywhere(ARRANGE_HOLD) { longPress() },
     ) {
         // scroll for many tabs in a short landscape window
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
             Spacer(Modifier.height(8.dp))
             tabs.forEach { tab ->
+                val inView = remember { BringIntoViewRequester() }
+                LaunchedEffect(selected, tabs.size) { if (selected == tab.id) inView.bringIntoView() }
                 NavigationRailItem(
+                    modifier = Modifier.bringIntoViewRequester(inView),
                     selected = selected == tab.id,
                     onClick = { onSelect(tab) },
-                    icon = { TabIcon(tab, selected == tab.id) },
+                    icon = { TabIcon(tab, selected == tab.id, labels == TabLabels.ALWAYS || (labels == TabLabels.SELECTED && selected == tab.id)) },
                     label = labelFor(labels, tab),
                     alwaysShowLabel = labels == TabLabels.ALWAYS,
                 )
@@ -294,14 +313,14 @@ fun TopTabs(tabs: List<TabSpec>, selected: TabId?, labels: TabLabels, onSelect: 
     val index = tabs.indexOfFirst { it.id == selected }.coerceAtLeast(0)
     PrimaryScrollableTabRow(
         selectedTabIndex = index, edgePadding = 8.dp,
-        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).longPressAnywhere(ARRANGE_HOLD) { longPress() },
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).longPressAnywhere(ARRANGE_HOLD) { longPress() },
     ) {
         tabs.forEachIndexed { i, tab ->
             val showLabel = labels == TabLabels.ALWAYS || (labels == TabLabels.SELECTED && i == index)
             Tab(
                 selected = i == index,
                 onClick = { onSelect(tab) },
-                icon = { TabIcon(tab, i == index) },
+                icon = { TabIcon(tab, i == index, showLabel) },
                 text = if (showLabel) ({ Text(stringResource(tab.label), maxLines = 1) }) else null,
                 selectedContentColor = MaterialTheme.colorScheme.primary,
                 unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -338,12 +357,14 @@ fun DrawerTabs(tabs: List<TabSpec>, selected: TabId?, onSelect: (TabSpec) -> Uni
 
 @Composable
 fun LayoutButton(main: MainViewModel) {
-    IconButton(onClick = { main.layoutSheet = true }) { Icon(LayoutIcons.Layout, stringResource(R.string.layout_switch)) }
+    // a guest has one tab only, nothing to rearrange, but no other way to the settings
+    if (AppGraph.session.guest) IconButton(onClick = { main.navigate(Route.Settings) }) { Icon(Icons.Outlined.Settings, stringResource(R.string.tab_settings)) }
+    else IconButton(onClick = { main.layoutSheet = true }) { Icon(LayoutIcons.Layout, stringResource(R.string.layout_switch)) }
 }
 
 // minimal layout, tab roots only
 @Composable
 fun DrawerButton(main: MainViewModel) {
-    if (LocalSettings.current.layout != LayoutMode.MINIMAL || main.stack.size > 1) return
+    if (LocalSettings.current.layout != LayoutMode.MINIMAL || depthOf(main) > 1 || AppGraph.session.guest) return
     IconButton(onClick = { main.drawerOpen = true }) { Icon(Icons.Outlined.Menu, stringResource(R.string.open_menu)) }
 }

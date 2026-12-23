@@ -1,5 +1,10 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -93,7 +98,14 @@ fun Modifier.selectableRow(selection: Selection, key: String, onOpen: () -> Unit
 fun SelectionBar(selection: Selection, all: () -> Collection<String>, actions: @Composable RowScope.() -> Unit) {
     BackHandler(enabled = selection.active) { selection.clear() }
     TopAppBar(
-        title = { Text(pluralStringResource(R.plurals.selected_count, selection.size, selection.size)) },
+        title = {
+            val full = pluralStringResource(R.plurals.selected_count, selection.size, selection.size)
+            BoxWithConstraints(Modifier.semantics { contentDescription = full }) {
+                val style = LocalTextStyle.current
+                val measured = rememberTextMeasurer().measure(full, style, maxLines = 1, softWrap = false).size.width
+                Text(if (measured <= constraints.maxWidth) full else selection.size.toString(), maxLines = 1, softWrap = false)
+            }
+        },
         navigationIcon = { IconButton(onClick = { selection.clear() }) { Icon(Icons.Filled.Close, stringResource(R.string.select_close)) } },
         actions = {
             IconButton(onClick = { selection.selectAll(all()) }) { Icon(TentakoIcons.SelectAll, stringResource(R.string.select_all)) }

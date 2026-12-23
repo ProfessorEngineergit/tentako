@@ -5,7 +5,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
 
-enum class Picker { LABELS, ASSIGNEES, MILESTONE, TYPE }
+enum class Picker { LABELS, ASSIGNEES, MILESTONE, TYPE, AUTHOR }
 
 @Composable
 fun LabelPicker(repository: String, selected: Set<String>, onDone: (List<LabelInfo>) -> Unit, onDismiss: () -> Unit) = PickerSheet(
@@ -13,7 +13,7 @@ fun LabelPicker(repository: String, selected: Set<String>, onDone: (List<LabelIn
     load = { IssuesStore.labels(repository) },
     key = { it.name }, text = { it.name }, selected = selected, multi = true,
     onDone = onDone, onDismiss = onDismiss, missing = { LabelInfo(it, "888888") },
-    leading = { Dot(labelColor(it.color)) }, supporting = { it.description },
+    leading = { Dot(labelColor(it.color)) }, supporting = { it.description }, limit = 500,
 )
 
 @Composable
@@ -26,7 +26,17 @@ fun AssigneePicker(repository: String, selected: Set<String>, onDone: (List<Pers
     },
     key = { it.login }, text = { it.login }, selected = selected, multi = true,
     onDone = onDone, onDismiss = onDismiss, missing = { Person(it) },
-    leading = { Avatar(it, 28.dp) },
+    leading = { Avatar(it, 28.dp) }, limit = 300,
+)
+
+/** one person to filter by, null = anyone. Authors can be anybody, so a name that is not listed works too */
+@Composable
+fun PersonPicker(repository: String, title: String, selected: String?, first: List<String>, any: String, onDismiss: () -> Unit, onPick: (String?) -> Unit) = PickerSheet(
+    title = title,
+    load = { (first.map { Person(it) } + IssuesStore.assignable(repository)).groupBy { it.login }.map { (_, same) -> same.last() } },
+    key = { it.login }, text = { it.login }, selected = setOfNotNull(selected), multi = false,
+    onDone = { onPick(it.firstOrNull()?.login) }, onDismiss = onDismiss, typed = { Person(it) },
+    none = any, onNone = { onPick(null) }, leading = { Avatar(it, 28.dp) },
 )
 
 @Composable
@@ -38,7 +48,7 @@ fun MilestonePicker(repository: String, selected: Int?, onDone: (MilestoneInfo?)
         key = { it.number.toString() }, text = { it.title }, selected = setOfNotNull(selected?.toString()), multi = false,
         onDone = { onDone(it.firstOrNull()) }, onDismiss = onDismiss,
         none = stringResource(R.string.issues_no_milestone), onNone = { onDone(null) },
-        supporting = { m -> m.dueOn?.let { dueFormat.format(java.text.DateFormat.getDateInstance().format(java.util.Date(it))) } },
+        supporting = { m -> m.dueOn?.let { dueFormat.format(java.text.DateFormat.getDateInstance().format(java.util.Date(it))) } }, limit = 200,
     )
 }
 

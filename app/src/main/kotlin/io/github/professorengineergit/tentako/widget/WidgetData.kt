@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.widget
 
+import io.github.professorengineergit.tentako.core.CheckState
 import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.core.GitHubApi
 import io.github.professorengineergit.tentako.core.ItemState
@@ -34,7 +35,7 @@ data class ListRow(
 )
 
 @Serializable
-enum class LoadProblem { NOT_FOUND, SIGN_IN, INVALID, UNAVAILABLE }
+enum class LoadProblem { NOT_FOUND, SIGN_IN, INVALID, UNAVAILABLE, NO_ACCESS }
 
 // shared by every widget asking the same
 @Serializable
@@ -48,7 +49,7 @@ data class ListEntry(
 )
 
 @Serializable
-enum class CiState { SUCCESS, FAILURE, RUNNING, QUEUED, CANCELLED, SKIPPED, NEUTRAL }
+enum class CiState { SUCCESS, FAILURE, RUNNING, QUEUED, CANCELLED, SKIPPED, NEUTRAL, APPROVAL }
 
 @Serializable
 data class RunInfo(
@@ -129,17 +130,16 @@ object WidgetApi {
         )
     }
 
-    fun ciState(status: String?, conclusion: String?): CiState = when (status) {
-        "completed" -> when (conclusion) {
-            "success" -> CiState.SUCCESS
-            "failure", "timed_out", "startup_failure", "action_required" -> CiState.FAILURE
-            "cancelled" -> CiState.CANCELLED
-            "skipped" -> CiState.SKIPPED
-            else -> CiState.NEUTRAL
-        }
-        "in_progress" -> CiState.RUNNING
-        "queued", "waiting", "requested", "pending" -> CiState.QUEUED
-        else -> CiState.NEUTRAL
+    /** saved under its own names, what they stand for is decided in one place for the whole app */
+    fun ciState(status: String?, conclusion: String?): CiState = when (CheckState.of(status, conclusion)) {
+        CheckState.SUCCESS -> CiState.SUCCESS
+        CheckState.FAILURE -> CiState.FAILURE
+        CheckState.ACTION_REQUIRED -> CiState.APPROVAL
+        CheckState.PENDING -> CiState.RUNNING
+        CheckState.QUEUED -> CiState.QUEUED
+        CheckState.CANCELLED -> CiState.CANCELLED
+        CheckState.SKIPPED -> CiState.SKIPPED
+        CheckState.NEUTRAL -> CiState.NEUTRAL
     }
 
     private fun time(iso: String): Long = runCatching { GitHubApi.time(iso) }.getOrDefault(0)
@@ -178,7 +178,7 @@ object WidgetApi {
                 pull && pullRequest?.mergedAt != null -> ItemState.MERGED
                 state == "open" && draft -> ItemState.DRAFT
                 state == "open" -> ItemState.OPEN
-                stateReason == "not_planned" -> ItemState.NOT_PLANNED
+                stateReason in setOf("not_planned", "duplicate") -> ItemState.NOT_PLANNED
                 else -> ItemState.CLOSED
             }
             // /pull/ path so PRs open in the native screen

@@ -46,7 +46,9 @@ data class FeedEvent(
     val target: String? = null,
     val excerpt: String? = null,
     val count: Int = 0,
-)
+) {
+    val ref get() = number?.let { "$repo#$it" }
+}
 
 /** GitHub keeps trimming these payloads, so anything past actor/repo/type is optional */
 object FeedParse {
@@ -71,12 +73,20 @@ object FeedParse {
         return if (line.length > 140) line.take(139).trimEnd() + "…" else line
     }
 
+    /** release notes begin with headings and "What's changed", the first real line says more */
+    fun notes(text: String?): String? {
+        val lines = text?.lineSequence()?.map { it.trim() }?.filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("<") && !it.startsWith("![") } ?: return null
+        return excerpt(lines.firstOrNull()?.removePrefix("- ")?.removePrefix("* "))
+    }
+
     private fun branch(ref: String?) = ref?.removePrefix("refs/heads/")?.removePrefix("refs/tags/")
 
     fun event(e: JsonObject): FeedEvent? {
         val id = e.at("id").s() ?: return null
         val type = e.at("type").s() ?: return null
-        val actor = e.at("actor", "display_login").s() ?: e.at("actor", "login").s() ?: return null
+        // the display name of bots leaves out what makes them bots
+        val login = e.at("actor", "login").s()
+        val actor = login?.takeIf { it.endsWith("[bot]") } ?: e.at("actor", "display_login").s() ?: login ?: return null
         val repo = e.at("repo", "name").s() ?: return null
         val created = e.at("created_at").s()?.let { runCatching { GitHubApi.time(it) }.getOrNull() } ?: return null
         val p = e.at("payload").o()
@@ -101,11 +111,15 @@ object FeedParse {
                 val ref = branch(p.at("ref").s())
                 val head = p.at("head").s()
                 val commits = (p.at("commits") as? JsonArray).orEmpty()
+                // 0 = GitHub did not say
                 val count = p.at("size").i() ?: p.at("distinct_size").i() ?: commits.size
+                // only zeros: the branch is new, there is nothing to compare with
+                val before = p.at("before").s()?.takeIf { b -> b.any { it != '0' } }
                 val message = commits.lastOrNull().o().at("message").s()
                 val url = when {
                     count == 1 && head != null -> "$web/commit/$head"
-                    p.at("before").s() != null && head != null -> "$web/compare/${p.at("before").s()!!.take(12)}...${head.take(12)}"
+                    before != null && head != null -> "$web/compare/${before.take(12)}...${head.take(12)}"
+                    head != null -> "$web/commit/$head"
                     ref != null -> "$web/commits/$ref"
                     else -> web
                 }
@@ -159,7 +173,7 @@ object FeedParse {
                 val release = p.at("release").o()
                 val tag = release.at("tag_name").s()
                 val url = release.at("html_url").s() ?: tag?.let { "$web/releases/tag/$it" } ?: "$web/releases"
-                make(FeedKind.RELEASED, url, title = release.at("name").s()?.takeIf { it.isNotBlank() } ?: tag, target = tag)
+                make(FeedKind.RELEASED, url, title = release.at("name").s()?.takeIf { it.isNotBlank() } ?: tag, target = tag, excerpt = notes(release.at("body").s()))
             }
             "PublicEvent" -> make(FeedKind.MADE_PUBLIC)
             "MemberEvent" -> {
@@ -179,24 +193,53 @@ object FeedParse {
         }
     }
 
-    /** consecutive stars/pushes by one person collapse into one entry ("starred 5 repos", not 5 rows) */
+    /**
+     * One entry instead of many: what one person starred or forked in one go, several people starring the same
+     * repository, pushes to one branch, talk on one issue or pull request
+     */
     fun group(events: List<FeedEvent>): List<FeedGroup> {
         val out = mutableListOf<FeedGroup>()
         for (event in events) {
-            val last = out.lastOrNull()
-            val joins = last != null && last.first.actor == event.actor && last.first.kind == event.kind &&
-                event.kind in GROUPED && (event.kind != FeedKind.PUSHED || last.first.repo == event.repo) &&
-                last.events.last().createdAt - event.createdAt < GROUP_WINDOW
-            if (joins) out[out.lastIndex] = last!!.copy(events = last.events + event) else out += FeedGroup(listOf(event))
+            // someone else's push in between doesn't tear a story apart, but it stays close to where it began
+            val from = if (event.kind in LIKES) maxOf(0, out.size - NEAR) else maxOf(0, out.size - 1)
+            val at = (out.lastIndex downTo from).firstOrNull { joins(out[it], event) }
+            if (at != null) out[at] = out[at].copy(events = out[at].events + event) else out += FeedGroup(listOf(event))
         }
         return out
     }
 
-    private val GROUPED = setOf(FeedKind.STARRED, FeedKind.FORKED, FeedKind.PUSHED)
+    private fun joins(group: FeedGroup, event: FeedEvent): Boolean {
+        val first = group.first
+        if (group.events.last().createdAt - event.createdAt >= GROUP_WINDOW) return false
+        val onePerson = group.events.all { it.actor == event.actor }
+        val oneRepo = group.events.all { it.repo == event.repo }
+        return when {
+            event.kind in LIKES -> first.kind == event.kind && (onePerson || oneRepo)
+            event.kind == FeedKind.PUSHED -> first.kind == event.kind && onePerson && oneRepo && first.target == event.target
+            event.kind in TALK -> first.kind in TALK && onePerson && oneRepo && event.number != null && first.number == event.number
+            else -> false
+        }
+    }
+
+    private val LIKES = setOf(FeedKind.STARRED, FeedKind.FORKED)
+    private val TALK = setOf(FeedKind.COMMENTED_ISSUE, FeedKind.COMMENTED_PULL, FeedKind.REVIEWED_PULL)
     private const val GROUP_WINDOW = 6 * 3_600_000L
+    private const val NEAR = 6
 }
 
 data class FeedGroup(val events: List<FeedEvent>) {
     val first get() = events.first()
-    val key get() = first.id
+    /** the one worth telling: a verdict counts more than the comments around it */
+    val lead get() = events.firstOrNull { it.kind == FeedKind.REVIEWED_PULL && (it.target == "approved" || it.target == "changes_requested") } ?: first
+    // the last one: newer events join at the front, the row stays the same
+    val key get() = events.last().id
+    val commits get() = if (events.all { it.count > 0 }) events.sumOf { it.count } else 0
+    val repos get() = events.map { it.repo }.distinct()
+    val people get() = events.map { it.actor }.distinct()
+
+    /** one person, several repositories */
+    val isMany get() = repos.size > 1
+
+    /** entries that are about the repository itself, worth a look at it */
+    val showsRepos get() = first.kind in setOf(FeedKind.STARRED, FeedKind.FORKED, FeedKind.CREATED_REPO, FeedKind.MADE_PUBLIC)
 }

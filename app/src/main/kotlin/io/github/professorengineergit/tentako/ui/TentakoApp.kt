@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -33,11 +32,28 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import io.github.professorengineergit.tentako.data.WindowShape
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -67,74 +83,132 @@ import io.github.professorengineergit.tentako.data.Tabs
 import io.github.professorengineergit.tentako.features.Features
 import io.github.professorengineergit.tentako.openWeb
 
+/** [locked]: covered by the lock screen, everything below stays open and as it was */
 @Composable
-fun TentakoApp(main: MainViewModel) {
+fun TentakoApp(main: MainViewModel, locked: Boolean = false, onUnlock: () -> Unit = {}) {
     val settings by AppGraph.settings.state.collectAsStateWithLifecycle()
     val session by main.session.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val login by AppGraph.session.active.collectAsStateWithLifecycle()
 
     TentakoTheme(settings) {
-        val colors = MaterialTheme.colorScheme
-        LaunchedEffect(main.webLink) {
-            main.webLink?.let {
-                openWeb(context, it, colors.surfaceContainer.toArgb(), colors.surfaceContainer.toArgb())
-                main.webLink = null
-            }
+        // nothing is open yet, so nothing has to be shown below the lock
+        var opened by remember { mutableStateOf(!locked) }
+        if (!locked) opened = true
+        CompositionLocalProvider(LocalWindowShape provides windowShape()) {
+            if (opened) AppContent(main, session, "$session:${login.orEmpty()}", locked) else LockScreen(onUnlock)
+            // last, so it lies above every sheet that is open
+            if (opened && locked) LockOverlay(onUnlock)
         }
-        val snackbar = remember { SnackbarHostState() }
-        val resources = LocalResources.current
-        LaunchedEffect(resources) {
-            // replace, don't queue
-            Snacks.flow.collectLatest { snack ->
-                snackbar.currentSnackbarData?.dismiss()
+    }
+}
+
+@Composable
+private fun windowShape(): WindowShape {
+    val window = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val covered = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    return with(density) {
+        WindowShape(
+            (window.width - covered.getLeft(this, direction) - covered.getRight(this, direction)).toDp().value.toInt(),
+            (window.height - covered.getTop(this) - covered.getBottom(this)).toDp().value.toInt(),
+        )
+    }
+}
+
+@Composable
+private fun AppContent(main: MainViewModel, session: Session.Kind, identity: String, locked: Boolean) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    LaunchedEffect(main.webLink) {
+        main.webLink?.let {
+            openWeb(context, it, colors.surfaceContainer.toArgb(), colors.surfaceContainer.toArgb())
+            main.webLink = null
+        }
+    }
+    val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    LaunchedEffect(resources, locked) {
+        if (locked) return@LaunchedEffect
+        Snacks.current.collectLatest { item ->
+            if (item == null) return@collectLatest
+            val snack = item.snack
+            val left = Snacks.remaining(item, context)
+            if (left > 0) {
                 val text = snack.quantity?.let { resources.getQuantityString(snack.text, it, it, *snack.args.toTypedArray()) }
                     ?: resources.getString(snack.text, *snack.args.toTypedArray())
-                val result = if (snack.action != null) {
-                    // as long as undo works
-                    val window = AppGraph.settings.value.undoSeconds * 1000L
-                    val reading = Snacks.slowReader(context)
-                    kotlinx.coroutines.withTimeoutOrNull(if (reading) maxOf(window, 10_000L) else window.coerceIn(3_000L, 8_000L)) {
-                        snackbar.showSnackbar(message = text, actionLabel = resources.getString(snack.action), duration = SnackbarDuration.Indefinite)
-                    } ?: SnackbarResult.Dismissed
-                } else {
-                    snackbar.showSnackbar(message = text, duration = SnackbarDuration.Short)
+                val result = kotlinx.coroutines.withTimeoutOrNull(left) {
+                    snackbar.showSnackbar(message = text, actionLabel = snack.action?.let(resources::getString), duration = SnackbarDuration.Indefinite)
                 }
                 if (result == SnackbarResult.ActionPerformed) snack.onAction?.invoke()
             }
-        }
-        // markdown links use the same router
-        val links = remember(main) {
-            object : UriHandler {
-                override fun openUri(uri: String) = main.openLink(uri)
-            }
-        }
-
-        CompositionLocalProvider(LocalUriHandler provides links) {
-            val welcomed by Onboarding.welcomed.collectAsStateWithLifecycle()
-            val setupDone by Onboarding.setupDone.collectAsStateWithLifecycle()
-            if (session == Session.Kind.SIGNED_OUT) {
-                Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-                    if (!welcomed) WelcomeScreen(Onboarding::finishWelcome, Modifier.padding(padding))
-                    else SignInScreen(main, Modifier.padding(padding))
-                }
-                return@CompositionLocalProvider
-            }
-            if (!setupDone && session != Session.Kind.GUEST) {
-                Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-                    SetupScreen(Onboarding::finishSetup, Modifier.padding(padding))
-                }
-                return@CompositionLocalProvider
-            }
-            MainFrame(main, snackbar)
-            if (main.arranging) TabArranger(main)
-            if (main.layoutSheet) LayoutSheet(main)
-            LinkMenuSheet(main)
-            ImageViewerOverlay()
-            AccountSheet(main)
-            AddAccountScreen(main)
-            UpdateSheet()
+            Snacks.gone(item)
         }
     }
+    LaunchedEffect(main) {
+        AppGraph.outbox.refused.collect { item ->
+            Snacks.show(Snack(R.string.outbox_refused, listOf(item.describe(context), item.error.orEmpty()), R.string.outbox_show) {
+                main.navigate(Route.SettingsPage(Page.DATA.key + "#pending"))
+            })
+        }
+    }
+    // markdown links use the same router
+    val links = remember(main) {
+        object : UriHandler {
+            override fun openUri(uri: String) = main.openLink(uri)
+        }
+    }
+
+    CompositionLocalProvider(LocalUriHandler provides links) {
+        val welcomed by Onboarding.welcomed.collectAsStateWithLifecycle()
+        val setupDone by Onboarding.setupDone.collectAsStateWithLifecycle()
+        val newsSeen by Onboarding.newsSeen.collectAsStateWithLifecycle()
+        val first: (@Composable () -> Unit)? = when {
+            session == Session.Kind.SIGNED_OUT && !welcomed -> ({ WelcomeScreen(Onboarding::finishWelcome) })
+            session == Session.Kind.SIGNED_OUT -> ({ SignInScreen(main) })
+            !setupDone && session != Session.Kind.GUEST -> ({ SetupScreen(Onboarding::finishSetup) })
+            !newsSeen -> ({ NewsScreen(Onboarding::finishNews, { main.navigate(Route.SettingsPage(it)) }) })
+            else -> null
+        }
+        // nothing may outlive the person it was loaded for
+        val screens = main.screensFor(identity)
+        if (first != null) {
+            Surface(Modifier.fillMaxSize(), color = colors.background) {
+                first()
+                SnackSlot(snackbar, atTop = false)
+            }
+        } else key(identity) {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides screens) {
+                MainFrame(main, snackbar)
+                if (main.arranging) TabArranger(main)
+                if (main.layoutSheet) LayoutSheet(main)
+                LinkMenuSheet(main)
+                ImageViewerOverlay()
+                AccountSheet(main)
+                AddAccountScreen(main)
+                UpdateSheet()
+            }
+        }
+        main.askDownload?.let { (url, name) ->
+            AlertDialog(
+                onDismissRequest = { main.askDownload = null },
+                title = { Text(stringResource(R.string.download_ask_title)) },
+                text = { Text(stringResource(R.string.download_ask_text, name)) },
+                confirmButton = { TextButton(onClick = { main.askDownload = null; main.openLink(url) }) { Text(stringResource(R.string.repos_download)) } },
+                dismissButton = { TextButton(onClick = { main.askDownload = null }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
+    }
+}
+
+/** one place for messages, clear of system bars, cutout and keyboard */
+@Composable
+private fun SnackSlot(snackbar: SnackbarHostState, atTop: Boolean) {
+    Box(
+        // at the top it hangs below the app bar, the arrow back stays free
+        Modifier.fillMaxSize().safeDrawingPadding().padding(top = if (atTop) 64.dp else 0.dp),
+        contentAlignment = if (atTop) Alignment.TopCenter else Alignment.BottomCenter,
+    ) { SwipeSnackbarHost(snackbar) }
 }
 
 /** created once, shared by all layouts */
@@ -147,65 +221,83 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
     val models = TabModels(viewModel { InboxViewModel() }, viewModel { WorkViewModel() }, viewModel { PullsViewModel() })
     val inboxState by models.inbox.state.collectAsStateWithLifecycle()
     val top = main.stack.last()
-    // preload all tabs
     val kind by AppGraph.session.state.collectAsStateWithLifecycle()
-    val owner = androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current
+    val owner = LocalViewModelStoreOwner.current
+    // preload what the other tabs show first: searches have a small allowance of their own
     LaunchedEffect(kind) {
         if (kind != Session.Kind.ACCOUNT) return@LaunchedEffect
-        kotlinx.coroutines.delay(2_000)
-        if (!Background.allowed()) return@LaunchedEffect
+        delay(2_000)
+        if (!Background.prefetch()) return@LaunchedEffect
         val shown = Tabs.visible(settings.layout, settings.tabs)
-        if (TabId.WORK in shown) models.work.revalidate(false, all = true)
-        if (TabId.PULLS in shown) models.pulls.revalidate(false, all = true)
         if (TabId.EXPLORE in shown && owner != null) {
             Prefetch.model(owner, "repos:mine:$kind") { io.github.professorengineergit.tentako.features.repos.LoadModel { io.github.professorengineergit.tentako.features.repos.ReposSource.myRepos(it) } }
             Prefetch.model(owner, "repos:starred:$kind") { io.github.professorengineergit.tentako.features.repos.LoadModel { io.github.professorengineergit.tentako.features.repos.ReposSource.starredRepos(it) } }
         }
+        if (TabId.WORK in shown) models.work.revalidate(false)
+        if (TabId.PULLS in shown) {
+            delay(5_000)
+            models.pulls.revalidate(false)
+        }
+    }
+    // the other lists of a hub only once somebody is there
+    LaunchedEffect(kind, top) {
+        if (kind != Session.Kind.ACCOUNT || (top != Route.Work && top != Route.Pulls)) return@LaunchedEffect
+        delay(1_200)
+        if (!Background.prefetch()) return@LaunchedEffect
+        if (top == Route.Work) models.work.revalidate(false, all = true) else models.pulls.revalidate(false, all = true)
     }
     BackHandler(enabled = main.stack.size > 1) { main.back() }
     BackHandler(enabled = main.drawerOpen) { main.drawerOpen = false }
 
-    val window = LocalWindowInfo.current.containerSize
-    val (width, height) = with(LocalDensity.current) { window.width.toDp().value.toInt() to window.height.toDp().value.toInt() }
-    val nav = Tabs.navigation(settings.layout, width, height)
-    // rail is ~80dp, two panes need room beyond that
-    val twoPane = Tabs.twoPane(width - if (nav == NavKind.RAIL) 80 else 0)
+    val shape = LocalWindowShape.current
+    val guest = kind == Session.Kind.GUEST
+    val nav = Tabs.navigation(settings.layout, shape)
+    val rail = nav == NavKind.RAIL && !guest
+    val room = shape.width - if (rail) Tabs.RAIL else 0
+    val twoPane = Tabs.twoPane(room)
     SideEffect { main.twoPane = twoPane }
 
-    val guest = AppGraph.session.state.collectAsStateWithLifecycle().value == Session.Kind.GUEST
     val tabs = tabSpecs(if (guest) listOf(TabId.EXPLORE) else Tabs.visible(settings.layout, settings.tabs), inboxState.unread)
     val selected = main.stack.first().tabId
     val select = { tab: TabSpec -> if (main.stack.size == 1 && selected == tab.id) Unit else main.selectTab(tab.route) }
     val openSheet = { main.arranging = true }
-    LaunchedEffect(guest) { if (guest && selected != TabId.EXPLORE) main.selectTab(tabs.first().route) }
+    // the feed for example can also be opened on top of another tab, then it has an arrow back instead
+    val onTab = main.stack.size == 1 && top.isTab
+    LaunchedEffect(guest) { if (guest && selected != TabId.EXPLORE) main.replaceRoot(tabs.first().route) }
 
     // on top while typing or in a thread, the comment field is at the bottom
-    val snackOnTop = @Composable { WindowInsets.isImeVisible || main.stack.last() is Route.Thread }
+    val snackOnTop = WindowInsets.isImeVisible || top is Route.Thread
     val frame = @Composable {
         Scaffold(
-            snackbarHost = { if (!snackOnTop()) SwipeSnackbarHost(snackbar) },
             contentWindowInsets = WindowInsets(0),
             topBar = {
                 if (guest) GuestBar(main)
-                BarVisibility(!guest && nav == NavKind.TOP_TABS && top.isTab, fromTop = true) {
+                BarVisibility(!guest && nav == NavKind.TOP_TABS && onTab, fromTop = true) {
                     TopTabs(tabs, selected, settings.tabLabels, select, openSheet)
                 }
             },
             bottomBar = {
-                BarVisibility(!guest && nav == NavKind.BAR && top.isTab, fromTop = false) {
+                BarVisibility(!guest && nav == NavKind.BAR && onTab, fromTop = false) {
                     TabBar(tabs, selected, settings.tabLabels, select, openSheet)
                 }
             },
         ) { padding ->
             // these bars already cover the system bars, screens inside must not pad again
             Row(Modifier.padding(padding).consumeWindowInsets(padding)) {
-                if (!guest && nav == NavKind.RAIL) TabRail(tabs, selected, settings.tabLabels, select, openSheet)
-                val content = if (nav == NavKind.RAIL) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier
-                Box(Modifier.weight(1f).then(content)) {
-                    Screens(main, models, twoPane, tabs.map { it.id })
-                    if (snackOnTop()) {
-                        Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) { SwipeSnackbarHost(snackbar) }
+                // deeper screens may belong to anybody, no tab claims them
+                val atRoot = main.stack.size == 1 || panesOf(main.stack, twoPane)?.first == main.stack.first()
+                if (rail) TabRail(tabs, selected.takeIf { atRoot }, settings.tabLabels, select, openSheet)
+                // sides once and for all here, so that no pane or screen keeps a gap at an inner edge
+                val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                Box(
+                    Modifier.weight(1f)
+                        .then(if (rail) Modifier.consumeWindowInsets(sides.only(WindowInsetsSides.Start)) else Modifier)
+                        .windowInsetsPadding(sides),
+                ) {
+                    CompositionLocalProvider(LocalWindowShape provides WindowShape(room, shape.height)) {
+                        Screens(main, models, room.takeIf { twoPane }, tabs.map { it.id })
                     }
+                    SnackSlot(snackbar, atTop = snackOnTop)
                 }
             }
         }
@@ -217,7 +309,7 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
         LaunchedEffect(drawer) { snapshotFlow { drawer.currentValue }.collect { main.drawerOpen = it == DrawerValue.Open } }
         ModalNavigationDrawer(
             drawerState = drawer,
-            gesturesEnabled = drawer.isOpen || top.isTab,
+            gesturesEnabled = drawer.isOpen || onTab,
             drawerContent = {
                 ModalDrawerSheet {
                     DrawerTabs(tabs, selected, onSelect = select, onLayout = { main.drawerOpen = false; main.layoutSheet = true })
@@ -245,38 +337,42 @@ private fun BarVisibility(visible: Boolean, fromTop: Boolean, content: @Composab
     ) { content() }
 }
 
-/** Shared axis between tabs, container transform from row into thread, side by side when there's room. */
+/** Shared axis between tabs, container transform from row into thread, side by side when there's [room], in dp. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun Screens(main: MainViewModel, models: TabModels, twoPane: Boolean, tabOrder: List<io.github.professorengineergit.tentako.data.TabId>) {
+private fun Screens(main: MainViewModel, models: TabModels, room: Int?, tabOrder: List<TabId>) {
     val level = LocalSettings.current.motion
+    val shape = LocalWindowShape.current
     // saved state per back stack entry, dropped when popped
     val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    val used = remember { mutableSetOf<String>() }
-    fun keyOf(stack: List<Route>, route: Route): String = "${stack.indexOf(route)}:$route"
+    fun entries(stack: List<Route>) = stack.mapIndexed { i, route -> "$i:$route" }
+    val used = remember { entries(main.stack).toMutableSet() }
     LaunchedEffect(main.stack) {
-        val live = main.stack.map { keyOf(main.stack, it) }.toSet()
+        val live = entries(main.stack).toSet()
         // except tab roots
         used.filter { it !in live && !it.startsWith("0:") }.forEach { holder.removeState(it); used -= it }
     }
-    @Composable fun Saved(stack: List<Route>, route: Route, content: @Composable () -> Unit) {
-        val key = keyOf(stack, route)
+    /** [depth]: place in the stack, 1 = tab root */
+    @Composable fun Saved(depth: Int, route: Route, content: @Composable () -> Unit) {
+        val key = "${depth - 1}:$route"
         used += key
-        holder.SaveableStateProvider(key, content)
+        holder.SaveableStateProvider(key) { CompositionLocalProvider(LocalDepth provides depth, content = content) }
     }
-    val panes = panesOf(main.stack, twoPane)
-    if (panes != null) {
-        val (list, detail) = panes
+    val panes = panesOf(main.stack, room != null)
+    if (panes != null && room != null) {
+        val width = Tabs.listPane(room)
+        val listDepth = if (panes.second == null) main.stack.size else main.stack.size - 1
         Row(Modifier.fillMaxSize()) {
-            AnimatedContent(list, transitionSpec = { Motion.swap(level) }, label = "listPane", modifier = Modifier.weight(0.42f)) { route ->
-                Saved(main.stack, route) { RouteContent(route, main, models) }
+            CompositionLocalProvider(LocalWindowShape provides WindowShape(width, shape.height)) {
+                AnimatedContent(listDepth to panes.first, transitionSpec = { Motion.swap(level) }, label = "listPane", modifier = Modifier.width(width.dp)) { (depth, route) ->
+                    Saved(depth, route) { RouteContent(route, main, models) }
+                }
             }
             VerticalDivider()
-            AnimatedContent(detail, transitionSpec = { Motion.swap(level) }, label = "detailPane", modifier = Modifier.weight(0.58f)) { route ->
-                if (route == null) {
-                    EmptyState(TentakoIcons.Inbox, stringResource(R.string.pane_empty), stringResource(R.string.pane_empty_text))
-                } else {
-                    Saved(main.stack, route) { RouteContent(route, main, models) }
+            CompositionLocalProvider(LocalWindowShape provides WindowShape(room - width, shape.height)) {
+                // the depth travels along, a thread that fades out keeps its state
+                AnimatedContent(listDepth + 1 to panes.second, transitionSpec = { Motion.swap(level) }, contentKey = { it.second }, label = "detailPane", modifier = Modifier.weight(1f)) { (depth, route) ->
+                    if (route == null) EmptyPane(panes.first) else Saved(depth, route) { RouteContent(route, main, models) }
                 }
             }
         }
@@ -294,10 +390,25 @@ private fun Screens(main: MainViewModel, models: TabModels, twoPane: Boolean, ta
             CompositionLocalProvider(LocalSharedScopes provides scopes) {
                 val thread = route as? Route.Thread
                 Box(Modifier.fillMaxSize().containerTransform(thread?.let { Motion.threadKey(it.repository, it.number) })) {
-                    Saved(stack, route) { RouteContent(route, main, models) }
+                    Saved(stack.size, route) { RouteContent(route, main, models) }
                 }
             }
         }
+    }
+}
+
+/** what to pick depends on the list next to it */
+@Composable
+private fun EmptyPane(list: Route) {
+    val inbox = list == Route.Inbox || list == Route.Dashboard
+    val icon = when {
+        inbox -> TentakoIcons.Inbox
+        list == Route.Pulls -> TentakoIcons.PullRequest
+        list == Route.Work -> TentakoIcons.Work
+        else -> TentakoIcons.IssueOpen
+    }
+    Box(Modifier.safeDrawingPadding()) {
+        EmptyState(icon, stringResource(R.string.pane_empty), stringResource(if (inbox) R.string.pane_empty_inbox else R.string.pane_empty_text))
     }
 }
 
@@ -306,7 +417,7 @@ private fun hasSharedRows(route: Route) = route == Route.Inbox || route == Route
 
 private fun AnimatedContentTransitionScope<List<Route>>.screenTransition(
     level: MotionLevel,
-    tabOrder: List<io.github.professorengineergit.tentako.data.TabId>,
+    tabOrder: List<TabId>,
 ): ContentTransform {
     val from = initialState
     val to = targetState

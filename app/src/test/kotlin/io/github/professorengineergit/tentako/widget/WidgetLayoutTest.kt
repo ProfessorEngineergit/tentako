@@ -19,21 +19,41 @@ class WidgetLayoutTest {
         assertEquals(ListLayout.LIST, WidgetLayout.listLayout(400f, 420f))
     }
 
-    @Test fun rowsFitAndRespectTheSetting() {
-        assertEquals(1, WidgetLayout.rowsThatFit(10f, 50f, 0))
-        assertEquals(4, WidgetLayout.rowsThatFit(200f, 50f, 0))
-        assertEquals(3, WidgetLayout.rowsThatFit(200f, 50f, 3))
-        assertEquals(4, WidgetLayout.rowsThatFit(200f, 50f, 10))
+    @Test fun onlyWholeRowsAreDrawnInAPreview() {
+        assertEquals(1, WidgetLayout.rowsThatFit(10f, listOf(50f, 50f)))
+        assertEquals(4, WidgetLayout.rowsThatFit(200f, List(9) { 50f }))
+        assertEquals(2, WidgetLayout.rowsThatFit(120f, listOf(50f, 70f, 50f)))
+        assertEquals(1, WidgetLayout.rowsThatFit(119f, listOf(50f, 70f, 1f)))
     }
 
     @Test fun rowsGrowWithTextAndDensity() {
-        val fields = setOf(Field.REPO, Field.TIME)
-        val small = WidgetLayout.rowHeight(WidgetStyle(textScale = 0.88f, density = Density.COMPACT), fields)
-        val normal = WidgetLayout.rowHeight(WidgetStyle(), fields)
-        val big = WidgetLayout.rowHeight(WidgetStyle(textScale = 1.3f, density = Density.SPACIOUS), fields)
-        assertTrue(small < normal && normal < big)
-        assertTrue(WidgetLayout.rowHeight(WidgetStyle(), emptySet()) < normal)
-        assertEquals(0f, WidgetLayout.headerHeight(WidgetStyle(showHeader = false)))
+        fun height(style: WidgetStyle, zoom: Float = style.textScale, title: String = "Short", meta: Boolean = true, labels: Boolean = false) =
+            WidgetLayout.rowHeight(style, zoom, title, 150f, meta, labels)
+        val normal = height(WidgetStyle())
+        assertTrue(height(WidgetStyle(textScale = 0.88f, density = Density.COMPACT)) < normal)
+        assertTrue(height(WidgetStyle(), zoom = 2f) > normal)
+        assertTrue(height(WidgetStyle(), meta = false) < normal)
+        assertTrue(height(WidgetStyle(), labels = true) > normal)
+        assertTrue(height(WidgetStyle(), title = "A title that needs a second line") > normal)
+        assertEquals(0f, WidgetLayout.headerHeight(WidgetStyle(showHeader = false), buttons = false))
+    }
+
+    @Test fun aHeaderDropsWhatWouldBeCut() {
+        fun parts(width: Float, zoom: Float, title: String, pill: String?, buttons: Int) = WidgetLayout.headerParts(width, zoom, title, pill, buttons)
+        assertEquals(WidgetLayout.HeaderParts(pill = true, title = true), parts(280f, 1f, "Inbox", "5", 2))
+        assertEquals(WidgetLayout.HeaderParts(pill = true, title = false), parts(120f, 1f, "Inbox", "5", 1))
+        // the state is a word, and must not push the button out
+        assertEquals(WidgetLayout.HeaderParts(pill = false, title = true), parts(200f, 2f, "CI", "Abgebrochen", 1))
+        assertEquals(WidgetLayout.HeaderParts(pill = false, title = true), parts(280f, 1f, "Inbox", null, 0))
+    }
+
+    @Test fun textShrinksOnlyWhenAWordDoesNotFit() {
+        assertEquals(24f, WidgetLayout.fittingSize("5", 24f, 1f, 52f))
+        assertTrue(WidgetLayout.fittingSize("150+", 24f, 1.5f, 52f) < 24f)
+        assertEquals(12f, WidgetLayout.fittingSize("two short words", 12f, 1f, 60f))
+        // 207 dp when drawn
+        assertTrue(WidgetLayout.textWidth("Swipe gestures feel too sensitive", 14f, 1f) in 200f..215f)
+        assertTrue(WidgetLayout.textWidth("收件箱", 12f, 1f) > WidgetLayout.textWidth("abc", 12f, 1f))
     }
 
     @Test fun actionButtonsFormAGrid() {
@@ -42,8 +62,17 @@ class WidgetLayoutTest {
         assertEquals(1 to 1, WidgetLayout.actionGrid(50f, 50f, 4))
         assertEquals(3 to 2, WidgetLayout.actionGrid(200f, 160f, 5))
         assertEquals(2 to 2, WidgetLayout.actionGrid(200f, 130f, 4))
-        assertTrue(WidgetLayout.actionLabels(282f, 140f, 4, 1))
-        assertFalse(WidgetLayout.actionLabels(282f, 50f, 4, 1))
+        // a large widget gets squares, not columns
+        assertEquals(2 to 2, WidgetLayout.actionGrid(288f, 268f, 4))
+        assertEquals(1 to 3, WidgetLayout.actionGrid(288f, 268f, 3))
+    }
+
+    @Test fun actionNamesAreWholeOrNotThere() {
+        val names = listOf("Posteingang", "Neues Issue")
+        assertEquals(1, WidgetLayout.actionLabelLines(288f, 70f, 2, 1, names, 1f))
+        assertEquals(2, WidgetLayout.actionLabelLines(180f, 100f, 2, 1, names + "Neues Repository", 1.1f))
+        assertEquals(0, WidgetLayout.actionLabelLines(288f, 70f, 4, 1, names, 2f))
+        assertEquals(0, WidgetLayout.actionLabelLines(288f, 40f, 2, 1, names, 1f))
     }
 
     private fun item(n: Int, reason: Reason, unread: Boolean, hoursAgo: Int, now: Long) = InboxItem(
@@ -118,6 +147,13 @@ class WidgetLayoutTest {
     @Test fun theWorstRunStateWins() {
         assertEquals(CiState.FAILURE, worstState(listOf(CiState.SUCCESS, CiState.FAILURE, CiState.RUNNING)))
         assertEquals(CiState.RUNNING, worstState(listOf(CiState.SUCCESS, CiState.RUNNING)))
+        // a run somebody stopped says nothing about the code
+        assertEquals(CiState.SUCCESS, worstState(listOf(CiState.CANCELLED, CiState.SUCCESS)))
         assertNull(worstState(emptyList()))
+    }
+
+    @Test fun aButtonInTheHeaderNeedsAFullTouchTarget() {
+        assertEquals(48f, WidgetLayout.headerHeight(WidgetStyle(), buttons = true))
+        assertEquals(0f, WidgetLayout.headerHeight(WidgetStyle(showHeader = false), buttons = true))
     }
 }

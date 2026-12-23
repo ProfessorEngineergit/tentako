@@ -1,14 +1,25 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -38,9 +49,27 @@ fun GuestBar(main: MainViewModel) {
     val share by animateFloatAsState(left.toFloat() / total.coerceAtLeast(1), label = "left")
     val colors = MaterialTheme.colorScheme
     val low = left < 10
+    val reset = core?.resetAt?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }
+    var why by rememberSaveable { mutableStateOf(false) }
+    if (why) AlertDialog(
+        onDismissRequest = { why = false },
+        title = { Text(stringResource(R.string.guest_why)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.guest_why_text))
+                Text(stringResource(R.string.guest_why_saved))
+                Text(
+                    if (reset != null) stringResource(R.string.guest_left_until, left, total, reset) else stringResource(R.string.guest_left, left, total),
+                    style = MaterialTheme.typography.labelLarge, color = if (low) colors.error else colors.primary,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { why = false }) { Text(stringResource(R.string.guest_why_ok)) } },
+        dismissButton = { TextButton(onClick = { why = false; main.leaveGuest() }) { Text(stringResource(R.string.guest_sign_in)) } },
+    )
     Surface(color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Row(
-            Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.clickable(onClickLabel = stringResource(R.string.guest_why)) { why = true }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val ring = if (low) colors.error else colors.primary
@@ -52,9 +81,8 @@ fun GuestBar(main: MainViewModel) {
             }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(stringResource(R.string.guest_title), style = MaterialTheme.typography.titleSmall)
-                val reset = core?.resetAt?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }
                 Text(
-                    if (reset != null) stringResource(R.string.guest_left_until, left, total, reset) else stringResource(R.string.guest_left, left, total),
+                    if (low && reset != null) stringResource(R.string.guest_limit_until, left, total, reset) else stringResource(R.string.guest_limit, left, total),
                     style = MaterialTheme.typography.labelMedium, color = if (low) colors.error else colors.onSurfaceVariant,
                 )
             }

@@ -7,6 +7,7 @@
     <string name="md_warning">警告</string>
     <string name="md_caution">小心</string>
     <string name="md_diagram">图表</string>
+    <string name="md_diagram_large">放大显示</string>
     <string name="md_show_diagram">显示图表</string>
     <string name="md_diagram_as_source">此类图表以源代码形式显示。</string>
     <string name="md_expand">展开</string>
@@ -18,9 +19,7 @@
     <string name="people_add_file">添加文件</string>
     <string name="people_answer">回答</string>
     <string name="people_answered">已回答</string>
-    <string name="people_app_settings">应用设置</string>
     <string name="people_archived">已归档</string>
-    <string name="people_block_on_web">在网页上屏蔽或举报</string>
     <string name="people_body">正文</string>
     <string name="people_busy">忙碌</string>
     <string name="people_busy_hint">其他人会看到你可能回复较晚。</string>
@@ -61,9 +60,9 @@
     <string name="people_filename">文件名</string>
     <string name="people_filename_hint">notes.md</string>
     <string name="people_filter_all">全部</string>
-    <string name="people_filter_collaborator">协作者</string>
+    <string name="people_filter_collaborator">协作</string>
     <string name="people_filter_org">组织</string>
-    <string name="people_filter_owner">所有者</string>
+    <string name="people_filter_owner">自己的</string>
     <string name="people_follow">关注</string>
     <string name="people_followers_title">关注者</string>
     <string name="people_following_title">正在关注</string>
@@ -87,7 +86,6 @@
     <string name="people_no_gists">还没有 Gist</string>
     <string name="people_no_repositories">没有仓库</string>
     <string name="people_no_stars">还没有星标</string>
-    <string name="people_nobody">这里还没有人</string>
     <string name="people_organisations">组织</string>
     <string name="people_paste">从剪贴板粘贴</string>
     <string name="people_people">成员</string>
@@ -101,14 +99,13 @@
     <string name="people_profile">个人资料</string>
     <string name="people_projects">项目</string>
     <string name="people_public">公开</string>
-    <string name="people_public_members_note">只列出公开显示其成员身份的成员。</string>
+    <string name="people_public_members_note">如果你不是成员，GitHub 只会列出公开成员身份的人。</string>
     <string name="people_public_warning">任何人都能找到公开的 Gist，并且它会显示在你的个人资料中。</string>
     <string name="people_remove_file">移除文件</string>
     <string name="people_remove_upvote">取消赞同</string>
     <string name="people_reply">回复</string>
     <string name="people_replying_to">正在回复 %1$s</string>
     <string name="people_repositories">仓库</string>
-    <string name="people_repositories_count">仓库（%1$d）</string>
     <string name="people_revision">修订版本 %1$s</string>
     <string name="people_revisions">修订版本</string>
     <string name="people_save">保存</string>
@@ -128,8 +125,6 @@
     <string name="people_set_wrap">代码中的长行自动换行</string>
     <string name="people_settings_markdown">Markdown</string>
     <string name="people_settings_profiles">个人资料</string>
-    <string name="people_show_archived">已归档</string>
-    <string name="people_show_forks">复刻</string>
     <string name="people_snack_discussion_creating">正在发起讨论…</string>
     <string name="people_snack_following">已关注</string>
     <string name="people_snack_forking">正在复刻 Gist…</string>
@@ -150,14 +145,12 @@
     <string name="people_sort_pushed">最近推送</string>
     <string name="people_sort_updated">最近更新</string>
     <string name="people_star">星标</string>
-    <string name="people_star_lists_on_web">你的列表在网页上</string>
     <string name="people_starred">已加星标</string>
     <string name="people_stars">星标</string>
     <string name="people_start_discussion">发起</string>
     <string name="people_status">状态</string>
     <string name="people_teams">团队</string>
     <string name="people_title">标题</string>
-    <string name="people_unfollow">取消关注</string>
     <string name="people_unmark_answer">取消标记为答案</string>
     <string name="people_unstar">移除星标</string>
     <string name="people_updated">更新于 %1$s</string>
@@ -168,13 +161,13 @@
     <string name="people_your_repositories">你的仓库</string>
     <string name="people_yours">你的</string>
     <plurals name="people_contributions">
-        <item quantity="other">过去一年有 %1$d 次贡献</item>
+        <item quantity="other">过去一年有 %1$s 次贡献</item>
     </plurals>
     <plurals name="people_files">
         <item quantity="other">%1$d 个文件</item>
     </plurals>
     <plurals name="people_followers">
-        <item quantity="other">%1$d 位关注者</item>
+        <item quantity="other">%1$s 位关注者</item>
     </plurals>
     <plurals name="people_votes">
         <item quantity="other">%1$d 票</item>
@@ -183,7 +176,7 @@
         <item quantity="other">显示前 %1$d 行。</item>
     </plurals>
     <plurals name="people_following_count">
-        <item quantity="other">正在关注 %1$d 人</item>
+        <item quantity="other">正在关注 %1$s 人</item>
     </plurals>
     <string name="feed_title">动态</string>
     <string name="feed_source_following">关注</string>
@@ -195,6 +188,12 @@
     <string name="feed_empty">这里还没有内容</string>
     <string name="feed_empty_text">关注用户或为仓库加星标，即可看到他们的动态。</string>
     <string name="feed_starred">%1$s 星标了 %2$s</string>
+    <plurals name="feed_starred_people">
+        <item quantity="other">%1$s 和另外 %2$d 人星标了 %3$s</item>
+    </plurals>
+    <plurals name="feed_forked_people">
+        <item quantity="other">%1$s 和另外 %2$d 人复刻了 %3$s</item>
+    </plurals>
     <plurals name="feed_starred_many">
         <item quantity="other">%1$s 星标了 %2$d 个仓库</item>
     </plurals>
@@ -235,4 +234,41 @@
     <string name="people_snack_comment_deleted">已删除评论</string>
     <string name="feed_source_repos">你的仓库</string>
     <string name="people_file_locked">文件太大，无法在此编辑。内容保持不变，只能修改文件名。</string>
+    <string name="people_org_missing">缺少某个组织？</string>
+    <string name="people_org_missing_app">GitHub 会隐藏尚未批准此应用的组织。你可以在 GitHub 上申请批准或自行授权。</string>
+    <string name="people_org_missing_token">显示哪些组织取决于你的令牌：它需要 read:org 权限；如果组织使用单点登录，还需为该组织授权。</string>
+    <string name="people_show_all">显示全部（%1$d）</string>
+    <string name="people_nothing_matches">没有符合筛选条件的内容</string>
+    <string name="people_sort">排序</string>
+    <string name="people_hide_forks">隐藏复刻</string>
+    <string name="people_hide_archived">隐藏已归档</string>
+    <string name="people_no_organisations_own">没有可显示的组织</string>
+    <string name="people_no_organisations">没有公开的组织</string>
+    <string name="people_no_followers">还没有关注者</string>
+    <string name="people_no_following">还没有关注任何人</string>
+    <string name="people_no_members">没有可显示的成员</string>
+    <string name="people_show_more">显示更多</string>
+    <string name="people_show_less">收起</string>
+    <string name="people_following_state">已关注</string>
+    <string name="people_show_picture">查看大图</string>
+    <string name="feed_pushed_some">%1$s 推送到了 %2$s 的 %3$s</string>
+    <string name="md_picture">图片</string>
+    <string name="md_picture_link">图片，打开 %1$s</string>
+    <string name="md_picture_failed">重试</string>
+    <string name="md_diagram_partial">此图表的部分内容无法在此绘制。</string>
+    <string name="md_show_source">显示源码</string>
+    <string name="md_picture_error">无法加载图片。</string>
+    <string name="md_picture_load">加载</string>
+    <plurals name="people_more_comments">
+        <item quantity="other">GitHub 上还有 %1$d 条评论</item>
+    </plurals>
+    <plurals name="people_more_replies">
+        <item quantity="other">GitHub 上还有 %1$d 条回复</item>
+    </plurals>
+    <string name="people_expiry_keep">保持不变（%1$s）</string>
+    <string name="people_no_categories">此处未开启讨论，或当前账号无法发起讨论。</string>
+    <string name="people_delete_comment_text">%1$s 的评论将被删除，GitHub 无法恢复。</string>
+    <plurals name="people_upvotes">
+        <item quantity="other">%d 票</item>
+    </plurals>
 </resources>

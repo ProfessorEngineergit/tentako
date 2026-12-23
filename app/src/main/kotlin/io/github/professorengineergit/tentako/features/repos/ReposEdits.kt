@@ -3,14 +3,13 @@ package io.github.professorengineergit.tentako.features.repos
 import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.data.Freshness
 import io.github.professorengineergit.tentako.data.Outbox
-import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
 import java.util.Base64
-import java.util.Collections
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -24,45 +23,46 @@ object ReposEdits {
 
     private val graph get() = AppGraph
     private val undoMillis get() = graph.settings.value.undoSeconds * 1000L
-    /** undone via snackbar, to tell "undone" from "sent" */
-    val undone: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
 
     fun tag(repo: String, path: String) = "repos:file:$repo:$path"
 
     fun draftKey(repo: String, ref: String, path: String, isNew: Boolean) = "repos:${if (isNew) "new" else "edit"}:$repo@$ref:$path"
 
-    /** [sha] = blob the edit started from, null for a new file. With [newBranch], branches off [fromSha] first */
-    fun commitFile(
-        repo: String, branch: String, path: String, bytes: ByteArray, sha: String?, message: String,
-        newBranch: String? = null, fromSha: String? = null, main: MainViewModel? = null, undoText: Int = R.string.repos_snack_committing,
-    ): Outbox.Pending? {
-        if (graph.session.demo) {
-            Snacks.show(Snack(R.string.repos_demo_not_sent))
-            return null
-        }
-        val target = newBranch ?: branch
-        val ids = mutableListOf<String>()
-        if (newBranch != null && fromSha != null) {
-            val body = buildJsonObject { put("ref", "refs/heads/$newBranch"); put("sha", fromSha) }.toString()
-            ids += graph.outbox.add(
-                Outbox.Kind.REQUEST, undoMillis, method = "POST", path = "/repos/$repo/git/refs", body = body,
-                idempotent = false, tag = ReposActions.branchTag(repo),
-            ).id
-        }
+    /** [base] = blob the edit started from, null for a new file. GitHub refuses when the file is another one by now */
+    fun commitFile(repo: String, branch: String, path: String, bytes: ByteArray, base: String?, message: String): Outbox.Pending? {
+        if (demo()) return null
         val body = buildJsonObject {
             put("message", message)
             put("content", Base64.getEncoder().encodeToString(bytes))
-            put("branch", target)
-            if (sha != null) put("sha", sha)
+            put("branch", branch)
+            if (base != null) put("sha", base)
         }.toString()
         val pending = graph.outbox.add(
             Outbox.Kind.REQUEST, undoMillis, method = "PUT", path = "/repos/$repo/contents/${RepoPaths.encodePath(path)}",
             body = body, idempotent = false, tag = tag(repo, path),
         )
-        ids += pending.id
-        undoSnack(undoText, ids, path.substringAfterLast('/'))
-        if (newBranch != null && main != null) offerPullRequest(repo, branch, newBranch, pending.id, main)
+        undoSnack(R.string.repos_snack_committing, pending.id, path.substringAfterLast('/'))
         return pending
+    }
+
+    /** branch and commit in one request, so an undo or a refusal never leaves half of it. the commit only goes on top of [from] */
+    fun commitToNewBranch(repo: String, repoId: String, from: String, newBranch: String, path: String, bytes: ByteArray, message: String): Outbox.Pending? {
+        if (demo()) return null
+        val pending = graph.outbox.add(
+            Outbox.Kind.REQUEST, undoMillis, method = "POST", path = "/graphql",
+            body = newBranchBody(repo, repoId, from, newBranch, message, listOf(path to bytes)),
+            idempotent = false, tag = tag(repo, path),
+        )
+        undoSnack(R.string.repos_snack_committing, pending.id, path.substringAfterLast('/'))
+        return pending
+    }
+
+    private fun demo(): Boolean = graph.session.demo.also { if (it) Snacks.show(Snack(R.string.repos_demo_not_sent)) }
+
+    /** true once GitHub has it, false when it was taken back or discarded. waits while it is pending or refused */
+    suspend fun delivered(id: String): Boolean {
+        graph.outbox.state.first { items -> items.none { it.id == id } }
+        return withTimeoutOrNull(400) { Freshness.recent.first { sent -> sent.any { it.item.id == id } } } != null
     }
 
     /** one commit via `createCommitOnBranch`. [head] must still be the tip, so nothing pushed in between gets overwritten */
@@ -70,47 +70,53 @@ object ReposEdits {
         repo: String, branch: String, head: String, message: String,
         additions: List<Pair<String, ByteArray>>, deletions: List<String>, undoText: Int, arg: String,
     ): Outbox.Pending? {
-        if (graph.session.demo) {
-            Snacks.show(Snack(R.string.repos_demo_not_sent))
-            return null
-        }
+        if (demo()) return null
         val pending = graph.outbox.add(
             Outbox.Kind.REQUEST, undoMillis, method = "POST", path = "/graphql",
             body = commitBody(repo, branch, head, message, additions, deletions),
             idempotent = false, tag = tag(repo, (additions.map { it.first } + deletions).firstOrNull().orEmpty()),
         )
-        undoSnack(undoText, listOf(pending.id), arg)
+        undoSnack(undoText, pending.id, arg)
         return pending
     }
 
     internal fun commitBody(
         repo: String, branch: String, head: String, message: String,
         additions: List<Pair<String, ByteArray>>, deletions: List<String>,
-    ): String {
-        val headline = message.substringBefore('\n').trim()
-        val rest = message.substringAfter('\n', "").trim()
-        val input = buildJsonObject {
-            putJsonObject("branch") { put("repositoryNameWithOwner", repo); put("branchName", branch) }
-            putJsonObject("message") { put("headline", headline); if (rest.isNotEmpty()) put("body", rest) }
-            put("expectedHeadOid", head)
-            putJsonObject("fileChanges") {
-                if (additions.isNotEmpty()) putJsonArray("additions") {
-                    additions.forEach { (path, bytes) -> addJsonObject { put("path", path); put("contents", Base64.getEncoder().encodeToString(bytes)) } }
-                }
-                if (deletions.isNotEmpty()) putJsonArray("deletions") { deletions.forEach { addJsonObject { put("path", it) } } }
-            }
+    ): String = buildJsonObject {
+        put("query", "mutation(\$input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: \$input) { commit { oid } } }")
+        putJsonObject("variables") { put("input", commitInput(repo, branch, head, message, additions, deletions)) }
+    }.toString()
+
+    internal fun newBranchBody(repo: String, repoId: String, from: String, branch: String, message: String, additions: List<Pair<String, ByteArray>>): String = buildJsonObject {
+        put(
+            "query", "mutation(\$ref: CreateRefInput!, \$input: CreateCommitOnBranchInput!) { " +
+                "createRef(input: \$ref) { ref { name } } createCommitOnBranch(input: \$input) { commit { oid } } }",
+        )
+        putJsonObject("variables") {
+            putJsonObject("ref") { put("repositoryId", repoId); put("name", "refs/heads/$branch"); put("oid", from) }
+            put("input", commitInput(repo, branch, from, message, additions, emptyList()))
         }
-        return buildJsonObject {
-            put("query", "mutation(\$input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: \$input) { commit { oid } } }")
-            putJsonObject("variables") { put("input", input) }
-        }.toString()
+    }.toString()
+
+    private fun commitInput(
+        repo: String, branch: String, head: String, message: String,
+        additions: List<Pair<String, ByteArray>>, deletions: List<String>,
+    ) = buildJsonObject {
+        val rest = message.substringAfter('\n', "").trim()
+        putJsonObject("branch") { put("repositoryNameWithOwner", repo); put("branchName", branch) }
+        putJsonObject("message") { put("headline", message.substringBefore('\n').trim()); if (rest.isNotEmpty()) put("body", rest) }
+        put("expectedHeadOid", head)
+        putJsonObject("fileChanges") {
+            if (additions.isNotEmpty()) putJsonArray("additions") {
+                additions.forEach { (path, bytes) -> addJsonObject { put("path", path); put("contents", Base64.getEncoder().encodeToString(bytes)) } }
+            }
+            if (deletions.isNotEmpty()) putJsonArray("deletions") { deletions.forEach { addJsonObject { put("path", it) } } }
+        }
     }
 
     fun deleteFile(repo: String, branch: String, path: String, sha: String) {
-        if (graph.session.demo) {
-            Snacks.show(Snack(R.string.repos_demo_not_sent))
-            return
-        }
+        if (demo()) return
         val name = path.substringAfterLast('/')
         val body = buildJsonObject {
             put("message", "Delete $name")
@@ -121,29 +127,28 @@ object ReposEdits {
             Outbox.Kind.REQUEST, undoMillis, method = "DELETE", path = "/repos/$repo/contents/${RepoPaths.encodePath(path)}",
             body = body, idempotent = false, tag = tag(repo, path),
         )
-        undoSnack(R.string.repos_snack_deleting, listOf(pending.id), name)
+        undoSnack(R.string.repos_snack_deleting, pending.id, name)
     }
 
-    /** offers a PR once the commit on the new branch landed */
-    private fun offerPullRequest(repo: String, base: String, branch: String, id: String, main: MainViewModel) {
-        graph.scope.launch {
-            val gone = graph.outbox.state.first { items -> items.none { it.id == id && it.error == null } }
-            if (gone.any { it.id == id } || id in undone) return@launch
-            val compare = "${Hosts.web}/$repo/compare/${RepoPaths.encodePath(base)}...${RepoPaths.encodePath(branch)}?expand=1"
-            Snacks.show(Snack(R.string.repos_committed_branch, listOf(branch), R.string.repos_open_pull_request) { main.openLink(compare) })
-        }
-    }
+    fun compareUrl(repo: String, base: String, branch: String) =
+        "${Hosts.web}/$repo/compare/${RepoPaths.encodePath(base)}...${RepoPaths.encodePath(branch)}?expand=1"
 
-    private fun undoSnack(text: Int, ids: List<String>, arg: String) {
+    private fun undoSnack(text: Int, id: String, arg: String) {
         Snacks.show(
             Snack(text, listOf(arg), action = if (undoMillis > 0) R.string.undo else null) {
-                val cancelled = ids.mapNotNull { graph.outbox.cancel(it) }
-                if (cancelled.isEmpty()) Snacks.show(Snack(R.string.too_late_to_undo)) else undone += ids
+                if (graph.outbox.cancel(id) == null) Snacks.show(Snack(R.string.too_late_to_undo))
             },
         )
     }
 
-    /** file changed since it was opened */
-    fun isConflict(error: String?): Boolean = error != null &&
-        (error.contains("does not match", ignoreCase = true) || error.contains("409") || error.contains("conflict", ignoreCase = true))
+    fun blockText(block: CommitBlock): Int = when (block) {
+        CommitBlock.NO_BRANCH -> R.string.repos_block_no_branch
+        CommitBlock.NOT_A_BRANCH -> R.string.repos_block_not_branch
+        CommitBlock.BRANCH_EXISTS -> R.string.repos_block_branch_exists
+        CommitBlock.TARGET_EXISTS -> R.string.repos_block_target_exists
+        CommitBlock.CHANGED -> R.string.repos_conflict
+        CommitBlock.GONE -> R.string.repos_block_gone
+        CommitBlock.SPECIAL -> R.string.repos_block_special
+        CommitBlock.TOO_LARGE -> R.string.repos_too_large_to_commit
+    }
 }

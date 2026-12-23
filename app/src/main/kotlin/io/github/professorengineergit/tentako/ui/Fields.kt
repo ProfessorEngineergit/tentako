@@ -24,7 +24,7 @@ fun PillField(
 ) {
     TextField(
         value = value, onValueChange = onValueChange, singleLine = true, shape = CircleShape,
-        placeholder = { Text(placeholder) },
+        placeholder = { Text(placeholder, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         leadingIcon = leadingIcon, trailingIcon = trailingIcon,
         keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
         colors = TextFieldDefaults.colors(

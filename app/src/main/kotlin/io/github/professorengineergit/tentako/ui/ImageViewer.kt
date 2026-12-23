@@ -1,8 +1,18 @@
 package io.github.professorengineergit.tentako.ui
 
+import kotlin.math.roundToInt
+import kotlin.math.min
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -10,19 +20,29 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -32,14 +52,22 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import coil3.compose.AsyncImagePainter
 import io.github.professorengineergit.tentako.R
-import kotlinx.coroutines.launch
+import io.github.professorengineergit.tentako.features.people.markdown.SvgPicture
+import io.github.professorengineergit.tentako.features.people.markdown.WebPicture
+import io.github.professorengineergit.tentako.features.people.markdown.pictureRequest
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 // pinch or double tap to zoom, drag down to close
 object ImageViewer {
@@ -48,8 +76,15 @@ object ImageViewer {
     var alt by mutableStateOf("")
         private set
 
-    fun show(url: String, description: String = "") { src = url; alt = description }
-    fun dismiss() { src = null }
+    /** something drawn by the app instead of a loaded picture */
+    var drawing by mutableStateOf<(@Composable () -> Unit)?>(null)
+        private set
+
+    fun show(url: String, description: String = "") { drawing = null; src = url; alt = description }
+    fun show(description: String, content: @Composable () -> Unit) { drawing = content; src = DRAWN; alt = description }
+    fun dismiss() { src = null; drawing = null }
+
+    private const val DRAWN = "drawing:"
 }
 
 @Composable
@@ -58,8 +93,20 @@ fun ImageViewerOverlay() {
     Dialog(onDismissRequest = ImageViewer::dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val scope = rememberCoroutineScope()
         val haptics = LocalHapticFeedback.current
-        val zoom = remember { Animatable(1f) }
-        val pan = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+        // where one was looking stays when the phone is turned: as a share of the picture, the pixels change
+        var savedZoom by rememberSaveable(src) { mutableFloatStateOf(1f) }
+        var savedX by rememberSaveable(src) { mutableFloatStateOf(0f) }
+        var savedY by rememberSaveable(src) { mutableFloatStateOf(0f) }
+        val window = LocalWindowInfo.current.containerSize
+        val zoom = remember(src) { Animatable(savedZoom) }
+        val pan = remember(src) { Animatable(Offset(savedX * window.width, savedY * window.height), Offset.VectorConverter) }
+        LaunchedEffect(src, window) {
+            snapshotFlow { zoom.value to pan.value }.collect { (z, p) ->
+                savedZoom = z
+                savedX = p.x / window.width.coerceAtLeast(1)
+                savedY = p.y / window.height.coerceAtLeast(1)
+            }
+        }
         val drop = remember { Animatable(0f) }
         val fade = (1f - abs(drop.value) / 900f).coerceIn(0f, 1f)
         Box(
@@ -118,19 +165,56 @@ fun ImageViewerOverlay() {
                 },
             contentAlignment = Alignment.Center,
         ) {
-            val painter = coil3.compose.rememberAsyncImagePainter(src)
-            androidx.compose.foundation.Image(
-                painter, ImageViewer.alt.ifEmpty { null }, contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().padding(8.dp).graphicsLayer {
-                    scaleX = zoom.value; scaleY = zoom.value
-                    translationX = pan.value.x; translationY = pan.value.y + drop.value
-                    val shrink = 1f - (abs(drop.value) / 3000f).coerceAtMost(0.15f)
-                    scaleX *= shrink; scaleY *= shrink
-                },
-            )
-            IconButton(onClick = ImageViewer::dismiss, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp).graphicsLayer { alpha = fade }) {
+            val moved = Modifier.graphicsLayer {
+                scaleX = zoom.value; scaleY = zoom.value
+                translationX = pan.value.x; translationY = pan.value.y + drop.value
+                val shrink = 1f - (abs(drop.value) / 3000f).coerceAtMost(0.15f)
+                scaleX *= shrink; scaleY *= shrink
+            }
+            val drawing = ImageViewer.drawing
+            if (drawing != null) Surface(moved, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Box(Modifier.fitted(window.width * 0.94f, window.height * 0.8f)) { drawing() }
+            } else Loaded(src, window, moved)
+            IconButton(onClick = ImageViewer::dismiss, modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp).graphicsLayer { alpha = fade }) {
                 Icon(Icons.Filled.Close, stringResource(R.string.image_close), tint = Color.White)
             }
         }
+    }
+}
+
+/** the content at its own size, drawn as large as fits into [width] x [height] */
+private fun Modifier.fitted(width: Float, height: Float) = layout { measurable, _ ->
+    val p = measurable.measure(Constraints())
+    val scale = min(width / p.width.coerceAtLeast(1), height / p.height.coerceAtLeast(1))
+    layout((p.width * scale).roundToInt(), (p.height * scale).roundToInt()) {
+        p.placeWithLayer(0, 0) { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f) }
+    }
+}
+
+@Composable
+private fun BoxScope.Loaded(src: String, window: IntSize, moved: Modifier) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    // twice the screen, so zooming in shows more than the page did
+    val request = remember(src, window) {
+        with(density) { pictureRequest(context, src, natural = false, width = window.width.toDp().value * 2, height = window.height.toDp().value * 2) }
+    }
+    val painter = coil3.compose.rememberAsyncImagePainter(request)
+    val state by painter.state.collectAsState()
+    val picture = (state as? AsyncImagePainter.State.Success)?.result?.image as? SvgPicture
+    if (picture?.text != null) {
+        Box(Modifier.fillMaxSize().padding(8.dp).then(moved), contentAlignment = Alignment.Center) {
+            WebPicture(picture, painter, Modifier.aspectRatio(picture.cssWidth / picture.cssHeight, matchHeightConstraintsFirst = picture.cssWidth / picture.cssHeight < window.width.toFloat() / window.height.coerceAtLeast(1)))
+        }
+    } else {
+        androidx.compose.foundation.Image(painter, ImageViewer.alt.ifEmpty { null }, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(8.dp).then(moved))
+    }
+    when (state) {
+        is AsyncImagePainter.State.Loading -> CircularProgressIndicator(color = Color.White)
+        is AsyncImagePainter.State.Error -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
+            Text(stringResource(R.string.md_picture_error), color = Color.White, textAlign = TextAlign.Center)
+            TextButton(onClick = { painter.restart() }) { Text(stringResource(R.string.md_picture_failed), color = Color.White) }
+        }
+        else -> Unit
     }
 }

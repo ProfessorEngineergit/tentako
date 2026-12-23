@@ -32,8 +32,16 @@ sealed interface Change {
     }
 
     @Serializable @SerialName("addLabels")
-    data class AddLabels(override val repository: String, override val number: Int, val labels: List<String>) : Change {
+    data class AddLabels(override val repository: String, override val number: Int, val labels: List<String>, val colors: List<String> = emptyList()) : Change {
         override fun request() = Request("POST", "${issue()}/labels", buildJsonObject { putJsonArray("labels") { labels.forEach { add(it) } } }.toString())
+        override fun apply(meta: ThreadMeta) = meta.copy(labels = meta.labels + labels.filter { n -> meta.labels.none { it.name.equals(n, true) } }.map { LabelInfo(it, colorOf(it)) })
+        fun colorOf(label: String) = colors.getOrElse(labels.indexOf(label)) { "888888" }
+    }
+
+    @Serializable @SerialName("removeLabel")
+    data class RemoveLabel(override val repository: String, override val number: Int, val label: String) : Change {
+        override fun request() = Request("DELETE", "${issue()}/labels/${segment(label)}", null)
+        override fun apply(meta: ThreadMeta) = meta.copy(labels = meta.labels.filterNot { it.name.equals(label, true) })
     }
 
     @Serializable @SerialName("assignees")
@@ -45,6 +53,13 @@ sealed interface Change {
     @Serializable @SerialName("addAssignees")
     data class AddAssignees(override val repository: String, override val number: Int, val logins: List<String>) : Change {
         override fun request() = Request("POST", "${issue()}/assignees", buildJsonObject { putJsonArray("assignees") { logins.forEach { add(it) } } }.toString())
+        override fun apply(meta: ThreadMeta) = meta.copy(assignees = (meta.assignees + logins.map(::avatarOf)).distinctBy { it.login })
+    }
+
+    @Serializable @SerialName("removeAssignees")
+    data class RemoveAssignees(override val repository: String, override val number: Int, val logins: List<String>) : Change {
+        override fun request() = Request("DELETE", "${issue()}/assignees", buildJsonObject { putJsonArray("assignees") { logins.forEach { add(it) } } }.toString())
+        override fun apply(meta: ThreadMeta) = meta.copy(assignees = meta.assignees.filterNot { it.login in logins })
     }
 
     @Serializable @SerialName("milestone")
@@ -143,9 +158,10 @@ sealed interface Change {
         }
     }
 
+    /** null = not touched, so somebody else's newer text stays */
     @Serializable @SerialName("editThread")
-    data class EditThread(override val repository: String, override val number: Int, val title: String, val body: String) : Change {
-        override fun request() = Request("PATCH", issue(), buildJsonObject { put("title", title); put("body", body) }.toString())
+    data class EditThread(override val repository: String, override val number: Int, val title: String?, val body: String?) : Change {
+        override fun request() = Request("PATCH", issue(), buildJsonObject { title?.let { put("title", it) }; body?.let { put("body", it) } }.toString())
     }
 
     @Serializable @SerialName("editComment")
@@ -174,10 +190,10 @@ sealed interface Change {
         }
     }
 
-    /** completed, not_planned or duplicate */
+    /** completed, not_planned or duplicate. empty for pull requests, they have no reasons */
     @Serializable @SerialName("close")
     data class Close(override val repository: String, override val number: Int, val reason: String) : Change {
-        override fun request() = Request("PATCH", issue(), buildJsonObject { put("state", "closed"); put("state_reason", reason) }.toString())
+        override fun request() = Request("PATCH", issue(), buildJsonObject { put("state", "closed"); if (reason.isNotEmpty()) put("state_reason", reason) }.toString())
     }
 
     @Serializable @SerialName("reopen")
@@ -217,6 +233,9 @@ sealed interface Change {
         val milestone: Int? = null,
         val issueType: String? = null,
         override val number: Int = 0,
+        /** what was typed and where that draft lives, to put it back when this is not sent */
+        val draftKey: String? = null,
+        val draft: String? = null,
     ) : Change {
         override fun request() = Request(
             "POST", "/repos/$repository/issues",
@@ -232,14 +251,81 @@ sealed interface Change {
         )
     }
 
+    // about the repository, not about one thread
+
+    /** [was]: the name so far, null makes a new one */
+    @Serializable @SerialName("saveLabel")
+    data class SaveLabel(override val repository: String, val was: String?, val name: String, val color: String, val description: String, override val number: Int = 0) : Change {
+        override fun request() = Request(
+            if (was == null) "POST" else "PATCH", "/repos/$repository/labels" + (was?.let { "/" + segment(it) } ?: ""),
+            buildJsonObject { put(if (was == null) "name" else "new_name", name); put("color", color); put("description", description) }.toString(), idempotent = was != null,
+        )
+    }
+
+    @Serializable @SerialName("deleteLabel")
+    data class DeleteLabel(override val repository: String, val name: String, override val number: Int = 0) : Change {
+        override fun request() = Request("DELETE", "/repos/$repository/labels/${segment(name)}", null)
+    }
+
+    /** [milestone] null makes a new one, [due] null has no day */
+    @Serializable @SerialName("saveMilestone")
+    data class SaveMilestone(override val repository: String, val milestone: Int?, val title: String, val description: String, val due: Long?, override val number: Int = 0) : Change {
+        override fun request() = Request(
+            if (milestone == null) "POST" else "PATCH", "/repos/$repository/milestones" + (milestone?.let { "/$it" } ?: ""),
+            buildJsonObject {
+                put("title", title)
+                put("description", description)
+                if (due != null || milestone != null) put("due_on", due?.let(::dueOn))
+            }.toString(),
+            idempotent = milestone != null,
+        )
+    }
+
+    @Serializable @SerialName("openMilestone")
+    data class OpenMilestone(override val repository: String, val milestone: Int, val open: Boolean, override val number: Int = 0) : Change {
+        override fun request() = Request("PATCH", "/repos/$repository/milestones/$milestone", buildJsonObject { put("state", if (open) "open" else "closed") }.toString())
+    }
+
+    @Serializable @SerialName("deleteMilestone")
+    data class DeleteMilestone(override val repository: String, val milestone: Int, val title: String, override val number: Int = 0) : Change {
+        override fun request() = Request("DELETE", "/repos/$repository/milestones/$milestone", null)
+    }
+
     companion object {
         const val PREFIX = "issues:"
         private val json = Json { classDiscriminator = "change"; ignoreUnknownKeys = true }
 
         fun tag(change: Change): String = PREFIX + json.encodeToString(serializer(), change)
 
-        fun fromTag(tag: String?): Change? =
-            if (tag == null || !tag.startsWith(PREFIX)) null else runCatching { json.decodeFromString(serializer(), tag.removePrefix(PREFIX)) }.getOrNull()
+        // every screen asks for the same few again on each outbox change
+        private val decoded = object : LinkedHashMap<String, Change?>(64, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Change?>) = size > 300
+        }
+
+        fun fromTag(tag: String?): Change? {
+            if (tag == null || !tag.startsWith(PREFIX)) return null
+            return synchronized(decoded) {
+                if (tag in decoded) decoded[tag]
+                else runCatching { json.decodeFromString(serializer(), tag.removePrefix(PREFIX)) }.getOrNull().also { decoded[tag] = it }
+            }
+        }
+
+        /** only what was picked or dropped here, labels somebody else added meanwhile stay */
+        fun labels(repository: String, number: Int, before: List<LabelInfo>, after: List<LabelInfo>): List<Change> {
+            val added = after.filter { a -> before.none { it.name == a.name } }
+            val removed = before.filter { b -> after.none { it.name == b.name } }
+            return listOfNotNull(added.takeIf { it.isNotEmpty() }?.let { AddLabels(repository, number, it.map { l -> l.name }, it.map { l -> l.color }) }) +
+                removed.map { RemoveLabel(repository, number, it.name) }
+        }
+
+        fun assignees(repository: String, number: Int, before: List<Person>, after: List<Person>): List<Change> {
+            val had = before.map { it.login }.toSet()
+            val has = after.map { it.login }.toSet()
+            return listOfNotNull(
+                (has - had).takeIf { it.isNotEmpty() }?.let { AddAssignees(repository, number, it.toList()) },
+                (had - has).takeIf { it.isNotEmpty() }?.let { RemoveAssignees(repository, number, it.toList()) },
+            )
+        }
 
         fun avatarOf(login: String) = Person(login, "https://avatars.githubusercontent.com/$login?s=64")
 
@@ -247,5 +333,8 @@ sealed interface Change {
             Request("POST", "/graphql", buildJsonObject { put("query", query); put("variables", variables) }.toString())
     }
 }
+
+/** a name as one part of a path */
+private fun segment(name: String) = java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
 
 private fun Change.issue() = "/repos/$repository/issues/$number"

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.listEnd
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -39,7 +40,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
+import io.github.professorengineergit.tentako.ui.CodeFont
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -127,7 +128,7 @@ fun CodeView(
 ) {
     var size by remember(settings.fontSize) { mutableFloatStateOf(settings.fontSize.toFloat()) }
     val fontSize = size.sp
-    val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = fontSize, lineHeight = fontSize * 1.45f, color = colors.text)
+    val style = TextStyle(fontFamily = CodeFont, fontSize = fontSize, lineHeight = fontSize * 1.45f, color = colors.text)
     val wrap = settings.wrap || code.longest > CodeText.WIDE_LINE
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -161,7 +162,7 @@ fun CodeView(
             }
             .then(if (wrap) Modifier else Modifier.horizontalScroll(horizontal)),
     ) {
-        LazyColumn(state = listState, modifier = if (wrap) Modifier.fillMaxSize() else Modifier.width(contentWidth).fillMaxHeight()) {
+        LazyColumn(state = listState, contentPadding = listEnd(), modifier = if (wrap) Modifier.fillMaxSize() else Modifier.width(contentWidth).fillMaxHeight()) {
             items(code.lines.size, key = { it }) { index ->
                 val selected = selection != null && index + 1 in selection.first..selection.last
                 val text = remember(code, index, matchesByLine[index], currentMatch, colors) {

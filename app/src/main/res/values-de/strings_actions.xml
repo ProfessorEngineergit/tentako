@@ -16,15 +16,14 @@
     <string name="actions_run_line">%1$s #%2$d · %3$s</string>
     <string name="actions_run_number">%1$s #%2$d</string>
     <string name="actions_attempt">Versuch %1$d</string>
-    <string name="actions_triggered">%1$s von %2$s %3$s</string>
+    <string name="actions_triggered">%1$s von %2$s · %3$s</string>
     <string name="actions_total_duration">Gesamtdauer %1$s</string>
     <string name="actions_from_fork">Aus dem Fork %1$s</string>
     <string name="actions_earlier_attempts">Frühere Versuche</string>
     <string name="actions_duration_hm">%1$d h %2$d min</string>
     <string name="actions_duration_ms">%1$d min %2$d s</string>
     <string name="actions_duration_s">%1$d s</string>
-    <string name="actions_auto_refresh">Alle %1$d s aktualisieren, solange offen</string>
-    <string name="actions_auto_refresh_note">Aus, um GitHubs Limits zu schonen. Unveränderte Antworten kosten nichts.</string>
+    <string name="actions_auto_refresh">Alle %1$d s aktualisieren</string>
     <string name="actions_filter_workflow">Workflow</string>
     <string name="actions_filter_branch">Branch</string>
     <string name="actions_filter_branch_other">Anderer Branch …</string>
@@ -105,7 +104,6 @@
     <string name="actions_download_on_web">Im Web herunterladen</string>
     <string name="actions_log_running">Dieser Job läuft noch</string>
     <string name="actions_log_running_text">GitHub gibt das Log erst heraus, wenn der Job fertig ist. Im Web siehst du es live.</string>
-    <string name="actions_log_web_hint">Logs kannst du auch im Web lesen.</string>
     <string name="actions_log_empty">Dieses Log ist leer</string>
     <string name="actions_log_cut">Nur die ersten %1$d MB werden gezeigt. Der Rest ist im Web.</string>
     <string name="actions_log_error_prefix">Fehler:</string>
@@ -124,7 +122,7 @@
     <string name="actions_font_bigger">Größere Schrift</string>
     <string name="actions_font_smaller">Kleinere Schrift</string>
     <string name="actions_share_log">Log teilen</string>
-    <string name="actions_share_cut">Das Log ist lang, daher wird nur das Ende geteilt.</string>
+    <string name="actions_share_cut">Das Log ist lang, deshalb wird nur das Ende geteilt.</string>
     <string name="actions_copy_line">Zeile kopieren</string>
     <string name="actions_line_copied">Kopiert: Zeile %1$d</string>
     <string name="actions_run_workflow">Workflow ausführen</string>
@@ -163,7 +161,7 @@
     <string name="actions_set_timestamps">Uhrzeiten im Log zeigen</string>
     <string name="actions_set_log_size">Größtes Log zum Laden</string>
     <string name="actions_megabytes">%1$d MB</string>
-    <string name="actions_set_refresh">Intervall für automatisches Aktualisieren</string>
+    <string name="actions_set_refresh">Automatisch aktualisieren</string>
     <string name="actions_seconds">Alle %1$d s</string>
     <string name="actions_set_confirm_rerun">Vor erneutem Ausführen fragen</string>
     <string name="actions_set_confirm_rerun_summary">Bietet auch Debug-Logging an</string>
@@ -179,4 +177,13 @@
         <item quantity="one">%1$d Artefakt</item>
         <item quantity="other">%1$d Artefakte</item>
     </plurals>
+    <string name="actions_dispatch_missing">Auf %1$s gibt es die Workflow-Datei nicht.</string>
+    <string name="actions_dispatch_preview_plain">Startet %1$s auf %2$s</string>
+    <string name="actions_input_empty">(leer)</string>
+    <string name="actions_part_annotations">Die Anmerkungen konnten nicht geladen werden</string>
+    <string name="actions_part_artifacts">Die Artefakte konnten nicht geladen werden</string>
+    <string name="actions_part_deployments">Offene Freigaben konnten nicht geladen werden</string>
+    <string name="actions_duration_m">%1$d min</string>
+    <string name="actions_duration_h">%1$d Std.</string>
+    <string name="actions_pull">Pull Request #%1$s</string>
 </resources>

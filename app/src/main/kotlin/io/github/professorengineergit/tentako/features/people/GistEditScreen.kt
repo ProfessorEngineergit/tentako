@@ -1,5 +1,10 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.ui.CodeFont
+import io.github.professorengineergit.tentako.features.repos.ReadableWidth
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
 import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
@@ -61,9 +65,7 @@ data class GistDraft(val description: String = "", val public: Boolean = false, 
 @Serializable
 data class DraftFile(val filename: String = "", val content: String = "", val original: String? = null)
 
-private val draftJson = Json { ignoreUnknownKeys = true }
-
-private fun draftKey(id: String?) = if (id == null) "gist:new" else "gist:edit:$id"
+private val draftJson get() = PeopleDrafts.json
 
 /** [id] null = new gist */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -91,7 +93,7 @@ fun GistEditScreen(id: String?, main: MainViewModel) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GistForm(gist: Gist?, loader: Loader<Gist>?, main: MainViewModel) {
-    val key = draftKey(gist?.id)
+    val key = PeopleDrafts.gist(gist?.id)
     val original = remember(gist) {
         gist?.let { g -> GistDraft(g.description.orEmpty(), g.public, g.files.map { DraftFile(it.filename, it.content.orEmpty(), it.filename) }) } ?: GistDraft()
     }
@@ -99,6 +101,7 @@ private fun GistForm(gist: Gist?, loader: Loader<Gist>?, main: MainViewModel) {
         AppGraph.drafts.get(key).takeIf { it.isNotBlank() }?.let { runCatching { draftJson.decodeFromString<GistDraft>(it) }.getOrNull() }
     }
     val start = saved ?: original
+    val restored = rememberSaveable { saved != null }
     var description by rememberSaveable { mutableStateOf(start.description) }
     var public by rememberSaveable { mutableStateOf(start.public) }
     val files = remember { mutableStateListOf<DraftFile>().apply { addAll(start.files) } }
@@ -109,27 +112,44 @@ private fun GistForm(gist: Gist?, loader: Loader<Gist>?, main: MainViewModel) {
     val valid = PeopleBodies.canCreateGist(edits)
     val context = LocalContext.current
 
+    val left = remember { booleanArrayOf(false) }
+    val save by rememberUpdatedState { if (!left[0]) AppGraph.drafts.put(key, if (dirty) draftJson.encodeToString(current) else "") }
+    // rotating or leaving right after typing
+    DisposableEffect(Unit) { onDispose { save() } }
+
     // autosave
     LaunchedEffect(current) {
         delay(400)
-        AppGraph.drafts.put(key, if (dirty) draftJson.encodeToString(current) else "")
+        save()
     }
 
-    fun submit() {
+    fun submit(): Boolean {
+        left[0] = true
+        val text = draftJson.encodeToString(current)
         if (gist == null) {
             PeopleWrites.send(
                 "POST", "/gists", PeopleBodies.newGist(description, public, edits), "gist-create",
                 R.string.people_snack_gist_creating, idempotent = false,
-                onUndo = { AppGraph.drafts.put(key, draftJson.encodeToString(current)) },
+                onUndo = { AppGraph.drafts.put(key, text) },
             )
         } else {
-            PeopleWrites.send("PATCH", "/gists/${gist.id}", PeopleBodies.editGist(description, gist.files, edits), "gist-edit:${gist.id}", R.string.people_snack_gist_saved)
+            PeopleWrites.send("PATCH", "/gists/${gist.id}", PeopleBodies.editGist(description, gist.files, edits), "gist-edit:${gist.id}", R.string.people_snack_gist_saved,
+                onUndo = {
+                    AppGraph.drafts.put(key, text)
+                    loader?.edit { gist }
+                })
+            // kept until GitHub took it, a refused one can go back to the editor
+            if (!PeopleApi.demo) AppGraph.drafts.put(PeopleDrafts.sentGist(gist.id), text)
             loader?.edit { g ->
-                g.copy(description = description, files = files.filter { it.content.isNotBlank() }.map { GistFile(it.filename, null, it.content.length, it.content) })
+                g.copy(description = description, files = files.filter { it.content.isNotBlank() }.map { f ->
+                    // one that was only loaded in part stays known as such
+                    gist.files.firstOrNull { it.filename == f.original }?.copy(filename = f.filename, content = f.content) ?: GistFile(f.filename, null, f.content.length, f.content)
+                })
             }
         }
         AppGraph.drafts.put(key, "")
         main.back()
+        return true
     }
 
     EditorScaffold(
@@ -137,18 +157,18 @@ private fun GistForm(gist: Gist?, loader: Loader<Gist>?, main: MainViewModel) {
         actionLabel = stringResource(if (gist == null) R.string.people_create else R.string.people_save),
         actionEnabled = valid && (dirty || gist == null),
         onAction = ::submit,
-        onDiscard = { AppGraph.drafts.put(key, "") },
+        onDiscard = { left[0] = true; AppGraph.drafts.put(key, "") },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max = ReadableWidth).padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (saved != null) {
+            if (restored) {
                 Text(stringResource(R.string.people_draft_restored), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
             OutlinedTextField(
                 description, { description = it }, label = { Text(stringResource(R.string.people_gist_description)) },
-                modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
             if (gist == null) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -203,7 +223,7 @@ private fun GistForm(gist: Gist?, loader: Loader<Gist>?, main: MainViewModel) {
                             val locked = gist?.files?.firstOrNull { it.filename == file.original }?.truncated == true
                             OutlinedTextField(
                                 file.content, { if (!locked) files[index] = file.copy(content = it) }, minLines = 6, maxLines = 24, readOnly = locked,
-                                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = CodeFont),
                                 placeholder = { Text(stringResource(R.string.people_file_content_hint)) }, modifier = Modifier.fillMaxWidth(),
                             )
                             if (locked) Text(

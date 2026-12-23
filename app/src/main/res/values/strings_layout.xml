@@ -24,7 +24,7 @@
     <string name="layout_motion">Animations</string>
     <string name="open_menu">Open menu</string>
     <string name="pane_empty">Nothing open</string>
-    <string name="pane_empty_text">Pick a notification or an issue to read it here.</string>
+    <string name="pane_empty_text">Pick an entry from the list to read it here.</string>
     <string name="dash_needs_review">Needs review</string>
     <string name="dash_assigned">Assigned</string>
     <string name="dash_mentions">Mentions</string>
@@ -54,4 +54,7 @@
     <string name="arrange_remove">Remove from the bar</string>
     <string name="arrange_move_left">Move left</string>
     <string name="arrange_move_right">Move right</string>
+    <string name="pane_empty_inbox">Pick a notification to read it here.</string>
+    <string name="dash_unread_of">%1$d unread of %2$d</string>
+    <string name="layout_tabs_text_menu">Pick what the menu shows and its order.</string>
 </resources>

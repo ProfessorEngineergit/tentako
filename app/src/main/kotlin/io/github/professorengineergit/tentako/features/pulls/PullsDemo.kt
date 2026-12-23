@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.core.CheckState
 import io.github.professorengineergit.tentako.core.Hosts
 /** demo mode, never talks to GitHub */
 object PullsDemo {
@@ -23,6 +24,7 @@ object PullsDemo {
     fun repo(repository: String) = RepoInfo(
         repository, allowMerge = true, allowSquash = true, allowRebase = false, allowAutoMerge = true,
         deleteBranchOnMerge = false, canPush = true, defaultBranch = "main",
+        parent = "example/ink".takeIf { repository.startsWith("you/") }, parentBranch = "main",
     )
 
     fun reviews() = listOf(

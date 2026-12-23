@@ -5,7 +5,7 @@ import io.github.professorengineergit.tentako.core.GitHubLinks
 import java.net.URLDecoder
 
 enum class CodeKind(val key: String) {
-    TREE("tree"), BLOB("blob"), COMMITS("commits"),
+    TREE("tree"), BLOB("blob"), BLAME("blame"), COMMITS("commits"),
     /** path is the file */
     EDIT("edit"),
     /** path is the folder */
@@ -31,6 +31,9 @@ enum class SearchScope(val key: String) {
 
 /** `#L12` or `#L12-L20` */
 data class LineRange(val first: Int, val last: Int = first) {
+    /** null when all of it lies past the end */
+    fun within(count: Int): LineRange? = if (first > count) null else LineRange(first, minOf(last, count))
+
     val anchor: String get() = if (first == last) "#L$first" else "#L$first-L$last"
 
     companion object {
@@ -60,7 +63,9 @@ sealed interface RepoPage {
     data object Explore : RepoPage
     data object Stars : RepoPage
     data object Rising : RepoPage
-    data object Projects : RepoPage
+    /** [owner] is an account, or a repository if there is a slash. null = your own and your organizations' */
+    data class Projects(val owner: String? = null, val org: Boolean = false) : RepoPage
+    data object Bookmarks : RepoPage
     data class Project(val id: String) : RepoPage
     data class ProjectLink(val owner: String, val number: Int, val org: Boolean) : RepoPage
     data object Settings : RepoPage
@@ -77,7 +82,8 @@ sealed interface RepoPage {
         val path: String get() = segments.joinToString("/")
     }
     data class Section(val repo: String, val section: RepoSection) : RepoPage
-    data class Release(val repo: String, val tag: String?) : RepoPage
+    /** [draft] is the id, drafts have no tag to ask for yet */
+    data class Release(val repo: String, val tag: String?, val draft: Long? = null) : RepoPage
     data class CreateRepo(val owner: String?) : RepoPage
     data class RepoSettings(val repo: String) : RepoPage
     data class Wiki(val repo: String, val page: String?) : RepoPage
@@ -87,7 +93,7 @@ sealed interface RepoPage {
 
 enum class RepoSection(val key: String) {
     PULLS("pulls"), RELEASES("releases"), BRANCHES("branches"), TAGS("tags"),
-    CONTRIBUTORS("contributors"), FORKS("forks"), STARGAZERS("stargazers");
+    CONTRIBUTORS("contributors"), FORKS("forks"), STARGAZERS("stargazers"), WATCHERS("watchers");
 
     companion object {
         fun of(key: String) = entries.firstOrNull { it.key == key }
@@ -104,7 +110,13 @@ object RepoPaths {
         if (head == "settings" && path.size == 1) return RepoPage.Settings
         if (head == "stars" && path.size == 1) return RepoPage.Stars
         if (head == "rising" && path.size == 1) return RepoPage.Rising
-        if (head == "projects" && path.size == 1) return RepoPage.Projects
+        if (head == "projects" && path.size == 1) return RepoPage.Projects()
+        if (head == "projects" && path.size == 3) return when {
+            path[1] == "repo" && GitHubLinks.isRepository(path[2]) -> RepoPage.Projects(path[2])
+            path[1] in setOf("org", "user") && GitHubLinks.isLogin(path[2]) -> RepoPage.Projects(path[2], path[1] == "org")
+            else -> null
+        }
+        if (head == "bookmarks" && path.size == 1) return RepoPage.Bookmarks
         if (head == "project" && path.size == 2 && path[1].matches(Regex("[A-Za-z0-9_=-]+"))) return RepoPage.Project(path[1])
         if (head == "project" && path.size == 4 && path[1] in setOf("org", "user") && GitHubLinks.isLogin(path[2])) {
             path[3].toIntOrNull()?.takeIf { it > 0 }?.let { return RepoPage.ProjectLink(path[2], it, path[1] == "org") }
@@ -132,6 +144,7 @@ object RepoPaths {
             return when (path[2]) {
                 LATEST -> RepoPage.Release(head, null)
                 "tag" -> path.getOrNull(3)?.let { RepoPage.Release(head, it) }
+                "draft" -> path.getOrNull(3)?.toLongOrNull()?.let { RepoPage.Release(head, null, it) }
                 else -> null
             }
         }
@@ -140,6 +153,8 @@ object RepoPaths {
 
     fun repo(repo: String) = listOf(repo)
     fun section(repo: String, section: RepoSection) = listOf(repo, section.key)
+    fun draft(repo: String, id: Long) = listOf(repo, "releases", "draft", id.toString())
+
     fun release(repo: String, tag: String?) = if (tag == null) listOf(repo, "releases", LATEST) else listOf(repo, "releases", "tag", tag)
     fun search(scope: SearchScope, query: String) = listOf("search", scope.key, query)
 
@@ -147,10 +162,14 @@ object RepoPaths {
     fun code(repo: String, kind: CodeKind, ref: String, path: String = "", lines: LineRange? = null): List<String> =
         listOf(repo, kind.key, ref) + path.split('/').filter { it.isNotEmpty() } + listOfNotNull(lines?.anchor)
 
+    /** file -> folder -> root folder -> repository */
+    fun parent(repo: String, ref: String, path: String): List<String> =
+        if (path.isEmpty()) repo(repo) else code(repo, CodeKind.TREE, ref, path.substringBeforeLast('/', ""))
+
     // github.com pages, not users
     private val reserved = setOf(
-        "about", "account", "apps", "codespaces", "collections", "contact", "customer-stories", "dashboard",
-        "enterprise", "events", "explore", "features", "gist", "github", "issues", "join", "login", "marketplace",
+        "about", "account", "advisories", "apps", "codespaces", "collections", "contact", "customer-stories", "dashboard",
+        "enterprise", "events", "explore", "features", "gist", "issues", "join", "login", "marketplace",
         "new", "notifications", "organizations", "orgs", "pricing", "pulls", "readme", "search", "security",
         "settings", "site", "sponsors", "stars", "team", "topics", "trending", "users", "watching",
     )
@@ -158,12 +177,14 @@ object RepoPaths {
     fun route(parts: List<String>, query: Map<String, String>): List<String>? {
         if (parts.isEmpty()) return null
         if (parts.size == 1 && parts[0] == "search") {
-            val q = query["q"]?.let(::decodeQuery)?.takeIf { it.isNotBlank() } ?: return null
+            val q = searchText(query)?.takeIf { it.isNotBlank() } ?: return null
             val scope = SearchScope.of(query["type"]) ?: SearchScope.REPOSITORIES
             return search(scope, q)
         }
         if (parts == listOf("new")) return listOf(NEW)
         if (parts == listOf("stars")) return listOf("stars")
+        if (parts.size == 1 && query["tab"] == "projects" && parts[0].lowercase() !in reserved && GitHubLinks.isLogin(parts[0])) return listOf("projects", "user", parts[0])
+        if (parts.size == 3 && parts[0] in setOf("orgs", "users") && parts[2] == "projects" && GitHubLinks.isLogin(parts[1])) return listOf("projects", if (parts[0] == "orgs") "org" else "user", parts[1])
         if (parts.firstOrNull() == "trending" && parts.size <= 2) return listOf("rising")
         // /orgs/x/projects/3, /users/x/projects/3
         if (parts.size >= 4 && parts[0] in setOf("orgs", "users") && parts[2] == "projects" && GitHubLinks.isLogin(parts[1])) {
@@ -179,16 +200,20 @@ object RepoPaths {
         val anchor = (query["#"] ?: query["#fragment"])?.let(LineRange::parse)
         return when {
             rest.isEmpty() -> listOf(repo)
-            rest[0] in setOf("tree", "blob", "commits", "edit", "new") -> {
+            rest[0] in setOf("tree", "blob", "blame", "commits", "edit", "new") -> {
                 val segments = rest.drop(1)
                 if (segments.isEmpty() && rest[0] != "commits" && rest[0] != "new") return listOf(repo)
                 if (segments.any { it == "." || it == ".." }) return null
-                val lines = if (rest[0] == "blob") anchor else null
+                val lines = if (rest[0] == "blob" || rest[0] == "blame") anchor else null
                 listOf(repo, rest[0], "") + segments + listOfNotNull(lines?.anchor)
             }
             rest[0] == "wiki" && rest.size <= 2 && rest.getOrNull(1) !in setOf("_new", "_history", "_compare", "_pages") -> listOfNotNull(repo, "wiki", rest.getOrNull(1))
+            rest.size == 1 && rest[0] == "projects" -> listOf("projects", "repo", repo)
             rest.size == 1 && rest[0] == "security" -> listOf(repo, "security")
+            rest.size == 2 && rest[0] == "security" && rest[1] in setOf("dependabot", "code-scanning", "secret-scanning") -> listOf(repo, "security")
             rest.size == 1 && rest[0] == "pulse" -> listOf(repo, "insights")
+            rest.size == 2 && rest[0] == "graphs" && rest[1] in setOf("traffic", "commit-activity") -> listOf(repo, "insights")
+            rest.size == 1 && rest[0] == "search" -> searchText(query)?.takeIf { it.isNotBlank() }?.let { search(SearchScope.of(query["type"]) ?: SearchScope.CODE, "repo:$repo $it") }
             rest.size == 1 && rest[0] == "pulls" -> section(repo, RepoSection.PULLS)
             rest.size == 1 && rest[0] == "settings" -> listOf(repo, "settings")
             rest[0] == "releases" -> when {
@@ -202,10 +227,18 @@ object RepoPaths {
             rest.size == 1 && rest[0] == "tags" -> section(repo, RepoSection.TAGS)
             rest.size == 2 && rest[0] == "graphs" && rest[1] == "contributors" -> section(repo, RepoSection.CONTRIBUTORS)
             rest.size == 1 && rest[0] == "forks" -> section(repo, RepoSection.FORKS)
-            rest.size == 2 && rest[0] == "network" && rest[1] == "members" -> section(repo, RepoSection.FORKS)
+            rest.size == 1 && rest[0] == "network" || rest.size == 2 && rest[0] == "network" && rest[1] == "members" -> section(repo, RepoSection.FORKS)
+            rest.size == 2 && rest[0] == "labels" -> search(SearchScope.ISSUES, "repo:$repo label:\"${rest[1]}\"")
             rest.size == 1 && rest[0] == "stargazers" -> section(repo, RepoSection.STARGAZERS)
+            rest.size == 1 && rest[0] == "watchers" -> section(repo, RepoSection.WATCHERS)
             else -> null
         }
+    }
+
+    /** "?" holds the query as it was written. without it `c%2B%2B` and `c++` (two spaces) look the same */
+    private fun searchText(query: Map<String, String>): String? {
+        val raw = query["?"] ?: return query["q"]?.let(::decodeQuery)
+        return raw.split('&').firstOrNull { it.startsWith("q=") }?.removePrefix("q=")?.let(::decodeQuery)
     }
 
     private fun decodeQuery(value: String): String = runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
@@ -234,6 +267,18 @@ object RepoPaths {
         val base = "${Hosts.web}/$repo/${kind.key}/${encodePath(ref)}"
         val tail = if (path.isEmpty()) "" else "/" + encodePath(path)
         return base + tail + (lines?.anchor.orEmpty())
+    }
+
+    /** where a symlink in the repository leads, null when it leaves it */
+    fun follow(path: String, target: String): String? {
+        if (target.isBlank() || target.startsWith("/")) return null
+        val out = ArrayDeque(path.split('/').dropLast(1).filter { it.isNotEmpty() })
+        for (part in target.split('/')) when (part) {
+            "", "." -> Unit
+            ".." -> out.removeLastOrNull() ?: return null
+            else -> out.addLast(part)
+        }
+        return out.joinToString("/").ifEmpty { null }
     }
 
     // per segment, keeps the slashes

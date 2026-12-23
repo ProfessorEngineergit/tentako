@@ -1,5 +1,28 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.timeText
+import io.github.professorengineergit.tentako.features.people.ownName
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
+import io.github.professorengineergit.tentako.ui.listEnd
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.Icons
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.professorengineergit.tentako.core.Hosts
@@ -13,7 +36,6 @@ import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,7 +55,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -51,14 +72,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.professorengineergit.tentako.R
-import io.github.professorengineergit.tentako.core.GitHubException
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Freshness
 import io.github.professorengineergit.tentako.ui.KeepFresh
@@ -70,9 +89,7 @@ import io.github.professorengineergit.tentako.ui.Problem
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.StaleBanner
-import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.grouped
-import io.github.professorengineergit.tentako.ui.timeText
 import java.util.Locale
 
 /** readable width on tablets/landscape, full width on phones */
@@ -98,6 +115,7 @@ fun <T> Loadable(
             loaded == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
             else -> Column(Modifier.fillMaxSize()) {
                 StaleBanner(loaded.stale, loaded.fetchedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                state.problem?.let { ProblemLine(it) { model.load(true) } }
                 content(loaded.value)
             }
         }
@@ -108,17 +126,6 @@ fun <T> Loadable(
 fun KeepFresh(model: LoadModel<*>, scopes: Set<String> = setOf(Freshness.ANY)) {
     val state by model.state.collectAsStateWithLifecycle()
     KeepFresh(state.loaded?.fetchedAt, failed = state.loaded == null && state.problem != null, busy = state.loading, scopes = scopes) { model.revalidate(it) }
-}
-
-/** refusals (SSO, token scope, private) can only be fixed on the website, so the button opens it there */
-@Composable
-fun ProblemState(problem: Problem, onWeb: (() -> Unit)? = null, onRetry: () -> Unit) {
-    val refused = problem.text == R.string.problem_forbidden || problem.text == R.string.problem_not_found
-    if (refused && onWeb != null) {
-        EmptyState(TentakoIcons.CloudOff, problem.message(), stringResource(R.string.repos_refused_hint), stringResource(R.string.open_in_web), onWeb)
-    } else {
-        EmptyState(TentakoIcons.CloudOff, problem.message(), action = stringResource(R.string.retry), onAction = onRetry)
-    }
 }
 
 /** [header] scrolls with the list; next page loads when the end comes into view */
@@ -133,9 +140,19 @@ fun <T> PagedList(
     onWeb: (() -> Unit)? = null,
     header: LazyListScope.() -> Unit = {},
     scopes: Set<String> = setOf(Freshness.ANY),
+    /** a problem that has a better explanation here */
+    explain: (Problem) -> Problem = { it },
+    /** what the list is made of, for when there is none */
+    icon: ImageVector = RepoIcons.Repo,
+    /** room under the last row, more where a button floats */
+    bottom: Dp = 24.dp,
     row: @Composable (T) -> Unit,
 ) {
+    // before the first answer arrives
+    remember(model) { model.also { if (key != null) it.key = key } }
     val state by model.state.collectAsStateWithLifecycle()
+    // loaded ahead by someone who had no key
+    val shown = remember(state.items) { if (key == null) state.items else state.items.distinctBy(key) }
     KeepFresh(state.fetchedAt, failed = !state.loadedOnce && state.problem != null, busy = state.loading, scopes = scopes) { model.revalidate(it) }
     val nearEnd by remember(listState) {
         derivedStateOf {
@@ -147,32 +164,38 @@ fun <T> PagedList(
     LaunchedEffect(nearEnd, state.items.size, state.end) { if (nearEnd && state.loadedOnce && !state.end) model.more() }
     RefreshBox(isRefreshing = state.loading && state.loadedOnce && state.items.isNotEmpty(), onRefresh = { model.refresh() }, modifier = modifier.fillMaxSize()) {
         when {
-            !state.loadedOnce && state.problem != null -> ProblemState(state.problem!!, onWeb) { model.retry() }
+            !state.loadedOnce && state.problem != null -> ProblemState(explain(state.problem!!), onWeb) { model.retry() }
             !state.loadedOnce -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
-            else -> LazyColumn(Modifier.fillMaxSize(), state = listState, horizontalAlignment = Alignment.CenterHorizontally) {
+            else -> LazyColumn(
+                Modifier.fillMaxSize(), state = listState, horizontalAlignment = Alignment.CenterHorizontally,
+                // the last rows must get above the keyboard
+                contentPadding = listEnd(bottom + WindowInsets.ime.exclude(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()),
+            ) {
                 item { StaleBanner(state.stale, state.fetchedAt, Modifier.widthIn(max = ReadableWidth).padding(horizontal = 16.dp, vertical = 4.dp)) }
+                if (state.problem != null && state.refreshFailed) item { ProblemLine(state.problem!!) { model.retry() } }
                 header()
                 if (state.items.isEmpty() && state.end) {
-                    item { Box(Modifier.fillMaxWidth().padding(top = 32.dp)) { EmptyState(TentakoIcons.Done, empty) } }
+                    item { Box(Modifier.fillMaxWidth().padding(top = 32.dp)) { EmptyState(icon, empty) } }
                 }
-                items(state.items.size, key = key?.let { k -> { i: Int -> k(state.items[i]) } }) { index ->
-                    Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().grouped(index, state.items.size)) {
-                        row(state.items[index])
+                items(shown.size, key = key?.let { k -> { i: Int -> k(shown[i]) } }) { index ->
+                    Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().grouped(index, shown.size)) {
+                        row(shown[index])
                     }
                 }
                 item {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                         when {
-                            state.problem != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(state.problem!!.message(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            state.problem != null && !state.refreshFailed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(state.problem!!.short().message(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 TextButton(onClick = { model.retry() }) { Text(stringResource(R.string.retry)) }
                             }
-                            !state.end -> LoadingIndicator(Modifier.size(32.dp))
+                            !state.end && state.problem == null -> LoadingIndicator(Modifier.size(32.dp))
                         }
                     }
                 }
             }
         }
+        if (state.loadedOnce) ToTop(listState, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current + bottom - 24.dp))
     }
 }
 
@@ -194,10 +217,22 @@ fun imagesAllowed(): Boolean {
 }
 
 /** initial when images are off */
+/** few sizes, so lists and headers share the downloaded picture */
+fun avatarUrl(login: String, url: String?, pixels: Int): String {
+    val size = listOf(64, 128, 256).firstOrNull { it >= pixels } ?: 460
+    return when {
+        url == null -> "${Hosts.web}/${login.substringBefore('/').substringBefore('[')}.png?size=$size"
+        // others may not know the parameter
+        !url.startsWith("https://avatars.githubusercontent.com/") || "?s=" in url || "&s=" in url -> url
+        else -> url + (if ('?' in url) "&" else "?") + "s=$size"
+    }
+}
+
 @Composable
 fun Avatar(login: String, url: String?, size: Dp = 32.dp, square: Boolean = false, profile: Boolean = false) {
     val shape = if (square) RoundedCornerShape(size / 4) else CircleShape
-    val source = url ?: "${Hosts.web}/${login.substringBefore('/').substringBefore('[')}.png?size=${(size.value * 2).toInt()}"
+    val pixels = with(LocalDensity.current) { size.roundToPx() }
+    val source = remember(login, url, pixels) { avatarUrl(login, url, pixels) }
     Box(Modifier.size(size).clip(shape).profileTap(login, profile).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
         Text(login.take(1).uppercase(Locale.ROOT), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (imagesAllowed() && !AppGraph.session.demo) AsyncImage(model = source, contentDescription = null, modifier = Modifier.size(size))
@@ -218,10 +253,10 @@ fun Modifier.profileTap(login: String, enabled: Boolean): Modifier {
 }
 
 @Composable
-fun Stat(icon: ImageVector, text: String, description: String? = null) {
+fun Stat(icon: ImageVector, text: String, description: String? = null, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, description, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 3.dp))
+        Icon(icon, description, Modifier.size(14.dp), tint = tint)
+        Text(text, maxLines = 1, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 3.dp))
     }
 }
 
@@ -230,33 +265,75 @@ fun LanguageDot(language: String, size: Dp = 10.dp) {
     Box(Modifier.size(size).background(Languages.color(language), CircleShape))
 }
 
+/** touch and hold offers the same in every list. on the page of [owner] name and picture are not said again */
 @Composable
-fun RepoRow(repo: RepoSummary, pinned: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().combinedClickable(onLongClick = onLongClick, onClick = onClick).rowPadding(), verticalAlignment = Alignment.Top) {
-        Avatar(repo.fullName, repo.ownerAvatar, 28.dp, square = false)
-        Spacer(Modifier.width(14.dp))
+fun RepoRow(repo: RepoSummary, pinned: Boolean = false, owner: String? = null, onClick: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    var lists by rememberSaveable(repo.fullName) { mutableStateOf(false) }
+    Box {
+        RepoRowContent(repo, pinned, owner, Modifier.combinedClickable(onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.repos_row_menu), onClick = onClick))
+        // under the name, not under the picture
+        Box(Modifier.align(Alignment.BottomStart).padding(start = if (owner == null) 48.dp else 8.dp)) {
+            RepoMenu(repo.fullName, menu, onLists = { lists = true }) { menu = false }
+        }
+    }
+    if (lists) ListsSheet(repo.fullName) { lists = false }
+}
+
+@Composable
+private fun RepoMenu(repo: String, open: Boolean, onLists: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
+        val pinned = repo in ReposHistory.state.collectAsStateWithLifecycle().value.pinned
+        MenuEntry(if (pinned) RepoIcons.PinFilled else RepoIcons.Pin, if (pinned) R.string.repos_unpin else R.string.repos_pin) { onDismiss(); togglePin(repo) }
+        // guests have neither stars nor lists
+        if (!AppGraph.session.guest) {
+            val starred = rememberStarred(repo) == true
+            MenuEntry(if (starred) RepoIcons.StarFilled else RepoIcons.Star, if (starred) R.string.repos_unstar else R.string.repos_star) { onDismiss(); ReposActions.star(repo, !starred) }
+            MenuEntry(RepoIcons.Bookmark, R.string.repos_lists_choose) { onDismiss(); onLists() }
+        }
+        MenuEntry(Icons.Outlined.Share, R.string.share) { onDismiss(); shareText(context, "${Hosts.web}/$repo") }
+    }
+}
+
+@Composable
+private fun MenuEntry(icon: ImageVector, @StringRes text: Int, onClick: () -> Unit) =
+    DropdownMenuItem(text = { Text(stringResource(text)) }, leadingIcon = { Icon(icon, null, Modifier.size(20.dp)) }, onClick = onClick)
+
+@Composable
+private fun RepoRowContent(repo: RepoSummary, pinned: Boolean, owner: String?, modifier: Modifier) {
+    val name = ownName(repo.fullName, owner)
+    Row(modifier.fillMaxWidth().rowPadding(), verticalAlignment = Alignment.Top) {
+        if (name == repo.fullName) {
+            Avatar(repo.fullName, repo.ownerAvatar, 28.dp, square = false)
+            Spacer(Modifier.width(14.dp))
+        }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    repo.fullName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                )
-                if (repo.isPrivate) Icon(RepoIcons.Lock, stringResource(R.string.repos_private), Modifier.padding(start = 6.dp).size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (repo.archived) Icon(RepoIcons.Archive, stringResource(R.string.repos_archived), Modifier.padding(start = 6.dp).size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (pinned) Icon(RepoIcons.PinFilled, stringResource(R.string.repos_pinned), Modifier.padding(start = 6.dp).size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                RepoName(name, Modifier.weight(1f, fill = false))
+                RepoMarks(repo.isPrivate, repo.archived, repo.isFork)
+                if (pinned) Mark(RepoIcons.PinFilled, stringResource(R.string.repos_pinned), MaterialTheme.colorScheme.primary)
             }
             repo.description?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(Emoji.replace(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (repo.stars >= 0) Stat(RepoIcons.Star, compactCount(repo.stars), stringResource(R.string.repos_stars))
+            FactRow(Modifier.padding(top = 4.dp)) {
+                if (repo.stars >= 0) {
+                    val starred = rememberStarred(repo.fullName) == true
+                    Stat(
+                        if (starred) RepoIcons.StarFilled else RepoIcons.Star, compactCount(repo.stars),
+                        stringResource(if (starred) R.string.repos_starred_button else R.string.repos_stars),
+                        if (starred) StarColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (repo.forks > 0) Stat(RepoIcons.Fork, compactCount(repo.forks), stringResource(R.string.people_fork))
                 repo.language?.let {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LanguageDot(it)
-                        Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
                     }
                 }
-                if (repo.updatedAt > 0) Text(stringResource(R.string.repos_updated, timeText(repo.updatedAt)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (repo.updatedAt > 0) Text(timeText(repo.updatedAt), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -268,7 +345,10 @@ fun PersonRow(person: Person, detail: String? = null, onClick: () -> Unit) {
         Avatar(person.login, person.avatar, 36.dp, square = person.isOrganization)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(person.login, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(shownLogin(person.login), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                BotMark(person.login)
+            }
             if (detail != null) Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -279,14 +359,6 @@ fun Badge(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVarian
     Surface(shape = CircleShape, color = Color.Transparent, contentColor = color, border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.6f))) {
         Text(text, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
     }
-}
-
-/** 1234 -> "1.2k" */
-fun compactCount(n: Int): String = when {
-    n < 1000 -> n.toString()
-    n < 10_000 -> String.format(Locale.ROOT, "%.1fk", n / 1000.0).replace(".0k", "k")
-    n < 1_000_000 -> "${n / 1000}k"
-    else -> String.format(Locale.ROOT, "%.1fm", n / 1_000_000.0).replace(".0m", "m")
 }
 
 fun fileSize(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
@@ -301,10 +373,6 @@ fun shareText(context: Context, text: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
-
-/** SSO or token-scope 403, only fixable on the website */
-fun Throwable.needsWeb(): Boolean = this is GitHubException && code == 403 &&
-    (message.orEmpty().contains("SAML", ignoreCase = true) || message.orEmpty().contains("scope", ignoreCase = true) || message.orEmpty().contains("Resource not accessible", ignoreCase = true))
 
 /** from linguist */
 object Languages {

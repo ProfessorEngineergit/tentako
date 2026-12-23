@@ -15,8 +15,12 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.professorengineergit.tentako.core.GitHubLinks
+import io.github.professorengineergit.tentako.core.Hosts
+import io.github.professorengineergit.tentako.background.ownAccount
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.MainViewModel
+import io.github.professorengineergit.tentako.ui.Snack
+import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.TentakoApp
 import io.github.professorengineergit.tentako.ui.isDark
 import kotlinx.coroutines.launch
@@ -30,7 +34,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) handle(intent)
+        // text fields keep clear of the keyboard themselves
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        if (savedInstanceState == null) handle(intent, cold = true)
         // account switched: fresh screens, nothing from the previous one
         lifecycleScope.launch {
             AppGraph.accountSwitched.collect {
@@ -48,12 +54,18 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 enableEdgeToEdge(style, style)
             }
-            if (locked) io.github.professorengineergit.tentako.ui.TentakoTheme(settings) { io.github.professorengineergit.tentako.ui.LockScreen { unlock() } }
-            else TentakoApp(model)
+            LaunchedEffect(settings.appLock) { hideFromRecents(settings.appLock) }
+            TentakoApp(model, locked, ::unlock)
         }
     }
 
     private var locked by androidx.compose.runtime.mutableStateOf(false)
+
+    /** a locked app must not show its content in the list of recent apps either */
+    private fun hideFromRecents(hide: Boolean) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!hide)
+        else window.setFlags(if (hide) android.view.WindowManager.LayoutParams.FLAG_SECURE else 0, android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
 
     private fun unlock() = io.github.professorengineergit.tentako.ui.AppLock.prompt(this) { locked = false }
 
@@ -75,20 +87,33 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         handle(intent)
     }
 
-    private fun handle(intent: Intent) {
+    /** [cold]: no screen exists yet, so there is nothing to restart */
+    private fun handle(intent: Intent, cold: Boolean = false) {
+        val shared = intent.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT)
         val link = when (intent.action) {
             Intent.ACTION_VIEW -> intent.dataString
-            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let(GitHubLinks::findIn)
+            Intent.ACTION_SEND -> shared?.let(::linkIn)
             else -> null
         }
         intent.getStringExtra("io.github.professorengineergit.tentako.extra.SECTION")?.let(model::openSection)
-        // notification for another account: switch first, then open
-        val account = intent.getStringExtra(io.github.professorengineergit.tentako.background.EXTRA_ACCOUNT)
-        if (account != null && account != AppGraph.session.active.value && account in AppGraph.session.accounts.value) {
-            val safe = link?.takeIf { it.startsWith("https://") }
-            if (AppGraph.switchAccount(account, safe)) return
-        }
         // any app can send anything here, only let https links through
-        link?.takeIf { it.startsWith("https://") }?.let(model::openLink)
+        val safe = link?.takeIf { it.startsWith("https://") }
+        // notification for another account: switch first, then open
+        val account = intent.ownAccount(this)
+        if (account != null && account != AppGraph.session.active.value && account in AppGraph.session.accounts.value) {
+            if (!AppGraph.switchAccount(account, safe)) {
+                // the active account may not even see it
+                Snacks.show(Snack(R.string.accounts_wait_for_outbox))
+                return
+            }
+            if (!cold) return
+            AppGraph.linkAfterSwitch = null
+        }
+        if (safe != null) model.openLink(safe, fromOutside = true)
+        else if (shared != null) Snacks.show(Snack(R.string.share_no_link))
     }
 }
+
+/** first link in shared text that belongs to GitHub or to the active account's own server */
+internal fun linkIn(text: String): String? = GitHubLinks.findIn(text)
+    ?: Regex("""https://${Regex.escape(Hosts.webHost)}/[^\s<>"')\]]+""").find(text)?.value?.trimEnd('.', ',', ';', ':', '!', '?')

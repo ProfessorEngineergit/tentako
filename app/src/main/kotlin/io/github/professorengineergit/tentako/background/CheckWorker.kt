@@ -22,20 +22,21 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         } catch (_: Exception) {
             // outbox retries on its own
         }
-        val active = AppGraph.session.active.value
-        val accounts = AppGraph.session.accounts.value.ifEmpty { listOfNotNull(active) }
+        val accounts = AppGraph.session.accounts.value
         val notifier = Notifier(applicationContext)
         val force = inputData.getBoolean(FORCE, false)
-        for (login in accounts) {
+        for (account in accounts) {
             // all accounts notify; one failing doesn't stop the others
-            check(login, login == active || active == null, notifier, force)
+            check(account, notifier, force)
         }
         return Result.success()
     }
 
-    private suspend fun check(login: String, isActive: Boolean, notifier: Notifier, force: Boolean) {
-        val state = BackgroundState(applicationContext, login)
-        val api = if (isActive) AppGraph.api else AppGraph.apiFor(login)
+    private suspend fun check(account: String, notifier: Notifier, force: Boolean) {
+        val state = BackgroundState(applicationContext, account)
+        val isActive = account == AppGraph.session.active.value
+        val login = Session.loginOf(account).takeIf { account != Session.UNKNOWN }
+        val api = AppGraph.apiFor(account)
         val now = System.currentTimeMillis()
         val interval = maxOf(api.pollIntervalSeconds, state.pollIntervalSeconds)
         if (!force && NotificationRules.tooSoon(now, state.lastCheck, interval)) return
@@ -49,6 +50,8 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             return
         }
         if (loaded.stale != null) return
+        // switched or signed out meanwhile, the answer may be another account's
+        if (isActive != (account == AppGraph.session.active.value) || account !in AppGraph.session.accounts.value) return
         state.lastCheck = now
         state.pollIntervalSeconds = api.pollIntervalSeconds
 
@@ -56,7 +59,8 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         val handled = AppGraph.outbox.state.value
             .filter { it.kind == Outbox.Kind.DONE || it.kind == Outbox.Kind.READ }
             .mapNotNullTo(HashSet()) { it.threadId }
-        val items = if (isActive) loaded.value else loaded.value.map { it.copy(account = login) }
+        // written on every one, the active account may be another by the time it is tapped
+        val items = if (login == null) loaded.value else loaded.value.map { it.copy(account = account) }
         val decision = NotificationRules.decide(
             items = items,
             notified = state.notified(),

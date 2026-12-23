@@ -109,4 +109,74 @@ class WorkflowInputsTest {
     }
 
     private operator fun <T> List<T>.component6() = this[5]
+
+    @Test fun anEmptiedFieldIsSentWhenTheFileHasADefault() {
+        val spec = WorkflowInputs.parse(
+            "on:\n  workflow_dispatch:\n    inputs:\n      target:\n        default: production\n      note:\n        type: string\n      dry:\n        type: boolean\n",
+        )
+        assertEquals(mapOf("target" to "production", "dry" to "false"), spec.toSend(emptyMap()))
+        assertEquals(mapOf("target" to "", "dry" to "true"), spec.toSend(mapOf("target" to "", "note" to "", "dry" to "true")))
+    }
+
+    @Test fun collectionsAndTextOverSeveralLines() {
+        val spec = WorkflowInputs.parse(
+            """
+            on:
+              push:
+                branches: [
+                  main,     # the usual one
+                  'release/**'
+                ]
+              workflow_dispatch:
+                inputs:
+                  target:
+                    description: Where to put it,
+                      which can take
+                      a while
+                    type: choice
+                    options: [staging,
+                              production]
+                  note:
+                    description: "Shown to
+                      everyone"
+            env: {A: 1,
+              B: 2}
+            jobs: {}
+            """.trimIndent(),
+        )
+        assertTrue(spec.supported)
+        assertEquals(listOf("target", "note"), spec.inputs.map { it.name })
+        assertEquals("Where to put it, which can take a while", spec.inputs[0].description)
+        assertEquals(listOf("staging", "production"), spec.inputs[0].options)
+        assertEquals("Shown to everyone", spec.inputs[1].description)
+    }
+
+    @Test fun anchorsAndAliases() {
+        val spec = WorkflowInputs.parse(
+            """
+            x-target: &target
+              type: choice
+              options: &places
+                - staging
+                - production
+            on:
+              workflow_dispatch:
+                inputs:
+                  one: *target
+                  two:
+                    type: choice
+                    options: *places
+                  three:
+                    <<: *target
+                    default: production
+            """.trimIndent(),
+        )
+        assertEquals(List(3) { listOf("staging", "production") }, spec.inputs.map { it.options })
+        assertEquals("production", spec.inputs[2].default)
+    }
+
+    @Test fun aFileWeCannotReadIsNotCalledUnsupported() {
+        assertFalse(WorkflowInputs.parse("on: [push, workflow_dispatch\njobs: {}\n").readable)
+        assertTrue(WorkflowInputs.parse("on: push\njobs: {}\n").readable)
+    }
 }

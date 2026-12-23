@@ -63,8 +63,8 @@ internal fun ActionsContent(state: WidgetState) {
         }
         val available = size.height.value - 16 - if (header) 36 else 0
         val (columns, rows) = WidgetLayout.actionGrid(size.width.value - 16, available, actions.size)
-        val labels = WidgetLayout.actionLabels(size.width.value - 16, available, columns, rows)
         val shown = actions.take(columns * rows)
+        val labels = WidgetLayout.actionLabelLines(size.width.value - 16, available, columns, rows, shown.map { actionName(context, it) }, textZoom())
         Column(GlanceModifier.fillMaxSize()) {
             shown.chunked(columns).forEachIndexed { rowIndex, chunk ->
                 if (rowIndex > 0) Spacer(GlanceModifier.height(6.dp))
@@ -85,7 +85,7 @@ internal fun ActionsContent(state: WidgetState) {
 }
 
 @Composable
-private fun ActionButton(action: QuickAction, state: WidgetState, label: Boolean, modifier: GlanceModifier) {
+private fun ActionButton(action: QuickAction, state: WidgetState, labelLines: Int, modifier: GlanceModifier) {
     val context = LocalContext.current
     val style = LocalWidgetStyle.current
     val name = actionName(context, action)
@@ -102,12 +102,12 @@ private fun ActionButton(action: QuickAction, state: WidgetState, label: Boolean
         horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
-            ImageProvider(actionIcon(action)), if (label) null else name, GlanceModifier.size((22 * style.textScale).dp),
+            ImageProvider(actionIcon(action)), if (labelLines > 0) null else name, GlanceModifier.size((22 * style.textScale).dp),
             colorFilter = ColorFilter.tint(GlanceTheme.colors.onSecondaryContainer),
         )
-        if (label) {
+        if (labelLines > 0) {
             Spacer(GlanceModifier.height(4.dp))
-            Text(name, style = WidgetText.small().copy(color = GlanceTheme.colors.onSecondaryContainer, textAlign = TextAlign.Center), maxLines = 1)
+            Text(name, style = WidgetText.small().copy(color = GlanceTheme.colors.onSecondaryContainer, textAlign = TextAlign.Center), maxLines = labelLines)
         }
     }
 }

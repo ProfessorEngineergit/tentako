@@ -11,6 +11,8 @@ import io.github.professorengineergit.tentako.ui.Problem
 import io.github.professorengineergit.tentako.ui.problem
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,12 +37,14 @@ data class RunsState(
     val loadingMore: Boolean = false,
     val loadedOnce: Boolean = false,
     val problem: Problem? = null,
+    /** the next page failed, only a tap tries again */
+    val moreProblem: Problem? = null,
     /** e.g. "cancel:123" */
     val active: Set<String> = emptySet(),
     val failed: List<Outbox.Pending> = emptyList(),
     val autoRefresh: Boolean = false,
 ) {
-    val canLoadMore: Boolean get() = runs.size < total && !loadingMore
+    val canLoadMore: Boolean get() = runs.size < total && !loading && !loadingMore && moreProblem == null
     val anyRunning: Boolean get() = runs.any { it.state.isActive }
 }
 
@@ -60,34 +64,40 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
         val loadingMore: Boolean = false,
         val loadedOnce: Boolean = false,
         val problem: Problem? = null,
+        val moreProblem: Problem? = null,
         val autoRefresh: Boolean = false,
     )
 
     private val local = MutableStateFlow(Local())
     private var job: Job? = null
+    private var more: Job? = null
+    private var settling: Job? = null
 
     val state: StateFlow<RunsState> = combine(local, ActionsWrites.active(repository), ActionsWrites.failed(repository)) { l, active, failed ->
         RunsState(
             runs = l.runs.filter { ActionsWrites.key(Change.DELETE_RUN, it.id) !in active },
             total = l.total, filter = l.filter, workflows = l.workflows, me = l.me,
             fetchedAt = l.fetchedAt, stale = l.stale, loading = l.loading, loadingMore = l.loadingMore,
-            loadedOnce = l.loadedOnce, problem = l.problem, active = active, failed = failed, autoRefresh = l.autoRefresh,
+            loadedOnce = l.loadedOnce, problem = l.problem, moreProblem = l.moreProblem, active = active, failed = failed, autoRefresh = l.autoRefresh,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RunsState())
 
     init {
         viewModelScope.launch {
-            val me = ActionsData.viewer()
-            val filter = initialFilter?.let { RunFilter.parse(it, me) } ?: RunFilter(workflowFile = workflowFile)
-            local.update { it.copy(me = me, filter = filter) }
-            loadWorkflows()
+            val viewer = async { ActionsData.viewer() }
+            val needsViewer = initialFilter != null && RunFilter.needsViewer(initialFilter)
+            val filter = initialFilter?.let { RunFilter.parse(it, if (needsViewer) viewer.await() else null) } ?: RunFilter(workflowFile = workflowFile)
+            local.update { it.copy(filter = filter) }
+            // names and me are only for the chips, the runs need not wait
+            if (filter.needsWorkflows) loadWorkflows() else launch { loadWorkflows() }
             load(refresh = false)
+            local.update { it.copy(me = viewer.await()) }
         }
         // our change reached GitHub, show their version
         viewModelScope.launch {
             var before = emptySet<String>()
             ActionsWrites.waitingIds(repository).collect { now ->
-                if ((before - now).isNotEmpty()) load(refresh = true, quiet = true)
+                if ((before - now).isNotEmpty()) settle()
                 before = now
             }
         }
@@ -98,14 +108,21 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
         }
     }
 
+    /** GitHub accepts a change first and carries it out a little later */
+    private fun settle() {
+        settling?.cancel()
+        settling = viewModelScope.launch {
+            for (wait in SETTLE) {
+                delay(wait)
+                load(refresh = true, quiet = true)
+            }
+        }
+    }
+
     private suspend fun loadWorkflows() {
         try {
             val workflows = ActionsData.workflows(repository, refresh = false).value
-            local.update { l ->
-                val file = l.filter.workflowFile
-                val resolved = if (file != null) workflows.firstOrNull { it.fileName == file }?.id else l.filter.workflowId
-                l.copy(workflows = workflows, filter = l.filter.copy(workflowId = resolved, workflowFile = if (resolved != null) null else file))
-            }
+            local.update { it.copy(workflows = workflows, filter = it.filter.resolve(workflows)) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -115,19 +132,21 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
 
     /** [quiet] keeps what's shown and merges the new first page in (auto-refresh) */
     fun load(refresh: Boolean, quiet: Boolean = false) {
+        if (quiet && job?.isActive == true) return
         job?.cancel()
-        if (!quiet) local.update { it.copy(loading = true, problem = null) }
+        if (!quiet) {
+            more?.cancel()
+            local.update { it.copy(loading = true, loadingMore = false, problem = null, moreProblem = null) }
+        }
         job = viewModelScope.launch {
             try {
                 val filter = local.value.filter
                 val page = ActionsData.runs(repository, filter, 1, refresh)
                 local.update { l ->
                     val fresh = page.value.runs
-                    val ids = fresh.map { it.id }.toSet()
-                    val oldest = fresh.minOfOrNull { it.createdAt } ?: Long.MAX_VALUE
-                    val kept = if (quiet) l.runs.filter { it.id !in ids && it.createdAt < oldest } else emptyList()
+                    val runs = if (quiet) mergeRuns(l.runs, fresh, l.filter) else fresh
                     l.copy(
-                        runs = fresh + kept, total = page.value.total, page = if (quiet) maxOf(1, l.page) else 1,
+                        runs = runs, total = page.value.total, page = if (runs.size > fresh.size) maxOf(1, l.page) else 1,
                         fetchedAt = page.fetchedAt, stale = page.stale, loading = false, loadedOnce = true, problem = null,
                     )
                 }
@@ -142,8 +161,8 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
     fun loadMore() {
         val l = local.value
         if (l.loadingMore || l.loading || l.runs.size >= l.total) return
-        local.update { it.copy(loadingMore = true) }
-        viewModelScope.launch {
+        local.update { it.copy(loadingMore = true, moreProblem = null) }
+        more = viewModelScope.launch {
             try {
                 val next = ActionsData.runs(repository, l.filter, l.page + 1, refresh = false)
                 local.update { cur ->
@@ -154,14 +173,14 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                local.update { it.copy(loadingMore = false, problem = e.problem(graph.context)) }
+                local.update { it.copy(loadingMore = false, moreProblem = e.problem(graph.context)) }
             }
         }
     }
 
     fun setFilter(filter: RunFilter) {
         if (filter == local.value.filter) return
-        local.update { it.copy(filter = filter, runs = emptyList(), total = 0, page = 0, loadedOnce = false) }
+        local.update { it.copy(filter = filter, runs = emptyList(), total = 0, page = 0, loadedOnce = false, stale = null) }
         load(refresh = false)
     }
 
@@ -169,4 +188,12 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
 
     /** for the branch filter */
     fun knownBranches(): List<String> = local.value.runs.mapNotNull { it.branch }.distinct().take(20)
+}
+
+/** a new first page over what is shown. older rows stay, unless the filter is about a state they may have left by now */
+internal fun mergeRuns(shown: List<WorkflowRun>, fresh: List<WorkflowRun>, filter: RunFilter, perPage: Int = ActionsData.PER_PAGE): List<WorkflowRun> {
+    if (filter.passing || fresh.size < perPage) return fresh
+    val ids = fresh.map { it.id }.toSet()
+    val oldest = fresh.minOf { it.createdAt }
+    return fresh + shown.filter { it.id !in ids && it.createdAt < oldest }
 }

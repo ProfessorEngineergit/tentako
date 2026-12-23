@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outbox_nothing">已全部发送</string>
+    <string name="outbox_unclear">不确定是否已送达 GitHub。重新发送前请先在 GitHub 上确认。</string>
+    <string name="outbox_sign_in">%1$s 需要重新登录</string>
+    <string name="outbox_read">标为已读</string>
+    <string name="outbox_done">标为已完成</string>
+    <string name="outbox_comment">对 %1$s 的评论</string>
+    <string name="outbox_close">关闭 %1$s</string>
+    <string name="outbox_reopen">重新打开 %1$s</string>
+    <string name="outbox_change">更改</string>
+    <string name="outbox_change_in">%1$s 中的更改</string>
+    <string name="outbox_refused">未发送：%1$s。%2$s</string>
+    <string name="outbox_show">查看</string>
+    <string name="outbox_reply_failed">你的回复未发送</string>
+    <string name="set_preload">预加载</string>
+    <string name="set_preload_smart">始终</string>
+    <string name="set_preload_wifi">Wi-Fi</string>
+    <string name="set_preload_off">关闭</string>
+    <string name="set_preload_smart_text">你正在看的内容在点按前就已准备好。使用移动数据时仅加载你停留查看的少数几项。</string>
+    <string name="set_preload_wifi_text">你正在看的内容在点按前就已准备好。从不使用移动数据。</string>
+    <string name="set_preload_off_text">打开时才加载。</string>
+</resources>

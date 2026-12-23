@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.core.CheckState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -84,6 +85,7 @@ class PullParseTest {
         assertEquals("lint", PullLogic.sorted(checks).first().name)
         assertEquals(PullLogic.Status.CHECKS_FAILING, PullLogic.status(pull, counts))
         assertEquals(PullLogic.Status.BEHIND, PullLogic.status(pull, CheckCounts(1, 0, 0, 0)))
+        assertEquals(PullLogic.Status.CHECKS_WAITING, PullLogic.status(pull, CheckCounts(1, 0, 1, 0, needsYou = 1)))
         assertEquals(PullLogic.Status.CONFLICTS, PullLogic.status(pull.copy(mergeable = false), counts))
         assertEquals(PullLogic.Status.DRAFT, PullLogic.status(pull.copy(draft = true), counts))
         assertEquals(PullLogic.Status.MERGED, PullLogic.status(pull.copy(merged = true, open = false), counts))
@@ -126,5 +128,49 @@ class PullParseTest {
         val one = listOf(CommitInfo("a", "Fix the cache\n\nDetails", "A", null, 0))
         assertEquals("Fix the cache", PullLogic.defaultTitle("feature/x", one))
         assertEquals("Offline banner", PullLogic.defaultTitle("octo:feature/offline-banner", one + one))
+    }
+
+    @Test
+    fun pagesThreadsAndFilesUntilBothAreDone() {
+        fun page(threads: String, files: String) = """{"data":{"repository":{"pullRequest":{
+            "reviewThreads":{"pageInfo":$threads,"nodes":[]},
+            "files":{"pageInfo":$files,"nodes":[{"path":"a.kt","viewerViewedState":"VIEWED"}]}}}}}"""
+        val first = PullParse.metaPage(page("""{"hasNextPage":false,"endCursor":"t1"}""", """{"hasNextPage":true,"endCursor":"f1"}"""))
+        assertNull(first.nextThreads)
+        assertEquals("f1", first.nextFiles)
+        assertEquals("VIEWED", first.meta.viewed["a.kt"])
+        assertNull(PullParse.metaPage("""{"data":{"repository":null}}""").nextFiles)
+    }
+
+    @Test
+    fun theFilesSayWhichCommitTheyBelongTo() {
+        val sha = "6dcb09b5b57875f334f61aebed695e2e4193db5e"
+        fun file(status: FileStatus, at: String) = FileChange("a.kt", null, status, 1, 1, "", "s", "https://github.com/o/r/blob/$at/a.kt")
+        // a removed file links to the old side
+        assertEquals(sha, PullLogic.headOf(listOf(file(FileStatus.REMOVED, "0".repeat(40)), file(FileStatus.MODIFIED, sha))))
+        assertNull(PullLogic.headOf(emptyList()))
+    }
+
+    @Test
+    fun findsAReviewStartedElsewhere() {
+        val sent = ReviewInfo(1, "a", ReviewState.COMMENTED, 1, "", "N1")
+        val waiting = ReviewInfo(2, "me", ReviewState.PENDING, null, "", "N2")
+        assertEquals(waiting, PullLogic.startedElsewhere(listOf(sent, waiting)))
+        assertNull(PullLogic.startedElsewhere(listOf(sent)))
+        // and it is nobody's verdict yet
+        assertTrue(PullLogic.reviewers(listOf(waiting), pull).none { it.name == "me" })
+    }
+
+    @Test
+    fun offersToDeleteOnlyABranchOneMayDelete() {
+        val own = pull.copy(headRepo = "octo/repo", baseRepo = "octo/repo", headRef = "fix")
+        val repo = PullParse.repo(Fixtures.read("repo.json")).copy(canPush = true, defaultBranch = "main")
+        assertTrue(PullLogic.canDeleteBranch(own, repo, null))
+        assertFalse(PullLogic.canDeleteBranch(own.copy(headRef = "main"), repo, null))
+        assertFalse(PullLogic.canDeleteBranch(own.copy(headRepo = "someone/repo"), repo, null))
+        assertFalse(PullLogic.canDeleteBranch(own.copy(headRepo = null), repo, null))
+        val access = PullAccess(canDeleteHead = true, headGone = false, canAutoMerge = null, inQueue = false, position = null, base = null)
+        assertTrue(PullLogic.canDeleteBranch(own.copy(headRepo = "someone/repo"), repo, access))
+        assertFalse(PullLogic.canDeleteBranch(own, repo, access.copy(headGone = true)))
     }
 }

@@ -1,5 +1,13 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import io.github.professorengineergit.tentako.data.Freshness
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.material3.FilterChip
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -19,13 +27,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,43 +91,40 @@ private fun sectionIcon(section: DashSection): ImageVector = when (section) {
 fun DashboardScreen(inbox: InboxViewModel, main: MainViewModel) {
     val state by inbox.state.collectAsStateWithLifecycle()
     val settings = LocalSettings.current
-    LaunchedEffect(Unit) { inbox.load(refresh = false) }
+    LaunchedEffect(Unit) { if (!state.loadedOnce) inbox.load(refresh = false) }
+    KeepFresh(state.fetchedAt, busy = state.loading, scopes = remember { setOf(Freshness.INBOX) }) { inbox.load(it) }
     val buckets = dashboardBuckets(state.active)
     var chosen by rememberSaveable { mutableStateOf<DashSection?>(null) }
     // only once, otherwise reading items makes the screen jump to another section
     LaunchedEffect(state.loadedOnce) { if (chosen == null && state.loadedOnce) chosen = firstSection(buckets) }
     val section = chosen ?: DashSection.REVIEW
-    val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val scroll = rootScroll()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.tab_dashboard))
-                        state.fetchedAt?.let {
-                            Text(
-                                stringResource(R.string.updated, timeText(it)), style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                },
-                navigationIcon = { DrawerButton(main) },
-                actions = { LayoutButton(main) },
-                scrollBehavior = scroll,
+            RootTopBar(
+                title = stringResource(R.string.tab_dashboard), subtitle = state.fetchedAt?.let { updatedText(it) }, scroll = scroll,
+                navigationIcon = { DrawerButton(main) }, actions = { LayoutButton(main) },
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BehindBars(padding) { Column(Modifier.fillMaxSize().underBars(padding)) {
+            // a low window has no height for tiles
+            val low = LocalWindowShape.current.low
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = if (low) 0.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(DashSection.entries) { s ->
                     val list = buckets[s]
-                    DashTile(s, count = list?.size, unread = list?.count { it.unread } ?: 0, selected = s == section) { chosen = s }
+                    val unread = list?.count { it.unread } ?: 0
+                    if (low) FilterChip(
+                        selected = s == section, onClick = { chosen = s },
+                        label = { Text(listOfNotNull(stringResource(s.label), unread.takeIf { it > 0 }?.toString()).joinToString(" ")) },
+                    ) else DashTile(s, total = list?.size, unread = unread, selected = s == section) { chosen = s }
                 }
             }
             StaleBanner(state.stale, state.fetchedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            MissingAccounts(state.missing) { inbox.load(refresh = true) }
+            if (state.loadedOnce && state.stale == null) state.problem?.let { RefreshFailed(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { inbox.load(refresh = true) } }
             AnimatedContent(section, transitionSpec = { Motion.swap(settings.motion) }, label = "dashSection", modifier = Modifier.weight(1f)) { shown ->
                 if (shown == DashSection.UNTRIAGED) {
                     TriageList(null, main)
@@ -129,7 +132,7 @@ fun DashboardScreen(inbox: InboxViewModel, main: MainViewModel) {
                     NotificationSection(buckets[shown].orEmpty(), state, inbox, main)
                 }
             }
-        }
+        } }
     }
 }
 
@@ -137,6 +140,8 @@ fun DashboardScreen(inbox: InboxViewModel, main: MainViewModel) {
 @Composable
 private fun NotificationSection(items: List<Notification>, state: InboxState, inbox: InboxViewModel, main: MainViewModel) {
     val settings = LocalSettings.current
+    var snoozing by remember { mutableStateOf<Notification?>(null) }
+    snoozing?.let { item -> SnoozeSheet(onDismiss = { snoozing = null }) { until -> inbox.snooze(item, until); snoozing = null } }
     val open = (main.stack.last() as? Route.Thread)?.takeIf { main.twoPane }?.let { Motion.threadKey(it.repository, it.number) }
     RefreshBox(isRefreshing = state.loading && state.loadedOnce, onRefresh = { inbox.load(refresh = true) }, modifier = Modifier.fillMaxSize()) {
         when {
@@ -145,11 +150,11 @@ private fun NotificationSection(items: List<Notification>, state: InboxState, in
                 TentakoIcons.CloudOff, state.problem.message(), action = stringResource(R.string.retry),
             ) { inbox.load(refresh = true) }
             items.isEmpty() -> EmptyState(TentakoIcons.Done, stringResource(R.string.dash_empty), stringResource(R.string.dash_empty_text))
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = listEnd()) {
                 itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
                     SwipeRow(
                         item = item,
-                        onAction = { action -> swipeAction(action, item, inbox, snooze = null) },
+                        onAction = { action -> swipeAction(action, item, inbox, snooze = { snoozing = item }) },
                         onOpen = { openNotification(item, inbox, main, settings.openMarksRead) },
                         highlighted = open != null && item.number?.let { Motion.threadKey(item.repository, it) } == open,
                         modifier = Modifier.animateItem(Motion.itemFade(settings.motion), Motion.itemPlacement(settings.motion), Motion.itemFade(settings.motion))
@@ -162,27 +167,35 @@ private fun NotificationSection(items: List<Notification>, state: InboxState, in
 }
 
 @Composable
-private fun DashTile(section: DashSection, count: Int?, unread: Int, selected: Boolean, onClick: () -> Unit) {
+private fun DashTile(section: DashSection, total: Int?, unread: Int, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val level = LocalSettings.current.motion
     val container by animateColorAsState(if (selected) colors.primaryContainer else colors.surfaceContainerHigh, label = "tile")
     val content = if (selected) colors.onPrimaryContainer else colors.onSurface
     val scale by animateFloatAsState(if (selected) 1f else 0.96f, Motion.bouncy(level), label = "tileScale")
+    // what waits for you, like the chips in the inbox; the rest is said next to it
+    val counted = total?.let { stringResource(R.string.dash_unread_of, unread, it) }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(if (selected) 24.dp else 16.dp),
         color = container,
         contentColor = content,
-        modifier = Modifier.width(132.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-            .semantics { role = Role.Tab; this.selected = selected },
+        modifier = Modifier.width(132.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).graphicsLayer { scaleX = scale; scaleY = scale }
+            .semantics { role = Role.Tab; this.selected = selected; if (counted != null) stateDescription = counted },
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(sectionIcon(section), null, Modifier.size(20.dp), tint = if (selected) colors.primary else colors.onSurfaceVariant)
-            Text(
-                count?.toString() ?: "·", style = MaterialTheme.typography.headlineMedium,
-                color = if (unread > 0 && !selected) colors.primary else content,
-            )
-            Text(stringResource(section.label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.Bottom) {
+                Text(
+                    if (total == null) "" else unread.toString(), style = MaterialTheme.typography.headlineMedium,
+                    color = if (unread > 0 && !selected) colors.primary else content,
+                )
+                if (total != null && total > unread) Text(
+                    " / $total", style = MaterialTheme.typography.labelLarge, color = if (selected) content else colors.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 5.dp),
+                )
+            }
+            Text(stringResource(section.label), style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

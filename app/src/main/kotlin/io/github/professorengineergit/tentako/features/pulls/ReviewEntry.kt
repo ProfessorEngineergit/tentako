@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -25,30 +24,22 @@ import io.github.professorengineergit.tentako.features.repos.profileTap
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.Route
-import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.timeText
 
 /** a submitted review between the comments */
 @Composable
 fun ReviewEntry(review: ReviewInfo, thread: Thread, main: MainViewModel) {
-    val (text, tint) = when (review.state) {
-        ReviewState.APPROVED -> R.string.pulls_entry_approved to Color(0xFF3FB950)
-        ReviewState.CHANGES_REQUESTED -> R.string.pulls_entry_changes to MaterialTheme.colorScheme.error
-        ReviewState.DISMISSED -> R.string.pulls_entry_dismissed to MaterialTheme.colorScheme.onSurfaceVariant
-        else -> R.string.pulls_entry_reviewed to MaterialTheme.colorScheme.onSurfaceVariant
+    val text = when (review.state) {
+        ReviewState.APPROVED -> R.string.pulls_entry_approved
+        ReviewState.CHANGES_REQUESTED -> R.string.pulls_entry_changes
+        ReviewState.DISMISSED -> R.string.pulls_entry_dismissed
+        else -> R.string.pulls_entry_reviewed
     }
     Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                when (review.state) {
-                    ReviewState.APPROVED -> TentakoIcons.Done
-                    ReviewState.CHANGES_REQUESTED -> TentakoIcons.Close
-                    else -> TentakoIcons.Discussion
-                },
-                null, tint = tint, modifier = Modifier.size(18.dp),
-            )
+            Icon(reviewIcon(review.state), null, tint = reviewColor(review.state), modifier = Modifier.size(18.dp))
             Row(
-                Modifier.padding(start = 8.dp).clip(RoundedCornerShape(12.dp)).profileTap(review.author, true).padding(2.dp),
+                Modifier.padding(start = 8.dp).weight(1f, fill = false).clip(RoundedCornerShape(12.dp)).profileTap(review.author, true).padding(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Avatar(review.author, null, 20.dp)
@@ -57,13 +48,13 @@ fun ReviewEntry(review: ReviewInfo, thread: Thread, main: MainViewModel) {
                     modifier = Modifier.padding(start = 6.dp),
                 )
             }
-            Text(" · " + timeText(review.submittedAt ?: 0), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            review.submittedAt?.let { Text(" · " + timeText(it), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
         }
         if (review.body.isNotBlank()) MarkdownText(review.body)
-        if (review.state != ReviewState.APPROVED || review.body.isBlank()) {
+        if (review.state != ReviewState.APPROVED) {
             TextButton(onClick = {
                 main.navigate(Route.Screen(PullsFeature.id, PullsPath.Files(thread.repository, thread.number).parts()))
-            }) { Text(stringResource(R.string.pulls_entry_files)) }
+            }) { Text(stringResource(R.string.pulls_open_files)) }
         }
     }
 }

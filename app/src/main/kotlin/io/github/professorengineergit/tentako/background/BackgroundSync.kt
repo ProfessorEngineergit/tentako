@@ -10,6 +10,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.data.Session
 import io.github.professorengineergit.tentako.data.Settings
 import java.util.concurrent.TimeUnit
 
@@ -18,11 +20,11 @@ object BackgroundSync {
     private const val KEY_SCHEDULE = "schedule"
     private const val OFF = "off"
 
-    /** [login] null = all accounts */
-    fun forgetAccount(context: Context, login: String? = null) {
-        Notifier(context).cancelAll()
-        BackgroundState(context).clear()
-        if (login != null) BackgroundState(context, login).clear()
+    /** signed out: nothing of [account] stays in the shade, and signing in again starts afresh. null = all accounts */
+    fun forgetAccount(context: Context, account: String? = null) {
+        RunFollower.stopAll(context, account)
+        Notifier(context).cancelAll(account)
+        if (account == null) BackgroundState.clearAll(context) else BackgroundState(context, account).clear()
     }
 
     // only touches WorkManager when the schedule key changed, so unrelated settings don't push the next check back
@@ -32,8 +34,7 @@ object BackgroundSync {
         val state = BackgroundState(context)
         if (!signedIn) {
             // a previous account's threads must not stay in the shade or count as notified
-            Notifier(context).cancelAll()
-            state.clear()
+            if (AppGraph.session.accounts.value.isEmpty()) forgetAccount(context) else Notifier(context).cancelAll()
         }
         val work = WorkManager.getInstance(context)
         if (state.scheduleKey == key) {
@@ -70,13 +71,17 @@ fun BackgroundSync.checkNow(context: Context) {
         .setInputData(workDataOf(CheckWorker.FORCE to true))
         .build()
     WorkManager.getInstance(context).enqueueUniqueWork(CHECK_NOW, ExistingWorkPolicy.REPLACE, request)
+    ReleaseWatch.checkNow(context)
 }
 
 /** kept apart from user-visible settings */
-internal class BackgroundState(context: Context, account: String? = null) {
-    private val prefs = context.getSharedPreferences("background", Context.MODE_PRIVATE)
+internal class BackgroundState(
+    context: Context,
+    account: String? = null,
     // per account: notified threads and check times. schedule is shared
-    private val suffix = account?.let { "-" + it.filter { c -> c.isLetterOrDigit() || c == '-' } }.orEmpty()
+    private val suffix: String = account?.let { "-" + Session.fileName(it) }.orEmpty(),
+) {
+    private val prefs = context.getSharedPreferences("background", Context.MODE_PRIVATE)
     private val threads = context.getSharedPreferences("background_notified$suffix", Context.MODE_PRIVATE)
 
     var scheduleKey: String?
@@ -112,6 +117,16 @@ internal class BackgroundState(context: Context, account: String? = null) {
         prefs.edit {
             remove("seeded$suffix")
             remove("lastCheck$suffix")
+            remove("pollInterval$suffix")
+        }
+    }
+
+    companion object {
+        /** every account that was ever checked */
+        fun clearAll(context: Context) {
+            context.getSharedPreferences("background", Context.MODE_PRIVATE).all.keys
+                .mapNotNull { key -> listOf("seeded", "lastCheck").firstOrNull(key::startsWith)?.let(key::removePrefix) }
+                .distinct().forEach { BackgroundState(context, suffix = it).clear() }
         }
     }
 }

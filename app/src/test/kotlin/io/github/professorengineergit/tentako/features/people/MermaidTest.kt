@@ -72,4 +72,33 @@ class MermaidTest {
         assertTrue(Mermaid.parse("gantt\n  title A") is Diagram.Unsupported)
         assertTrue(Mermaid.parse("") is Diagram.Unsupported)
     }
+
+    @Test fun hugeDiagramsAreShownAsSource() {
+        fun chain(n: Int) = "graph TD\n" + (0 until n).joinToString("\n") { "n$it --> n${it + 1}" }
+        assertTrue(Mermaid.parse(chain(150)) is Diagram.Flowchart)
+        assertTrue(Mermaid.parse(chain(1000)) is Diagram.Unsupported)
+        assertTrue(Mermaid.parse("graph TD\n" + (0..30).joinToString(" & ") { "a$it" } + " --> " + (0..30).joinToString(" & ") { "b$it" }) is Diagram.Unsupported)
+        assertTrue(Mermaid.parse("sequenceDiagram\n" + "A->>B: hi\n".repeat(1000)) is Diagram.Unsupported)
+        assertTrue(Mermaid.parse("pie\n" + (0..500).joinToString("\n") { "\"s$it\" : 1" }) is Diagram.Unsupported)
+        assertTrue((Mermaid.parse("graph TD\nA[" + "word ".repeat(300) + "]") as Diagram.Flowchart).nodes[0].label.length < 250)
+    }
+
+    @Test fun layersOfALongChainNeedNoStack() {
+        val nodes = (0..20_000).map { Diagram.Node("n$it", "n", Diagram.Shape.BOX) }
+        val edges = (0 until 20_000).map { Diagram.Edge("n$it", "n${it + 1}", null, Diagram.Line.SOLID, true) }
+        assertEquals(20_000, Mermaid.layers(Diagram.Flowchart(false, false, nodes, edges))["n20000"]!!.first)
+    }
+
+    @Test fun idsAndLabelsOfRealDiagrams() {
+        val chart = Mermaid.parse("graph LR\n  web-app[Web; app] --> größe; größe --> data-base") as Diagram.Flowchart
+        assertEquals(listOf("web-app" to "Web; app", "größe" to "größe", "data-base" to "data-base"), chart.nodes.map { it.id to it.label })
+        assertEquals(2, chart.edges.size)
+        assertTrue(!chart.partial)
+    }
+
+    @Test fun missingPartsAreAdmitted() {
+        assertTrue((Mermaid.parse("graph TD\nsubgraph One\nA-->B\nend") as Diagram.Flowchart).partial)
+        assertTrue((Mermaid.parse("sequenceDiagram\nloop Daily\nA->>B: hi\nend") as Diagram.Sequence).partial)
+        assertTrue(!(Mermaid.parse("sequenceDiagram\nautonumber\nactivate A\nA->>B: hi") as Diagram.Sequence).partial)
+    }
 }

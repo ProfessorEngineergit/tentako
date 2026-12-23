@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.underBars
+import io.github.professorengineergit.tentako.core.GitHubException
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +28,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.ui.EmptyState
 import io.github.professorengineergit.tentako.ui.MainViewModel
+import io.github.professorengineergit.tentako.ui.ProvideAnchors
 import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
@@ -38,12 +43,25 @@ object Wiki {
     fun slug(page: String) = page.trim().replace(' ', '-')
     fun title(page: String) = page.replace('-', ' ')
     fun web(repo: String, page: String?) = "${Hosts.web}/$repo/wiki" + (page?.let { "/" + slug(it) } ?: "")
-    private fun raw(repo: String, file: String) = "https://raw.githubusercontent.com/wiki/$repo/$file"
+    // a server's wikis are only on its website, its token must not go to github.com
+    private fun raw(repo: String, file: String) = if (Hosts.enterprise) "${Hosts.web}/raw/wiki/$repo/$file" else "https://raw.githubusercontent.com/wiki/$repo/$file"
 
     private val wikiLink = Regex("""\[\[([^\]|]+)(?:\|([^\]]+))?]]""")
     private val mdLink = Regex("""(!?)\[([^\]]*)]\(([^)\s]+)([^)]*)\)""")
 
+    private val fence = Regex("^\\s{0,3}(```|~~~)")
+
+    /** code stays as it is, shell tests look like links */
     fun links(markdown: String, repo: String): String {
+        var code = false
+        return markdown.split('\n').joinToString("\n") { line ->
+            if (fence.containsMatchIn(line)) line.also { code = !code }
+            else if (code) line
+            else line.split('`').mapIndexed { i, part -> if (i % 2 == 1) part else prose(part, repo) }.joinToString("`")
+        }
+    }
+
+    private fun prose(markdown: String, repo: String): String {
         val withWiki = wikiLink.replace(markdown) { m ->
             // both [[Page]] and [[Text|Page]]
             val (text, page) = m.groupValues[2].takeIf { it.isNotEmpty() }?.let { m.groupValues[1] to it } ?: (m.groupValues[1] to m.groupValues[1])
@@ -67,6 +85,7 @@ object Wiki {
             val text = "# ${title(page ?: "Home")}\n\nInk turns Markdown into Compose. See [[Installation]] and [[Getting started|Usage]]."
             return Loaded(WikiPage(links(text, repo), links("* [[Home]]\n* [[Installation]]\n* [[Usage]]", repo)), now, null)
         }
+        if (Hosts.enterprise) throw GitHubException(404, "Not Found")
         val signedIn = AppGraph.session.token != null
         val text = AppGraph.fetchText(raw(repo, slug(page ?: "Home") + ".md"), signedIn) ?: return Loaded(null, now, null)
         val sidebar = runCatching { AppGraph.fetchText(raw(repo, "_Sidebar.md"), signedIn) }.getOrNull().orEmpty()
@@ -88,13 +107,11 @@ fun WikiScreen(repo: String, page: String?, main: MainViewModel) {
             IconButton(onClick = { main.webLink = Wiki.web(repo, page) }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) }
         },
     ) { padding ->
-        Loadable(model, Modifier.padding(padding), onWeb = { main.webLink = Wiki.web(repo, page) }) { wiki ->
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
-                if (wiki == null) {
-                    Text(stringResource(R.string.repos_wiki_missing))
-                } else {
-                    MarkdownText(wiki.markdown, repository = repo)
-                }
+        Loadable(model, Modifier.underBars(padding), onWeb = { main.webLink = Wiki.web(repo, page) }) { wiki ->
+            val scroll = rememberScrollState()
+            if (wiki == null) EmptyState(RepoIcons.Wiki, stringResource(R.string.repos_wiki_missing), action = stringResource(R.string.open_in_web)) { main.webLink = Wiki.web(repo, page) }
+            else ProvideAnchors(scroll) {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 12.dp).padding(bottom = LocalCoveredEnd.current)) { MarkdownText(wiki.markdown, repository = repo) }
             }
         }
     }

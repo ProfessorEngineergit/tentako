@@ -19,6 +19,7 @@ import io.github.professorengineergit.tentako.core.Comment
 import io.github.professorengineergit.tentako.core.GitHubLinks
 import io.github.professorengineergit.tentako.core.ItemState
 import io.github.professorengineergit.tentako.core.Thread
+import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.features.Action
 import io.github.professorengineergit.tentako.features.Feature
 import io.github.professorengineergit.tentako.ui.ComingSoon
@@ -29,11 +30,12 @@ import io.github.professorengineergit.tentako.ui.Route
  * Routes:
  * - `[]` recent repos
  * - `["settings"]`
- * - `["owner/repo", "issues", query?]`, `["owner/repo", "triage"]`
+ * - `["owner/repo", "issues", query?]` (pull requests with `is:pr`), `["owner/repo", "triage"]`
+ * - `["owner/repo", "labels"]`, `["owner/repo", "milestones", "<n>"?]`
  * - `["owner/repo", "new", "template=x.yml", "title=..."]`
  * - `["owner/repo", "<n>", "timeline" | "edit"]`
  * - `["owner/repo", "<n>", "comment", "<id>", mode?]` mode: edit, delete, hide
- * - `["owner/repo", "<n>", "manage", mode]` lock, transfer, duplicate, unduplicate, delete, reply
+ * - `["owner/repo", "<n>", "manage", mode]` lock, transfer, duplicate, unduplicate, delete
  */
 object IssuesFeature : Feature {
     override val id = "issues"
@@ -49,6 +51,8 @@ object IssuesFeature : Feature {
         when (path[1]) {
             "issues" -> IssueListScreen(repository, path.getOrNull(2), main)
             "triage" -> TriageScreen(repository, main)
+            "labels" -> LabelsScreen(repository, main)
+            "milestones" -> path.getOrNull(2)?.toIntOrNull()?.let { MilestoneIssues(repository, it, main) } ?: MilestonesScreen(repository, main)
             "new" -> NewIssueScreen(repository, IssueLinks.newIssueParams(path), main)
             else -> {
                 val number = path[1].toIntOrNull() ?: return ComingSoon(main)
@@ -117,17 +121,8 @@ object IssuesFeature : Feature {
         val issue = !thread.isPullRequest
         return buildList {
             if (permission.canWrite || thread.author == viewer) add(Action(R.string.issues_edit_thread) { it.navigate(screen(repo, n, "edit")) })
-            add(Action(R.string.issues_insert_reply) { it.navigate(screen(repo, n, "manage", "reply")) })
-            add(Action(R.string.issues_timeline) { it.navigate(screen(repo, n, "timeline")) })
-            if (meta != null) {
-                val subscribed = meta.subscription == Subscription.SUBSCRIBED
-                add(Action(if (subscribed) R.string.issues_unsubscribe else R.string.issues_subscribe) {
-                    IssuesStore.change(
-                        Change.Subscribe(repo, thread.number, meta.nodeId, !subscribed),
-                        if (subscribed) R.string.issues_snack_unsubscribed else R.string.issues_snack_subscribed,
-                    )
-                })
-            }
+            // otherwise it is the last row of the recent events
+            if (!IssuesSettings.value.recentEvents || AppGraph.session.guest) add(Action(R.string.issues_timeline) { it.navigate(screen(repo, n, "timeline")) })
             if (permission.canTriage && meta != null) {
                 if (meta.locked) add(Action(R.string.issues_unlock) { IssuesStore.change(Change.Unlock(repo, thread.number), R.string.issues_snack_unlocked) })
                 else add(Action(R.string.issues_lock) { it.navigate(screen(repo, n, "manage", "lock")) })
@@ -140,7 +135,7 @@ object IssuesFeature : Feature {
             }
             if (issue && permission.canTriage) {
                 if (thread.state == ItemState.OPEN) add(Action(R.string.issues_close_duplicate) { it.navigate(screen(repo, n, "manage", "duplicate")) })
-                add(Action(R.string.issues_unmark_duplicate) { it.navigate(screen(repo, n, "manage", "unduplicate")) })
+                if (thread.state == ItemState.NOT_PLANNED) add(Action(R.string.issues_unmark_duplicate) { it.navigate(screen(repo, n, "manage", "unduplicate")) })
             }
             if (issue && permission == Permission.ADMIN) add(Action(R.string.issues_delete_issue) { it.navigate(screen(repo, n, "manage", "delete")) })
         }
@@ -155,15 +150,19 @@ object IssuesFeature : Feature {
         val meta = IssuesStore.currentMeta(repo, thread.number)
         val canHide = meta?.comments?.get(comment.id)?.canMinimize ?: (meta?.permission ?: IssuesStore.knownPermission(repo)).canTriage
         val link = if (comment.id != 0L) IssueActions.commentUrl(thread.webUrl, comment.id) else thread.webUrl
+        if (AppGraph.session.guest) return listOf(
+            Action(R.string.issues_copy_text) { copyText(comment.written) },
+            Action(R.string.copy_link) { copyText(link, "link") },
+        )
         if (comment.id == 0L && comment.url == thread.webUrl) return listOf(
-            Action(R.string.issues_quote_reply) { IssueActions.quote(repo, thread.number, comment.body) },
-            Action(R.string.issues_copy_text) { copyText(comment.body) },
+            Action(R.string.issues_quote_reply) { IssueActions.quote(repo, thread.number, comment.written) },
+            Action(R.string.issues_copy_text) { copyText(comment.written) },
             Action(R.string.copy_link) { copyText(link, "link") },
         )
         return buildList {
             add(Action(R.string.issues_react) { it.navigate(screen(repo, n, "comment", ref)) })
-            add(Action(R.string.issues_quote_reply) { IssueActions.quote(repo, thread.number, comment.body) })
-            add(Action(R.string.issues_copy_text) { copyText(comment.body) })
+            add(Action(R.string.issues_quote_reply) { IssueActions.quote(repo, thread.number, comment.written) })
+            add(Action(R.string.issues_copy_text) { copyText(comment.written) })
             add(Action(R.string.copy_link) { copyText(link, "link") })
             if (own) {
                 add(Action(R.string.issues_edit) { it.navigate(screen(repo, n, "comment", ref, "edit")) })

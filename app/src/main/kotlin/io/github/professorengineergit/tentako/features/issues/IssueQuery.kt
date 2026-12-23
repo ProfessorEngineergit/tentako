@@ -1,6 +1,7 @@
 package io.github.professorengineergit.tentako.features.issues
 
 import io.github.professorengineergit.tentako.core.GitHubLinks
+import io.github.professorengineergit.tentako.core.ItemState
 
 enum class StateFilter { OPEN, CLOSED, ALL }
 
@@ -19,15 +20,21 @@ data class IssueFilter(
     val assignedToMe: Boolean = false,
     val createdByMe: Boolean = false,
     val mentionsMe: Boolean = false,
+    /** somebody else than me */
+    val author: String? = null,
+    val assignee: String? = null,
     val labels: List<String> = emptyList(),
     val milestone: String? = null,
     val noLabel: Boolean = false,
     val noAssignee: Boolean = false,
     val sort: IssueSort = IssueSort.NEWEST,
     val text: String = "",
+    /** pull requests instead of issues */
+    val pulls: Boolean = false,
 ) {
-    /** without `repo:` and `is:issue`, as shown in the search box */
+    /** everything but `repo:` and `is:issue`, [parse] reads it back */
     fun visibleQuery(): String = buildList {
+        if (pulls) add("is:pr")
         when (state) {
             StateFilter.OPEN -> add("is:open")
             StateFilter.CLOSED -> add("is:closed")
@@ -36,6 +43,8 @@ data class IssueFilter(
         if (assignedToMe) add("assignee:@me")
         if (createdByMe) add("author:@me")
         if (mentionsMe) add("mentions:@me")
+        author?.let { add("author:" + account(it)) }
+        assignee?.let { add("assignee:$it") }
         labels.forEach { add("label:" + quoted(it)) }
         milestone?.let { add("milestone:" + quoted(it)) }
         if (noLabel) add("no:label")
@@ -49,13 +58,27 @@ data class IssueFilter(
     /** [scope] like `repo:a/b`, several repos, `user:octocat`, `org:github` */
     fun queryIn(scope: List<String>): String = buildList {
         addAll(scope)
-        add("is:issue")
-        val visible = visibleQuery().split(' ').filterNot { it.startsWith("sort:") }.joinToString(" ")
+        if (!pulls) add("is:issue")
+        val visible = tokens(visibleQuery()).filterNot { it.startsWith("sort:") }.joinToString(" ")
         if (visible.isNotBlank()) add(visible)
     }.joinToString(" ")
 
-    val activeCount: Int
-        get() = listOf(assignedToMe, createdByMe, mentionsMe, noLabel, noAssignee, milestone != null).count { it } + labels.size
+    /** the search box holds free text, but qualifiers typed there work too and turn into chips */
+    fun typed(query: String): IssueFilter = read(query, copy(text = ""))
+
+    /** whether [row] still belongs here after one of our own changes. [me] null = not known */
+    fun keeps(row: IssueRow, me: String?): Boolean {
+        val open = row.state == ItemState.OPEN || row.state == ItemState.DRAFT
+        return when (state) {
+            StateFilter.OPEN -> open
+            StateFilter.CLOSED -> !open
+            StateFilter.ALL -> true
+        } && (!noLabel || row.labels.isEmpty()) && (!noAssignee || row.assignees.isEmpty()) &&
+            labels.all { wanted -> row.labels.any { it.name.equals(wanted, true) } } &&
+            (milestone == null || milestone.equals(row.milestone, true)) &&
+            (!assignedToMe || me == null || row.assignees.any { it.login == me }) &&
+            (assignee == null || row.assignees.any { it.login.equals(assignee, true) })
+    }
 
     companion object {
         private fun quoted(value: String) = if (value.any { it == ' ' }) "\"$value\"" else value
@@ -82,25 +105,36 @@ data class IssueFilter(
             return out
         }
 
+        // the search knows bots by the name of their app
+        private fun account(login: String) = if (login.endsWith("[bot]")) "app/" + login.removeSuffix("[bot]") else login
+
+        private fun login(account: String) = if (account.startsWith("app/")) account.removePrefix("app/") + "[bot]" else account
+
         private fun unquote(value: String) = value.removeSurrounding("\"")
 
         /** no `is:open`/`is:closed` means all states */
-        fun parse(query: String): IssueFilter {
-            var filter = IssueFilter(state = StateFilter.ALL)
+        fun parse(query: String): IssueFilter = read(query, IssueFilter(state = StateFilter.ALL))
+
+        private fun read(query: String, base: IssueFilter): IssueFilter {
+            var filter = base
             val rest = mutableListOf<String>()
-            for (token in tokens(query.replace('+', ' '))) {
+            for (token in tokens(query)) {
                 val lower = token.lowercase()
                 val value = token.substringAfter(':', "")
                 filter = when {
                     lower == "is:open" || lower == "state:open" -> filter.copy(state = StateFilter.OPEN)
                     lower == "is:closed" || lower == "state:closed" -> filter.copy(state = StateFilter.CLOSED)
-                    lower == "is:issue" || lower == "type:issue" || lower.startsWith("repo:") -> filter
+                    lower == "is:issue" || lower == "type:issue" -> filter.copy(pulls = false)
+                    lower == "is:pr" || lower == "type:pr" -> filter.copy(pulls = true)
+                    lower.startsWith("repo:") -> filter
                     lower == "assignee:@me" -> filter.copy(assignedToMe = true)
                     lower == "author:@me" -> filter.copy(createdByMe = true)
+                    lower.startsWith("author:") && value.isNotEmpty() -> filter.copy(author = login(unquote(value)))
+                    lower.startsWith("assignee:") && value.isNotEmpty() && value != "*" -> filter.copy(assignee = unquote(value))
                     lower == "mentions:@me" -> filter.copy(mentionsMe = true)
                     lower == "no:label" -> filter.copy(noLabel = true)
                     lower == "no:assignee" -> filter.copy(noAssignee = true)
-                    lower.startsWith("label:") && value.isNotEmpty() -> filter.copy(labels = filter.labels + unquote(value))
+                    lower.startsWith("label:") && value.isNotEmpty() -> filter.copy(labels = (filter.labels + unquote(value)).distinct())
                     lower.startsWith("milestone:") && value.isNotEmpty() -> filter.copy(milestone = unquote(value))
                     lower.startsWith("sort:") -> filter.copy(sort = IssueSort.entries.firstOrNull { it.qualifier == value.lowercase() } ?: filter.sort)
                     else -> {
@@ -129,14 +163,16 @@ object IssueLinks {
             val name = parts[3].replace("\"", "")
             return listOf("${parts[0]}/${parts[1]}", "issues", "is:open label:\"$name\"")
         }
-        if (parts.size < 3 || parts[2] != "issues") return null
+        if (parts.size < 3) return null
         val repository = "${parts[0]}/${parts[1]}"
         if (!GitHubLinks.isRepository(repository)) return null
+        if (parts.size == 3 && parts[2] in setOf("labels", "milestones")) return listOf(repository, parts[2])
+        if (parts.size == 4 && parts[2] == "milestone" && parts[3].toIntOrNull() != null) return listOf(repository, "milestones", parts[3])
+        if (parts[2] != "issues") return null
         return when {
             parts.size == 3 -> listOfNotNull(repository, "issues", query["q"]?.let(::decode))
             parts[3] == "new" && (parts.size == 4 || (parts.size == 5 && parts[4] == "choose")) ->
-                listOf(repository, "new") + listOf("template", "title", "body", "labels")
-                    .mapNotNull { key -> query[key]?.let { "$key=${decode(it)}" } }
+                listOf(repository, "new") + query.filterKeys { '=' !in it }.map { (key, value) -> "$key=${decode(value)}" }
             else -> null
         }
     }

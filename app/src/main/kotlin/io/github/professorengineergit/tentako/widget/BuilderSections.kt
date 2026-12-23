@@ -5,13 +5,13 @@ import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -59,11 +62,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
@@ -191,11 +199,11 @@ internal fun BuilderSections(
     Card(R.string.widget_builder_taps) {
         if (kind != WidgetKind.BADGE) {
             Caption(R.string.widget_builder_tap_header)
-            Chips(Tap.entries, { it == config.headerTap }, { tapName(it, kind) }) { onConfig(config.copy(headerTap = it)) }
+            Chips(tapsFor(kind), { it == config.headerTap || (it == Tap.DEFAULT && config.headerTap !in tapsFor(kind)) }, { tapName(it, kind) }) { onConfig(config.copy(headerTap = it)) }
         }
         if (kind != WidgetKind.ACTIONS) {
             Caption(if (kind == WidgetKind.BADGE) R.string.widget_builder_tap_badge else R.string.widget_builder_tap_body)
-            Chips(Tap.entries, { it == config.bodyTap }, { tapName(it, kind) }) { onConfig(config.copy(bodyTap = it)) }
+            Chips(tapsFor(kind), { it == config.bodyTap || (it == Tap.DEFAULT && config.bodyTap !in tapsFor(kind)) }, { tapName(it, kind) }) { onConfig(config.copy(bodyTap = it)) }
         }
         Note(R.string.widget_builder_taps_note)
     }
@@ -245,9 +253,9 @@ private fun Note(text: Int) {
 private fun SwitchLine(title: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(stringResource(title)) },
-        trailingContent = { Switch(checked, onChange) },
+        trailingContent = { Switch(checked, null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.padding(horizontal = 4.dp),
+        modifier = Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 4.dp),
     )
 }
 
@@ -273,14 +281,52 @@ private fun <T> Chips(items: List<T>, selected: (T) -> Boolean, label: @Composab
                 leadingIcon = if (on) {
                     { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
                 } else null,
-                shape = CircleShape,
+                // a pill on one line. A real circle would cut into the text of a chip with three
+                shape = RoundedCornerShape(20.dp),
             )
+        }
+    }
+}
+
+/** the room the longest of [names] needs on one line */
+@Composable
+private fun widestOf(names: List<String>, style: TextStyle): Dp {
+    val measurer = rememberTextMeasurer()
+    return with(LocalDensity.current) { names.maxOf { measurer.measure(it, style, maxLines = 1).size.width }.toDp() }
+}
+
+/** a field with its button beside it, or below where large text needs the whole width */
+@Composable
+internal fun FieldWithButton(field: @Composable (Modifier) -> Unit, button: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth / LocalDensity.current.fontScale < 200.dp) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                field(Modifier.fillMaxWidth())
+                button()
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                field(Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                button()
+            }
         }
     }
 }
 
 @Composable
 private fun <T> Choice(items: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
+    val names = items.map { label(it) }
+    val widest = widestOf(names, MaterialTheme.typography.labelLarge)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // segments cut what doesn't fit, chips wrap
+        if ((maxWidth - 32.dp) / items.size >= widest + 50.dp) Segments(items, selected, label, onSelect)
+        else Chips(items, { it == selected }, label, onSelect)
+    }
+}
+
+@Composable
+private fun <T> Segments(items: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         items.forEachIndexed { index, item ->
             SegmentedButton(
@@ -292,11 +338,12 @@ private fun <T> Choice(items: List<T>, selected: T, label: @Composable (T) -> St
 }
 
 /** the wallpaper dot shows the system accent */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AccentRow(selected: Accent, onSelect: (Accent) -> Unit) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    FlowRow(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 12.dp)) {
         Accent.entries.forEach { accent ->
             val color = when (accent) {
                 Accent.WALLPAPER -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -308,14 +355,13 @@ private fun AccentRow(selected: Accent, onSelect: (Accent) -> Unit) {
             val name = accentName(accent)
             val on = accent == selected
             Box(
-                Modifier.size(40.dp).clip(CircleShape)
+                Modifier.selectable(on, role = Role.RadioButton) { onSelect(accent) }.semantics { contentDescription = name }
+                    .size(48.dp).padding(4.dp).clip(CircleShape)
                     .border(if (on) BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), CircleShape)
-                    .padding(if (on) 5.dp else 0.dp).clip(CircleShape).background(color)
-                    .clickable { onSelect(accent) }
-                    .semantics { contentDescription = name },
+                    .padding(if (on) 5.dp else 0.dp).clip(CircleShape).background(color),
                 contentAlignment = Alignment.Center,
             ) {
-                if (on) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = if (accent == Accent.MONO) MaterialTheme.colorScheme.surface else Color.White)
+                if (on) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = readableOn(color, dark = Color.Black))
             }
         }
     }
@@ -368,8 +414,8 @@ private fun RepoList(repos: List<String>, max: Int, onChange: (List<String>) -> 
                 text = ""
             }
         }
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+        Box(Modifier.padding(horizontal = 16.dp)) {
+            FieldWithButton({ modifier -> OutlinedTextField(
                 value = text, onValueChange = { text = it },
                 label = { Text(stringResource(R.string.widget_builder_add_repo)) },
                 placeholder = { Text("octocat/hello-world") },
@@ -383,10 +429,10 @@ private fun RepoList(repos: List<String>, max: Int, onChange: (List<String>) -> 
                 },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { add() }),
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-            IconButton(onClick = ::add, enabled = valid && !duplicate) { Icon(Icons.Default.Add, stringResource(R.string.widget_builder_add_repo)) }
+                modifier = modifier,
+            ) }) {
+                IconButton(onClick = ::add, enabled = valid && !duplicate) { Icon(Icons.Default.Add, stringResource(R.string.widget_builder_add_repo)) }
+            }
         }
     }
     val session by AppGraph.session.state.collectAsStateWithLifecycle()
@@ -419,12 +465,12 @@ private fun RepoField(label: Int, value: String, onChange: (String) -> Unit) {
 private fun GraphSections(graph: GraphConfig, onGraph: (GraphConfig) -> Unit) {
     val context = LocalContext.current
     val kind by AppGraph.session.state.collectAsStateWithLifecycle()
-    val entries = remember { mutableStateMapOf<String, CalendarEntry>() }
+    val entries = remember(kind) { mutableStateMapOf<String, CalendarEntry>() }
     LaunchedEffect(graph.logins, kind) {
         graph.logins.filter { it !in entries }.forEach { login -> entries[login] = WidgetSync.calendar(context, login) }
     }
     Card(R.string.widget_config_people) {
-        if (kind == Session.Kind.SIGNED_OUT) Note(R.string.widget_config_signed_out)
+        if (kind == Session.Kind.SIGNED_OUT || kind == Session.Kind.GUEST) Note(R.string.widget_config_signed_out)
         graph.logins.forEach { login ->
             LoginRow(login, entries[login], canRemove = graph.logins.size > 1, onRemove = { onGraph(graph.copy(logins = graph.logins - login)) })
         }
@@ -437,9 +483,18 @@ private fun GraphSections(graph: GraphConfig, onGraph: (GraphConfig) -> Unit) {
         Note(R.string.widget_config_period_note)
     }
     Card(R.string.widget_config_colors) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GraphColors.entries.forEach { option ->
-                ColorChoice(option, selected = graph.colors == option, onClick = { onGraph(graph.copy(colors = option)) }, Modifier.weight(1f))
+        val widest = widestOf(GraphColors.entries.map { colorName(it) }, MaterialTheme.typography.labelMedium)
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            val choice = @Composable { option: GraphColors, modifier: Modifier ->
+                ColorChoice(option, selected = graph.colors == option, onClick = { onGraph(graph.copy(colors = option)) }, modifier)
+            }
+            // side by side only while the names stay whole
+            if ((maxWidth - 16.dp) / GraphColors.entries.size >= widest + 26.dp) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                    GraphColors.entries.forEach { choice(it, Modifier.weight(1f)) }
+                }
+            } else {
+                Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { GraphColors.entries.forEach { choice(it, Modifier.fillMaxWidth()) } }
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -529,6 +584,9 @@ private fun accentName(accent: Accent) = stringResource(
         Accent.MONO -> R.string.widget_accent_mono
     },
 )
+
+/** quick actions open the app anyway, no need to offer that twice */
+private fun tapsFor(kind: WidgetKind) = if (kind == WidgetKind.ACTIONS) Tap.entries - Tap.APP else Tap.entries
 
 @Composable
 private fun tapName(tap: Tap, kind: WidgetKind) = stringResource(

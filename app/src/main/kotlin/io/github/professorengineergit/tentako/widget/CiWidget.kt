@@ -36,15 +36,17 @@ class CiWidgetReceiver : TentakoWidgetReceiver() {
     override val glanceAppWidget = CiWidget()
 }
 
-/** failure > running > success */
+/** failure > waiting for someone > running > success, in the order of CheckState.worst */
 internal fun worstState(states: List<CiState>): CiState? = states.minByOrNull {
     when (it) {
         CiState.FAILURE -> 0
-        CiState.RUNNING -> 1
-        CiState.QUEUED -> 2
-        CiState.CANCELLED -> 3
+        CiState.APPROVAL -> 1
+        CiState.RUNNING -> 2
+        CiState.QUEUED -> 3
         CiState.SUCCESS -> 4
-        CiState.SKIPPED, CiState.NEUTRAL -> 5
+        CiState.CANCELLED -> 5
+        CiState.NEUTRAL -> 6
+        CiState.SKIPPED -> 7
     }
 }
 
@@ -55,7 +57,7 @@ internal fun CiContent(state: WidgetState) {
     val natural = config.repos.singleOrNull()?.let(WidgetLinks::actions) ?: WidgetTarget.App
     val headerTap = tapAction(context, config.headerTap, natural, state.appWidgetId, state.interactive)
     val bodyTap = tapAction(context, config.bodyTap, natural, state.appWidgetId, state.interactive)
-    WidgetSurface(bodyTap, padding = 12) {
+    WidgetSurface(bodyTap, padding = surfacePadding()) {
         if (state.signedOut) {
             SignedOut()
             return@WidgetSurface
@@ -71,26 +73,33 @@ internal fun CiContent(state: WidgetState) {
         val size = LocalSize.current
         val title = config.style.title.ifEmpty { context.getString(R.string.widget_ci_title) }
         val icon = worst?.let(::ciIcon) ?: R.drawable.widget_ic_checks
+        // with nothing to show, say why
+        val short = if (worst != null) null else problemText(context, entries.firstNotNullOfOrNull { it.second?.problem }, short = true)
+        val oldest = entries.mapNotNull { it.second?.takeIf { e -> e.fetchedAt > 0 } }.minByOrNull { it.fetchedAt }
+        val stale = entries.any { it.second?.stale == true }
         when (WidgetLayout.listLayout(size.width.value, size.height.value)) {
-            ListLayout.BADGE, ListLayout.COUNT -> CiBadge(worst, if (size.height.value >= 100) title else null, headerTap)
+            ListLayout.BADGE, ListLayout.COUNT -> CiBadge(worst, if (size.height.value >= 100) short ?: title else null, headerTap)
             ListLayout.STRIP -> {
-                Header(icon, title, worst?.let { ciText(context, it) }, headerTap) {
+                Strip(icon, title, worst?.let { ciText(context, it) }, headerTap, short, oldest?.fetchedAt, stale, refreshButtons(config)) {
                     if (config.showRefresh) RefreshButton(state.interactive, state.busy)
                 }
             }
             ListLayout.LIST -> {
                 if (config.style.showHeader) {
-                    Header(R.drawable.widget_ic_checks, title, null, headerTap) {
+                    Header(R.drawable.widget_ic_checks, title, null, headerTap, buttonCount = refreshButtons(config)) {
                         if (config.showRefresh) RefreshButton(state.interactive, state.busy)
                     }
-                    Spacer(GlanceModifier.height(8.dp))
+                    HeaderGap(config.showRefresh)
                 }
                 val shown = if (config.rows > 0) entries.take(config.rows) else entries
-                RowList(shown, state.interactive, config.fields, { it.first.hashCode().toLong() }, GlanceModifier.defaultWeight().fillMaxWidth()) { (repo, entry) ->
+                RowList(
+                    shown, state.interactive, { it.first.hashCode().toLong() }, GlanceModifier.defaultWeight().fillMaxWidth(), config.showRefresh,
+                    footer = updatedText(context, oldest?.fetchedAt, stale) != null,
+                    parts = { Triple(it.first.substringAfter('/'), true, false) },
+                ) { (repo, entry) ->
                     RunRow(repo, entry, config, state.interactive)
                 }
-                val oldest = entries.mapNotNull { it.second?.takeIf { e -> e.fetchedAt > 0 } }.minByOrNull { it.fetchedAt }
-                UpdatedLine(oldest?.fetchedAt, entries.any { it.second?.stale == true }, GlanceModifier.padding(start = 4.dp, top = 6.dp))
+                UpdatedLine(oldest?.fetchedAt, stale, GlanceModifier.padding(start = 4.dp, top = 6.dp))
             }
         }
     }
@@ -104,11 +113,11 @@ private fun CiBadge(worst: CiState?, label: String?, onClick: androidx.glance.ac
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
         Image(
             ImageProvider(worst?.let(::ciIcon) ?: R.drawable.widget_ic_checks), worst?.let { ciText(context, it) },
-            GlanceModifier.size(32.dp), colorFilter = ColorFilter.tint(worst?.let(WidgetColors::ci) ?: GlanceTheme.colors.primary),
+            GlanceModifier.size(32.dp), colorFilter = ColorFilter.tint(worst?.let { WidgetColors.ci(it, LocalWidgetStyle.current.theme, LocalWidgetPalette.current) } ?: GlanceTheme.colors.primary),
         )
         if (label != null) {
             Spacer(GlanceModifier.height(4.dp))
-            androidx.glance.text.Text(label, style = WidgetText.meta(), maxLines = 2)
+            androidx.glance.text.Text(label, style = WidgetText.meta().copy(textAlign = androidx.glance.text.TextAlign.Center), maxLines = 2)
         }
     }
 }
@@ -122,7 +131,7 @@ private fun RunRow(repo: String, entry: RunsEntry?, config: WidgetConfig, intera
     if (run == null) {
         val text = when {
             entry == null -> context.getString(R.string.widget_loading)
-            entry.problem != null -> problemText(context, entry.problem)
+            entry.problem != null -> problemText(context, entry.problem, short = true)
             else -> context.getString(R.string.widget_ci_none)
         }
         ItemRow(
@@ -139,7 +148,7 @@ private fun RunRow(repo: String, entry: RunsEntry?, config: WidgetConfig, intera
     ).joinToString(" · ").ifEmpty { null }
     ItemRow(
         icon = ciIcon(run.state),
-        tint = WidgetColors.ci(run.state),
+        tint = WidgetColors.ci(run.state, config.style.theme, LocalWidgetPalette.current),
         title = name,
         meta = details,
         highlight = if (Field.STATE in fields) ciText(context, run.state) else null,
@@ -150,6 +159,7 @@ private fun RunRow(repo: String, entry: RunsEntry?, config: WidgetConfig, intera
 internal fun ciIcon(state: CiState): Int = when (state) {
     CiState.SUCCESS -> R.drawable.widget_ic_ci_success
     CiState.FAILURE -> R.drawable.widget_ic_ci_failure
+    CiState.APPROVAL -> R.drawable.widget_ic_ci_approval
     CiState.RUNNING, CiState.QUEUED -> R.drawable.widget_ic_ci_running
     CiState.CANCELLED, CiState.SKIPPED, CiState.NEUTRAL -> R.drawable.widget_ic_ci_skipped
 }
@@ -160,6 +170,7 @@ internal fun ciText(context: Context, state: CiState): String = context.getStrin
         CiState.FAILURE -> R.string.widget_ci_failure
         CiState.RUNNING -> R.string.widget_ci_running
         CiState.QUEUED -> R.string.widget_ci_queued
+        CiState.APPROVAL -> R.string.widget_ci_approval
         CiState.CANCELLED -> R.string.widget_ci_cancelled
         CiState.SKIPPED -> R.string.widget_ci_skipped
         CiState.NEUTRAL -> R.string.widget_ci_neutral

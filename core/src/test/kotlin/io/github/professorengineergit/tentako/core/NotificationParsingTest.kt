@@ -38,4 +38,23 @@ class NotificationParsingTest {
         assertNull(GitHubApi.parseNotifications(payload("Issue", "null", "\"https://evil.example/x\"")).single().latestCommentUrl)
         assertNull(GitHubApi.parseNotifications(payload("Issue", "null")).single().latestCommentUrl)
     }
+
+    @Test fun addressesBelongToTheAccountsOwnServer() {
+        val api = "https://ghe.example.com/api/v3"
+        val n = GitHubApi.parseNotifications(payload("Release", "null", "\"$api/repos/octo/kelp/releases/1\""), api).single()
+        assertEquals("$api/repos/octo/kelp/releases/1", n.latestCommentUrl)
+        assertEquals("https://ghe.example.com/${n.repository}/releases", n.webUrl)
+        assertNull(GitHubApi.parseNotifications(payload("Issue", "null", "\"https://api.github.com/x\""), api).single().latestCommentUrl)
+    }
+
+    @Test fun refusalsSayWhy() {
+        assertEquals("Not Found", GitHubApi.refusal("""{"message":"Not Found","documentation_url":"x"}"""))
+        assertEquals("A pull request already exists for a:b.", GitHubApi.refusal("""{"message":"Validation Failed","errors":[{"resource":"PullRequest","code":"custom","message":"A pull request already exists for a:b."}]}"""))
+        assertEquals("title missing field", GitHubApi.refusal("""{"message":"Validation Failed","errors":[{"resource":"Issue","field":"title","code":"missing_field"}]}"""))
+        assertEquals("Could not approve (Can not approve your own pull request)", GitHubApi.refusal("""{"message":"Could not approve","errors":["Can not approve your own pull request"]}"""))
+        assertEquals("Validation Failed", GitHubApi.refusal("""{"message":"Validation Failed","errors":[{}]}"""))
+        assertEquals("Oops", GitHubApi.refusal("""{"errors":"Oops"}"""))
+        assertNull(GitHubApi.refusal("<html>Bad gateway</html>"))
+        assertNull(GitHubApi.refusal(""))
+    }
 }

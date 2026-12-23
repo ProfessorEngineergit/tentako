@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.features.issues.Reaction
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -103,6 +104,10 @@ object PeopleBodies {
     }
 
     const val ADD_COMMENT = "mutation(\$input: AddDiscussionCommentInput!) { addDiscussionComment(input: \$input) { comment { id } } }"
+    const val EDIT_COMMENT = "mutation(\$input: UpdateDiscussionCommentInput!) { updateDiscussionComment(input: \$input) { clientMutationId } }"
+    const val DELETE_COMMENT = "mutation(\$input: DeleteDiscussionCommentInput!) { deleteDiscussionComment(input: \$input) { clientMutationId } }"
+    const val REACT = "mutation(\$input: AddReactionInput!) { addReaction(input: \$input) { clientMutationId } }"
+    const val UNREACT = "mutation(\$input: RemoveReactionInput!) { removeReaction(input: \$input) { clientMutationId } }"
     const val ADD_UPVOTE = "mutation(\$input: AddUpvoteInput!) { addUpvote(input: \$input) { clientMutationId } }"
     const val REMOVE_UPVOTE = "mutation(\$input: RemoveUpvoteInput!) { removeUpvote(input: \$input) { clientMutationId } }"
     const val MARK_ANSWER = "mutation(\$input: MarkDiscussionCommentAsAnswerInput!) { markDiscussionCommentAsAnswer(input: \$input) { clientMutationId } }"
@@ -115,6 +120,14 @@ object PeopleBodies {
             put("body", body)
             if (replyToId != null) put("replyToId", replyToId)
         }
+    })
+
+    fun editComment(id: String, body: String): String = graphql(EDIT_COMMENT, buildJsonObject {
+        putJsonObject("input") { put("commentId", id); put("body", body) }
+    })
+
+    fun react(subjectId: String, reaction: Reaction, add: Boolean): String = graphql(if (add) REACT else UNREACT, buildJsonObject {
+        putJsonObject("input") { put("subjectId", subjectId); put("content", reaction.name) }
     })
 
     fun subject(mutation: String, idField: String, id: String): String = graphql(mutation, buildJsonObject {

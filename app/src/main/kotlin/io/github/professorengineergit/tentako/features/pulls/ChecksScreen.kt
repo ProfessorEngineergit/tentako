@@ -6,6 +6,10 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.ui.listEnd
+import io.github.professorengineergit.tentako.ui.underBars
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -15,9 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,7 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import io.github.professorengineergit.tentako.features.actions.durationText
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,20 +58,17 @@ fun ChecksScreen(repository: String, number: Int, main: MainViewModel) {
         stringResource(R.string.pulls_checks), main, subtitle = "$repository #$number",
         actions = { WebButton(main, web) },
     ) { padding ->
-        LoadedContent(state, { loader.load(true) }, main, web, Modifier.padding(padding), onRevalidate = loader::revalidate) { (pull, checks) ->
+        LoadedContent(state, { loader.load(true) }, main, web, Modifier.underBars(padding), onRevalidate = loader::revalidate) { (pull, checks) ->
             if (checks.isEmpty()) {
                 EmptyState(TentakoIcons.Checks, stringResource(R.string.pulls_no_checks))
                 return@LoadedContent
             }
             val counts = PullLogic.counts(checks)
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 840.dp).fillMaxWidth(), contentPadding = listEnd()) {
                 item {
-                    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                        Text(pluralStringResource(R.plurals.pulls_checks_count, counts.total, counts.total), style = MaterialTheme.typography.titleMedium)
-                        Hint(stringResource(R.string.pulls_checks_summary, counts.passing, counts.failing, counts.pending) + " · " + pull.headSha.take(7))
-                    }
+                    CountPills(counts, Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
                 }
-                itemsIndexed(checks, key = { _, it -> it.name + it.url }) { index, check ->
+                itemsIndexed(checks) { index, check ->
                     Column(Modifier.grouped(index, checks.size)) {
                         CheckLine(check) {
                             val url = check.url ?: return@CheckLine
@@ -82,24 +83,18 @@ fun ChecksScreen(repository: String, number: Int, main: MainViewModel) {
 
 @Composable
 private fun CheckLine(check: CheckItem, onOpen: () -> Unit) {
-    val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().clickable(enabled = check.url != null, onClickLabel = stringResource(R.string.pulls_open_details), onClick = onOpen)
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CheckIcon(check.state, Modifier.size(22.dp))
+        CheckIcon(check.state, size = 22.dp)
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
             Text(check.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val parts = listOfNotNull(
-                check.app,
-                stringResource(checkText(check.state)).takeIf { check.detail == null || check.state == CheckState.PENDING },
-                check.detail?.takeIf { check.state != CheckState.PENDING }?.replace('_', ' '),
-                check.durationMillis?.let { durationText(context, it) },
-                check.completedAt?.let { timeText(it) },
-            )
-            Hint(parts.joinToString(" · "))
+            val parts = listOfNotNull(check.app, checkDetail(check), check.durationMillis?.let { durationText(it) }, check.completedAt?.let { timeText(it) })
+            Hint(parts.joinToString(" · ") { it.replace(' ', '\u00a0') })
         }
-        if (check.url != null) Icon(TentakoIcons.OpenInNew, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        // stays in the app, or leaves it
+        if (check.url != null) Icon(if (check.isActions) Icons.AutoMirrored.Filled.KeyboardArrowRight else TentakoIcons.OpenInNew, null, Modifier.size(if (check.isActions) 24.dp else 18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

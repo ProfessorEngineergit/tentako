@@ -54,33 +54,30 @@ object ReposSource {
 
     private val repoName = Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
-    // one query for many repos. a deleted one fails the batch, then one by one
+    /** one query for many repos, deleted ones are left out */
     suspend fun summaries(names: List<String>): List<RepoSummary> {
         val valid = names.filter { repoName.matches(it) }.distinct().take(40)
         if (demo || valid.isEmpty()) return emptyList()
-        return try {
-            batch(valid)
-        } catch (e: GitHubException) {
-            if (e.code != 404 || valid.size == 1) return emptyList()
-            valid.flatMap { runCatching { batch(listOf(it)) }.getOrDefault(emptyList()) }
-        }
+        return batch(valid)
     }
 
     private suspend fun batch(names: List<String>): List<RepoSummary> {
         val fields = "nameWithOwner description stargazerCount forkCount isPrivate isFork isArchived pushedAt primaryLanguage { name } owner { avatarUrl }"
         val body = names.mapIndexed { i, n -> val (o, r) = n.split('/'); "r$i: repository(owner: \"$o\", name: \"$r\") { $fields }" }.joinToString(" ")
-        val answer = api.query("query { $body }", key = "repo-summaries:${names.sorted().joinToString(",")}")
+        val answer = api.query("query { $body }", key = "repo-summaries:${names.sorted().joinToString(",")}", partial = true)
         return ReposJson.summaries(answer.value)
     }
 
     // 204 = starred, 404 = not
     suspend fun isStarred(repo: String): Boolean {
-        if (demo) return repo in ReposDemo.starred
-        return try {
+        val (account, asked) = Starred.account() to System.currentTimeMillis()
+        val starred = if (demo) repo in ReposDemo.starred else try {
             api.read("/user/starred/$repo", refresh = true) { true }.value
         } catch (e: GitHubException) {
             if (e.code == 404) false else throw e
         }
+        Starred.learn(account, listOf(repo), starred, asked)
+        return starred
     }
 
     // 404 = not watching, i.e. "participating and @mentions"
@@ -109,8 +106,51 @@ object ReposSource {
     suspend fun commitSha(repo: String, ref: String): String? {
         if (RepoPaths.looksLikeSha(ref) && ref.length == 40) return ref
         if (demo) return ReposDemo.commits().first().sha
-        return runCatching { api.read("/repos/$repo/commits/${q(ref)}", accept = "application/vnd.github.sha") { it.trim() }.value }
-            .getOrNull()?.takeIf { RepoPaths.looksLikeSha(it) }
+        return try {
+            api.read("/repos/$repo/commits/${q(ref)}", accept = "application/vnd.github.sha") { it.trim() }.value.takeIf { RepoPaths.looksLikeSha(it) }
+        } catch (_: java.io.IOException) {
+            null
+        }
+    }
+
+    /** where a commit would land, asked fresh in one go. [source] = file it starts from, [target] = path that must be free */
+    suspend fun commitTarget(repo: String, ref: String, source: String? = null, target: String? = null, newBranch: String? = null): CommitTarget {
+        val (owner, name) = repo.split('/')
+        val vars = mutableMapOf("o" to owner, "n" to name, "head" to "refs/heads/$ref", "ref" to ref)
+        val parts = mutableListOf(
+            "id", "branch: ref(qualifiedName: \$head) { target { oid } }",
+            "any: object(expression: \$ref) { ... on Commit { oid } ... on Tag { target { oid } } }",
+        )
+        newBranch?.let { vars["fresh"] = "refs/heads/$it"; parts += "fresh: ref(qualifiedName: \$fresh) { name }" }
+        source?.let { vars["folder"] = "$ref:" + it.substringBeforeLast('/', ""); parts += "folder: object(expression: \$folder) { ... on Tree { entries { name oid mode size } } }" }
+        target?.let {
+            vars["taken"] = "$ref:$it"
+            parts += "taken: object(expression: \$taken) { oid }"
+            CommitTarget.parents(it, source).forEachIndexed { i, folder ->
+                vars["parent$i"] = "$ref:$folder"
+                parts += "parent$i: object(expression: \$parent$i) { __typename }"
+            }
+        }
+        val declared = vars.keys.joinToString(", ") { "\$$it: String!" }
+        val answer = api.query(
+            "query($declared) { repository(owner: \$o, name: \$n) { ${parts.joinToString(" ")} } }",
+            buildJsonObject { vars.forEach { (k, v) -> put(k, v) } }, key = null,
+        )
+        return CommitTarget.parse(answer.value, source)
+    }
+
+    suspend fun blob(repo: String, oid: String): ByteArray =
+        api.read("/repos/$repo/git/blobs/$oid") { ReposJson.blob(it) }.value ?: throw java.io.IOException("Empty blob")
+
+    /** commits only go to branches, not to tags or single commits */
+    suspend fun isBranch(repo: String, ref: String): Boolean {
+        if (demo) return true
+        if (RepoPaths.looksLikeSha(ref) && ref.length == 40) return false
+        return try {
+            api.read("/repos/$repo/git/ref/heads/${p(ref)}") { true }.value
+        } catch (e: GitHubException) {
+            if (e.code == 404) false else throw e
+        }
     }
 
     /** branch/tag names can contain slashes, so ask GitHub which names match. empty = default branch */
@@ -132,6 +172,74 @@ object ReposSource {
         if (demo) now(if (page == 1) ReposDemo.tags() else emptyList())
         else api.read("/repos/$repo/tags?per_page=$PAGE&page=$page", refresh, parse = ReposJson::tags)
 
+    /** the default branch first, wherever GitHub sorts it. with [details] also who touched them last, and when */
+    suspend fun branchList(repo: String, page: Int, refresh: Boolean, details: Boolean): Loaded<List<Branch>> {
+        val loaded = branches(repo, page, refresh)
+        var list = loaded.value
+        if (page == 1) quietly { repo(repo, false).value.defaultBranch }?.let { default ->
+            val first = list.firstOrNull { it.name == default }
+                ?: if (demo || list.size < PAGE) null else quietly { api.read("/repos/$repo/branches/${p(default)}", refresh) { ReposJson.branches("[$it]").first() }.value }
+            if (first != null) list = listOf(first) + list.filter { it.name != default }
+        }
+        if (!details) return Loaded(list, loaded.fetchedAt, loaded.stale)
+        val more = refDetails(repo, "refs/heads/", list.map { it.name })
+        return Loaded(list.map { it.copy(detail = more[it.name]) }, loaded.fetchedAt, loaded.stale)
+    }
+
+    suspend fun tagList(repo: String, page: Int, refresh: Boolean): Loaded<List<Tag>> {
+        val loaded = tags(repo, page, refresh)
+        val more = refDetails(repo, "refs/tags/", loaded.value.map { it.name })
+        return Loaded(loaded.value.map { it.copy(detail = more[it.name]) }, loaded.fetchedAt, loaded.stale)
+    }
+
+    /** empty without an account or when GitHub refuses, the names are enough then */
+    private suspend fun refDetails(repo: String, prefix: String, names: List<String>): Map<String, RefDetail> {
+        if (demo) return ReposDemo.refDetails(names)
+        if (names.isEmpty() || AppGraph.session.guest) return emptyMap()
+        val (owner, name) = repo.split('/')
+        val pull = if (prefix == "refs/heads/") "associatedPullRequests(first: 1, states: OPEN) { nodes { number } }" else ""
+        val commit = "... on Commit { committedDate author { name user { login } } }"
+        val fields = names.indices.joinToString(" ") { "r$it: ref(qualifiedName: \$r$it) { target { $commit ... on Tag { target { $commit } } } $pull }" }
+        return quietly {
+            val answer = api.query(
+                "query(\$o: String!, \$n: String!, ${names.indices.joinToString(", ") { "\$r$it: String!" }}) { repository(owner: \$o, name: \$n) { $fields } }",
+                buildJsonObject { put("o", owner); put("n", name); names.forEachIndexed { i, ref -> put("r$i", prefix + ref) } },
+                "repos:ref-details:$repo:$prefix:${names.hashCode()}", partial = true,
+            )
+            ReposJson.refDetails(answer.value, names)
+        }.orEmpty()
+    }
+
+    /** branch or tag names with [text] in them, on whatever page they are. without an account only those that start with it */
+    suspend fun findRefs(repo: String, tags: Boolean, text: String): List<String> {
+        if (demo) return (if (tags) ReposDemo.tags().map { it.name } else ReposDemo.branches(repo).map { it.name }).filter { it.contains(text, ignoreCase = true) }
+        val kind = if (tags) "tags" else "heads"
+        if (AppGraph.session.guest) return api.read("/repos/$repo/git/matching-refs/$kind/${p(text)}", parse = ReposJson::refNames).value.take(100)
+        val (owner, name) = repo.split('/')
+        val answer = api.query(
+            "query(\$o: String!, \$n: String!, \$p: String!, \$q: String!) { repository(owner: \$o, name: \$n) { refs(refPrefix: \$p, query: \$q, first: 50) { nodes { name } } } }",
+            buildJsonObject { put("o", owner); put("n", name); put("p", "refs/$kind/"); put("q", text) }, key = null,
+        )
+        return ReposJson.foundRefs(answer.value)
+    }
+
+    /** what GitHub calls latest, not always the newest. null if there is none */
+    suspend fun latestTag(repo: String, refresh: Boolean): Loaded<String?> = try {
+        val r = release(repo, null, refresh)
+        Loaded(r.value.tag, r.fetchedAt, r.stale)
+    } catch (e: GitHubException) {
+        if (e.code == 404) now(null) else throw e
+    }
+
+    /** extras a screen can do without */
+    private suspend fun <T> quietly(block: suspend () -> T): T? = try {
+        block()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
     suspend fun commits(repo: String, ref: String, path: String, page: Int, refresh: Boolean): Loaded<List<CommitItem>> {
         if (demo) return now(if (page == 1) ReposDemo.commits() else emptyList())
         val pathPart = if (path.isEmpty()) "" else "&path=${q(path)}"
@@ -149,12 +257,17 @@ object ReposSource {
         return api.read(path, refresh, parse = ReposJson::release)
     }
 
+    /** drafts have no tag to ask for yet */
+    suspend fun release(repo: String, id: Long, refresh: Boolean): Loaded<Release> =
+        if (demo) now(ReposDemo.releases().first { it.id == id }) else api.read("/repos/$repo/releases/$id", refresh, parse = ReposJson::release)
+
     suspend fun people(repo: String, section: RepoSection, page: Int, refresh: Boolean): Loaded<List<Person>> {
         if (demo) return now(if (page == 1) ReposDemo.people() else emptyList())
         return when (section) {
             RepoSection.FORKS -> api.read("/repos/$repo/forks?sort=stargazers&per_page=$PAGE&page=$page", refresh) { body ->
                 ReposJson.forks(body).map { Person(it.fullName, it.ownerAvatar, contributions = it.stars) }
             }
+            RepoSection.WATCHERS -> api.read("/repos/$repo/subscribers?per_page=$PAGE&page=$page", refresh, parse = ReposJson::people)
             RepoSection.STARGAZERS -> api.read("/repos/$repo/stargazers?per_page=$PAGE&page=$page", refresh, parse = ReposJson::people)
             else -> api.read("/repos/$repo/contributors?per_page=$PAGE&page=$page", refresh, parse = ReposJson::people)
         }
@@ -170,9 +283,14 @@ object ReposSource {
     suspend fun myRepos(refresh: Boolean): Loaded<List<RepoSummary>> =
         if (demo) now(ReposDemo.repos.take(4)) else if (AppGraph.session.guest) now(emptyList()) else api.read("/user/repos?sort=pushed&per_page=10", refresh, parse = ReposJson::repos)
 
-    suspend fun starredRepos(refresh: Boolean): Loaded<List<RepoSummary>> =
-        if (demo) now(ReposDemo.repos.filter { it.fullName in ReposDemo.starred || it.stars > 1000 })
-        else if (AppGraph.session.guest) now(emptyList()) else api.read("/user/starred?per_page=10", refresh, parse = ReposJson::repos)
+    suspend fun starredRepos(refresh: Boolean): Loaded<List<RepoSummary>> {
+        if (demo) return now(ReposDemo.repos.filter { it.fullName in ReposDemo.starred })
+        if (AppGraph.session.guest) return now(emptyList())
+        val account = Starred.account()
+        val loaded = api.read("/user/starred?per_page=10", refresh, parse = ReposJson::repos)
+        Starred.learn(account, loaded.value.map { it.fullName }, true, loaded.fetchedAt)
+        return loaded
+    }
 
     suspend fun orgs(refresh: Boolean): Loaded<List<Person>> =
         if (demo) now(listOf(Person("example", null, isOrganization = true)))
@@ -192,7 +310,7 @@ object ReposSource {
         if (demo) return if (repo.startsWith("you/")) 3 else 0
         return runCatching {
             val base = parent.substringBefore('/') + ":" + branch
-            api.read("/repos/$repo/compare/${java.net.URLEncoder.encode(base, "UTF-8")}...${java.net.URLEncoder.encode(branch, "UTF-8")}", refresh) {
+            api.read("/repos/$repo/compare/${java.net.URLEncoder.encode(base, "UTF-8")}...${java.net.URLEncoder.encode(branch, "UTF-8")}?per_page=1&page=2", refresh) {
                 (GitHubApi.decoder.parseToJsonElement(it) as kotlinx.serialization.json.JsonObject)["behind_by"]?.toString()?.toIntOrNull()
             }.value
         }.getOrNull()
@@ -214,6 +332,9 @@ object ReposSource {
     suspend fun collaborators(repo: String, page: Int, refresh: Boolean): Loaded<List<Person>> =
         if (demo) now(if (page == 1) ReposDemo.people().take(2) else emptyList())
         else api.read("/repos/$repo/collaborators?per_page=$PAGE&page=$page", refresh, parse = ReposJson::people)
+
+    suspend fun invitations(repo: String, refresh: Boolean): Loaded<List<Invited>> =
+        if (demo) now(emptyList()) else api.readAll("/repos/$repo/invitations?per_page=100", refresh, maxPages = 2, parse = ReposJson::invitations)
 
     suspend fun viewer(): String? = if (demo) "you" else runCatching { api.viewer() }.getOrNull()
 

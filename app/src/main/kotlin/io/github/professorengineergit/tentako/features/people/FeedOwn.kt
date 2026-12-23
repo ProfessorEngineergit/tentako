@@ -20,6 +20,8 @@ import java.time.Instant
 object FeedOwn {
     const val PREFIX = "own:"
     private const val REPOS = 8
+    /** GitHub refuses pages after this one */
+    private const val LAST_PAGE = 400
     private const val STAR_JSON = "application/vnd.github.star+json"
 
     suspend fun load(path: String, refresh: Boolean): List<FeedEvent>? {
@@ -46,7 +48,7 @@ object FeedOwn {
 
     private suspend fun stars(repo: String, total: Int, refresh: Boolean): List<FeedEvent> {
         // stargazers come oldest first, the newest are on the last page
-        val last = ((total - 1) / 30 + 1).coerceAtMost(400 / 30)
+        val last = ((total - 1) / 30 + 1).coerceAtMost(LAST_PAGE)
         return AppGraph.api.read("/repos/$repo/stargazers?per_page=30&page=$last", refresh, STAR_JSON) { body ->
             (GitHubApi.decoder.parseToJsonElement(body) as JsonArray).mapNotNull { el ->
                 val o = el.jsonObject

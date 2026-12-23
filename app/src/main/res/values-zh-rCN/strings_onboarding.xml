@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="onb_1_title">这才是 GitHub 应用该有的样子。</string>
+    <string name="onb_1_title">这才是 GitHub 应\u2060用该有的样子。</string>
     <string name="onb_1_text">免费且开源。我们翻遍了多年来对官方应用的吐槽，并逐一解决。</string>
     <string name="onb_2_title">快速流畅，绝不强迫。</string>
     <string name="onb_next">下一步</string>
     <string name="onb_start">开始使用</string>
-    <string name="onb_setup_title">打造专属于你的应用</string>
-    <string name="onb_setup_text">三个简单选择，之后都可以在设置中更改。</string>
+    <string name="onb_setup_title">快速设置</string>
+    <string name="onb_setup_text">几个简单的选择，之后都可以在设置中更改。</string>
     <string name="onb_layout_hint">随时长按标签栏即可切换。</string>
     <string name="onb_look">外观</string>
     <string name="onb_theme_system">跟随系统</string>
@@ -22,17 +22,39 @@
     <string name="onb_notify_60">每小时</string>
     <string name="onb_later">小部件：长按主屏幕，即可添加 Tentako 的小部件。</string>
     <string name="onb_done">打开 Tentako</string>
-    <string name="signin_how_title">登录方式</string>
+    <string name="signin_how_title">使用令牌</string>
+    <string name="signin_browser_how">会打开 GitHub 并要求输入一个短代码。Tentako 不会看到你的密码。</string>
+    <string name="signin_other">令牌或 Enterprise Server</string>
     <string name="signin_how_1">在 GitHub 上创建令牌，所需权限已为你预先填好。</string>
     <string name="signin_how_2">复制令牌并粘贴到下方。</string>
     <string name="signin_how_3">令牌会加密保存在此设备上，且只会发送给 GitHub。</string>
-    <string name="sign_out_unsent">有 %1$d 项更改尚未发送，将会丢失。</string>
+    <plurals name="sign_out_unsent">
+        <item quantity="other">有 %1$d 项更改尚未发送，将会丢失。</item>
+    </plurals>
+    <string name="leave_demo_title">退出演示？</string>
     <string name="sign_out_drafts">已保存的草稿将被删除。</string>
     <string name="sign_out_token">在 GitHub 上删除之前，该令牌会一直有效。</string>
     <string name="sign_out_revoke">在 GitHub 上删除令牌</string>
-    <string name="sign_out_button_note">从此设备中移除你的账号、草稿和已保存的数据。</string>
     <string name="onb_touch">来，搅一搅它们</string>
     <string name="onb_2_text">没有卡顿，没有甩不掉的 Copilot 标签页，没有跟踪。只有你开启后才会出现 Copilot。</string>
     <string name="onb_3_title">打造专属于你的应用。</string>
     <string name="onb_3_text">长按标签栏可重新排列，长按某一行可多选。布局、小部件、真正的收件箱，应有尽有。</string>
+    <string name="news_1_title">Tentako 1.6 新功能</string>
+    <string name="news_1_text">更快、更整洁，几乎每个角落都重新打磨。以下是重点。</string>
+    <string name="news_2_title">即刻呈现。</string>
+    <string name="news_2_text">看过的内容无需等待即可显示，完全离线也可以。新内容会在后台加载。</string>
+    <string name="news_3_title">什么都不会丢。</string>
+    <string name="news_3_text">写到一半的 Issue、评论和审查会保存为草稿。标记为完成的不会再出现。书签带你回到文件和文件夹。</string>
+    <string name="news_4_title">不错过任何发行版。</string>
+    <string name="news_4_text">你可以让 Tentako 通知已加星标仓库的新版本：全部、某个列表，或只选其中几个。</string>
+    <string name="news_4_button">去设置</string>
+    <string name="news_5_title">链接在这里打开。</string>
+    <string name="news_5_text">在任何地方点按 github.com 链接，都可以直接在 Tentako 中打开。</string>
+    <string name="news_done">进入 Tentako</string>
+    <string name="news_skip">跳过</string>
+    <string name="about_news">新功能</string>
+    <string name="about_news_summary">再看一次此版本的简短介绍</string>
+    <string name="onb_4_title">更棒的是：小部件。</string>
+    <string name="onb_4_text">八种小部件，随你放在主屏幕上。颜色、圆角、密度、内容：全都由你决定。</string>
+    <string name="news_widgets_button">查看小部件</string>
 </resources>

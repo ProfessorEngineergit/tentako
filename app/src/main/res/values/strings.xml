@@ -10,7 +10,7 @@
     <string name="token_help">Stored encrypted on this device only.</string>
     <string name="create_token">Create a token on GitHub</string>
     <string name="use_token">Sign in</string>
-    <string name="try_demo">Try with demo data</string>
+    <string name="try_demo">Try the demo</string>
     <string name="cancel">Cancel</string>
     <string name="tab_inbox">Inbox</string>
     <string name="tab_work">My work</string>
@@ -70,6 +70,7 @@
     <string name="stale_limited">GitHub\'s limit is reached. Showing the copy from %1$s.</string>
     <string name="problem_offline">No connection, and nothing saved yet.</string>
     <string name="problem_rate_limit">GitHub\'s request limit is reached. It resets at %1$s.</string>
+    <string name="problem_needs_account">GitHub only shows this to people who are signed in.</string>
     <string name="problem_unauthorized">GitHub did not accept the sign-in. Sign in again.</string>
     <string name="problem_forbidden">GitHub refused: %1$s</string>
     <string name="problem_not_found">Not found, or you have no access.</string>
@@ -119,7 +120,7 @@
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_summary">Theme, colours, density, dates</string>
     <string name="settings_inbox">Inbox</string>
-    <string name="settings_inbox_summary">Grouping, swipes, undo</string>
+    <string name="settings_inbox_summary">What shows, grouping, swipes</string>
     <string name="settings_reading">Reading and links</string>
     <string name="settings_reading_summary">Images, how links open</string>
     <string name="settings_notifications">Notifications</string>
@@ -131,11 +132,9 @@
     <string name="settings_about">About</string>
     <string name="settings_about_summary">Version, source code, licence</string>
     <string name="set_theme">Theme</string>
-    <string name="theme_system">Follow the system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="set_palette">Colours</string>
-    <string name="palette_wallpaper">From the wallpaper</string>
     <string name="palette_github">GitHub</string>
     <string name="palette_tentako">Tentako</string>
     <string name="set_pure_black">Pure black</string>
@@ -157,10 +156,8 @@
     <string name="header_swipe">Swipe</string>
     <string name="set_swipe_right">Swipe right</string>
     <string name="set_swipe_left">Swipe left</string>
-    <string name="header_behaviour">Behaviour</string>
     <string name="set_open_marks_read">Opening marks as read</string>
     <string name="set_undo">Time to undo</string>
-    <string name="undo_off">Send at once</string>
     <string name="set_images">Load images</string>
     <string name="images_always">Always</string>
     <string name="images_unmetered">Only on Wi-Fi</string>
@@ -172,8 +169,17 @@
     <string name="set_web">Web pages open in</string>
     <string name="web_in_app">A tab inside Tentako</string>
     <string name="web_browser">Your browser</string>
+    <string name="links_ours">Done. Links to github.com open in Tentako.</string>
+    <string name="links_on">On</string>
+    <string name="links_theirs">Right now GitHub’s app gets every github.com link, Android ties them together. Step 1 of 2: open its settings and turn off opening links in the app, or pick “In your browser”.</string>
+    <string name="links_theirs_button">Open GitHub’s app settings</string>
+    <string name="links_free">Tap “Add link” there and pick github.com. Android leaves this step to you.</string>
+    <string name="links_free_button">Open links in Tentako</string>
+    <string name="links_theirs_old">Right now GitHub’s app gets every github.com link. Clear its defaults in the system settings, Android then asks with the next link.</string>
+    <string name="links_free_old">With the next github.com link Android asks which app to use. Pick Tentako and “Always”.</string>
+    <string name="links_two_factor">Do you confirm sign-ins with GitHub’s app (two-factor)? Keep it installed, only that app can do it. Links can still open here.</string>
+    <string name="links_no_settings">This device has no page for that. Look under Apps in the system settings.</string>
     <string name="set_open_by_default">Open github.com links with Tentako</string>
-    <string name="set_open_by_default_summary">Android asks you to allow this in system settings</string>
     <string name="set_interval">Check for new notifications</string>
     <string name="interval_off">Never in the background</string>
     <string name="set_interval_note">Without Google services there is no push from GitHub, so Tentako asks GitHub now and then. Android may delay checks to save battery.</string>
@@ -191,7 +197,6 @@
     <string name="clear_cache_text">Offline you will see nothing until pages are loaded again. Drafts and unsent changes are kept.</string>
     <string name="clear">Clear</string>
     <string name="header_pending">Not sent yet</string>
-    <string name="pending_count">%1$d waiting, %2$d failed</string>
     <string name="send_now">Send now</string>
     <string name="header_rate_limits">GitHub limits</string>
     <string name="rate_unknown">Known after the first request.</string>
@@ -204,7 +209,6 @@
     <string name="sign_out">Sign out</string>
     <string name="account_note">Signing out removes the token, saved copies, drafts and unsent changes from this device.</string>
     <string name="sign_out_title">Sign out?</string>
-    <string name="sign_out_text">Drafts and changes that are not sent yet will be lost.</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_source">Source code</string>
     <string name="about_report">Report a problem or idea</string>
@@ -212,10 +216,6 @@
     <string name="about_license">Licence</string>
     <string name="about_license_summary">GNU GPL 3.0</string>
     <string name="about_privacy">Tentako talks only to GitHub. No tracking, no ads, no analytics.</string>
-    <plurals name="seconds">
-        <item quantity="one">%1$d second</item>
-        <item quantity="other">%1$d seconds</item>
-    </plurals>
     <plurals name="interval_minutes">
         <item quantity="one">Every minute</item>
         <item quantity="other">Every %1$d minutes</item>
@@ -275,9 +275,6 @@
     <string name="live_run_step">%1$s: %2$s</string>
     <string name="live_run_queued">Waiting for a runner</string>
     <string name="live_run_stop">Stop following</string>
-    <string name="live_run_success">Passed, all %1$d jobs</string>
-    <string name="live_run_cancelled">Cancelled</string>
-    <string name="live_run_failed">Failed, %1$d jobs</string>
     <string name="live_run_stopped_following">Stopped following after a while, %1$d of %2$d jobs done</string>
     <string name="live_run_follow">Follow live</string>
     <string name="live_run_following">Following</string>
@@ -286,10 +283,17 @@
     <string name="saved_replies_empty">Nothing saved yet. Write a reply and keep it here, or add saved replies on GitHub, they show up too.</string>
     <string name="saved_replies_from_github">From GitHub</string>
     <string name="saved_replies_remove">Remove</string>
-    <string name="guest_browse">Look around without an account</string>
+    <string name="guest_browse">Without account</string>
     <string name="guest_title">Browsing as a guest</string>
     <string name="guest_left">%1$d of %2$d requests left this hour</string>
     <string name="guest_left_until">%1$d of %2$d requests left, full again at %3$s</string>
+    <string name="guest_limit">GitHub’s limit: %1$d of %2$d left</string>
+    <string name="guest_limit_until">GitHub’s limit: %1$d of %2$d left, full again at %3$s</string>
+    <string name="guest_why">This limit comes from GitHub</string>
+    <string name="guest_why_text">Without an account GitHub answers 60 requests an hour per internet connection, in every app. Tentako can’t change that and gains nothing if you sign in. With an account it is 5,000.</string>
+    <string name="guest_why_saved">You can keep reading what is already loaded.</string>
+    <string name="guest_why_ok">Got it</string>
+    <string name="guest_comment">Sign in to comment</string>
     <string name="guest_sign_in">Sign in</string>
     <string name="signin_enterprise">GitHub Enterprise Server</string>
     <string name="signin_enterprise_server">Server address</string>
@@ -345,4 +349,29 @@
     <string name="palette_tokyo_night" translatable="false">Tokyo Night</string>
     <string name="palette_rose_pine" translatable="false">Rosé Pine</string>
     <string name="palette_one" translatable="false">One</string>
+    <string name="problem_scopes">Your sign-in lacks a permission GitHub requires for this. Sign in again to add it. With your own token, tick the missing scope on GitHub.</string>
+    <string name="to_top">Back to top</string>
+    <string name="signin_enterprise_invalid">This is not a server address. For github.com, turn the switch off.</string>
+    <string name="share_no_link">No GitHub link in this text</string>
+    <string name="download_ask_title">Download this file?</string>
+    <string name="download_ask_text">%1$s\n\nA link from outside Tentako asks for this download.</string>
+    <string name="time_now">Just now</string>
+    <string name="updated_now">Just updated</string>
+    <string name="confirm_send_title">Send this now?</string>
+    <string name="confirm_send">Send</string>
+    <plurals name="confirm_bulk_title">
+        <item quantity="one">Change %1$d notification?</item>
+        <item quantity="other">Change %1$d notifications?</item>
+    </plurals>
+    <string name="saved_replies_failed">The saved replies of your GitHub account could not be loaded.</string>
+    <string name="problem_empty_repository">This repository is still empty. It has no commits yet.</string>
+    <string name="account_guest">You are looking around without an account.</string>
+    <plurals name="pending_waiting">
+        <item quantity="one">%1$d change is waiting</item>
+        <item quantity="other">%1$d changes are waiting</item>
+    </plurals>
+    <plurals name="pending_refused">
+        <item quantity="one">%1$d was refused</item>
+        <item quantity="other">%1$d were refused</item>
+    </plurals>
 </resources>

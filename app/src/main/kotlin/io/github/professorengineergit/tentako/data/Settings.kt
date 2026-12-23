@@ -20,6 +20,8 @@ enum class RowDensity { COMFORTABLE, COMPACT }
 enum class Grouping { NEEDS_YOU, REPOSITORY, NONE }
 enum class SwipeAction { DONE, READ, SNOOZE, NONE }
 enum class ImageMode { ALWAYS, UNMETERED, NEVER }
+/** SMART: also a little on mobile data */
+enum class PreloadMode { SMART, WIFI, OFF }
 enum class WebMode { IN_APP_TAB, BROWSER }
 enum class StartTab { INBOX, WORK }
 
@@ -49,7 +51,10 @@ data class Settings(
     val undoSeconds: Int = 5,
     // Reading
     val images: ImageMode = ImageMode.ALWAYS,
+    val preload: PreloadMode = PreloadMode.SMART,
     val linksInApp: Boolean = true,
+    /** button on long pages */
+    val toTop: Boolean = true,
     /** off by default */
     val copilot: Boolean = false,
     val web: WebMode = WebMode.IN_APP_TAB,
@@ -121,7 +126,9 @@ class SettingsStore(context: Context) {
             combinedInbox = prefs.getBoolean("combinedInbox", d.combinedInbox),
             undoSeconds = prefs.getInt("undoSeconds", d.undoSeconds),
             images = enum("images", d.images),
+            preload = enum("preload", d.preload),
             linksInApp = prefs.getBoolean("linksInApp", d.linksInApp),
+            toTop = prefs.getBoolean("toTop", d.toTop),
             copilot = prefs.getBoolean("copilot", d.copilot),
             web = enum("web", d.web),
             backgroundMinutes = prefs.getInt("backgroundMinutes", d.backgroundMinutes),
@@ -168,7 +175,9 @@ class SettingsStore(context: Context) {
         putBoolean("combinedInbox", s.combinedInbox)
         putInt("undoSeconds", s.undoSeconds)
         putString("images", s.images.name)
+        putString("preload", s.preload.name)
         putBoolean("linksInApp", s.linksInApp)
+        putBoolean("toTop", s.toTop)
         putBoolean("copilot", s.copilot)
         putString("web", s.web.name)
         putInt("backgroundMinutes", s.backgroundMinutes)

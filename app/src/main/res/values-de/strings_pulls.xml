@@ -21,9 +21,6 @@
     <string name="pulls_check_neutral">Neutral</string>
     <string name="pulls_check_skipped">Übersprungen</string>
     <string name="pulls_check_cancelled">Abgebrochen</string>
-    <string name="pulls_duration_seconds">%1$d s</string>
-    <string name="pulls_duration_minutes">%1$d min %2$d s</string>
-    <string name="pulls_duration_hours">%1$d h %2$d min</string>
 
     <string name="pulls_review_approved">Genehmigt</string>
     <string name="pulls_review_changes">Änderungen angefordert</string>
@@ -46,13 +43,8 @@
     <string name="pulls_forbidden_text">Deinem Token fehlt vielleicht ein Scope, oder die Organisation verlangt Single Sign-On. Die Seite auf GitHub geht in beiden Fällen.</string>
 
     <!-- Screens -->
-    <string name="pulls_title_card">Pull Request</string>
-    <string name="pulls_refresh">Aktualisieren</string>
     <string name="pulls_action_files">Geänderte Dateien</string>
-    <string name="pulls_action_commits">Commits</string>
-    <string name="pulls_action_checks">Checks</string>
     <string name="pulls_checks">Checks</string>
-    <string name="pulls_checks_summary">Bestanden: %1$d · fehlgeschlagen: %2$d · laufen: %3$d</string>
     <string name="pulls_no_checks">Keine Checks für diesen Commit</string>
     <string name="pulls_open_details">Details öffnen</string>
     <string name="pulls_copy_branch">Branch-Namen kopieren</string>
@@ -82,12 +74,8 @@
     <string name="pulls_delete_branch_after">%1$s nach dem Mergen löschen</string>
     <string name="pulls_branch_auto_deleted">Dieses Repository löscht den Branch nach dem Mergen.</string>
     <string name="pulls_status_merging">Wird gemergt</string>
-    <string name="pulls_status_merging_text">Der Merge wird an GitHub geschickt.</string>
-    <string name="pulls_status_merged">Gemergt</string>
-    <string name="pulls_status_merged_text">Die Änderungen sind im Ziel-Branch.</string>
-    <string name="pulls_status_closed">Geschlossen</string>
-    <string name="pulls_status_closed_text">Ohne Mergen geschlossen.</string>
-    <string name="pulls_status_draft">Entwurf</string>
+    <string name="pulls_status_merged_text">Die Änderungen sind in %1$s.</string>
+    <string name="pulls_status_closed_text">Es wurde nichts gemergt.</string>
     <string name="pulls_status_draft_text">Markiere ihn als bereit, wenn er geprüft und gemergt werden kann.</string>
     <string name="pulls_status_conflicts">Merge-Konflikte</string>
     <string name="pulls_status_conflicts_text">Löse die Konflikte zuerst auf GitHub oder lokal.</string>
@@ -100,7 +88,7 @@
     <string name="pulls_status_pending">Checks laufen</string>
     <string name="pulls_status_pending_text">Einige Checks sind noch nicht fertig.</string>
     <string name="pulls_status_checking">Mergebarkeit wird geprüft</string>
-    <string name="pulls_status_checking_text">GitHub prüft noch. Aktualisiere gleich noch einmal.</string>
+    <string name="pulls_status_checking_text">GitHub prüft noch.</string>
     <string name="pulls_status_ready">Bereit zum Mergen</string>
     <string name="pulls_status_ready_text">Keine Konflikte mit dem Ziel-Branch.</string>
     <string name="pulls_method_merge">Merge-Commit</string>
@@ -116,7 +104,7 @@
     <string name="pulls_commit_message_default">Leer: Standard von GitHub</string>
     <string name="pulls_merge_not_ready">GitHub lehnt den Merge eventuell ab, bis alle Bedingungen erfüllt sind.</string>
     <string name="pulls_merge_confirm_title">#%1$d mergen?</string>
-    <string name="pulls_merge_confirm_text">%1$s: %2$s in %3$s von %4$s. Du kannst es ein paar Sekunden lang rückgängig machen.</string>
+    <string name="pulls_merge_confirm_text">%1$s: %2$s in %3$s von %4$s.</string>
     <string name="pulls_merge_confirm_delete">Danach wird der Branch %1$s gelöscht.</string>
     <string name="pulls_event_comment">Kommentieren</string>
     <string name="pulls_event_comment_text">Allgemeines Feedback ohne Genehmigung.</string>
@@ -127,7 +115,7 @@
     <string name="pulls_event_own">Bei deinem eigenen Pull Request nicht möglich.</string>
     <string name="pulls_review_no_comments">Noch keine Zeilenkommentare</string>
     <string name="pulls_open_files">Geänderte Dateien</string>
-    <string name="pulls_review_summary">Schreib eine Zusammenfassung (für Genehmigungen optional)</string>
+    <string name="pulls_review_summary">Zusammenfassung. Nur nötig, wenn du Änderungen anforderst</string>
     <string name="pulls_submit_review">Review abschicken</string>
     <string name="pulls_discard_review">Verwerfen</string>
     <string name="pulls_discard_review_title">Ausstehendes Review verwerfen?</string>
@@ -180,7 +168,7 @@
     <string name="pulls_no_patch">GitHub liefert keinen Diff für Binärdateien und sehr große Änderungen. Die Seite auf GitHub zeigt ihn.</string>
     <string name="pulls_image_old">Vorher</string>
     <string name="pulls_image_new">Nachher</string>
-    <string name="pulls_image_failed">Das Bild ließ sich nicht laden. Bilder aus privaten Repositorys gibt es vorerst nur auf GitHub.</string>
+    <string name="pulls_image_failed">Das Bild ließ sich nicht laden.</string>
     <string name="pulls_commits_title">Commits</string>
     <string name="pulls_no_commits">Keine Commits</string>
     <string name="pulls_commit_screen_title">Commit %1$s</string>
@@ -296,13 +284,53 @@
     <string name="pulls_file_types">Dateitypen (tippen zum Ausblenden)</string>
     <string name="pulls_hold_to">Halten: %1$s</string>
     <string name="pulls_hold_keep">Weiter halten …</string>
-    <string name="pulls_hold_done">Gemergt</string>
-    <string name="pulls_hold_hint">Knopf gedrückt halten. Früher loslassen bricht ab, und nach dem Mergen bleiben noch ein paar Sekunden zum Rückgängigmachen.</string>
+    <string name="pulls_hold_hint">Knopf gedrückt halten. Früher loslassen bricht ab.</string>
     <string name="pulls_resumed_at">Weiter, wo du warst: %1$s</string>
     <string name="pulls_resumed_top">Nach oben</string>
     <string name="pulls_entry_approved">%1$s hat die Änderungen freigegeben</string>
     <string name="pulls_entry_changes">%1$s hat Änderungen angefordert</string>
     <string name="pulls_entry_reviewed">%1$s hat ein Review abgegeben</string>
     <string name="pulls_entry_dismissed">%1$s hat ein Review abgegeben (verworfen)</string>
-    <string name="pulls_entry_files">Code-Kommentare ansehen</string>
+    <string name="pulls_empty_file">Leere Datei.</string>
+    <string name="pulls_draft_stray">Zeile nicht mehr in diesem Diff</string>
+    <string name="pulls_draft_to_summary">In die Zusammenfassung</string>
+    <string name="pulls_draft_in_summary">In die Review-Zusammenfassung verschoben</string>
+    <string name="pulls_threads_elsewhere">Unterhaltungen zu Dateien, die nicht mehr geändert sind</string>
+    <string name="pulls_new_commits">Neue Commits</string>
+    <string name="pulls_new_commits_show">Anzeigen</string>
+    <string name="pulls_files_cut">GitHub schickt nur die ersten %1$d von %2$d Dateien.</string>
+    <string name="pulls_partial">Ein Teil davon ließ sich nicht laden.</string>
+    <string name="pulls_undo_hint">Du kannst es ein paar Sekunden lang rückgängig machen.</string>
+    <string name="pulls_review_older">Es gibt neue Commits. Dieses Review gilt für %1$s, die Version, die du gelesen hast.</string>
+    <plurals name="pulls_review_stray">
+        <item quantity="one">%1$d Kommentar steht an einer Zeile, die nicht mehr im Diff ist.</item>
+        <item quantity="other">%1$d Kommentare stehen an Zeilen, die nicht mehr im Diff sind.</item>
+    </plurals>
+    <string name="pulls_review_started">Du hast auf GitHub schon ein Review angefangen. Dieses wird zusammen mit ihm abgeschickt, GitHub erlaubt nur eins gleichzeitig.</string>
+    <string name="pulls_review_started_apart">Du hast auf GitHub ein Review für eine andere Version angefangen. Schick das zuerst ab oder verwirf es.</string>
+    <string name="pulls_review_started_discard">Das auf GitHub verwerfen</string>
+    <string name="pulls_review_started_discard_text">Seine Kommentare auf GitHub werden gelöscht. Was du hier geschrieben hast, bleibt.</string>
+    <string name="pulls_discard_summary_text">Die Zusammenfassung geht verloren.</string>
+    <string name="pulls_change_discard_review">Review auf GitHub verwerfen</string>
+    <string name="pulls_snack_review_discarded">Review auf GitHub wird verworfen …</string>
+    <string name="pulls_status_closing">Wird geschlossen</string>
+    <string name="pulls_status_reopening">Wird wieder geöffnet</string>
+    <string name="pulls_status_sending_text">Unterwegs zu GitHub.</string>
+    <string name="pulls_stacked">Teil eines Stapels</string>
+    <string name="pulls_stacked_text">Er wird zusammen mit denen darunter gemergt. Das geht nur auf GitHub.</string>
+    <string name="pulls_disabled">Pull Requests sind in diesem Repository abgeschaltet.</string>
+    <string name="pulls_commit_verified">Verifiziert</string>
+    <string name="pulls_commit_files_cut">GitHub schickt nur die ersten %1$d Dateien.</string>
+    <string name="pulls_check_timed_out">Zeit abgelaufen</string>
+    <string name="pulls_check_action_required">Aktion nötig</string>
+    <string name="pulls_check_waiting">Wartet</string>
+    <string name="pulls_check_stale">Veraltet</string>
+    <string name="pulls_check_startup_failure">Start fehlgeschlagen</string>
+    <string name="pulls_compare_diverged">Beide Seiten haben sich weiterentwickelt. Hier steht, was in %2$s seit der Abzweigung von %1$s dazukam, nicht was %1$s inzwischen bekommen hat.</string>
+    <string name="pulls_into">Repository</string>
+    <string name="pulls_status_waiting">Checks brauchen eine Freigabe</string>
+    <string name="pulls_status_waiting_text">Jemand muss sie freigeben oder beantworten, bevor es weitergeht.</string>
+    <string name="pulls_new_untitled">Gib noch einen Titel ein.</string>
+    <string name="pulls_commits_cut">GitHub listet hier nur die ersten %1$d Commits auf.</string>
+    <string name="pulls_solve_conflicts">Im Web lösen</string>
 </resources>

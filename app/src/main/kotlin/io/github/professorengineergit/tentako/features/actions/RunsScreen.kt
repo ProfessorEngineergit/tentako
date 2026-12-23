@@ -1,6 +1,12 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.ui.listEnd
+import io.github.professorengineergit.tentako.ui.underBars
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.Checkbox
 import io.github.professorengineergit.tentako.core.Hosts
+import io.github.professorengineergit.tentako.features.repos.ProblemLine
+import io.github.professorengineergit.tentako.features.repos.ProblemState
 import io.github.professorengineergit.tentako.ui.TentakoLoader
 import io.github.professorengineergit.tentako.ui.RefreshBox
 import androidx.compose.foundation.background
@@ -20,10 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.MoreVert
@@ -33,14 +37,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -56,7 +58,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -71,10 +72,8 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.StaleBanner
-import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 
@@ -91,14 +90,7 @@ fun RunsScreen(repository: String, initialFilter: String?, workflowFile: String?
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     var menu by remember { mutableStateOf(false) }
 
-    // polls only while enabled, something is running and the screen is visible
-    LaunchedEffect(state.autoRefresh, state.anyRunning, settings.autoRefreshSeconds) {
-        if (!state.autoRefresh || !state.anyRunning) return@LaunchedEffect
-        while (true) {
-            delay(settings.autoRefreshSeconds * 1000L)
-            model.load(refresh = true, quiet = true)
-        }
-    }
+    WhileActive(state.autoRefresh && state.anyRunning, settings.autoRefreshSeconds) { model.load(refresh = true, quiet = true) }
 
     ScreenScaffold(
         title = stringResource(R.string.actions_title),
@@ -108,12 +100,18 @@ fun RunsScreen(repository: String, initialFilter: String?, workflowFile: String?
             IconButton(onClick = { main.navigate(Route.Screen(ActionsFeature.id, ActionsLinks.workflows(repository))) }) {
                 Icon(ActionsIcons.Workflow, stringResource(R.string.actions_workflows))
             }
-            IconButton(onClick = { main.webLink = "${Hosts.web}/$repository/actions" }) {
-                Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web))
-            }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.actions_auto_refresh, settings.autoRefreshSeconds)) },
+                        trailingIcon = { Checkbox(checked = state.autoRefresh, onCheckedChange = null) },
+                        onClick = { menu = false; model.setAutoRefresh(!state.autoRefresh) },
+                    )
+                    DropdownMenuItem(text = { Text(stringResource(R.string.open_in_web)) }, onClick = {
+                        menu = false
+                        main.webLink = "${Hosts.web}/$repository/actions"
+                    })
                     DropdownMenuItem(text = { Text(stringResource(R.string.actions_settings)) }, onClick = {
                         menu = false
                         main.navigate(Route.Screen(ActionsFeature.id, listOf(ActionsLinks.SETTINGS)))
@@ -122,16 +120,16 @@ fun RunsScreen(repository: String, initialFilter: String?, workflowFile: String?
             }
         },
     ) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+        BoxWithConstraints(Modifier.fillMaxSize().underBars(padding)) {
             val width = maxWidth
-            if (width >= 600.dp) {
+            if (width >= 720.dp) {
                 Row(Modifier.fillMaxSize()) {
                     RunsList(state, model, Modifier.width(maxOf(320.dp, width * 0.42f)).fillMaxHeight(), selected) { selected = it.id }
                     VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Box(Modifier.weight(1f).fillMaxHeight()) {
                         val id = selected
                         if (id == null) EmptyState(ActionsIcons.Workflow, stringResource(R.string.actions_pick_run))
-                        else RunDetail(repository, id, null, main, Modifier.fillMaxSize())
+                        else RunDetail(repository, id, null, main, Modifier.fillMaxSize()) { selected = null }
                     }
                 }
             } else {
@@ -157,23 +155,23 @@ private fun RunsList(state: RunsState, model: RunsViewModel, modifier: Modifier,
         RunFilters(state, model)
         StaleBanner(state.stale, state.fetchedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         FailedChanges(state.failed, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        if (state.anyRunning) AutoRefreshRow(state.autoRefresh, model::setAutoRefresh)
         RefreshBox(isRefreshing = state.loading && state.loadedOnce, onRefresh = { model.load(refresh = true) }, modifier = Modifier.fillMaxSize()) {
             when {
                 !state.loadedOnce -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
-                state.runs.isEmpty() && state.problem != null -> EmptyState(
-                    TentakoIcons.CloudOff, state.problem.message(), action = stringResource(R.string.retry),
-                ) { model.load(refresh = true) }
+                state.runs.isEmpty() && state.problem != null -> ProblemState(state.problem) { model.load(refresh = true) }
                 state.runs.isEmpty() -> EmptyState(
                     ActionsIcons.Workflow, stringResource(R.string.actions_no_runs),
                     stringResource(if (state.filter.isEmpty) R.string.actions_no_runs_text else R.string.actions_no_runs_filtered),
                 )
-                else -> LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
+                else -> LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = listEnd()) {
                     state.problem?.let { problem ->
-                        item { Text(problem.message(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
+                        item { ProblemLine(problem) { model.load(refresh = true) } }
                     }
                     itemsIndexed(state.runs, key = { _, it -> it.id }) { index, run ->
                         Column(Modifier.grouped(index, state.runs.size)) { RunRow(run, state.active, selected == run.id) { onOpen(run) } }
+                    }
+                    state.moreProblem?.let { problem ->
+                        item { ProblemLine(problem) { model.loadMore() } }
                     }
                     if (state.loadingMore) {
                         item { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
@@ -181,21 +179,6 @@ private fun RunsList(state: RunsState, model: RunsViewModel, modifier: Modifier,
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun AutoRefreshRow(on: Boolean, onChange: (Boolean) -> Unit) {
-    val seconds = ActionsSettingsStore.value.autoRefreshSeconds
-    Row(
-        Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.actions_auto_refresh, seconds), style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(R.string.actions_auto_refresh_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = on, onCheckedChange = null)
     }
 }
 
@@ -216,19 +199,26 @@ fun RunRow(run: WorkflowRun, active: Set<String>, selected: Boolean, onOpen: () 
             Text(run.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 stringResource(R.string.actions_run_line, run.name, run.number, eventText(run.event)),
-                style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                run.branch?.let { BranchLabel(it, Modifier.weight(1f, fill = false)) }
+            // the branch takes a line of its own when it gets tight
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+                itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp),
+            ) {
+                run.branch?.let { BranchLabel(it) }
                 Text(
                     listOfNotNull(run.actor, timeText(run.createdAt)).joinToString(" · "),
-                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1,
+                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
+                run.runTime(System.currentTimeMillis())?.let {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(ActionsIcons.Timer, null, Modifier.size(12.dp), tint = colors.onSurfaceVariant)
+                        Text(durationText(it), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 3.dp))
+                    }
+                }
             }
             if (note != null) Text(stringResource(note), style = MaterialTheme.typography.labelMedium, color = runColors().attention)
-        }
-        if (run.startedAt != null || !run.state.isActive) {
-            Text(durationText(run.durationMillis(System.currentTimeMillis())), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, top = 2.dp))
         }
     }
 }

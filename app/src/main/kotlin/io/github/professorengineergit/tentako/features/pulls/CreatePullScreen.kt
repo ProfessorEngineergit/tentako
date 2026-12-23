@@ -6,6 +6,18 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.professorengineergit.tentako.data.AppGraph
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -22,7 +34,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -57,7 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
+import io.github.professorengineergit.tentako.ui.CodeFont
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
@@ -79,54 +90,79 @@ fun CreatePullScreen(repository: String, base: String?, head: String?, main: Mai
     val state by model.state.collectAsStateWithLifecycle()
     val form = state.form
     var preview by rememberSaveable { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf(false) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
     var extras by rememberSaveable { mutableStateOf(form.reviewers.isNotEmpty() || form.labels.isNotEmpty()) }
-    LaunchedEffect(state.created) {
-        val number = state.created ?: return@LaunchedEffect
+    val into = form.into.ifEmpty { repository }
+    LaunchedEffect(Unit) {
+        // made while this screen was closed: it opens for the next one
+        if (model.state.value.created != null) model.consumed()
+        val number = model.state.mapNotNull { it.created }.first()
+        val made = model.state.value.form
         model.consumed()
         main.back()
-        main.navigate(Route.Thread(repository, number, form.title))
+        main.navigate(Route.Thread(made.into.ifEmpty { repository }, number, made.title))
     }
     val sending = state.sending
+    val valid = CreateLogic.valid(form, repository)
+    val off = state.into?.takesPulls == false
     ScreenScaffold(
-        stringResource(R.string.pulls_new_title), main, subtitle = repository,
-        actions = { WebButton(main, "${Hosts.web}/$repository/compare") },
+        stringResource(R.string.pulls_new_title), main, subtitle = into,
+        actions = { WebButton(main, "${Hosts.web}/$into/compare") },
         bottomBar = {
-            Surface(tonalElevation = 3.dp, modifier = Modifier.navigationBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Hint(
-                        when {
-                            sending != null && sending.error == null -> stringResource(R.string.pending_sending)
-                            !form.valid -> stringResource(R.string.pulls_new_incomplete)
-                            else -> stringResource(R.string.draft_saved)
-                        },
-                        Modifier.weight(1f),
-                    )
-                    Button(onClick = { confirm = true }, enabled = form.valid && sending == null) {
-                        Icon(TentakoIcons.PullRequest, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(if (form.draft) R.string.pulls_create_draft else R.string.pulls_create))
-                    }
+            val hint = when {
+                off -> stringResource(R.string.pulls_disabled)
+                state.locked -> stringResource(R.string.pending_sending)
+                !CreateLogic.branches(form, repository) -> stringResource(R.string.pulls_new_incomplete)
+                !valid -> stringResource(R.string.pulls_new_untitled)
+                else -> null
+            }
+            val create = @Composable { modifier: Modifier ->
+                Button(onClick = { confirm = true }, enabled = valid && !state.locked && !off, modifier = modifier) {
+                    Icon(TentakoIcons.PullRequest, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(if (form.draft) R.string.pulls_create_draft else R.string.pulls_create))
+                }
+            }
+            Bar(start = 16.dp) {
+                if (tight()) Column(Modifier.weight(1f)) {
+                    if (hint != null) Hint(hint)
+                    create(Modifier.fillMaxWidth())
+                } else {
+                    Hint(hint ?: stringResource(R.string.draft_saved), Modifier.weight(1f).padding(end = 12.dp))
+                    create(Modifier)
                 }
             }
         },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)
-                .widthIn(max = 840.dp),
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)
+                .wrapContentWidth().widthIn(max = 840.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PendingChanges(listOfNotNull(sending?.takeIf { it.error != null }), model::discard)
-            BranchField(stringResource(R.string.pulls_base), form.base, state.branches) { v -> model.edit { it.copy(base = v.trim()) } }
-            BranchField(stringResource(R.string.pulls_head), form.head, state.branches, hint = stringResource(R.string.pulls_head_hint)) { v -> model.edit { it.copy(head = v.trim()) } }
-            ComparisonCard(state, main, repository) { model.compare(true) }
+            // again with what the form says now
+            PendingChanges(listOfNotNull(sending?.takeIf { it.error != null }), model::discard, onRetry = { if (valid) model.create() else AppGraph.outbox.retry(it.id) })
+            if (off) Notice(stringResource(R.string.pulls_disabled))
+            if (state.partial) Partial { model.load(true) }
+            state.repo?.parent?.let { parent ->
+                Column {
+                    Text(stringResource(R.string.pulls_into), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(parent, repository).forEach { r ->
+                            FilterChip(selected = r == into, onClick = { model.choose(r) }, enabled = !state.locked, label = { Text(r, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) })
+                        }
+                    }
+                }
+            }
+            BranchField(stringResource(R.string.pulls_base), form.base, state.branches, !state.locked) { v -> model.edit { it.copy(base = v.trim()) } }
+            BranchField(stringResource(R.string.pulls_head), form.head, state.headBranches, !state.locked, hint = stringResource(R.string.pulls_head_hint)) { v -> model.edit { it.copy(head = v.trim()) } }
+            ComparisonCard(state, main, repository, into) { model.compare(true) }
             OutlinedTextField(
-                form.title, { v -> model.edit { it.copy(title = v, titleEdited = true) } }, label = { Text(stringResource(R.string.pulls_new_pr_title)) },
-                singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+                form.title, { v -> model.edit { it.copy(title = v.replace('\n', ' '), titleEdited = true) } }, label = { Text(stringResource(R.string.pulls_new_pr_title)) },
+                enabled = !state.locked, maxLines = 4, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
             )
             WritePreview(preview) { preview = it }
             if (preview) MarkdownPreview(form.body) else OutlinedTextField(
-                form.body, { v -> model.edit { it.copy(body = v) } }, label = { Text(stringResource(R.string.pulls_new_pr_body)) },
+                form.body, { v -> model.edit { it.copy(body = v) } }, label = { Text(stringResource(R.string.pulls_new_pr_body)) }, enabled = !state.locked,
                 minLines = 6, maxLines = 20, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
             )
             if (state.template != null && form.body.isBlank()) {
@@ -135,16 +171,19 @@ fun CreatePullScreen(repository: String, base: String?, head: String?, main: Mai
             ListItem(
                 headlineContent = { Text(stringResource(R.string.pulls_create_as_draft)) },
                 supportingContent = { Text(stringResource(R.string.pulls_create_as_draft_text)) },
-                trailingContent = { Switch(checked = form.draft, onCheckedChange = { v -> model.edit { it.copy(draft = v) } }) },
+                modifier = Modifier.toggleable(form.draft, enabled = !state.locked, role = Role.Switch) { v -> model.edit { it.copy(draft = v) } },
+                trailingContent = { Switch(checked = form.draft, enabled = !state.locked, onCheckedChange = null) },
             )
-            TextButton(onClick = { extras = !extras }) { Text(stringResource(R.string.pulls_reviewers_and_labels)) }
-            AnimatedVisibility(extras, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            // GitHub takes them only from people who may triage there
+            val mayAsk = state.into?.canTriage == true
+            if (mayAsk) TextButton(modifier = Modifier.offset(x = 4.dp), onClick = { extras = !extras }) { Text(stringResource(R.string.pulls_reviewers_and_labels)) }
+            AnimatedVisibility(mayAsk && extras, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (state.people.isNotEmpty()) {
                         Text(stringResource(R.string.pulls_reviewers_title), style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             state.people.forEach { p ->
-                                FilterChip(selected = p in form.reviewers, onClick = {
+                                FilterChip(selected = p in form.reviewers, enabled = !state.locked, onClick = {
                                     model.edit { if (p in it.reviewers) it.copy(reviewers = it.reviewers - p) else it.copy(reviewers = it.reviewers + p) }
                                 }, label = { Text(p) })
                             }
@@ -156,7 +195,7 @@ fun CreatePullScreen(repository: String, base: String?, head: String?, main: Mai
                         Text(stringResource(R.string.pulls_labels_title), style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             state.labels.forEach { l ->
-                                FilterChip(selected = l.name in form.labels, onClick = {
+                                FilterChip(selected = l.name in form.labels, enabled = !state.locked, onClick = {
                                     model.edit { if (l.name in it.labels) it.copy(labels = it.labels - l.name) else it.copy(labels = it.labels + l.name) }
                                 }, label = { LabelChip(l.name, l.color) })
                             }
@@ -176,8 +215,8 @@ fun CreatePullScreen(repository: String, base: String?, head: String?, main: Mai
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(form.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("${form.base} ← ${form.head}", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                    Hint(stringResource(R.string.pulls_create_into, repository))
+                    Text("${form.base} ← ${CreateLogic.head(form, repository)}", fontFamily = CodeFont, style = MaterialTheme.typography.bodySmall)
+                    Hint(stringResource(R.string.pulls_create_into, into))
                     if (form.body.isNotBlank()) Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Box(Modifier.padding(10.dp)) { MarkdownText(form.body) }
                     }
@@ -191,27 +230,27 @@ fun CreatePullScreen(repository: String, base: String?, head: String?, main: Mai
 
 // free text allowed, also user:branch
 @Composable
-private fun BranchField(label: String, value: String, branches: List<String>, hint: String? = null, onChange: (String) -> Unit) {
+private fun BranchField(label: String, value: String, branches: List<String>, enabled: Boolean, hint: String? = null, onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val matches = branches.filter { value.isBlank() || it.contains(value.substringAfter(':'), ignoreCase = true) }.take(30)
     Box {
         OutlinedTextField(
-            value, { onChange(it); open = true }, label = { Text(label) }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+            value, { onChange(it); open = true }, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, enabled = enabled, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = CodeFont),
             supportingText = hint?.let { { Text(it) } },
             isError = value.isNotBlank() && !PullsRoutes.isBranch(value),
-            trailingIcon = { IconButton(onClick = { open = !open }) { Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.pulls_pick_branch)) } },
+            trailingIcon = { IconButton(onClick = { open = !open }, enabled = enabled) { Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.pulls_pick_branch)) } },
         )
         DropdownMenu(expanded = open && matches.isNotEmpty(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = false)) {
             matches.forEach { b ->
-                DropdownMenuItem(text = { Text(b, fontFamily = FontFamily.Monospace) }, onClick = { onChange(b); open = false })
+                DropdownMenuItem(text = { Text(b, fontFamily = CodeFont) }, onClick = { onChange(b); open = false })
             }
         }
     }
 }
 
 @Composable
-private fun ComparisonCard(state: CreateState, main: MainViewModel, repository: String, onRetry: () -> Unit) {
+private fun ComparisonCard(state: CreateState, main: MainViewModel, from: String, into: String, onRetry: () -> Unit) {
     val form = state.form
     val states = LocalStateColors.current
     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().animateContentSize()) {
@@ -236,17 +275,23 @@ private fun ComparisonCard(state: CreateState, main: MainViewModel, repository: 
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Row {
-                        Text("+${c.files.sumOf { it.additions }}", color = states.open, fontFamily = FontFamily.Monospace)
-                        Text(" −${c.files.sumOf { it.deletions }}", color = states.closed, fontFamily = FontFamily.Monospace)
+                        Text("+${c.files.sumOf { it.additions }}", color = states.open, fontFamily = CodeFont)
+                        Text(" −${c.files.sumOf { it.deletions }}", color = states.closed, fontFamily = CodeFont)
                         if (c.behindBy > 0) Hint("  · " + stringResource(R.string.pulls_behind_by, c.behindBy))
                     }
                     c.commits.takeLast(5).forEach { commit ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(TentakoIcons.Commit, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(commit.headline, style = MaterialTheme.typography.bodySmall, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+                            Text(commit.headline, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
-                    TextButton(onClick = { main.navigate(Route.Screen("pulls", PullsPath.Compare(repository, form.base, form.head).parts())) }) {
+                    val range = PullsPath.Compare(into, form.base, CreateLogic.head(form, from))
+                    // two repositories of one owner need a form of the name only the web page takes
+                    val next = CreateLogic.headRepo(form, from)
+                    TextButton(modifier = Modifier.offset(x = (-12).dp), onClick = {
+                        if (next == null) main.navigate(Route.Screen("pulls", range.parts()))
+                        else main.webLink = "${Hosts.web}/$into/compare/${form.base}...${from.substringBefore('/')}:$next:${form.head}"
+                    }) {
                         Text(stringResource(R.string.pulls_view_changes))
                     }
                 }

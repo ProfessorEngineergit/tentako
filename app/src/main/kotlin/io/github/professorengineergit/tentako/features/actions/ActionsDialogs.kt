@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -16,7 +18,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,12 +42,12 @@ fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
 /** [strong] = checkbox must be ticked first, for irreversible stuff */
 @Composable
 fun ConfirmDialog(title: String, text: String, action: String, strong: Boolean = false, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    var sure by remember { mutableStateOf(!strong) }
+    var sure by rememberSaveable { mutableStateOf(!strong) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text)
                 if (strong) CheckRow(stringResource(R.string.actions_confirm_understand), sure) { sure = it }
             }
@@ -68,7 +69,7 @@ fun RerunDialog(target: String, failedOnly: Boolean, onDismiss: () -> Unit, onCo
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (failedOnly) R.string.actions_rerun_failed else R.string.actions_rerun)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(if (failedOnly) R.string.actions_confirm_rerun_failed_text else R.string.actions_confirm_rerun_text, target))
                 CheckRow(stringResource(R.string.actions_debug_logging), debug) { debug = it }
             }
@@ -89,7 +90,7 @@ fun DeploymentsDialog(deployments: List<PendingDeployment>, onDismiss: () -> Uni
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.actions_review_deployments)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 choosable.forEach { d ->
                     val id = d.environment.id
                     CheckRow(d.environment.name, id in ids) { on -> chosen = (if (on) ids + id else ids - id).toLongArray() }

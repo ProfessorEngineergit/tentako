@@ -3,7 +3,9 @@ package io.github.professorengineergit.tentako.features.people
 import io.github.professorengineergit.tentako.features.people.markdown.AlertKind
 import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.features.people.markdown.MathText
+import io.github.professorengineergit.tentako.features.people.markdown.InlineSize
 import io.github.professorengineergit.tentako.features.people.markdown.MdBlock
+import io.github.professorengineergit.tentako.features.people.markdown.MdImage
 import io.github.professorengineergit.tentako.features.people.markdown.MdOptions
 import io.github.professorengineergit.tentako.features.people.markdown.RichMarkdown
 import org.junit.Assert.assertEquals
@@ -23,7 +25,9 @@ class RichMarkdownTest {
 
     @Test fun mentionsBecomeLinks() {
         assertEquals("Thanks [@mona](https://github.com/mona)!", text("Thanks @mona!"))
-        assertEquals("cc [@github/docs](https://github.com/orgs/github/teams/docs)", text("cc @github/docs"))
+        assertEquals("cc [@octo/docs](https://github.com/orgs/octo/teams/docs)", text("cc @octo/docs"))
+        // a package, not a team
+        assertEquals("Upgrade @angular/cli", text("Upgrade @angular/cli"))
     }
 
     @Test fun emailsCodeAndLinksAreLeftAlone() {
@@ -118,27 +122,22 @@ class RichMarkdownTest {
 
     @Test fun themeOnlyImages() {
         val md = "![a](https://x.test/d.png#gh-dark-mode-only)![b](https://x.test/l.png#gh-light-mode-only)"
-        assertEquals("![a](https://x.test/d.png)", text(md, MdOptions(dark = true)))
-        assertEquals("![b](https://x.test/l.png)", text(md, MdOptions(dark = false)))
+        fun src(dark: Boolean) = (RichMarkdown.parse(md, MdOptions(dark = dark)).single() as MdBlock.Images).items.single().src
+        assertEquals("https://x.test/d.png", src(true))
+        assertEquals("https://x.test/l.png", src(false))
     }
 
     @Test fun readmeHtml() {
-        val html = "<p align=\"center\"><img src=\"https://x.test/a.png\" alt=\"A\" width=\"100\"></p>\n<a href=\"https://x.test\">Site</a><br>\n<!-- hidden -->"
-        assertEquals("![A](https://x.test/a.png)\n[Site](https://x.test)  ", RichMarkdown.html(html, false).trimEnd('\n'))
+        val blocks = RichMarkdown.parse("<p align=\"center\"><img src=\"https://x.test/a.png\" alt=\"A\" width=\"100\"></p>\n<a href=\"https://x.test\">Site</a><br>\n<!-- hidden -->")
+        assertEquals(MdBlock.Images(listOf(MdImage("https://x.test/a.png", "A", null, 100, null, null)), center = true), blocks[0])
+        assertEquals("[Site](https://x.test)", (blocks[1] as MdBlock.Text).markdown.trim())
+        assertEquals(2, blocks.size)
     }
 
     @Test fun referenceLinksSurviveSplitting() {
         val blocks = RichMarkdown.parse("See [docs][d].\n\n```mermaid\ngraph TD\nA-->B\n```\n\nAgain [docs][d].\n\n[d]: https://x.test")
         val texts = blocks.filterIsInstance<MdBlock.Text>()
-        assertTrue(texts.all { it.markdown.contains("[d]: https://x.test") })
-    }
-
-    @Test fun relativeReadmeLinks() {
-        val out = RichMarkdown.absolute("![x](img/a.png) [doc](./docs/a.md) [abs](https://x.test) [top](#top)", "mona/mona")
-        assertEquals(
-            "![x](https://raw.githubusercontent.com/mona/mona/HEAD/img/a.png) [doc](https://github.com/mona/mona/blob/HEAD/docs/a.md) [abs](https://x.test) [top](#top)",
-            out,
-        )
+        assertEquals(listOf("See [docs](https://x.test).", "Again [docs](https://x.test)."), texts.map { it.markdown })
     }
 
     @Test fun plainTextTakesTheFastPath() {
@@ -189,5 +188,117 @@ class RichMarkdownTest {
         assertEquals(listOf('l', 'r'), t.align)
         assertEquals(listOf("a | b", "`x|y`"), t.rows[0])
         assertEquals(listOf("c", ""), t.rows[1])
+    }
+
+    @Test fun codeSpansKeepTheirHtml() {
+        assertEquals("Use `Vec<i>` and `<div>`", text("Use `Vec<i>` and `<div>`"))
+        assertEquals("`<!-- x -->` stays", text("`<!-- x -->` stays"))
+        assertEquals("``a ` <b>`` and *i*", text("``a ` <b>`` and <i>i</i>"))
+        // an unclosed one is plain text
+        assertEquals("a ` **b**", text("a ` <b>b</b>"))
+    }
+
+    @Test fun codeSpanTexts() {
+        assertEquals("Vec<i>", RichMarkdown.codeSpanText("`Vec<i>`"))
+        assertEquals("a ` b", RichMarkdown.codeSpanText("`` a ` b ``"))
+        assertEquals("``", RichMarkdown.codeSpanText("``"))
+    }
+
+    @Test fun picturesAsLinks() {
+        assertEquals("[Logo](https://x.test/a.png) [CI](https://x.test) `![a](b)` [c.svg](https://x.test/c.svg?s=1)",
+            RichMarkdown.imagesAsLinks("![Logo](https://x.test/a.png#size=20x) [![CI](https://x.test/ci.svg)](https://x.test) `![a](b)` ![](https://x.test/c.svg?s=1)"))
+    }
+
+    @Test fun codeInListsAndQuotesStaysAsWritten() {
+        val list = "1. Install\n\n    ```sh\n    npm i @octo/cli #12 <b>x</b> :tada:\n    ```\n\n2. Run"
+        assertEquals(list, text(list))
+        val quote = "> ```\n> npm i @octo/cli #12\n> ```\n> cc"
+        assertEquals(quote, text(quote))
+        val indented = "Run:\n\n    npm i @octo/cli #12 <b>x</b>\n\nDone"
+        assertEquals(indented, text(indented))
+        // deeper list items are text, not code
+        assertTrue(text("- a\n\n    see #12").contains("[#12]("))
+        assertTrue(text("- a\n    - see #12").contains("[#12]("))
+    }
+
+    @Test fun aLanguageOfADiagramInAListIsNoBlock() {
+        assertTrue(RichMarkdown.parse("- x\n  ```kotlin\n  val a = 1\n  ```", repo).none { it is MdBlock.Code })
+    }
+
+    @Test fun emphasisAsHtml() {
+        assertEquals("*Hello* **world**", text("<em>Hello</em> <b>world</b>"))
+        assertEquals("a **b** c", text("a<b> b </b>c"))
+        assertEquals("**Name:**\u200Avalue", text("<b>Name:</b>value"))
+        assertEquals("***both***", text("<b><i>both</i></b>"))
+    }
+
+    @Test fun centredTextIsMarked() {
+        val blocks = RichMarkdown.parse("<div align=\"center\">\n\n# Title\n\n<p>Hello <em>there</em></p>\n\n```\ncode\n```\n\nStill\n</div>\n\nLeft")
+        val texts = blocks.filterIsInstance<MdBlock.Text>()
+        assertEquals(listOf(true, true, false), listOf(texts.first(), texts[texts.size - 2], texts.last()).map { it.center })
+        assertEquals("Left", texts.last().markdown)
+        assertTrue(blocks.contains(MdBlock.Code("", "code")))
+        // the end tag is missing often enough
+        assertEquals(listOf(true, false), RichMarkdown.parse("<p align=center>One\n<p>Two").filterIsInstance<MdBlock.Text>().map { it.center })
+        assertTrue((RichMarkdown.parse("<h1 align=\"center\">Hi</h1>").single() as MdBlock.Text).let { it.center && it.markdown == "# Hi" && it.anchor == "hi" })
+    }
+
+    @Test fun inlinePicturesKeepTheirSize() {
+        assertEquals("# Hi ![w](https://x.test/w.gif#size=28x)", text("<h1>Hi <img src=\"https://x.test/w.gif\" width=\"28px\" alt=\"w\"></h1>"))
+        assertEquals("https://x.test/w.gif" to InlineSize(28, null, null), InlineSize.split("https://x.test/w.gif#size=28x"))
+        assertEquals("https://x.test/w.gif" to InlineSize(null, null, .5f), InlineSize.split(InlineSize.of("50%", null).on("https://x.test/w.gif")))
+        assertEquals("https://x.test/w.gif#top" to InlineSize(null, null, null), InlineSize.split("https://x.test/w.gif#top"))
+        assertEquals(InlineSize(4000, null, null), InlineSize.of("99999999", "abc"))
+    }
+
+    @Test fun invisiblePicturesAreDropped() {
+        for (size in listOf("width=\"0\" height=\"0\"", "width=1 height=1", "height=\"0\"", "width=\"0%\"")) {
+            assertEquals(size, "a  b", text("a <img src=\"https://x.test/count.svg\" $size> b"))
+            assertTrue(size, RichMarkdown.parse("<img src=\"https://x.test/count.svg\" $size>").isEmpty())
+        }
+    }
+
+    @Test fun anchorsLikeOnTheWeb() {
+        assertEquals("-features", RichMarkdown.slug("🚀 Features"))
+        assertEquals("a--b", RichMarkdown.slug("A & B"))
+        assertEquals("übersicht", RichMarkdown.slug("Übersicht"))
+        assertEquals("übersicht", RichMarkdown.fragment("#%C3%BCbersicht"))
+        val blocks = RichMarkdown.parse("<a name=\"top\"></a>\n\n## See [docs][d][^1]\n\n## See\n\n[d]: https://x.test\n[^1]: note").filterIsInstance<MdBlock.Text>()
+        assertEquals("see-docs", blocks[0].anchor?.removeSuffix("1"))
+        assertEquals(listOf("top"), blocks[0].ids)
+        assertEquals("see", blocks[1].anchor)
+    }
+
+    @Test fun labelsThatLookLikeIssues() {
+        assertEquals("Fix [#123](https://x.test/123)", text("Fix [#123]\n\n[#123]: https://x.test/123").trim())
+        val table = RichMarkdown.parse("| a |\n| - |\n| [docs][1] |\n\n> [!NOTE]\n> [x][1]\n\n[1]: https://x.test", repo)
+        assertEquals("[docs](https://x.test)", (table[0] as MdBlock.Table).rows[0][0])
+        assertEquals("[x](https://x.test)", ((table[1] as MdBlock.Alert).blocks[0] as MdBlock.Text).markdown)
+        assertEquals("[![b](https://x.test/b.svg)](https://x.test)", RichMarkdown.parse("a [![b][i]][l]\n\n[i]: https://x.test/b.svg\n[l]: https://x.test").filterIsInstance<MdBlock.Text>().single().markdown.trim().removePrefix("a "))
+        // task lists and array access are no labels
+        assertEquals("- [x] done [0]", text("- [x] done [0]\n\n[d]: https://x.test").trim())
+    }
+
+    @Test fun tablesInsideAPageKeepWhatIsAround() {
+        val blocks = RichMarkdown.parse("Before\n<table><tr><td>a<td>b<tr><td><code>x|y</code></td><td>d</td></tr></table>\nAfter", repo)
+        assertEquals("Before", (blocks.first() as MdBlock.Text).markdown.trim())
+        assertEquals(listOf(listOf("`x|y`", "d")), (blocks[1] as MdBlock.Table).rows)
+        assertEquals("After", (blocks.last() as MdBlock.Text).markdown.trim())
+    }
+
+    /** a comment can have 65,000 characters. each of these took seconds or minutes when a pattern started over at every tag */
+    @Test(timeout = 120_000) fun hostileTextIsReadOnce() {
+        for (piece in listOf(
+            "<!--", "<a ", "<a href=x>", "<pre>", "<picture>", "<b>", "<i><b>", "<table>", "<details>", "<h1>", "<div align=center>", "<p>", "`", "``` ", "``", "[", "![", "[a](", "![a](",
+            "[a][", "$", "$$\n", "$\\", "<", "<img ", "<img src=a>", "\n> ", "> [!NOTE]\n", "<li>", "|a", "|a|\n|-|\n", ":a", "@a", "[^a]", "*", "_", "[a]: b\n", "a\n\n", "    a\n", "\n```\n", "<br>", " \n", "&", "[![a](", "<td>", "<tr>", "# ", " #", "| - ", " ", "\n", "\t", "\n ", " <br>", "\n<p>x", "- a\n    ", "https://", "<summary>",
+        )) {
+            val text = piece.repeat(65_000 / piece.length)
+            val start = System.nanoTime()
+            RichMarkdown.parse(text, repo)
+            RichMarkdown.parse("[a]: b\n<b>`x`</b>\n# $text<b>x</b>", repo)
+            RichMarkdown.isPlain(text)
+            val ms = (System.nanoTime() - start) / 1_000_000
+            assertTrue("${piece.trim()} took $ms ms", ms < 8000)
+        }
     }
 }

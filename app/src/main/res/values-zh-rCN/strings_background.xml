@@ -19,4 +19,12 @@
     <string name="bg_replied_text">你：%1$s</string>
     <string name="bg_test_title">Tentako 通知工作正常</string>
     <string name="bg_test_text">提及通知看起来就是这样。</string>
+    <string name="bg_reply_sending">正在发送你的回复…</string>
+    <string name="bg_reply_waiting">联网后将发送你的回复</string>
+    <plurals name="bg_run_passed">
+        <item quantity="other">已通过，全部 %d 个作业</item>
+    </plurals>
+    <plurals name="bg_run_failed">
+        <item quantity="other">失败，%d 个作业</item>
+    </plurals>
 </resources>

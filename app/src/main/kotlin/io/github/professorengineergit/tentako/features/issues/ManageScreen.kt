@@ -1,6 +1,5 @@
 package io.github.professorengineergit.tentako.features.issues
 
-import io.github.professorengineergit.tentako.ui.TentakoLoader
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,11 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -50,12 +47,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.core.GitHubException
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.EmptyState
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Problem
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.TentakoLoader
 import io.github.professorengineergit.tentako.ui.problem
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
@@ -71,21 +70,19 @@ fun ManageScreen(repository: String, number: Int, mode: String, main: MainViewMo
             "transfer" -> R.string.issues_transfer
             "duplicate" -> R.string.issues_close_duplicate
             "unduplicate" -> R.string.issues_unmark_duplicate
-            "delete" -> R.string.issues_delete_issue
-            else -> R.string.issues_insert_reply
+            else -> R.string.issues_delete_issue
         },
     )
     ScreenScaffold(title, main, subtitle = "$repository #$number") { padding ->
         val meta = state.loaded?.value
         Box(Modifier.fillMaxSize().padding(padding).imePadding()) {
             when {
-                mode == "reply" -> SavedReplies(repository, number, main)
-                meta == null && state.failed -> EmptyState(TentakoIcons.CloudOff, stringResource(R.string.issues_details_failed), action = stringResource(R.string.retry)) {
+                meta == null && state.problem != null -> EmptyState(TentakoIcons.CloudOff, stringResource(R.string.issues_details_failed), state.problem!!.message(), action = stringResource(R.string.retry)) {
                     IssuesStore.loadMeta(repository, number, refresh = true)
                 }
                 meta == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
                 else -> Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).widthIn(max = 720.dp),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readable().padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     when (mode) {
@@ -116,7 +113,7 @@ private fun LockForm(repository: String, number: Int, main: MainViewModel) {
     Column {
         LockReasons.forEach { (value, label) ->
             Row(
-                Modifier.fillMaxWidth().selectable(reason == value, role = Role.RadioButton) { reason = value }.padding(vertical = 6.dp),
+                Modifier.fillMaxWidth().selectable(reason == value, role = Role.RadioButton) { reason = value }.heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = reason == value, onClick = null)
@@ -141,7 +138,7 @@ private fun TransferForm(repository: String, number: Int, meta: ThreadMeta, main
     var problem by remember { mutableStateOf<Problem?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
-    var target by remember { mutableStateOf<RepoChoice?>(null) }
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(attempt) {
         problem = null
         try {
@@ -169,22 +166,22 @@ private fun TransferForm(repository: String, number: Int, meta: ThreadMeta, main
             ListItem(
                 headlineContent = { Text(repo.fullName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 supportingContent = if (repo.private) ({ Text(stringResource(R.string.issues_private)) }) else null,
-                modifier = Modifier.clickable { target = repo },
+                modifier = Modifier.clickable { chosen = repo.fullName },
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
-    target?.let { repo ->
+    repos?.firstOrNull { it.fullName == chosen }?.let { repo ->
         ConfirmDialog(
             stringResource(R.string.issues_transfer_confirm_title),
             stringResource(R.string.issues_transfer_confirm_text, "$repository #$number", repo.fullName),
             stringResource(R.string.issues_transfer),
             onConfirm = {
-                target = null
+                chosen = null
                 IssuesStore.change(Change.Transfer(repository, number, meta.nodeId, repo.nodeId, repo.fullName), R.string.issues_snack_transferred, listOf(repo.fullName))
                 main.back()
             },
-            onDismiss = { target = null },
+            onDismiss = { chosen = null },
         )
     }
 }
@@ -196,14 +193,25 @@ private fun DuplicateForm(repository: String, number: Int, meta: ThreadMeta, unm
     var found by remember { mutableStateOf<Pair<String, String>?>(null) }
     var looking by remember { mutableStateOf(false) }
     var missing by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<Problem?>(null) }
+    val context = LocalContext.current
     LaunchedEffect(other) {
+        problem = null
+        looking = false
         found = null
         missing = false
         if (other == null) return@LaunchedEffect
         delay(400)
         looking = true
-        found = runCatching { IssuesStore.issueRef(repository, other) }.getOrNull()
-        missing = found == null
+        try {
+            found = IssuesStore.issueRef(repository, other)
+            missing = found == null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // GitHub's answer to a number that does not exist is an error too
+            if (e is GitHubException && e.code in setOf(200, 404)) missing = true else problem = e.problem(context)
+        }
         looking = false
     }
     Text(stringResource(if (unmark) R.string.issues_unmark_duplicate_text else R.string.issues_duplicate_text))
@@ -214,6 +222,7 @@ private fun DuplicateForm(repository: String, number: Int, meta: ThreadMeta, unm
     when {
         looking -> Text(stringResource(R.string.issues_looking), color = MaterialTheme.colorScheme.onSurfaceVariant)
         found != null -> Text("#$other ${found!!.second}", style = MaterialTheme.typography.titleSmall)
+        problem != null -> Text(problem!!.message(), color = MaterialTheme.colorScheme.error)
         missing -> Text(stringResource(R.string.issues_not_found_number), color = MaterialTheme.colorScheme.error)
     }
     val ready = other != null && found != null
@@ -224,13 +233,11 @@ private fun DuplicateForm(repository: String, number: Int, meta: ThreadMeta, unm
         }) { Text(stringResource(R.string.issues_unmark_duplicate)) }
     } else {
         Button(enabled = ready, onClick = {
-            // the comment is what links them on GitHub
-            IssuesStore.comment(repository, number, "Duplicate of #$other", R.string.issues_snack_marked_duplicate)
-            IssuesStore.change(Change.Close(repository, number, "duplicate"), R.string.issues_snack_closed_duplicate)
+            IssuesStore.duplicate(repository, number, other!!, close = true)
             main.back()
         }) { Text(stringResource(R.string.issues_close_duplicate)) }
         OutlinedButton(enabled = ready, onClick = {
-            IssuesStore.comment(repository, number, "Duplicate of #$other", R.string.issues_snack_marked_duplicate)
+            IssuesStore.duplicate(repository, number, other!!, close = false)
             main.back()
         }) { Text(stringResource(R.string.issues_mark_duplicate)) }
     }
@@ -261,60 +268,7 @@ private fun DeleteForm(repository: String, number: Int, meta: ThreadMeta, main: 
     ) { Text(stringResource(R.string.issues_delete_issue)) }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SavedReplies(repository: String, number: Int, main: MainViewModel) {
-    val prefs by IssuesSettings.state.collectAsState()
-    var remote by remember { mutableStateOf<List<Snippet>?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        try {
-            remote = IssuesStore.savedReplies()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            failed = true
-            remote = emptyList()
-        }
-    }
-    LazyColumn(Modifier.fillMaxSize()) {
-        item { Text(stringResource(R.string.issues_reply_note), Modifier.padding(20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        item { SectionTitle(stringResource(R.string.issues_saved_replies)) }
-        val list = remote
-        when {
-            list == null -> item { LoadingIndicator(Modifier.padding(20.dp)) }
-            failed -> item { Text(stringResource(R.string.issues_saved_replies_failed), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            list.isEmpty() -> item { Text(stringResource(R.string.issues_saved_replies_empty), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            else -> items(list) { SnippetRow(it) { pick(repository, number, it, main) } }
-        }
-        item { SectionTitle(stringResource(R.string.issues_snippets)) }
-        if (prefs.snippets.isEmpty()) item {
-            Text(stringResource(R.string.issues_snippets_empty), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        items(prefs.snippets) { SnippetRow(it) { pick(repository, number, it, main) } }
-        item {
-            OutlinedButton(onClick = { main.navigate(IssuesFeature.screen("settings")) }, modifier = Modifier.padding(20.dp)) {
-                Text(stringResource(R.string.issues_manage_snippets))
-            }
-        }
-    }
-}
-
-private fun pick(repository: String, number: Int, snippet: Snippet, main: MainViewModel) {
-    IssueActions.addToDraft(repository, number, snippet.body, R.string.issues_snack_reply_added)
-    main.back()
-}
-
 @Composable
 fun SectionTitle(text: String) {
     Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp))
-}
-
-@Composable
-fun SnippetRow(snippet: Snippet, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(snippet.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(snippet.body, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        modifier = Modifier.clickable(onClick = onClick),
-    )
 }

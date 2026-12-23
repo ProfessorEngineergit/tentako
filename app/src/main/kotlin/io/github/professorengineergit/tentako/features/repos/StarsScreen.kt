@@ -1,5 +1,38 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import kotlinx.coroutines.flow.update
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.Icons
+import io.github.professorengineergit.tentako.ui.listEnd
+import io.github.professorengineergit.tentako.ui.underBars
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.flow.MutableStateFlow
+import io.github.professorengineergit.tentako.data.Freshness
+import io.github.professorengineergit.tentako.core.GitHubException
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Button
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.Row
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,8 +52,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LoadingIndicator
@@ -42,6 +73,7 @@ import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.problem
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -49,64 +81,106 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.LocalDate
 
-data class StarList(val name: String, val repos: List<RepoSummary>, val id: String = "")
+data class StarList(
+    val name: String,
+    val repos: List<RepoSummary>,
+    val id: String = "",
+    /** cursor when there is more */
+    val next: String? = null,
+)
 
 object StarsSource {
     private val json = Json { ignoreUnknownKeys = true }
 
-    private const val LISTS = "query { viewer { lists(first: 50) { nodes { id name items(first: 100) { nodes { " +
+    private const val LISTS = "query { viewer { lists(first: 50) { nodes { id name items(first: 100) { pageInfo { hasNextPage endCursor } nodes { " +
         "... on Repository { nameWithOwner description primaryLanguage { name } stargazerCount forkCount isPrivate isArchived } } } } } } }"
 
+    private const val LIST_PAGE = "query(\$id: ID!, \$after: String) { node(id: \$id) { ... on UserList { id name items(first: 100, after: \$after) { pageInfo { hasNextPage endCursor } nodes { " +
+        "... on Repository { nameWithOwner description primaryLanguage { name } stargazerCount forkCount isPrivate isArchived } } } } } }"
+
+    private fun obj(e: Any?) = e as? JsonObject
+
     fun parseLists(body: String): List<StarList> {
-        fun obj(e: Any?) = e as? JsonObject
         val nodes = obj(obj(obj(obj(json.parseToJsonElement(body))?.get("data"))?.get("viewer"))?.get("lists"))?.get("nodes") as? JsonArray ?: return emptyList()
-        return nodes.mapNotNull { n ->
-            val o = obj(n) ?: return@mapNotNull null
-            val name = (o["name"] as? JsonPrimitive)?.content ?: return@mapNotNull null
-            val repos = (obj(o["items"])?.get("nodes") as? JsonArray).orEmpty().mapNotNull { r ->
-                val ro = obj(r) ?: return@mapNotNull null
-                val full = (ro["nameWithOwner"] as? JsonPrimitive)?.content ?: return@mapNotNull null
-                RepoSummary(
-                    full, (ro["description"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
-                    (obj(ro["primaryLanguage"])?.get("name") as? JsonPrimitive)?.content,
-                    (ro["stargazerCount"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0,
-                    (ro["forkCount"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0, 0,
-                    isPrivate = (ro["isPrivate"] as? JsonPrimitive)?.content == "true",
-                    archived = (ro["isArchived"] as? JsonPrimitive)?.content == "true",
-                )
-            }
-            StarList(name, repos, (o["id"] as? JsonPrimitive)?.content.orEmpty())
+        return nodes.mapNotNull { parseList(obj(it)) }
+    }
+
+    fun parseListPage(body: String): StarList? = parseList(obj(obj(obj(json.parseToJsonElement(body))?.get("data"))?.get("node")))
+
+    private fun parseList(o: JsonObject?): StarList? {
+        o ?: return null
+        val name = (o["name"] as? JsonPrimitive)?.content ?: return null
+        val repos = (obj(o["items"])?.get("nodes") as? JsonArray).orEmpty().mapNotNull { r ->
+            val ro = obj(r) ?: return@mapNotNull null
+            val full = (ro["nameWithOwner"] as? JsonPrimitive)?.content ?: return@mapNotNull null
+            RepoSummary(
+                full, (ro["description"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
+                (obj(ro["primaryLanguage"])?.get("name") as? JsonPrimitive)?.content,
+                (ro["stargazerCount"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0,
+                (ro["forkCount"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0, 0,
+                isPrivate = (ro["isPrivate"] as? JsonPrimitive)?.content == "true",
+                archived = (ro["isArchived"] as? JsonPrimitive)?.content == "true",
+            )
         }
+        val page = obj(obj(o["items"])?.get("pageInfo"))
+        val next = (page?.get("endCursor") as? JsonPrimitive)?.takeIf { it.isString && (page["hasNextPage"] as? JsonPrimitive)?.content == "true" }?.content
+        return StarList(name, repos, (o["id"] as? JsonPrimitive)?.content.orEmpty(), next)
+    }
+
+    /** the first answer holds 100 repos per list. [fresh]: never from a saved copy */
+    private suspend fun complete(list: StarList, fresh: Boolean): StarList {
+        var all = list
+        var pages = 0
+        while (all.next != null && pages++ < 20) {
+            val variables = buildJsonObject { put("id", list.id); put("after", all.next) }
+            val key = "repos:star-list:${list.id}:${all.next}".takeIf { !fresh }
+            val more = parseListPage(AppGraph.api.query(LIST_PAGE, variables, key).value) ?: break
+            all = all.copy(repos = all.repos + more.repos, next = more.next)
+        }
+        return all
     }
 
     private val demoLists by lazy {
-        kotlinx.coroutines.flow.MutableStateFlow(listOf(StarList("Compose", ReposDemo.repos.take(2), "d1"), StarList("Tools", ReposDemo.repos.drop(2).take(2), "d2")))
+        MutableStateFlow(listOf(StarList("Compose", ReposDemo.repos.take(2), "d1"), StarList("Tools", ReposDemo.repos.drop(2).take(2), "d2")))
     }
 
-    suspend fun lists(refresh: Boolean = false): List<StarList> {
-        if (AppGraph.session.demo) return demoLists.value
-        return try {
-            parseLists(AppGraph.api.query(LISTS, key = "repos:star-lists").value)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyList()
-        }
+    /** counts up when lists were changed here */
+    val changes = MutableStateFlow(0)
+    private val writing = Mutex()
+
+    suspend fun loadLists(): Loaded<List<StarList>> {
+        if (AppGraph.session.demo) return Loaded(demoLists.value, System.currentTimeMillis(), null)
+        val answer = AppGraph.api.query(LISTS, key = "repos:star-lists")
+        return Loaded(parseLists(answer.value).map { complete(it, fresh = false) }, answer.fetchedAt, answer.stale)
+    }
+
+    /** empty when they cannot be loaded */
+    suspend fun lists(): List<StarList> = try {
+        loadLists().value
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
     }
 
     // no star search in the api, so load them all (max 2000)
-    suspend fun allStarred(refresh: Boolean): Loaded<List<RepoSummary>> {
-        if (AppGraph.session.demo) return Loaded(ReposDemo.repos, System.currentTimeMillis(), null)
+    suspend fun allStarred(refresh: Boolean, pages: Int = 20): Loaded<List<RepoSummary>> {
+        if (AppGraph.session.demo) return Loaded(demoStarred(), System.currentTimeMillis(), null)
+        val account = Starred.account()
+        var complete = false
         val all = mutableListOf<RepoSummary>()
         var first: Loaded<List<RepoSummary>>? = null
-        for (page in 1..20) {
+        for (page in 1..pages) {
             val chunk = AppGraph.api.read("/user/starred?per_page=100&page=$page", refresh, parse = ReposJson::repos)
             if (first == null) first = chunk
             all += chunk.value
-            if (chunk.value.size < 100) break
+            if (chunk.value.size < 100) { complete = true; break }
         }
-        return Loaded(all, first?.fetchedAt ?: System.currentTimeMillis(), first?.stale)
+        Starred.learn(account, all.map { it.fullName }, true, first?.fetchedAt ?: 0, complete)
+        return Loaded(all.distinctBy { it.fullName }, first?.fetchedAt ?: System.currentTimeMillis(), first?.stale)
     }
+
+    private fun demoStarred() = ReposDemo.repos.filter { it.fullName in ReposDemo.starred }
 
     fun matches(repo: RepoSummary, query: String): Boolean {
         val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
@@ -114,56 +188,90 @@ object StarsSource {
         return words.all { it in text }
     }
 
-    private suspend fun mutate(query: String, variables: kotlinx.serialization.json.JsonObject): String {
-        val body = kotlinx.serialization.json.buildJsonObject {
-            put("query", JsonPrimitive(query)); put("variables", variables)
-        }.toString()
-        val answer = AppGraph.api.write("POST", "/graphql", body)
-        if (answer.contains("\"errors\"")) throw java.io.IOException("GitHub refused")
-        return answer
+    private suspend fun mutate(query: String, variables: JsonObject) {
+        val answer = AppGraph.api.write("POST", "/graphql", buildJsonObject { put("query", query); put("variables", variables) }.toString())
+        val error = (obj(json.parseToJsonElement(answer))?.get("errors") as? JsonArray)?.firstOrNull() ?: return
+        throw GitHubException(422, (obj(error)?.get("message") as? JsonPrimitive)?.content.orEmpty())
     }
 
     suspend fun createList(name: String) {
-        if (AppGraph.session.demo) { demoLists.value = demoLists.value + StarList(name, emptyList(), "d${demoLists.value.size + 1}"); return }
-        mutate(
-            "mutation(\$n: String!) { createUserList(input: {name: \$n}) { list { id } } }",
-            kotlinx.serialization.json.buildJsonObject { put("n", JsonPrimitive(name)) },
-        )
+        if (AppGraph.session.demo) demoLists.value += StarList(name, emptyList(), "d${demoLists.value.size + 1}")
+        else mutate("mutation(\$n: String!) { createUserList(input: {name: \$n}) { list { id } } }", buildJsonObject { put("n", name) })
+        changes.value++
     }
 
-    // replaces the repo's lists, pass all of them
-    suspend fun setLists(repo: RepoSummary, listIds: List<String>) {
+    suspend fun renameList(id: String, name: String) {
+        if (AppGraph.session.demo) demoLists.update { all -> all.map { if (it.id == id) it.copy(name = name) else it } }
+        else mutate("mutation(\$i: ID!, \$n: String!) { updateUserList(input: {listId: \$i, name: \$n}) { clientMutationId } }", buildJsonObject { put("i", id); put("n", name) })
+        changes.value++
+    }
+
+    /** the stars in it stay */
+    suspend fun deleteList(id: String) {
+        if (AppGraph.session.demo) demoLists.update { all -> all.filterNot { it.id == id } }
+        else mutate("mutation(\$i: ID!) { deleteUserList(input: {listId: \$i}) { clientMutationId } }", buildJsonObject { put("i", id) })
+        changes.value++
+    }
+
+    /** the lists [repo] is in after [ticks] (list id to in or out), everything else stays as GitHub has it. null when GitHub's lists are not fully known */
+    fun merged(lists: List<StarList>, repo: String, ticks: Map<String, Boolean>): List<String>? {
+        val ids = lists.map { it.id }
+        if (lists.any { l -> l.next != null && l.id !in ticks && l.repos.none { it.fullName.equals(repo, ignoreCase = true) } }) return null
+        return ids.filter { id -> ticks[id] ?: lists.first { it.id == id }.repos.any { it.fullName.equals(repo, ignoreCase = true) } }
+    }
+
+    /** GitHub only takes the whole set of lists, so it is read again right before writing */
+    suspend fun changeLists(repo: String, ticks: Map<String, Boolean>) = writing.withLock {
         if (AppGraph.session.demo) {
+            val summary = ReposDemo.repos.firstOrNull { it.fullName == repo } ?: return@withLock
             demoLists.value = demoLists.value.map { l ->
-                val inside = l.repos.any { it.fullName == repo.fullName }
-                when {
-                    l.id in listIds && !inside -> l.copy(repos = l.repos + repo)
-                    l.id !in listIds && inside -> l.copy(repos = l.repos.filterNot { it.fullName == repo.fullName })
-                    else -> l
+                when (ticks[l.id]) {
+                    true -> l.copy(repos = (l.repos + summary).distinctBy { it.fullName })
+                    false -> l.copy(repos = l.repos.filterNot { it.fullName == repo })
+                    null -> l
                 }
             }
-            return
+        } else {
+            val account = Starred.account()
+            val (owner, name) = repo.split('/')
+            val lists = parseLists(AppGraph.api.query(LISTS, key = null).value).map { complete(it, fresh = true) }
+            val ids = merged(lists, repo, ticks) ?: throw GitHubException(422, AppGraph.context.getString(R.string.repos_lists_incomplete))
+            val found = AppGraph.api.query(
+                "query(\$o: String!, \$n: String!) { repository(owner: \$o, name: \$n) { id } }",
+                buildJsonObject { put("o", owner); put("n", name) }, key = null,
+            )
+            val id = (obj(obj(obj(json.parseToJsonElement(found.value))?.get("data"))?.get("repository"))?.get("id") as? JsonPrimitive)?.content ?: throw GitHubException(404, repo)
+            // switched accounts meanwhile: these lists belong to someone else
+            if (Starred.account() != account) return@withLock
+            mutate(
+                "mutation(\$i: ID!, \$l: [ID!]!) { updateUserListsForItem(input: {itemId: \$i, listIds: \$l}) { clientMutationId } }",
+                buildJsonObject { put("i", id); put("l", JsonArray(ids.map { JsonPrimitive(it) })) },
+            )
+            io.github.professorengineergit.tentako.core.Writes.note()
         }
-        val (owner, name) = repo.fullName.split('/')
-        val idAnswer = AppGraph.api.query(
-            "query(\$o: String!, \$n: String!) { repository(owner: \$o, name: \$n) { id } }",
-            kotlinx.serialization.json.buildJsonObject { put("o", JsonPrimitive(owner)); put("n", JsonPrimitive(name)) },
-            "repo-id:${repo.fullName}",
-        )
-        val id = Regex("\"id\"\\s*:\\s*\"([^\"]+)\"").find(idAnswer.value)?.groupValues?.get(1) ?: throw java.io.IOException("No id")
-        mutate(
-            "mutation(\$i: ID!, \$l: [ID!]!) { updateUserListsForItem(input: {itemId: \$i, listIds: \$l}) { clientMutationId } }",
-            kotlinx.serialization.json.buildJsonObject {
-                put("i", JsonPrimitive(id))
-                put("l", JsonArray(listIds.map { JsonPrimitive(it) }))
-            },
-        )
-        io.github.professorengineergit.tentako.core.Writes.note()
+        changes.value++
+    }
+
+    /** goes on when the screen is left, the outcome is always told */
+    fun inBackground(done: Snack, change: suspend () -> Unit) {
+        AppGraph.scope.launch {
+            try {
+                change()
+                Snacks.show(done)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Snacks.show(Snack(R.string.repos_lists_failed_why, listOf(e.problem(AppGraph.context).short().text(AppGraph.context))))
+            }
+        }
     }
 
     suspend fun starred(page: Int, refresh: Boolean): Loaded<Chunk<RepoSummary>> {
-        if (AppGraph.session.demo) return Loaded(Chunk(if (page == 1) ReposDemo.repos else emptyList(), more = false), System.currentTimeMillis(), null)
-        return AppGraph.api.read("/user/starred?per_page=${ReposSource.PAGE}&page=$page", refresh, parse = ReposJson::repos).chunk()
+        if (AppGraph.session.demo) return Loaded(Chunk(if (page == 1) demoStarred() else emptyList(), more = false), System.currentTimeMillis(), null)
+        val account = Starred.account()
+        val loaded = AppGraph.api.read("/user/starred?per_page=${ReposSource.PAGE}&page=$page", refresh, parse = ReposJson::repos)
+        Starred.learn(account, loaded.value.map { it.fullName }, true, loaded.fetchedAt)
+        return loaded.chunk()
     }
 
     /** created in the last [days] days, most stars first */
@@ -177,143 +285,200 @@ object StarsSource {
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun listsModel(): LoadModel<List<StarList>> = viewModel(key = "repos:star-lists") { LoadModel(autoLoad = !AppGraph.session.guest) { StarsSource.loadLists() } }
+
+@Composable
+private fun ReloadWithLists(model: LoadModel<List<StarList>>) {
+    val changes by StarsSource.changes.collectAsStateWithLifecycle()
+    var seen by rememberSaveable { mutableIntStateOf(changes) }
+    LaunchedEffect(changes) { if (changes != seen) { seen = changes; model.load(true) } }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun StarsScreen(main: MainViewModel) {
-    var lists by remember { mutableStateOf<List<StarList>>(emptyList()) }
-    var listsVersion by remember { mutableStateOf(0) }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
-    var editing by remember { mutableStateOf<RepoSummary?>(null) }
-    var creating by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(listsVersion) { lists = StarsSource.lists(listsVersion > 0) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    val canEdit = !AppGraph.session.guest
+    val listsModel = listsModel()
+    val listsState by listsModel.state.collectAsStateWithLifecycle()
+    val lists = listsState.loaded?.value.orEmpty()
+    ReloadWithLists(listsModel)
     val model: PagedModel<RepoSummary> = viewModel(key = "repos:stars") { PagedModel { p, r -> StarsSource.starred(p, r) } }
     // loaded on first search
     val everything: LoadModel<List<RepoSummary>> = viewModel(key = "repos:stars:all") { LoadModel(autoLoad = false) { StarsSource.allStarred(it) } }
     val everythingState by everything.state.collectAsStateWithLifecycle()
     LaunchedEffect(query.isNotBlank()) { if (query.isNotBlank() && everythingState.loaded == null && !everythingState.loading) everything.load(false) }
-    val canEdit = !AppGraph.session.guest
 
-    fun open(repo: RepoSummary) = main.repos(RepoPaths.repo(repo.fullName))
-    val longPress: ((RepoSummary) -> Unit)? = if (canEdit) { r -> editing = r } else null
+    val open = lists.firstOrNull { it.id == chosen }
+    val row: @Composable (RepoSummary) -> Unit = { repo ->
+        RepoRow(repo) { main.repos(RepoPaths.repo(repo.fullName)) }
+    }
 
     ScreenScaffold(
         stringResource(R.string.repos_your_stars), main,
-        actions = { IconButton(onClick = { main.webLink = "${Hosts.web}/stars" }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) } },
-    ) { padding ->
-        Column(Modifier.padding(padding)) {
-            PillField(
-                query, { query = it }, stringResource(R.string.repos_stars_search),
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                trailing = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(androidx.compose.material.icons.Icons.Outlined.Clear, stringResource(R.string.repos_clear_query)) } },
-                imeAction = androidx.compose.ui.text.input.ImeAction.Done,
-            )
-            if (lists.isNotEmpty() || canEdit) {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(selected = chosen == null, onClick = { chosen = null }, label = { Text(stringResource(R.string.repos_stars_all)) }) }
-                    items(lists, key = { it.name }) { l ->
-                        FilterChip(selected = chosen == l.name, onClick = { chosen = if (chosen == l.name) null else l.name }, label = { Text("${l.name} · ${l.repos.size}") })
+        actions = {
+            IconButton(onClick = { main.webLink = "${Hosts.web}/stars" }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) }
+            // for the list that is open
+            if (canEdit && open != null) {
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.repos_list_rename)) }, onClick = { menu = false; renaming = true })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.repos_list_delete)) }, onClick = { menu = false; deleting = true })
                     }
-                    if (canEdit) item {
-                        androidx.compose.material3.AssistChip(
+                }
+            }
+        },
+    ) { padding ->
+        Column(Modifier.underBars(padding).consumeWindowInsets(padding).imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
+                PillField(
+                    query, { query = it }, stringResource(R.string.repos_stars_search),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    trailing = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Clear, stringResource(R.string.repos_clear_query)) } },
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                )
+                if (canEdit) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { FilterChip(selected = chosen == null, onClick = { chosen = null }, label = { Text(stringResource(R.string.repos_stars_all)) }) }
+                    items(lists, key = { it.id }) { l ->
+                        FilterChip(selected = chosen == l.id, onClick = { chosen = if (chosen == l.id) null else l.id }, label = { Text("${l.name} · ${compactCount(l.repos.size)}${if (l.next != null) "+" else ""}", maxLines = 1) })
+                    }
+                    item {
+                        AssistChip(
                             onClick = { creating = true },
                             label = { Text(stringResource(R.string.repos_list_new)) },
                             leadingIcon = { Icon(RepoIcons.Plus, null, Modifier.size(16.dp)) },
                         )
                     }
                 }
+                listsState.problem?.let { ProblemLine(it) { listsModel.load(true) } }
             }
-            val list = lists.firstOrNull { it.name == chosen }
+            val list = open
             when {
                 query.isNotBlank() -> {
                     val pool = list?.repos ?: everythingState.loaded?.value
                     val hits = pool?.filter { StarsSource.matches(it, query) }
                     when {
-                        hits == null && everythingState.problem != null -> Text(
-                            everythingState.problem!!.message(), Modifier.padding(24.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        hits == null && everythingState.problem != null -> ProblemState(everythingState.problem!!) { everything.load(true) }
                         hits == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(32.dp)) }
-                        hits.isEmpty() -> Text(stringResource(R.string.repos_stars_none_match), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth()) {
-                            items(hits, key = { it.fullName }) { repo -> RepoRow(repo, onLongClick = longPress?.let { { it(repo) } }) { open(repo) } }
-                        }
+                        else -> RepoCards(hits, stringResource(R.string.repos_stars_none_match), row)
                     }
                 }
-                list == null -> PagedList(model, stringResource(R.string.repos_none_yet), Modifier.fillMaxWidth(), key = { it.fullName }) { repo ->
-                    RepoRow(repo, onLongClick = longPress?.let { { it(repo) } }) { open(repo) }
-                }
-                else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth()) {
-                    items(list.repos, key = { it.fullName }) { repo -> RepoRow(repo, onLongClick = longPress?.let { { it(repo) } }) { open(repo) } }
-                }
+                list == null -> PagedList(model, stringResource(R.string.repos_none_yet), Modifier.fillMaxWidth(), key = { it.fullName }, scopes = remember { setOf(Freshness.STARRED) }, row = row)
+                else -> RepoCards(list.repos, stringResource(R.string.repos_none_yet), row)
             }
         }
     }
 
-    if (creating) {
-        var name by remember { mutableStateOf("") }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { creating = false },
-            title = { Text(stringResource(R.string.repos_list_new)) },
-            text = {
-                androidx.compose.material3.OutlinedTextField(name, { name = it.take(32) }, singleLine = true, label = { Text(stringResource(R.string.repos_list_name)) })
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(enabled = name.isNotBlank(), onClick = {
-                    creating = false
-                    scope.launch {
-                        runCatching { StarsSource.createList(name.trim()) }
-                            .onSuccess { listsVersion++; Snacks.show(Snack(R.string.repos_list_created, listOf(name.trim()))) }
-                            .onFailure { Snacks.show(Snack(R.string.repos_lists_failed)) }
-                    }
-                }) { Text(stringResource(R.string.repos_list_create)) }
-            },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { creating = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
+    if (creating) ListNameDialog(lists) { creating = false }
+    if (renaming && open != null) ListNameDialog(lists, open) { renaming = false }
+    if (deleting && open != null) AlertDialog(
+        onDismissRequest = { deleting = false },
+        title = { Text(stringResource(R.string.repos_list_delete_title, open.name)) },
+        text = { Text(stringResource(R.string.repos_list_delete_text)) },
+        confirmButton = {
+            TextButton(onClick = {
+                deleting = false
+                StarsSource.inBackground(Snack(R.string.repos_list_deleted, listOf(open.name))) { StarsSource.deleteList(open.id) }
+            }) { Text(stringResource(R.string.repos_list_delete), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
 
-    editing?.let { repo ->
-        val start = remember(repo, lists) { lists.filter { l -> l.repos.any { it.fullName == repo.fullName } }.map { it.id }.toSet() }
-        var picked by remember(repo, lists) { mutableStateOf(start) }
-        val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { editing = null }) {
-            Column(Modifier.padding(bottom = 24.dp)) {
-                Text(
-                    stringResource(R.string.repos_lists_for, repo.fullName), style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                )
-                if (lists.isEmpty()) Text(
-                    stringResource(R.string.repos_lists_none), Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+/** [renamed]: null makes a new one */
+@Composable
+private fun ListNameDialog(lists: List<StarList>, renamed: StarList? = null, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(renamed?.name.orEmpty()) }
+    val taken = lists.any { it.id != renamed?.id && it.name.equals(name.trim(), ignoreCase = true) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (renamed == null) R.string.repos_list_new else R.string.repos_list_rename)) },
+        text = {
+            OutlinedTextField(
+                name, { name = it.take(32) }, singleLine = true, label = { Text(stringResource(R.string.repos_list_name)) }, isError = taken,
+                supportingText = if (taken) ({ Text(stringResource(R.string.repos_list_taken)) }) else null,
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank() && !taken && name.trim() != renamed?.name, onClick = {
+                onDismiss()
+                val chosenName = name.trim()
+                if (renamed == null) StarsSource.inBackground(Snack(R.string.repos_list_created, listOf(chosenName))) { StarsSource.createList(chosenName) }
+                else StarsSource.inBackground(Snack(R.string.repos_list_renamed, listOf(chosenName))) { StarsSource.renameList(renamed.id, chosenName) }
+            }) { Text(stringResource(if (renamed == null) R.string.repos_list_create else R.string.repos_lists_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun RepoCards(repos: List<RepoSummary>, empty: String, row: @Composable (RepoSummary) -> Unit) {
+    val shown = remember(repos) { repos.distinctBy { it.fullName } }
+    LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, contentPadding = listEnd()) {
+        if (shown.isEmpty()) item { Text(empty, Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        itemsIndexed(shown, key = { _, it -> it.fullName }) { index, repo -> Listed(index, shown.size) { row(repo) } }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ListsSheet(repo: String, onDismiss: () -> Unit) {
+    val model = listsModel()
+    val state by model.state.collectAsStateWithLifecycle()
+    var creating by rememberSaveable { mutableStateOf(false) }
+    ReloadWithLists(model)
+    val haptics = LocalHapticFeedback.current
+    val lists = state.loaded?.value
+    // only what was tapped here, "id" in and "-id" out, so a reload underneath changes nothing of it
+    var tapped by rememberSaveable(repo) { mutableStateOf(emptyList<String>()) }
+    fun ticked(l: StarList) = when {
+        l.id in tapped -> true
+        "-${l.id}" in tapped -> false
+        else -> l.repos.any { it.fullName == repo }
+    }
+    FormSheet(
+        stringResource(R.string.repos_lists_for, repo), onDismiss,
+        buttons = {
+            TextButton(onClick = { creating = true }, enabled = lists != null) { Text(stringResource(R.string.repos_list_new)) }
+            Button(enabled = tapped.isNotEmpty(), onClick = {
+                val ticks = tapped.associate { it.removePrefix("-") to !it.startsWith("-") }
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                StarsSource.inBackground(Snack(R.string.repos_lists_saved)) { StarsSource.changeLists(repo, ticks) }
+                onDismiss()
+            }) { Text(stringResource(R.string.repos_lists_save)) }
+        },
+    ) {
+        when {
+            lists == null && state.problem != null -> ProblemLine(state.problem!!, onRetry = { model.load(true) })
+            lists == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(32.dp)) }
+            lists.isEmpty() -> Text(stringResource(R.string.repos_lists_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> Column {
                 lists.forEach { l ->
-                    androidx.compose.foundation.layout.Row(
-                        Modifier.fillMaxWidth().clickable {
-                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
-                            picked = if (l.id in picked) picked - l.id else picked + l.id
-                        }.padding(horizontal = 12.dp),
+                    val on = ticked(l)
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            val rest = tapped - l.id - "-${l.id}"
+                            val before = l.repos.any { r -> r.fullName == repo }
+                            tapped = if (it == before) rest else rest + if (it) l.id else "-${l.id}"
+                        }.padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        androidx.compose.material3.Checkbox(checked = l.id in picked, onCheckedChange = null, modifier = Modifier.padding(12.dp))
-                        Text(l.name, style = MaterialTheme.typography.bodyLarge)
+                        Checkbox(checked = on, onCheckedChange = null)
+                        Text(l.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
                     }
-                }
-                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
-                    androidx.compose.material3.TextButton(onClick = { editing = null; creating = true }) { Text(stringResource(R.string.repos_list_new)) }
-                    androidx.compose.material3.Button(enabled = picked != start, onClick = {
-                        editing = null
-                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
-                        scope.launch {
-                            runCatching { StarsSource.setLists(repo, picked.toList()) }
-                                .onSuccess { listsVersion++; Snacks.show(Snack(R.string.repos_lists_saved)) }
-                                .onFailure { Snacks.show(Snack(R.string.repos_lists_failed)) }
-                        }
-                    }) { Text(stringResource(R.string.repos_lists_save)) }
                 }
             }
         }
     }
+    if (creating) ListNameDialog(lists.orEmpty()) { creating = false }
 }
 
 @Composable
@@ -325,8 +490,8 @@ fun RisingScreen(main: MainViewModel) {
         stringResource(R.string.repos_rising), main, subtitle = stringResource(R.string.repos_rising_why),
         actions = { IconButton(onClick = { main.webLink = "${Hosts.web}/trending" }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) } },
     ) { padding ->
-        Column(Modifier.padding(padding)) {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.underBars(padding), horizontalAlignment = Alignment.CenterHorizontally) {
+            LazyRow(Modifier.readable(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf(1L to R.string.repos_rising_today, 7L to R.string.repos_rising_week, 30L to R.string.repos_rising_month)) { (d, label) ->
                     FilterChip(selected = days == d, onClick = { days = d }, label = { Text(stringResource(label)) })
                 }

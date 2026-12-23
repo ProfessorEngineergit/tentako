@@ -1,10 +1,29 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,20 +36,85 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.data.WindowShape
+
+/** the window without bars and cutout, in two panes the pane; see [WindowShape] */
+val LocalWindowShape = compositionLocalOf { WindowShape(411, 800) }
+
+/** Place of the screen in the back stack, 1 = tab root. In two panes the list keeps its own while a thread is open next to it. */
+val LocalDepth = compositionLocalOf { 0 }
+
+@Composable
+fun depthOf(main: MainViewModel): Int = LocalDepth.current.takeIf { it > 0 } ?: main.stack.size
+
+/** what the system bar or a bottom bar covers at the end of the screen */
+val LocalCoveredEnd = compositionLocalOf { 0.dp }
+
+/**
+ * Lists run on behind the navigation bar, their last entry stops above it:
+ * `LazyColumn(Modifier.underBars(padding), contentPadding = listEnd())` instead of `Modifier.padding(padding)`.
+ */
+@Composable
+fun listEnd(extra: Dp = 24.dp, top: Dp = 0.dp): PaddingValues = PaddingValues(top = top, bottom = LocalCoveredEnd.current + extra)
+
+/** a scaffold's padding except for the end, see [listEnd] */
+@Composable
+fun Modifier.underBars(padding: PaddingValues): Modifier {
+    val direction = LocalLayoutDirection.current
+    return padding(start = padding.calculateStartPadding(direction), top = padding.calculateTopPadding(), end = padding.calculateEndPadding(direction))
+}
+
+/** for pages without a top bar: what scrolls up fades out below the clock instead of mixing with it. Before verticalScroll */
+@Composable
+fun Modifier.veilStatusBar(): Modifier {
+    val color = MaterialTheme.colorScheme.background
+    val top = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+    return drawWithContent {
+        drawContent()
+        val end = top + 12.dp.toPx()
+        drawRect(Brush.verticalGradient(0f to color, top / end to color, 1f to color.copy(alpha = 0f), endY = end), size = size.copy(height = end))
+    }
+}
+
+/** for screens with a Scaffold of their own: makes [listEnd] work inside */
+@Composable
+fun BehindBars(padding: PaddingValues, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalCoveredEnd provides padding.calculateBottomPadding(), content = content)
+
+/** Content slides out below the bar instead of being cut off; [shown] 0..1. */
+@Composable
+fun BoxScope.BarFade(padding: PaddingValues, shown: () -> Float) {
+    val color = MaterialTheme.colorScheme.surface
+    Box(
+        Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding()).fillMaxWidth().height(10.dp)
+            .graphicsLayer { alpha = shown() }
+            .background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0f)))),
+    )
+}
+
+/** bars keep the colour of the page, the status bar would otherwise turn into a coloured strip once they scrolled away */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun plainBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface)
 
 // title, back arrow when there's somewhere to go, actions. use everywhere
 @OptIn(ExperimentalMaterial3Api::class)
@@ -43,11 +127,14 @@ fun ScreenScaffold(
     floatingActionButton: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     selectionBar: (@Composable () -> Unit)? = null,
+    /** what the arrow does if not simply back */
+    onUp: (() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    // tab root: large title that collapses on scroll; deeper screens: compact bar
-    val root = main.stack.size == 1
-    val scroll = if (root) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else TopAppBarDefaults.enterAlwaysScrollBehavior()
+    // tab root: medium title that stays; deeper screens and low windows: compact bar that slides away
+    val depth = depthOf(main)
+    val root = depth == 1 && !LocalWindowShape.current.low
+    val scroll = if (root) rootScroll() else TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -64,15 +151,16 @@ fun ScreenScaffold(
             else TopAppBar(
                 title = {
                     Column {
-                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // the root of a tab looks the same in every window
+                        BarTitle(title, if (depth == 1) FontWeight.Bold else null)
                         if (subtitle != null) {
                             Crumb(subtitle, main, MaterialTheme.typography.labelMedium, MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },
                 navigationIcon = {
-                    if (main.stack.size > 1) {
-                        IconButton(onClick = { main.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    if (depth > 1) {
+                        IconButton(onClick = { if (onUp != null) onUp() else main.leave(depth) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                     } else {
                         DrawerButton(main)
                     }
@@ -80,19 +168,44 @@ fun ScreenScaffold(
                 actions = {
                     actions()
                     // same layout switcher as the inbox
-                    if (main.stack.size == 1 && main.stack.first().isTab) LayoutButton(main)
+                    if (depth == 1 && main.stack.first().isTab) LayoutButton(main)
                 },
+                colors = plainBarColors(),
                 scrollBehavior = scroll,
             )
         },
         floatingActionButton = floatingActionButton,
         bottomBar = bottomBar,
-        content = content,
+    ) { padding ->
+        BehindBars(padding) {
+            Box {
+                content(padding)
+                if (selectionBar == null) BarFade(padding) { scroll.state.overlappedFraction }
+            }
+        }
+    }
+}
+
+/** gets smaller before it gets cut off */
+@Composable
+private fun BarTitle(text: String, weight: FontWeight? = null) {
+    val style = LocalTextStyle.current
+    val color = if (style.color.isSpecified) style.color else LocalContentColor.current
+    val least = 16.sp / LocalDensity.current.fontScale.coerceAtLeast(1f)
+    BasicText(
+        text, Modifier.padding(end = 8.dp), style = style.copy(color = color, fontWeight = weight ?: style.fontWeight), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = least, maxFontSize = style.fontSize, stepSize = 0.5.sp),
     )
 }
 
-// M3 Expressive large title, collapses into a compact bar on scroll
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+/** The title of a tab stays put and keeps its size. Only low windows let it slide away, they need the room */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rootScroll(): TopAppBarScrollBehavior =
+    if (LocalWindowShape.current.low) TopAppBarDefaults.enterAlwaysScrollBehavior() else TopAppBarDefaults.pinnedScrollBehavior()
+
+/** medium title, one height with and without subtitle so nothing moves when it arrives. Scroll with [rootScroll] */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RootTopBar(
     title: String,
@@ -101,12 +214,16 @@ fun RootTopBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    LargeFlexibleTopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold) },
-        subtitle = subtitle?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-        navigationIcon = navigationIcon,
-        actions = actions,
-        scrollBehavior = scroll,
+    val low = LocalWindowShape.current.low
+    val height = if (low) TopAppBarDefaults.TopAppBarExpandedHeight else 20.dp + 52.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    TopAppBar(
+        title = {
+            Column {
+                CompositionLocalProvider(LocalTextStyle provides if (low) LocalTextStyle.current else MaterialTheme.typography.headlineMedium) { BarTitle(title, FontWeight.Bold) }
+                if (subtitle != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        navigationIcon = navigationIcon, actions = actions, expandedHeight = height, colors = plainBarColors(), scrollBehavior = scroll,
     )
 }
 
@@ -114,7 +231,7 @@ fun RootTopBar(
 @Composable
 fun ComingSoon(main: MainViewModel) {
     ScreenScaffold(stringResource(R.string.app_name), main) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize().padding(padding)) {
             EmptyState(TentakoIcons.Work, stringResource(R.string.coming_soon), stringResource(R.string.coming_soon_text))
         }
     }
@@ -132,10 +249,26 @@ fun Crumb(text: String, main: MainViewModel, style: TextStyle = LocalTextStyle.c
         return
     }
     val (owner, repo, rest) = match.destructured
-    Row {
-        Text(owner, style = style, color = color, maxLines = 1, modifier = Modifier.clickable { main.openLink("${Hosts.web}/$owner") })
-        Text("/", style = style, color = color, maxLines = 1)
-        Text(repo, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { main.openLink("${Hosts.web}/$owner/$repo") })
-        if (rest.isNotEmpty()) Text(rest, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val name: @Composable (String, Modifier) -> Unit = { part, modifier ->
+        Text(part, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+    }
+    // the repository and what follows say where you are, so the owner is the first to give way
+    Layout({
+        name(owner, Modifier.clickable { main.openLink("${Hosts.web}/$owner") })
+        name("/", Modifier)
+        name(repo, Modifier.clickable { main.openLink("${Hosts.web}/$owner/$repo") })
+        name(rest, Modifier)
+    }) { parts, limits ->
+        val open = limits.copy(minWidth = 0, minHeight = 0)
+        val slash = parts[1].measure(open)
+        fun left(vararg taken: Int) = open.copy(maxWidth = if (open.hasBoundedWidth) (open.maxWidth - taken.sum()).coerceAtLeast(0) else open.maxWidth)
+        val tail = parts[3].measure(left(slash.width))
+        val middle = parts[2].measure(left(slash.width, tail.width))
+        val first = parts[0].measure(left(slash.width, tail.width, middle.width))
+        val placed = listOf(first, slash, middle, tail)
+        layout(placed.sumOf { it.width }.coerceIn(limits.minWidth, limits.maxWidth), placed.maxOf { it.height }) {
+            var x = 0
+            placed.forEach { it.placeRelative(x, 0); x += it.width }
+        }
     }
 }

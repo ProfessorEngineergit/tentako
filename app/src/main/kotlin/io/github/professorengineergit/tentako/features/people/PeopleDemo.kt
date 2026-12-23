@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.features.issues.Reaction
+import io.github.professorengineergit.tentako.features.issues.Reactions
 import io.github.professorengineergit.tentako.core.Hosts
 /** demo data, never talks to GitHub */
 object PeopleDemo {
@@ -68,6 +70,8 @@ object PeopleDemo {
 
     fun repos(owner: String?): List<RepoSummary> = if (owner == null || owner == ME) repos
     else repos.filter { !it.isPrivate }.map { it.copy(fullName = "$owner/" + it.fullName.substringAfter('/')) }
+
+    fun card(name: String): RepoSummary? = (repos + starred).firstOrNull { it.fullName == name }
 
     val starred = listOf(
         RepoSummary("example/reef", "Coral reef simulation in the browser.", "TypeScript", "#3178c6", 5320, 410, updatedAt = ago(12)),
@@ -241,8 +245,8 @@ object PeopleDemo {
         val answer = DiscussionComment(
             "DC2", "drift", "Use a fenced block with `mermaid`; Tentako draws flowcharts natively:\n\n```mermaid\ngraph TD\n  A[Markdown] --> B[Diagram]\n```",
             ago(3), isAnswer = summary.answered, upvotes = 8, viewerCanUpvote = true, viewerCanMarkAsAnswer = !summary.answered,
-            viewerCanUnmarkAsAnswer = summary.answered, reactions = listOf(Reaction("🎉", 3), Reaction("❤️", 1)),
-            replies = listOf(DiscussionComment("DC3", "coral", "Thanks, that works :tada:", ago(2), viewerCanUpvote = true)),
+            viewerCanUnmarkAsAnswer = summary.answered, viewerCanReact = true, association = "MEMBER", reactions = Reactions(mapOf(Reaction.HOORAY to 3, Reaction.HEART to 1), setOf(Reaction.HEART)),
+            replies = listOf(DiscussionComment("DC3", "coral", "Thanks, that works :tada:", ago(2), viewerCanUpvote = true, viewerCanReact = true)),
         )
         return Discussion(
             id = "D_demo_$number",
@@ -260,9 +264,10 @@ object PeopleDemo {
             answerable = summary.category == "Q&A",
             answered = summary.answered,
             locked = false,
-            reactions = listOf(Reaction("👍", 5), Reaction("👀", 2)),
+            viewerCanReact = true,
+            reactions = Reactions(mapOf(Reaction.THUMBS_UP to 5, Reaction.EYES to 2)),
             comments = listOf(
-                DiscussionComment("DC1", "anemone", "Same question here. Did you find a way?", ago(10), upvotes = 1, viewerCanUpvote = true, viewerCanMarkAsAnswer = summary.category == "Q&A"),
+                DiscussionComment("DC1", "anemone", "Same question here. Did you find a way?", ago(10), upvotes = 1, viewerCanUpvote = true, viewerCanReact = true, viewerCanMarkAsAnswer = summary.category == "Q&A"),
                 answer,
             ),
             labels = summary.labels,

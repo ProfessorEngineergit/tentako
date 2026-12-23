@@ -1,6 +1,11 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.ui.listEnd
+import io.github.professorengineergit.tentako.ui.underBars
+import androidx.compose.runtime.rememberCoroutineScope
 import io.github.professorengineergit.tentako.core.Hosts
+import io.github.professorengineergit.tentako.features.repos.ProblemLine
+import io.github.professorengineergit.tentako.features.repos.ProblemState
 import io.github.professorengineergit.tentako.ui.TentakoLoader
 import io.github.professorengineergit.tentako.ui.RefreshBox
 import android.content.ClipData
@@ -41,7 +46,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,7 +70,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
+import io.github.professorengineergit.tentako.ui.CodeFont
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -84,13 +88,13 @@ import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.StaleBanner
-import io.github.professorengineergit.tentako.ui.TentakoIcons
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
-/** Android refuses larger shares */
-private const val SHARE_LIMIT = 400_000
+/** characters. an intent holds one megabyte in all, two bytes each, and other apps' calls count too */
+private const val SHARE_LIMIT = 100_000
 
 /** chars, unwrapped view */
 private const val MAX_COLUMNS = 1_500
@@ -100,6 +104,8 @@ private const val MAX_COLUMNS = 1_500
 fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
     val model: LogViewModel = viewModel(key = "actions-log:$repository:$jobId") { LogViewModel(repository, jobId) }
     val state by model.state.collectAsStateWithLifecycle()
+    val found by model.matches.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val settings by ActionsSettingsStore.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val job = state.job?.value
@@ -108,14 +114,17 @@ fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var match by rememberSaveable { mutableIntStateOf(0) }
+    var searchedFor by rememberSaveable { mutableStateOf("") }
+    // only a tap on search brings the keyboard, turning the phone does not
+    var focusSearch by remember { mutableStateOf(false) }
     var openSections by rememberSaveable { mutableStateOf<Set<Int>?>(null) }
     var openGroups by rememberSaveable { mutableStateOf(setOf<Int>()) }
     var target by remember { mutableStateOf<Int?>(null) }
     val log = state.log
     if (log != null && openSections == null) openSections = LogRows.initiallyOpen(log)
 
-    val places = remember(log) { log?.let(LogRows::places).orEmpty() }
-    val matches = remember(log, query) { if (log == null) emptyList() else LogRows.search(log, query) }
+    val places = state.places
+    val matches = found.lines
     val rows = remember(log, openSections, openGroups) { if (log == null) emptyList() else LogRows.visible(log, openSections.orEmpty(), openGroups) }
     val list = rememberLazyListState()
 
@@ -134,10 +143,14 @@ fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
             target = null
         }
     }
-    LaunchedEffect(matches) {
+    LaunchedEffect(query) { model.search(query) }
+    LaunchedEffect(found) {
+        if (found.query != query || found.query == searchedFor) return@LaunchedEffect
+        searchedFor = found.query
         match = 0
         matches.firstOrNull()?.let(::reveal)
     }
+    WhileActive(state.running, settings.autoRefreshSeconds) { model.load(refresh = true, quiet = true) }
 
     ScreenScaffold(
         title = job?.name ?: stringResource(R.string.actions_log_title),
@@ -145,10 +158,11 @@ fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
         main = main,
         actions = {
             if (log != null) {
-                IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
-                    Icon(Icons.Filled.Search, stringResource(R.string.actions_search_log))
+                IconButton(onClick = { searching = !searching; focusSearch = searching; if (!searching) query = "" }) {
+                    if (searching) Icon(Icons.Filled.Close, stringResource(R.string.actions_search_close))
+                    else Icon(Icons.Filled.Search, stringResource(R.string.actions_search_log))
                 }
-                LogRows.firstError(log)?.let { line ->
+                state.firstError?.let { line ->
                     IconButton(onClick = { reveal(line) }) { Icon(ActionsIcons.ErrorJump, stringResource(R.string.actions_first_error)) }
                 }
             }
@@ -182,14 +196,16 @@ fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
                             openGroups = emptySet()
                         })
                     }
-                    state.text?.let { text ->
+                    if (log != null) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.actions_share_log)) }, onClick = {
                             menu = false
-                            val shared = if (text.length > SHARE_LIMIT) text.takeLast(SHARE_LIMIT).substringAfter('\n') else text
-                            if (shared.length < text.length) Snacks.show(Snack(R.string.actions_share_cut))
-                            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(Intent.EXTRA_SUBJECT, job?.name.orEmpty()).putExtra(Intent.EXTRA_TEXT, shared)
-                            context.startActivity(Intent.createChooser(send, null))
+                            scope.launch {
+                                val (text, cut) = model.shareText(SHARE_LIMIT) ?: return@launch
+                                if (cut) Snacks.show(Snack(R.string.actions_share_cut))
+                                val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                                    .putExtra(Intent.EXTRA_SUBJECT, job?.name.orEmpty()).putExtra(Intent.EXTRA_TEXT, text)
+                                runCatching { context.startActivity(Intent.createChooser(send, null)) }
+                            }
                         })
                     }
                     DropdownMenuItem(text = { Text(stringResource(R.string.open_in_web)) }, onClick = { menu = false; main.webLink = webUrl })
@@ -201,21 +217,21 @@ fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().underBars(padding)) {
             StaleBanner(state.job?.stale, state.job?.fetchedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             if (searching && log != null) {
                 SearchBar(
-                    query = query, onQuery = { query = it },
-                    count = matches.size, current = if (matches.isEmpty()) 0 else match + 1,
+                    query = query, onQuery = { query = it }, focused = focusSearch,
+                    count = matches.size.takeIf { found.query == query }, current = if (matches.isEmpty()) 0 else match.coerceAtMost(matches.size - 1) + 1,
                     onPrevious = {
                         if (matches.isNotEmpty()) { match = (match - 1 + matches.size) % matches.size; reveal(matches[match]) }
                     },
                     onNext = {
                         if (matches.isNotEmpty()) { match = (match + 1) % matches.size; reveal(matches[match]) }
                     },
-                    onClose = { searching = false; query = "" },
                 )
             }
+            state.problem?.takeIf { log != null }?.let { p -> ProblemLine(p) { model.load(refresh = true) } }
             if (state.truncated) {
                 Notice(stringResource(R.string.actions_log_cut, settings.maxLogMegabytes), stringResource(R.string.open_in_web)) { main.webLink = webUrl }
             }
@@ -225,14 +241,11 @@ fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
                         ActionsIcons.InProgress, stringResource(R.string.actions_log_running), stringResource(R.string.actions_log_running_text),
                         stringResource(R.string.open_in_web),
                     ) { main.webLink = webUrl }
-                    log == null && state.problem != null -> EmptyState(
-                        TentakoIcons.CloudOff, state.problem!!.message(), stringResource(R.string.actions_log_web_hint),
-                        stringResource(R.string.retry),
-                    ) { model.load(refresh = true) }
+                    log == null && state.problem != null -> ProblemState(state.problem!!, { main.webLink = webUrl }) { model.load(refresh = true) }
                     log == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
                     log.lineCount == 0 -> EmptyState(ActionsIcons.Workflow, stringResource(R.string.actions_log_empty))
                     else -> LogList(
-                        rows = rows, list = list, settings = settings, query = query,
+                        rows = rows, list = list, settings = settings, query = found.query,
                         currentMatch = matches.getOrNull(match),
                         onToggleSection = { id -> openSections = openSections.orEmpty().let { if (id in it) it - id else it + id } },
                         onToggleGroup = { id -> openGroups = if (id in openGroups) openGroups - id else openGroups + id },
@@ -244,21 +257,19 @@ fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
 }
 
 @Composable
-private fun SearchBar(query: String, onQuery: (String) -> Unit, count: Int, current: Int, onPrevious: () -> Unit, onNext: () -> Unit, onClose: () -> Unit) {
+private fun SearchBar(query: String, onQuery: (String) -> Unit, focused: Boolean, count: Int?, current: Int, onPrevious: () -> Unit, onNext: () -> Unit) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { if (focused) focus.requestFocus() }
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         PillField(
             query, onQuery, stringResource(R.string.actions_search_log),
+            trailingIcon = if (query.isBlank() || count == null) null else { {
+                Text(stringResource(R.string.actions_search_count, current, count), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 12.dp))
+            } },
             modifier = Modifier.weight(1f).focusRequester(focus),
         )
-        Text(
-            if (query.isBlank()) "" else stringResource(R.string.actions_search_count, current, count),
-            style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp),
-        )
-        IconButton(onClick = onPrevious, enabled = count > 0) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.actions_search_previous)) }
-        IconButton(onClick = onNext, enabled = count > 0) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.actions_search_next)) }
-        IconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(R.string.actions_search_close)) }
+        IconButton(onClick = onPrevious, enabled = count != null && count > 0) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.actions_search_previous)) }
+        IconButton(onClick = onNext, enabled = count != null && count > 0) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.actions_search_next)) }
     }
 }
 
@@ -285,7 +296,7 @@ private fun LogList(
 ) {
     val context = LocalContext.current
     val palette = logPalette()
-    val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = settings.logFontSize.sp, lineHeight = (settings.logFontSize * 1.45f).sp)
+    val style = TextStyle(fontFamily = CodeFont, fontSize = settings.logFontSize.sp, lineHeight = (settings.logFontSize * 1.45f).sp)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val charWidth = remember(style) { with(density) { measurer.measure("0000000000", style).size.width.toDp() / 10 } }
@@ -294,7 +305,7 @@ private fun LogList(
     val timeFormat = remember { DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault()) }
 
     val content = @Composable { modifier: Modifier ->
-        LazyColumn(modifier, state = list, contentPadding = PaddingValues(bottom = 48.dp)) {
+        LazyColumn(modifier, state = list, contentPadding = listEnd(48.dp)) {
             items(rows, key = { it.key }) { row ->
                 when (row) {
                     is LogRow.Section -> SectionRow(row, onToggleSection)
@@ -384,7 +395,7 @@ private fun SectionRow(row: LogRow.Section, onToggle: (Int) -> Unit) {
     }
 }
 
-class LogPalette(val ansi: List<Color>, val errorBackground: Color, val warningBackground: Color, val error: Color, val warning: Color, val command: Color, val debug: Color, val notice: Color, val match: Color, val currentMatch: Color)
+data class LogPalette(val ansi: List<Color>, val errorBackground: Color, val warningBackground: Color, val error: Color, val warning: Color, val command: Color, val debug: Color, val notice: Color, val match: Color, val currentMatch: Color)
 
 @Composable
 private fun logPalette(): LogPalette {

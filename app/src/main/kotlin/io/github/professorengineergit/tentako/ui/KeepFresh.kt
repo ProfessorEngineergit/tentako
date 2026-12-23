@@ -19,7 +19,7 @@ object Background {
         if (session.demo) return false
         if (!AppGraph.connectivity.state.value.online) return false
         val limits = AppGraph.limits
-        if (limits.blockedUntil("core") != null || limits.blockedUntil("graphql") != null) return false
+        if (limits.blockedUntil(session.token, "core") != null || limits.blockedUntil(session.token, "graphql") != null) return false
         val core = limits.state.value["core"]
         if (core != null && core.remaining < if (session.guest) 15 else 300) return false
         return true

@@ -19,7 +19,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -32,10 +34,18 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.core.CheckState
+import io.github.professorengineergit.tentako.core.Job
 import io.github.professorengineergit.tentako.core.RunState
+import io.github.professorengineergit.tentako.core.WorkflowRun
 import io.github.professorengineergit.tentako.data.Outbox
+import io.github.professorengineergit.tentako.ui.Background
 import io.github.professorengineergit.tentako.ui.LocalStateColors
+import kotlinx.coroutines.delay
 
 /** octicon-style */
 object ActionsIcons {
@@ -85,11 +95,11 @@ fun runColors(): RunColors {
 @Composable
 fun RunState.color(): Color {
     val c = runColors()
-    return when (this) {
-        RunState.SUCCESS -> c.success
-        RunState.FAILURE, RunState.TIMED_OUT, RunState.STARTUP_FAILURE -> c.failure
-        RunState.QUEUED, RunState.IN_PROGRESS, RunState.WAITING, RunState.ACTION_REQUIRED -> c.attention
-        RunState.CANCELLED, RunState.SKIPPED, RunState.NEUTRAL, RunState.STALE -> c.neutral
+    return when (CheckState.of(this).group) {
+        CheckState.Group.PASSED -> c.success
+        CheckState.Group.FAILED -> c.failure
+        CheckState.Group.RUNNING, CheckState.Group.NEEDS_YOU -> c.attention
+        CheckState.Group.OTHER -> c.neutral
     }
 }
 
@@ -108,16 +118,16 @@ fun RunState.color(): Color {
     RunState.STARTUP_FAILURE -> R.string.actions_state_startup_failure
 }
 
-fun RunState.icon(): ImageVector = when (this) {
-    RunState.SUCCESS -> ActionsIcons.Success
-    RunState.FAILURE, RunState.TIMED_OUT, RunState.STARTUP_FAILURE -> ActionsIcons.Failure
-    RunState.CANCELLED -> ActionsIcons.Cancelled
-    RunState.SKIPPED -> ActionsIcons.Skipped
-    RunState.QUEUED -> ActionsIcons.Queued
-    RunState.IN_PROGRESS -> ActionsIcons.InProgress
-    RunState.WAITING -> ActionsIcons.Waiting
-    RunState.ACTION_REQUIRED -> ActionsIcons.ActionRequired
-    RunState.NEUTRAL, RunState.STALE -> ActionsIcons.Neutral
+fun RunState.icon(): ImageVector = when (CheckState.of(this)) {
+    CheckState.SUCCESS -> ActionsIcons.Success
+    CheckState.FAILURE -> ActionsIcons.Failure
+    CheckState.CANCELLED -> ActionsIcons.Cancelled
+    CheckState.SKIPPED -> ActionsIcons.Skipped
+    // waits for a person or a timer, not for a machine
+    CheckState.QUEUED -> if (this == RunState.WAITING) ActionsIcons.Waiting else ActionsIcons.Queued
+    CheckState.PENDING -> ActionsIcons.InProgress
+    CheckState.ACTION_REQUIRED -> ActionsIcons.ActionRequired
+    CheckState.NEUTRAL -> ActionsIcons.Neutral
 }
 
 /** spins while running; state is the TalkBack label */
@@ -137,14 +147,22 @@ fun RunStateIcon(state: RunState, modifier: Modifier = Modifier, size: Dp = 20.d
     }
 }
 
-/** "1h 4m", "3m 12s", "8s" */
+/** (hours, minutes, seconds) worth saying, zeros at the end are left out */
+internal fun durationParts(millis: Long): Triple<Long, Long, Long> {
+    val seconds = millis / 1000
+    return if (seconds >= 3600) Triple(seconds / 3600, seconds % 3600 / 60, 0) else Triple(0, seconds / 60, seconds % 60)
+}
+
+/** "1h 4m", "3m 12s", "3m", "8s" */
 @Composable
 fun durationText(millis: Long): String {
-    val seconds = millis / 1000
+    val (h, m, s) = durationParts(millis)
     return when {
-        seconds >= 3600 -> stringResource(R.string.actions_duration_hm, seconds / 3600, (seconds % 3600) / 60)
-        seconds >= 60 -> stringResource(R.string.actions_duration_ms, seconds / 60, seconds % 60)
-        else -> stringResource(R.string.actions_duration_s, seconds)
+        h > 0 && m > 0 -> stringResource(R.string.actions_duration_hm, h, m)
+        h > 0 -> stringResource(R.string.actions_duration_h, h)
+        m > 0 && s > 0 -> stringResource(R.string.actions_duration_ms, m, s)
+        m > 0 -> stringResource(R.string.actions_duration_m, m)
+        else -> stringResource(R.string.actions_duration_s, s)
     }
 }
 
@@ -185,5 +203,32 @@ fun FailedChanges(items: List<Outbox.Pending>, modifier: Modifier = Modifier) {
         Change.ENABLE -> R.string.actions_enable_workflow
         Change.DISABLE -> R.string.actions_disable_workflow
         Change.DISPATCH, null -> R.string.actions_run_workflow
+    }
+}
+
+/** null while nothing ran yet, waiting is not run time */
+fun WorkflowRun.runTime(now: Long): Long? = when (state) {
+    RunState.QUEUED, RunState.WAITING, RunState.ACTION_REQUIRED, RunState.SKIPPED -> null
+    else -> durationMillis(now).takeIf { startedAt != null && it >= 1000 }
+}
+
+fun Job.runTime(now: Long): Long? = when (state) {
+    RunState.QUEUED, RunState.WAITING, RunState.ACTION_REQUIRED, RunState.SKIPPED -> null
+    else -> durationMillis(now)
+}
+
+/** looks again every few seconds while [active] and the screen is in front. unchanged answers don't count against the limit */
+@Composable
+fun WhileActive(active: Boolean, seconds: Int, reload: () -> Unit) {
+    val action by rememberUpdatedState(reload)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(active, seconds, lifecycle) {
+        if (!active) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(seconds * 1000L)
+                if (Background.allowed()) action()
+            }
+        }
     }
 }

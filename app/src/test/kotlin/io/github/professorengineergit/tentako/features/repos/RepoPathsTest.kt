@@ -35,6 +35,8 @@ class RepoPathsTest {
     fun releasesSearchAndNew() {
         assertEquals(listOf("octo/hello", "releases", "tag", "v1/rc"), route("/octo/hello/releases/tag/v1/rc"))
         assertEquals(listOf("octo/hello", "releases", "latest"), route("/octo/hello/releases/latest"))
+        assertEquals(RepoPage.Release("octo/hello", null, 77), RepoPaths.decode(RepoPaths.draft("octo/hello", 77)))
+        assertEquals(RepoPage.Release("octo/hello", "draft"), RepoPaths.decode(RepoPaths.release("octo/hello", "draft")))
         assertEquals(listOf("search", "code", "foo bar"), route("/search", mapOf("q" to "foo+bar", "type" to "code")))
         assertEquals(listOf("new"), route("/new"))
         assertEquals(listOf("new", "acme"), route("/organizations/acme/repositories/new"))
@@ -96,5 +98,38 @@ class RepoPathsTest {
         assertEquals("my-project", RepoNames.normalize("my project"))
         assertTrue(RepoNames.isValid("tentako.app"))
         assertFalse(RepoNames.isValid(".."))
+    }
+
+    @Test
+    fun searchLinksKeepPlusAndPercent() {
+        fun q(raw: String) = RepoPaths.route(listOf("search"), mapOf("q" to "decoded once", "?" to raw))
+        assertEquals(RepoPaths.search(SearchScope.REPOSITORIES, "c++"), q("q=c%2B%2B"))
+        assertEquals(RepoPaths.search(SearchScope.REPOSITORIES, "two words"), q("type=x&q=two+words"))
+        assertEquals(RepoPaths.search(SearchScope.REPOSITORIES, "100%"), q("q=100%25"))
+        assertEquals(RepoPaths.search(SearchScope.REPOSITORIES, "two words"), RepoPaths.route(listOf("search"), mapOf("q" to "two+words")))
+    }
+
+    @Test
+    fun blameAndLabelLinksStayInTheApp() {
+        val blame = RepoPaths.route(listOf("o", "r", "blame", "main", "a.kt"), mapOf("#" to "L3"))!!
+        assertEquals(RepoPage.Code("o/r", CodeKind.BLAME, null, listOf("main", "a.kt"), LineRange(3)), RepoPaths.decode(blame))
+        assertEquals(RepoPaths.search(SearchScope.ISSUES, "repo:o/r label:\"good first issue\""), RepoPaths.route(listOf("o", "r", "labels", "good first issue"), emptyMap()))
+        assertNull(RepoPaths.route(listOf("o", "r", "labels"), emptyMap()))
+    }
+
+    @Test fun linksToScreensThatExist() {
+        fun route(link: String, query: Map<String, String> = emptyMap()) = RepoPaths.route(link.split('/'), query)
+        assertEquals(listOf("projects", "repo", "o/r"), route("o/r/projects"))
+        assertEquals(listOf("projects", "org", "o"), route("orgs/o/projects"))
+        assertEquals(listOf("projects", "user", "o"), route("o", mapOf("tab" to "projects")))
+        assertEquals(RepoPage.Projects("o/r"), RepoPaths.decode(listOf("projects", "repo", "o/r")))
+        assertEquals(RepoPage.Projects("o", true), RepoPaths.decode(listOf("projects", "org", "o")))
+        assertEquals(listOf("o/r", "security"), route("o/r/security/dependabot"))
+        assertEquals(listOf("o/r", "insights"), route("o/r/graphs/traffic"))
+        assertEquals(listOf("o/r", "forks"), route("o/r/network"))
+        assertEquals(listOf("search", "code", "repo:o/r a b"), route("o/r/search", mapOf("?" to "q=a+b")))
+        // GitHub's own repositories are repositories, its advisories are not
+        assertEquals(listOf("github/docs"), route("github/docs"))
+        assertEquals(null, route("advisories/GHSA-aaaa-bbbb-cccc"))
     }
 }

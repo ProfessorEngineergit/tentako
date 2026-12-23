@@ -1,5 +1,26 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.ui.ToTop
+import io.github.professorengineergit.tentako.ui.RoleBadge
+import io.github.professorengineergit.tentako.ui.LabelChip
+import io.github.professorengineergit.tentako.features.repos.shareText
+import io.github.professorengineergit.tentako.features.repos.copyText
+import io.github.professorengineergit.tentako.features.repos.ReadableWidth
+import io.github.professorengineergit.tentako.features.issues.hideReasonText
+import io.github.professorengineergit.tentako.features.issues.ReactionBar
+import io.github.professorengineergit.tentako.features.issues.Reaction
+import io.github.professorengineergit.tentako.features.issues.IssueActions
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.lazy.rememberLazyListState
 import io.github.professorengineergit.tentako.features.repos.profileTap
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.foundation.clickable
@@ -25,26 +46,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,197 +78,297 @@ import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.timeText
-import kotlinx.coroutines.delay
+import io.github.professorengineergit.tentako.ui.timeWithin
 
-/** null = the discussion itself */
-private data class ReplyTarget(val commentId: String?, val author: String?)
+/** what is being written: a comment, a reply under [comment], or a new text for it. Everything null = nothing */
+private data class Writing(val comment: String? = null, val author: String? = null, val edit: Boolean = false)
+
+private val writingSaver = listSaver<Writing?, String>(
+    save = { w -> if (w == null) emptyList() else listOf(w.comment.orEmpty(), w.author.orEmpty(), w.edit.toString()) },
+    restore = { l -> if (l.isEmpty()) null else Writing(l[0].ifEmpty { null }, l[1].ifEmpty { null }, l[2].toBoolean()) },
+)
 
 @Composable
 fun DiscussionScreen(repository: String, number: Int, main: MainViewModel) {
     val loader = rememberLoader("discussion:$repository#$number") { PeopleApi.discussion(repository, number, it) }
     val state by loader.state.collectAsStateWithLifecycle()
-    val discussion = state.loaded?.value
-    val webUrl = "${Hosts.web}/$repository/discussions/$number"
     val tag = "discussion:$repository#$number"
-    var replyTo by remember { mutableStateOf<ReplyTarget?>(null) }
+    val own = ownChanges(tag, state.loaded?.fetchedAt)
+    val loaded = state.loaded?.value
+    val discussion = remember(loaded, own) { loaded?.with(own.map { it.body }) }
+    val webUrl = "${Hosts.web}/$repository/discussions/$number"
+    var writing by rememberSaveable(stateSaver = writingSaver) { mutableStateOf(null) }
+    var menu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     OnSent(tag) { loader.load(true) }
+
+    fun send(body: String, snack: Int, idempotent: Boolean = true, onUndo: () -> Unit = {}) {
+        PeopleWrites.graphql(body, tag, snack, idempotent, onUndo = onUndo)
+        if (PeopleApi.demo) loader.edit { it.with(listOf(body)) }
+    }
+
     ScreenScaffold(
-        "$repository #$number", main,
-        actions = { IconButton(onClick = { main.webLink = webUrl }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) } },
-        bottomBar = {
-            if (discussion != null && !discussion.locked) {
-                Surface(tonalElevation = 3.dp, modifier = Modifier.navigationBarsPadding()) {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { replyTo = ReplyTarget(null, null) }.padding(horizontal = 20.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(stringResource(R.string.write_comment), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                        Icon(Icons.AutoMirrored.Filled.Send, null, tint = MaterialTheme.colorScheme.primary)
-                    }
+        // the number first, a long repository name would push it out
+        "#$number", main, subtitle = repository,
+        actions = {
+            IconButton(onClick = { main.webLink = webUrl }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) }
+            IconButton(onClick = { shareText(context, webUrl) }) { Icon(Icons.Filled.Share, stringResource(R.string.share)) }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.copy_link)) }, onClick = { menu = false; copyText(context, "link", webUrl) })
                 }
             }
         },
+        bottomBar = { if (discussion != null) CommentBar(discussion, PeopleDrafts.comment(tag, null)) { writing = Writing() } },
     ) { padding ->
-        LoadedBody(loader, main, webUrl, Modifier.padding(padding)) { d -> DiscussionBody(d, loader, tag, main) { replyTo = it } }
+        LoadedBody(loader, main, webUrl, Modifier.padding(padding)) { d -> DiscussionBody(discussion ?: d, own, tag, main, ::send) { writing = it } }
     }
-    replyTo?.let { target ->
-        if (discussion != null) CommentComposer(discussion, target, tag, loader) { replyTo = null }
+    val target = writing ?: return
+    val d = discussion ?: return
+    val key = if (target.edit) PeopleDrafts.edit(tag, target.comment.orEmpty()) else PeopleDrafts.comment(tag, target.comment)
+    CommentSheet(
+        key, stringResource(if (target.edit) R.string.people_save else if (target.comment == null) R.string.comment else R.string.people_reply),
+        title = if (target.edit) stringResource(R.string.issues_edit_comment) else target.author?.let { stringResource(R.string.people_replying_to, it) },
+        start = if (target.edit) d.all().firstOrNull { it.id == target.comment }?.body.orEmpty() else "",
+        repository = d.repository, onDismiss = { writing = null },
+    ) { text ->
+        val undo = { AppGraph.drafts.put(key, text) }
+        if (target.edit) send(PeopleBodies.editComment(target.comment.orEmpty(), text), R.string.issues_snack_comment_saved, onUndo = undo)
+        // never sent again by itself, GitHub would post it twice
+        else send(PeopleBodies.discussionComment(d.id, text, target.comment), R.string.snack_sending, idempotent = false, onUndo = undo)
+        if (PeopleApi.demo && !target.edit) loader.edit { x ->
+            val mine = DiscussionComment("local-${System.currentTimeMillis()}", PeopleDemo.ME, text, System.currentTimeMillis(), viewerCanUpdate = true, viewerCanDelete = true)
+            if (target.comment == null) x.copy(comments = x.comments + mine)
+            else x.copy(comments = x.comments.map { c -> if (c.id == target.comment) c.copy(replies = c.replies + mine) else c })
+        }
     }
+}
+
+private fun Discussion.all() = comments.flatMap { listOf(it) + it.replies }
+
+private val Discussion.closed get() = locked && !canWrite
+
+@Composable
+private fun CommentBar(d: Discussion, draftKey: String, write: () -> Unit) {
+    val changes by AppGraph.drafts.changes.collectAsStateWithLifecycle()
+    val draft = remember(changes, draftKey) { AppGraph.drafts.get(draftKey).isNotBlank() }
+    Surface(tonalElevation = 3.dp, modifier = Modifier.navigationBarsPadding()) {
+        if (d.closed) Text(
+            stringResource(R.string.issues_locked_notice), Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        else Row(Modifier.fillMaxWidth().clickable(onClick = write).padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(if (draft) R.string.continue_draft else R.string.write_comment), modifier = Modifier.weight(1f),
+                color = if (draft) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Icon(Icons.AutoMirrored.Filled.Send, null, tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+private typealias Send = (body: String, snack: Int, idempotent: Boolean, onUndo: () -> Unit) -> Unit
+
+private fun vote(id: String, up: Boolean, send: Send) = send(
+    PeopleBodies.subject(if (up) PeopleBodies.ADD_UPVOTE else PeopleBodies.REMOVE_UPVOTE, "subjectId", id),
+    if (up) R.string.people_snack_upvoted else R.string.people_snack_upvote_removed, true,
+) {}
+
+private fun react(id: String, reaction: Reaction, add: Boolean, send: Send) =
+    send(PeopleBodies.react(id, reaction, add), if (add) R.string.issues_snack_reacted else R.string.issues_snack_unreacted, true) {}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DiscussionBody(d: Discussion, own: List<Outbox.Pending>, tag: String, main: MainViewModel, send: Send, write: (Writing) -> Unit) {
+    val list = rememberLazyListState()
+    // body and the comment it answers
+    val waiting = remember(own) { own.mapNotNull { p -> OwnMutation.of(p.body)?.takeIf { it.query == PeopleBodies.ADD_COMMENT }?.let { p to it } } }
+    val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            item(key = "head", contentType = "head") {
+                Column(readable) {
+                    Head(d, tag, main, send)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+            d.comments.forEachIndexed { index, c ->
+                if (d.missing > 0 && index == d.gap) item(key = "gap", contentType = "more") { MoreOnWeb(R.plurals.people_more_comments, d.missing, readable) { main.webLink = d.url } }
+                item(key = c.id, contentType = "comment") { Box(readable) { CommentItem(c, d, c, send, write) } }
+                items(c.replies, key = { it.id }, contentType = { "comment" }) { r -> Box(readable) { CommentItem(r, d, c, send, write) } }
+                items(waiting.filter { it.second["replyToId"] == c.id }, key = { it.first.id }, contentType = { "waiting" }) { (p, m) -> Box(readable) { PendingNote(p, m["body"].orEmpty(), d.repository, 1) } }
+                item(key = "end:${c.id}", contentType = "end") {
+                    Column(readable) {
+                        if (c.moreReplies > 0) MoreOnWeb(R.plurals.people_more_replies, c.moreReplies, Modifier.padding(start = 32.dp)) { main.webLink = c.url ?: d.url }
+                        if (!d.closed) TextButton(onClick = { write(Writing(c.id, c.author)) }, modifier = Modifier.padding(start = 44.dp)) { Text(stringResource(R.string.people_reply)) }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+            items(waiting.filter { it.second["replyToId"] == null }, key = { it.first.id }, contentType = { "waiting" }) { (p, m) -> Box(readable) { PendingNote(p, m["body"].orEmpty(), d.repository, 0) } }
+        }
+        ToTop(list, Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+@Composable
+private fun MoreOnWeb(text: Int, count: Int, modifier: Modifier, open: () -> Unit) {
+    Box(modifier.padding(horizontal = 8.dp)) { TextButton(onClick = open) { Text(pluralStringResource(text, count, count)) } }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DiscussionBody(d: Discussion, loader: Loader<Discussion>, tag: String, main: MainViewModel, reply: (ReplyTarget) -> Unit) {
-    val pending = pendingWith(tag)
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(d.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text(
-                    listOfNotNull(d.category?.let { c -> listOfNotNull(d.categoryEmoji?.let(Emoji::replace), c).joinToString(" ") }, d.author, timeText(d.createdAt))
-                        .joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (d.labels.isNotEmpty()) {
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        d.labels.forEach { (name, color) -> io.github.professorengineergit.tentako.ui.LabelChip(name, color) }
-                    }
-                }
-                if (d.answered) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp), tint = LocalStateColors.current.open)
-                        Text(stringResource(R.string.people_answered), color = LocalStateColors.current.open, modifier = Modifier.padding(start = 6.dp))
-                    }
-                }
-                if (d.body.isNotBlank()) MarkdownText(d.body, repository = d.repository)
-                d.poll?.let { Poll(it, main, d.url) }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Upvote(d.id, d.upvotes, d.viewerHasUpvoted, d.viewerCanUpvote, tag) { up -> loader.edit { it.copy(viewerHasUpvoted = up, upvotes = it.upvotes + if (up) 1 else -1) } }
-                    Reactions(d.reactions)
-                }
-                FailedChanges(tag)
+private fun Head(d: Discussion, tag: String, main: MainViewModel, send: Send) {
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(codeText(d.title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Avatar(d.author, null, 24.dp, Modifier.profileTap(d.author, true))
+            Text(
+                listOfNotNull(
+                    d.category?.let { c -> listOfNotNull(d.categoryEmoji?.let(Emoji::replace), c).joinToString(" ") },
+                    stringResource(R.string.opened_by, d.author, timeWithin(d.createdAt)), if (d.edited) stringResource(R.string.comment_edited) else null,
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (d.labels.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                d.labels.forEach { (name, color) -> LabelChip(name, color) }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        items(d.comments, key = { it.id }) { c ->
-            CommentItem(c, d, loader, tag, depth = 0)
-            c.replies.forEach { r -> CommentItem(r, d, loader, tag, depth = 1) }
-            pending.filter { it.error == null && it.body?.contains("\"replyToId\":\"${c.id}\"") == true }.forEach { PendingNote(it, 1) }
-            if (!d.locked) {
-                TextButton(onClick = { reply(ReplyTarget(c.id, c.author)) }, modifier = Modifier.padding(start = 44.dp)) {
-                    Text(stringResource(R.string.people_reply))
-                }
+        if (d.answered) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp), tint = LocalStateColors.current.open)
+                Text(stringResource(R.string.people_answered), color = LocalStateColors.current.open, modifier = Modifier.padding(start = 6.dp))
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        items(pending.filter { it.error == null && it.body?.contains("addDiscussionComment") == true && !it.body.contains("replyToId") }, key = { it.id }) {
-            PendingNote(it, 0)
+        if (d.body.isNotBlank()) MarkdownText(d.body, repository = d.repository)
+        d.poll?.let { Poll(it, main, d.url) }
+        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Upvote(d.upvotes, d.viewerHasUpvoted, d.viewerCanUpvote) { vote(d.id, it, send) }
+            ReactionBar(d.reactions, enabled = d.viewerCanReact) { r, add -> react(d.id, r, add, send) }
         }
+        FailedChanges(tag)
     }
 }
 
 @Composable
-private fun PendingNote(item: Outbox.Pending, depth: Int) {
-    val text = remember(item.body) {
-        runCatching {
-            io.github.professorengineergit.tentako.core.GitHubApi.decoder.parseToJsonElement(item.body.orEmpty())
-                .let { (it as kotlinx.serialization.json.JsonObject)["variables"] as kotlinx.serialization.json.JsonObject }
-                .let { (it["input"] as kotlinx.serialization.json.JsonObject)["body"] }
-                .let { (it as kotlinx.serialization.json.JsonPrimitive).content }
-        }.getOrDefault("")
-    }
+private fun PendingNote(item: Outbox.Pending, text: String, repository: String, depth: Int) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.padding(start = 12.dp + 32.dp * depth, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        modifier = Modifier.padding(start = 12.dp + 32.dp * depth, end = 12.dp, top = 6.dp, bottom = 6.dp).fillMaxWidth(),
     ) {
         Column(Modifier.padding(12.dp)) {
             Text(
                 stringResource(if (item.notBefore > System.currentTimeMillis()) R.string.pending_soon else R.string.pending_sending),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            MarkdownText(text)
+            MarkdownText(text, repository = repository)
         }
     }
 }
 
+/** [parent] is [c] itself for a comment, for a reply the comment above it: GitHub has one level only */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CommentItem(c: DiscussionComment, d: Discussion, loader: Loader<Discussion>, tag: String, depth: Int) {
+private fun CommentItem(c: DiscussionComment, d: Discussion, parent: DiscussionComment, send: Send, write: (Writing) -> Unit) {
     val answerColor = LocalStateColors.current.open
+    val reply = c.id != parent.id
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    var open by rememberSaveable(c.id) { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().padding(start = 20.dp + 32.dp * depth, end = 20.dp, top = 12.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(start = if (reply) 52.dp else 20.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(c.author, null, 24.dp, Modifier.profileTap(c.author, true))
-            Text(c.author, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
-            Text(" · " + timeText(c.createdAt), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            if (c.isAnswer) {
-                Icon(Icons.Outlined.CheckCircle, null, Modifier.size(16.dp), tint = answerColor)
-                Text(stringResource(R.string.people_answer), color = answerColor, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp))
-            }
-        }
-        if (c.isAnswer) {
-            HorizontalDivider(thickness = 2.dp, color = answerColor)
-        }
-        MarkdownText(c.body, repository = d.repository)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (depth == 0) {
-                Upvote(c.id, c.upvotes, c.viewerHasUpvoted, c.viewerCanUpvote, tag) { up ->
-                    loader.edit { it.copy(comments = it.comments.map { x -> if (x.id == c.id) x.copy(viewerHasUpvoted = up, upvotes = x.upvotes + if (up) 1 else -1) else x }) }
+            FlowRow(Modifier.weight(1f).padding(start = 8.dp), itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(c.author, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.profileTap(c.author, true))
+                RoleBadge(c.association, author = c.author == d.author)
+                Text(
+                    listOfNotNull(timeText(c.createdAt), if (c.edited) stringResource(R.string.comment_edited) else null).joinToString(" · "),
+                    style = MaterialTheme.typography.labelLarge, color = muted,
+                )
+                if (c.isAnswer) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.CheckCircle, null, Modifier.size(16.dp), tint = answerColor)
+                    Text(stringResource(R.string.people_answer), color = answerColor, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp))
                 }
             }
-            Reactions(c.reactions)
-            Spacer(Modifier.weight(1f))
-            if (depth == 0 && d.answerable && (c.viewerCanMarkAsAnswer || c.viewerCanUnmarkAsAnswer)) {
-                val mark = !c.isAnswer
-                TextButton(onClick = {
-                    PeopleWrites.graphql(
-                        PeopleBodies.subject(if (mark) PeopleBodies.MARK_ANSWER else PeopleBodies.UNMARK_ANSWER, "id", c.id), tag,
-                        if (mark) R.string.people_snack_marked_answer else R.string.people_snack_unmarked_answer, idempotent = true,
-                    )
-                    loader.edit {
-                        it.copy(answered = mark, comments = it.comments.map { x ->
-                            x.copy(isAnswer = if (x.id == c.id) mark else x.isAnswer && !mark, viewerCanMarkAsAnswer = if (x.id == c.id) !mark else x.viewerCanMarkAsAnswer || mark, viewerCanUnmarkAsAnswer = x.id == c.id && mark)
-                        })
-                    }
-                }) { Text(stringResource(if (mark) R.string.people_mark_answer else R.string.people_unmark_answer)) }
+            CommentMenu(c, d, parent, send, write)
+        }
+        if (c.isAnswer) HorizontalDivider(Modifier.padding(end = 12.dp), thickness = 2.dp, color = answerColor)
+        if (c.hidden != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.issues_hidden_as, hideReasonText(c.hidden)), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = muted)
+            TextButton(onClick = { open = !open }) { Text(stringResource(if (open) R.string.issues_hide_again else R.string.issues_show_hidden)) }
+        }
+        if (c.hidden == null || open) {
+            Box(Modifier.padding(end = 12.dp)) { MarkdownText(c.body, repository = d.repository) }
+            FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!reply) Upvote(c.upvotes, c.viewerHasUpvoted, c.viewerCanUpvote) { vote(c.id, it, send) }
+                ReactionBar(c.reactions, enabled = c.viewerCanReact) { r, add -> react(c.id, r, add, send) }
+                if (!reply && d.answerable && (c.viewerCanMarkAsAnswer || c.viewerCanUnmarkAsAnswer)) {
+                    val mark = !c.isAnswer
+                    TextButton(onClick = {
+                        send(
+                            PeopleBodies.subject(if (mark) PeopleBodies.MARK_ANSWER else PeopleBodies.UNMARK_ANSWER, "id", c.id),
+                            if (mark) R.string.people_snack_marked_answer else R.string.people_snack_unmarked_answer, true,
+                        ) {}
+                    }) { Text(stringResource(if (mark) R.string.people_mark_answer else R.string.people_unmark_answer)) }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Upvote(subjectId: String, count: Int, mine: Boolean, can: Boolean, tag: String, local: (Boolean) -> Unit) {
+private fun CommentMenu(c: DiscussionComment, d: Discussion, parent: DiscussionComment, send: Send, write: (Writing) -> Unit) {
+    val context = LocalContext.current
+    val tag = "discussion:${d.repository}#${d.number}"
+    var menu by remember { mutableStateOf(false) }
+    var confirm by rememberSaveable(c.id) { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            @Composable
+            fun entry(text: Int, color: Color = Color.Unspecified, action: () -> Unit) =
+                DropdownMenuItem(text = { Text(stringResource(text), color = color) }, onClick = { menu = false; action() })
+            if (!d.closed) entry(R.string.issues_quote_reply) {
+                val key = PeopleDrafts.comment(tag, parent.id)
+                val before = AppGraph.drafts.get(key)
+                AppGraph.drafts.put(key, (if (before.isBlank()) "" else before.trimEnd() + "\n\n") + IssueActions.quoted(c.body))
+                write(Writing(parent.id, parent.author))
+            }
+            entry(R.string.copy_text) { copyText(context, "comment", c.body) }
+            c.url?.let { url -> entry(R.string.copy_link) { copyText(context, "link", url) } }
+            if (c.viewerCanUpdate) entry(R.string.people_edit) { write(Writing(c.id, c.author, edit = true)) }
+            if (c.viewerCanDelete) entry(R.string.people_delete, MaterialTheme.colorScheme.error) { confirm = true }
+        }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text(stringResource(R.string.issues_delete_comment_title)) },
+        text = { Text(stringResource(R.string.people_delete_comment_text, c.author)) },
+        confirmButton = {
+            TextButton(onClick = { confirm = false; send(PeopleBodies.subject(PeopleBodies.DELETE_COMMENT, "id", c.id), R.string.issues_snack_comment_deleted, true) {} }) {
+                Text(stringResource(R.string.people_delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun Upvote(count: Int, mine: Boolean, can: Boolean, vote: (Boolean) -> Unit) {
     val label = stringResource(if (mine) R.string.people_remove_upvote else R.string.people_upvote)
     val content: @Composable () -> Unit = {
         Icon(Icons.Outlined.KeyboardArrowUp, label, Modifier.size(18.dp))
         Spacer(Modifier.width(4.dp))
         Text(count.toString())
     }
-    val onClick = {
-        val up = !mine
-        local(up)
-        PeopleWrites.graphql(
-            PeopleBodies.subject(if (up) PeopleBodies.ADD_UPVOTE else PeopleBodies.REMOVE_UPVOTE, "subjectId", subjectId), tag,
-            if (up) R.string.people_snack_upvoted else R.string.people_snack_upvote_removed, idempotent = true,
-        )
-        Unit
-    }
+    val onClick = { vote(!mine) }
     if (mine) FilledTonalButton(onClick = onClick, enabled = can || mine, contentPadding = PaddingValues(horizontal = 12.dp)) { content() }
     else OutlinedButton(onClick = onClick, enabled = can, contentPadding = PaddingValues(horizontal = 12.dp)) { content() }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Reactions(reactions: List<Reaction>) {
-    if (reactions.isEmpty()) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        reactions.forEach { r ->
-            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Text("${r.emoji} ${r.count}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
-            }
-        }
-    }
 }
 
 /** read-only, the API can't vote */
@@ -280,66 +392,6 @@ private fun Poll(poll: Poll, main: MainViewModel, url: String) {
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             TextButton(onClick = { main.webLink = url }) { Text(stringResource(R.string.people_vote_on_web)) }
-        }
-    }
-}
-
-/** never auto-resent, GitHub would post it twice */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CommentComposer(d: Discussion, target: ReplyTarget, tag: String, loader: Loader<Discussion>, onDismiss: () -> Unit) {
-    val key = "discussion:${d.repository}#${d.number}:${target.commentId ?: "top"}"
-    var text by rememberSaveable(key) { mutableStateOf(AppGraph.drafts.get(key)) }
-    var preview by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(text) {
-        delay(300)
-        AppGraph.drafts.put(key, text)
-    }
-    ModalBottomSheet(onDismissRequest = { AppGraph.drafts.put(key, text); onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            target.author?.let { Text(stringResource(R.string.people_replying_to, it), style = MaterialTheme.typography.labelLarge) }
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(selected = !preview, onClick = { preview = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.write)) }
-                SegmentedButton(selected = preview, onClick = { preview = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.preview)) }
-            }
-            if (preview) {
-                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    if (text.isBlank()) Text(stringResource(R.string.nothing_to_preview), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else MarkdownText(text, repository = d.repository)
-                }
-            } else {
-                OutlinedTextField(
-                    text, { text = it }, minLines = 6, maxLines = 14, placeholder = { Text(stringResource(R.string.comment_placeholder)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (text.isBlank()) "" else stringResource(R.string.draft_saved), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
-                )
-                Button(onClick = {
-                    val body = text.trim()
-                    AppGraph.drafts.put(key, "")
-                    if (PeopleApi.demo) {
-                        val mine = DiscussionComment("local-${System.currentTimeMillis()}", PeopleDemo.ME, body, System.currentTimeMillis())
-                        loader.edit { x ->
-                            if (target.commentId == null) x.copy(comments = x.comments + mine)
-                            else x.copy(comments = x.comments.map { c -> if (c.id == target.commentId) c.copy(replies = c.replies + mine) else c })
-                        }
-                    }
-                    PeopleWrites.graphql(
-                        PeopleBodies.discussionComment(d.id, body, target.commentId), tag, R.string.snack_sending, idempotent = false,
-                        onUndo = { AppGraph.drafts.put(key, body) },
-                    )
-                    text = ""
-                    onDismiss()
-                }, enabled = text.isNotBlank()) {
-                    Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(if (target.commentId == null) R.string.comment else R.string.people_reply))
-                }
-            }
         }
     }
 }

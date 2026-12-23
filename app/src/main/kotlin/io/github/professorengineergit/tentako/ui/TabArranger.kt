@@ -1,5 +1,10 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.drag
@@ -32,7 +37,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,7 +71,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -77,7 +80,6 @@ import io.github.professorengineergit.tentako.data.Tabs
 import kotlin.math.roundToInt
 
 // bottom bar gets too crowded to hit beyond this
-private const val MAX_TABS = 6
 
 // long press on the tab bar. drag up out of the bar to remove, down from the tray to add, applies on release. see docs/INTERACTION.md
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -119,7 +121,7 @@ fun TabArranger(main: MainViewModel) {
                 haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
             }
             at.y <= bar.bottom + below -> {
-                if (!inBar && order.size >= MAX_TABS) return
+                if (!inBar && order.size >= Tabs.MAX) return
                 val slot = Tabs.slotAt(at.x, bar.left, bar.width, if (inBar) order.size else order.size + 1)
                 if (!inBar || order.indexOf(tab) != slot) {
                     order = Tabs.place(order, tab, slot)
@@ -167,7 +169,7 @@ fun TabArranger(main: MainViewModel) {
                             val start = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
                             if (start == null) {
                                 // tap in the tray appends
-                                if (hit.key !in order && order.size < MAX_TABS) {
+                                if (hit.key !in order && order.size < Tabs.MAX) {
                                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                     commit(order + hit.key)
                                 }
@@ -185,14 +187,29 @@ fun TabArranger(main: MainViewModel) {
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
-                    BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
-                    Text(stringResource(R.string.arrange_title), style = MaterialTheme.typography.titleLarge)
-                    Text(
+                val low = LocalWindowShape.current.low
+                val narrow = LocalWindowShape.current.width < 480
+                // the tiles can't scroll, a drag moves them; so everything has to fit
+                val tile = 64.dp + 16.dp * (density.fontScale - 1f).coerceAtLeast(0f)
+                val more = @Composable { TextButton(onClick = { close(); main.layoutSheet = true }) { Text(stringResource(R.string.arrange_more)) } }
+                val finish = @Composable { Button(onClick = { close() }) { Text(stringResource(R.string.arrange_done)) } }
+                Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
+                    if (low) Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.arrange_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (!narrow) more()
+                        finish()
+                    } else {
+                        BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
+                        Text(stringResource(R.string.arrange_title), style = MaterialTheme.typography.titleLarge)
+                    }
+                    if (!low) Text(
                         stringResource(R.string.arrange_hint), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
                     )
-                    Text(stringResource(R.string.arrange_tray), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.arrange_tray), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        if (low && narrow) more()
+                    }
                     FlowRow(
                         Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -206,10 +223,10 @@ fun TabArranger(main: MainViewModel) {
                         tray.forEach { tab ->
                             TabTile(
                                 tab, ghost = tab == dragged,
-                                Modifier.size(84.dp, 64.dp).onGloballyPositioned { chips[tab] = it.boundsInRoot() }
+                                Modifier.size(84.dp, tile).onGloballyPositioned { chips[tab] = it.boundsInRoot() }
                                     .semantics {
                                         customActions = listOf(CustomAccessibilityAction(addLabel) {
-                                            if (order.size < MAX_TABS) commit(order + tab); true
+                                            if (order.size < Tabs.MAX) commit(order + tab); true
                                         })
                                     },
                             )
@@ -218,7 +235,7 @@ fun TabArranger(main: MainViewModel) {
                     Spacer(Modifier.height(8.dp))
                     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
                         Row(
-                            Modifier.fillMaxWidth().height(80.dp).padding(6.dp).onGloballyPositioned { bar = it.boundsInRoot() },
+                            Modifier.fillMaxWidth().height(tile + 16.dp).padding(6.dp).onGloballyPositioned { bar = it.boundsInRoot() },
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             order.forEachIndexed { index, tab ->
@@ -231,16 +248,19 @@ fun TabArranger(main: MainViewModel) {
                             }
                         }
                     }
-                    if (order.size >= MAX_TABS) {
+                    if (order.size >= Tabs.MAX) {
                         Text(
-                            stringResource(R.string.arrange_full, MAX_TABS), style = MaterialTheme.typography.bodySmall,
+                            stringResource(R.string.arrange_full, Tabs.MAX), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
                         )
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { close(); main.layoutSheet = true }) { Text(stringResource(R.string.arrange_more)) }
-                        Spacer(Modifier.weight(1f))
-                        Button(onClick = { close() }) { Text(stringResource(R.string.arrange_done)) }
+                    // one below the other once large text needs the width
+                    if (!low) FlowRow(
+                        Modifier.fillMaxWidth().padding(top = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        more()
+                        finish()
                     }
                 }
             }
@@ -290,10 +310,7 @@ private fun TabTile(tab: TabId, ghost: Boolean, modifier: Modifier = Modifier, i
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             Icon(tabIcon(tab), null, Modifier.size(22.dp))
-            Text(
-                stringResource(tabLabel(tab)), style = MaterialTheme.typography.labelMedium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
-            )
+            TabText(stringResource(tabLabel(tab)), Modifier.padding(top = 4.dp), MaterialTheme.typography.labelMedium)
         }
     }
 }

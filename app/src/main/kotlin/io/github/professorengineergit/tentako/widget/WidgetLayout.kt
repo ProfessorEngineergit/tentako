@@ -34,33 +34,83 @@ object WidgetLayout {
         Density.SPACIOUS -> 6f
     }
 
-    fun rowHeight(style: WidgetStyle, fields: Set<Field>, titleLines: Int = 1): Float {
-        val title = 19f * style.textScale * titleLines
-        val meta = if (fields.any { it != Field.LABELS }) 16f * style.textScale else 0f
-        val labels = if (Field.LABELS in fields) 16f * style.textScale else 0f
-        return title + meta + labels * 0.5f + 2 * rowPadding(style.density) + rowGap(style.density)
+    /** roughly, launchers don't let a widget measure. [zoom]: the widget's text size times the phone's */
+    fun textWidth(text: String, sp: Float, zoom: Float): Float =
+        text.sumOf(::letterWidth).toFloat() * sp * zoom
+
+    /** in the system font, as a share of the text size */
+    private fun letterWidth(c: Char): Double = when {
+        c.code >= 0x2E80 -> 1.0
+        c in "iljI|.,:;'! -()" -> 0.27
+        c in "frt" -> 0.35
+        c in "mwMW@" -> 0.85
+        c.isUpperCase() -> 0.65
+        else -> 0.55
     }
 
-    /** at least one; setting 0 = no cap */
-    fun rowsThatFit(availableDp: Float, rowHeightDp: Float, setting: Int): Int {
-        val fit = max(1, floor(availableDp / rowHeightDp).toInt())
-        return if (setting > 0) minOf(fit, setting) else fit
+    /** [sp], or less if [text] has a word that doesn't fit into [widthDp] */
+    fun fittingSize(text: String, sp: Float, zoom: Float, widthDp: Float): Float {
+        val longest = text.split(' ').maxOf { textWidth(it, sp, zoom) }
+        return if (longest <= widthDp) sp else sp * widthDp / longest
     }
 
-    fun headerHeight(style: WidgetStyle): Float = if (style.showHeader) 30f * style.textScale + 6f else 0f
+    /** with the gap below it */
+    fun rowHeight(style: WidgetStyle, zoom: Float, title: String, titleWidthDp: Float, meta: Boolean, labels: Boolean): Float {
+        val lines = if (style.density == Density.COMPACT || textWidth(title, 14f, zoom) <= titleWidthDp) 1 else 2
+        return 19f * zoom * lines + (if (meta) 16f * zoom else 0f) + (if (labels) 16f * zoom + 3f else 0f) + 2 * rowPadding(style.density) + rowGap(style.density)
+    }
+
+    /** at least one */
+    fun rowsThatFit(availableDp: Float, heights: List<Float>): Int {
+        var left = availableDp
+        return max(1, heights.takeWhile { left -= it; left >= 0 }.size)
+    }
+
+    /** what a header has room for: [pill], [title] or neither */
+    data class HeaderParts(val pill: Boolean, val title: Boolean)
+
+    fun headerParts(widthDp: Float, zoom: Float, title: String, pill: String?, buttons: Int): HeaderParts {
+        val room = widthDp - HEADER_ICON - buttons * BUTTON
+        val pillWidth = if (pill == null) 0f else textWidth(pill, 13f, zoom) + 26f
+        val showPill = pill != null && pillWidth <= room
+        // a cut title still helps with a few letters, not with one
+        return HeaderParts(showPill, room - (if (showPill) pillWidth else 0f) >= textWidth(title.take(5), 15f, zoom))
+    }
+
+    private const val HEADER_ICON = 32f
+
+    /** a button in it is a full touch target high */
+    fun headerHeight(style: WidgetStyle, buttons: Boolean, zoom: Float = style.textScale): Float = when {
+        !style.showHeader -> 0f
+        buttons -> max(BUTTON, 24f * zoom)
+        else -> 24f * zoom + 10f
+    }
+
+    const val BUTTON = 48f
 
     fun actionGrid(widthDp: Float, heightDp: Float, count: Int): Pair<Int, Int> {
         if (count <= 0) return 1 to 1
         val maxColumns = max(1, (widthDp / 56f).toInt())
         val maxRows = max(1, (heightDp / 56f).toInt())
+        fun columns(rows: Int) = minOf(count, maxColumns, (count + rows - 1) / rows)
         // fewest rows first, then fewest columns: 4 buttons go 2+2, not 3+1
         val rows = minOf(maxRows, (count + maxColumns - 1) / maxColumns)
-        val columns = minOf(count, maxColumns, (count + rows - 1) / rows)
-        return columns to rows
+        // more rows rather than tall, narrow buttons, best without a hole in the last one
+        fun tall(rows: Int) = heightDp / rows > 1.6f * widthDp / columns(rows)
+        if (!tall(rows)) return columns(rows) to rows
+        val better = (rows + 1..minOf(maxRows, count)).filter { !tall(it) }
+        val best = better.firstOrNull { it * columns(it) == count } ?: better.firstOrNull() ?: rows
+        return columns(best) to best
     }
 
-    fun actionLabels(widthDp: Float, heightDp: Float, columns: Int, rows: Int): Boolean =
-        widthDp / columns >= 64f && heightDp / rows >= 64f
+    /** lines the names get, 0 = icons only */
+    fun actionLabelLines(widthDp: Float, heightDp: Float, columns: Int, rows: Int, names: List<String>, zoom: Float): Int {
+        val width = widthDp / columns - 14f
+        val height = heightDp / rows - 14f - 26f
+        val oneLine = names.all { textWidth(it, 11f, zoom) <= width }
+        val lines = if (oneLine) 1 else if (names.all { n -> n.split(' ').all { textWidth(it, 11f, zoom) <= width } }) 2 else 0
+        return if (lines * 14f * zoom <= height) lines else 0
+    }
 
     enum class AgeUnit { NOW, MINUTES, HOURS, DAYS, WEEKS, YEARS }
 
@@ -88,9 +138,17 @@ object WidgetLayout {
 
     /** unread left after "mark all as read" */
     fun unreadCount(entry: InboxEntry, readBefore: Long, config: WidgetConfig? = null): Int {
-        if (readBefore <= 0 && (config == null || config.filters.isEmpty())) return entry.unread
         val reasons = config?.filters?.map { it.reason }?.toSet().orEmpty()
+        if (readBefore <= 0 && reasons.isEmpty()) return entry.unread
+        if (readBefore <= 0 && entry.reasons.isNotEmpty()) return reasons.sumOf { entry.reasons[it] ?: 0 }
         return entry.items.count { it.unread && it.updatedAt > readBefore && (reasons.isEmpty() || it.reason in reasons) }
+    }
+
+    /** null = nothing known. "+" when GitHub has more than were loaded */
+    fun unreadText(entry: InboxEntry?, readBefore: Long, config: WidgetConfig): String? {
+        if (entry == null || entry.problem != null) return null
+        val count = unreadCount(entry, readBefore, config)
+        return if (entry.more && readBefore <= 0 && config.filters.isEmpty()) "$count+" else "$count"
     }
 
     /** e.g. "owner/repo #12 · @author · 3 h" */

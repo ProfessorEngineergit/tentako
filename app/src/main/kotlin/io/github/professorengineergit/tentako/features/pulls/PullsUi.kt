@@ -6,6 +6,7 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.core.CheckState
 import io.github.professorengineergit.tentako.ui.TentakoLoader
 import io.github.professorengineergit.tentako.ui.RefreshBox
 import android.content.ClipData
@@ -57,7 +58,11 @@ import io.github.professorengineergit.tentako.ui.StaleBanner
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.isDark
 import io.github.professorengineergit.tentako.ui.problem
+import androidx.compose.ui.unit.Dp
 import io.github.professorengineergit.tentako.core.ItemState
+import io.github.professorengineergit.tentako.features.actions.ActionsIcons
+import io.github.professorengineergit.tentako.core.RunState
+import io.github.professorengineergit.tentako.features.actions.RunStateIcon
 import io.github.professorengineergit.tentako.ui.LocalSettings
 import androidx.compose.foundation.isSystemInDarkTheme
 import kotlin.coroutines.cancellation.CancellationException
@@ -109,7 +114,8 @@ class Loader<T>(private val fetch: suspend (refresh: Boolean) -> Loaded<T>) : Vi
                 current.update { s -> if (loaded.stale != null && s.loaded != null && s.loaded.stale == null) s else s.copy(loaded = loaded, failure = null) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                current.update { it.copy(failure = e.failure()) }
             }
         }
     }
@@ -128,12 +134,21 @@ fun <T> LoadedContent(
     webUrl: String?,
     modifier: Modifier = Modifier,
     onRevalidate: (Boolean) -> Unit = { onRefresh() },
+    /** whose changes reload it */
+    scopes: Set<String> = setOf(io.github.professorengineergit.tentako.data.Freshness.ANY),
     content: @Composable (T) -> Unit,
 ) {
     val loaded = state.loaded
-    io.github.professorengineergit.tentako.ui.KeepFresh(loaded?.fetchedAt, failed = loaded == null && state.failure != null, busy = state.loading) { onRevalidate(it) }
+    io.github.professorengineergit.tentako.ui.KeepFresh(loaded?.fetchedAt, failed = loaded == null && state.failure != null, busy = state.loading, scopes = scopes) { onRevalidate(it) }
     Column(modifier.fillMaxSize()) {
         StaleBanner(loaded?.stale, loaded?.fetchedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        // what is on screen is older than what was asked for
+        if (loaded != null && loaded.stale == null) state.failure?.let { f ->
+            Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(f.problem.message(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                TextButton(onClick = onRefresh) { Text(stringResource(R.string.retry)) }
+            }
+        }
         RefreshBox(isRefreshing = state.loading && loaded != null, onRefresh = onRefresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
             val failure = state.failure
             when {
@@ -157,35 +172,51 @@ fun checkColor(state: CheckState): Color {
     return when (state) {
         CheckState.SUCCESS -> states.open
         CheckState.FAILURE -> states.closed
-        CheckState.PENDING -> if (darkTheme()) Color(0xFFD29922) else Color(0xFF9A6700)
+        CheckState.PENDING, CheckState.QUEUED, CheckState.ACTION_REQUIRED -> io.github.professorengineergit.tentako.features.actions.runColors().attention
         else -> states.neutral
     }
-}
-
-fun checkIcon(state: CheckState): ImageVector = when (state) {
-    CheckState.SUCCESS -> Icons.Filled.Check
-    CheckState.FAILURE -> Icons.Filled.Close
-    CheckState.PENDING -> TentakoIcons.Snooze
-    CheckState.SKIPPED, CheckState.NEUTRAL -> TentakoIcons.NotPlanned
-    CheckState.CANCELLED -> TentakoIcons.NotPlanned
 }
 
 fun checkText(state: CheckState): Int = when (state) {
     CheckState.SUCCESS -> R.string.pulls_check_success
     CheckState.FAILURE -> R.string.pulls_check_failure
     CheckState.PENDING -> R.string.pulls_check_pending
+    CheckState.QUEUED -> R.string.pulls_check_waiting
+    CheckState.ACTION_REQUIRED -> R.string.pulls_check_action_required
     CheckState.NEUTRAL -> R.string.pulls_check_neutral
     CheckState.SKIPPED -> R.string.pulls_check_skipped
     CheckState.CANCELLED -> R.string.pulls_check_cancelled
 }
 
+/** the same signs as in Actions, it's the same check */
 @Composable
-fun CheckIcon(state: CheckState, modifier: Modifier = Modifier) =
-    Icon(checkIcon(state), stringResource(checkText(state)), modifier.size(18.dp), tint = checkColor(state))
+fun CheckIcon(state: CheckState, modifier: Modifier = Modifier, size: Dp = 18.dp) = RunStateIcon(
+    when (state) {
+        CheckState.SUCCESS -> RunState.SUCCESS
+        CheckState.FAILURE -> RunState.FAILURE
+        CheckState.PENDING -> RunState.IN_PROGRESS
+        CheckState.QUEUED -> RunState.QUEUED
+        CheckState.ACTION_REQUIRED -> RunState.ACTION_REQUIRED
+        CheckState.NEUTRAL -> RunState.NEUTRAL
+        CheckState.SKIPPED -> RunState.SKIPPED
+        CheckState.CANCELLED -> RunState.CANCELLED
+    },
+    modifier, size,
+)
+
+/** GitHub's word for how it ended, or what a status says about itself */
+@Composable
+fun checkDetail(check: CheckItem): String = when (check.detail) {
+    "timed_out" -> stringResource(R.string.pulls_check_timed_out)
+    "stale" -> stringResource(R.string.pulls_check_stale)
+    "startup_failure" -> stringResource(R.string.pulls_check_startup_failure)
+    null, "", "success", "failure", "neutral", "cancelled", "skipped", "in_progress", "completed", "queued", "waiting", "requested", "pending", "action_required" -> stringResource(checkText(check.state))
+    else -> check.detail
+}
 
 fun reviewIcon(state: ReviewState): ImageVector = when (state) {
     ReviewState.APPROVED -> Icons.Filled.Check
-    ReviewState.CHANGES_REQUESTED -> TentakoIcons.IssueOpen
+    ReviewState.CHANGES_REQUESTED -> ActionsIcons.Annotation
     ReviewState.COMMENTED -> TentakoIcons.Discussion
     ReviewState.DISMISSED -> TentakoIcons.NotPlanned
     ReviewState.PENDING -> Icons.Filled.Create
@@ -223,7 +254,12 @@ fun copy(context: Context, text: String) {
 
 /** waiting or refused, with Retry/Discard */
 @Composable
-fun PendingChanges(items: List<Outbox.Pending>, onDiscard: (Outbox.Pending) -> Unit, modifier: Modifier = Modifier) {
+fun PendingChanges(
+    items: List<Outbox.Pending>,
+    onDiscard: (Outbox.Pending) -> Unit,
+    modifier: Modifier = Modifier,
+    onRetry: (Outbox.Pending) -> Unit = { AppGraph.outbox.retry(it.id) },
+) {
     val online by AppGraph.connectivity.state.collectAsStateWithLifecycle()
     if (items.isEmpty()) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -237,6 +273,10 @@ fun PendingChanges(items: List<Outbox.Pending>, onDiscard: (Outbox.Pending) -> U
                 Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                         Text(stringResource(change.label), style = MaterialTheme.typography.labelLarge)
+                        // enough of it to know which one, and to see that it isn't lost
+                        if (change in WRITTEN) ReviewPayload.textOf(item.body)?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
                         Text(
                             when {
                                 failed -> stringResource(R.string.pending_failed, item.error.orEmpty())
@@ -248,27 +288,33 @@ fun PendingChanges(items: List<Outbox.Pending>, onDiscard: (Outbox.Pending) -> U
                             color = if (failed) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (failed) TextButton(onClick = { AppGraph.outbox.retry(item.id) }) { Text(stringResource(R.string.retry)) }
-                    TextButton(onClick = { onDiscard(item) }) { Text(stringResource(R.string.pulls_discard)) }
+                    if (failed) TextButton(onClick = { onRetry(item) }) { Text(stringResource(R.string.retry)) }
+                    TextButton(onClick = { onDiscard(item) }) { Text(stringResource(if (change in WRITTEN) R.string.back_to_draft else R.string.pulls_discard)) }
                 }
             }
         }
     }
 }
 
+/** changes that hold something typed. Taken back, that becomes a draft again */
+private val WRITTEN = setOf(Change.REVIEW, Change.COMMENT, Change.REPLY)
+
+/** part of the screen is missing, which must not read as "there is none" */
+@Composable
+fun Partial(onRetry: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Hint(stringResource(R.string.pulls_partial), Modifier.weight(1f))
+    TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+}
+
+@Composable
+fun Notice(text: String) = Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
+}
+
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier) = Text(
     text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier,
 )
-
-fun durationText(context: Context, millis: Long): String {
-    val seconds = millis / 1000
-    return when {
-        seconds < 60 -> context.getString(R.string.pulls_duration_seconds, seconds.toInt())
-        seconds < 3600 -> context.getString(R.string.pulls_duration_minutes, (seconds / 60).toInt(), (seconds % 60).toInt())
-        else -> context.getString(R.string.pulls_duration_hours, (seconds / 3600).toInt(), ((seconds % 3600) / 60).toInt())
-    }
-}
 
 @Composable
 fun SearchField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {

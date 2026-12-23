@@ -48,6 +48,21 @@ class TabsTest {
     }
 
     @Test
+    fun aFullBarTakesNoMoreTabs() {
+        val full = Tabs.CHOOSABLE.take(Tabs.MAX)
+        assertEquals(full, Tabs.toggle(full, Tabs.CHOOSABLE.last()))
+        assertEquals(full.dropLast(1), Tabs.toggle(full, full.last()))
+    }
+
+    @Test
+    fun lowMeansShortNotWide() {
+        assertTrue(WindowShape(860, 390).low)
+        assertTrue(WindowShape(412, 400).low)
+        assertFalse(WindowShape(360, 780).low)
+        assertFalse(WindowShape(1280, 760).low)
+    }
+
+    @Test
     fun maintainerLayoutStartsOnTheDashboard() {
         val chosen = listOf(TabId.INBOX, TabId.PULLS)
         assertEquals(listOf(TabId.DASHBOARD, TabId.INBOX, TabId.PULLS), Tabs.visible(LayoutMode.MAINTAINER, chosen))
@@ -59,19 +74,25 @@ class TabsTest {
     fun startFallsBackWhenThePreferredTabIsHidden() {
         assertEquals(TabId.WORK, Tabs.start(LayoutMode.DEFAULT, Tabs.DEFAULT, StartTab.WORK))
         assertEquals(TabId.PULLS, Tabs.start(LayoutMode.TOP_TABS, listOf(TabId.PULLS, TabId.YOU), StartTab.INBOX))
-        assertEquals(TabId.INBOX, Tabs.start(LayoutMode.MINIMAL, Tabs.DEFAULT, StartTab.WORK))
+        assertEquals(TabId.WORK, Tabs.start(LayoutMode.MINIMAL, Tabs.DEFAULT, StartTab.WORK))
+        assertEquals(TabId.PULLS, Tabs.start(LayoutMode.MINIMAL, listOf(TabId.PULLS, TabId.YOU), StartTab.INBOX))
     }
 
     @Test
     fun navigationFollowsLayoutAndWindow() {
         // phone portrait, landscape, tablet
-        assertEquals(NavKind.BAR, Tabs.navigation(LayoutMode.DEFAULT, 411, 891))
-        assertEquals(NavKind.RAIL, Tabs.navigation(LayoutMode.DEFAULT, 891, 411))
-        assertEquals(NavKind.RAIL, Tabs.navigation(LayoutMode.DEFAULT, 800, 1280))
-        assertEquals(NavKind.TOP_TABS, Tabs.navigation(LayoutMode.TOP_TABS, 411, 891))
-        assertEquals(NavKind.RAIL, Tabs.navigation(LayoutMode.TOP_TABS, 891, 411))
-        assertEquals(NavKind.BAR, Tabs.navigation(LayoutMode.MAINTAINER, 411, 891))
-        assertEquals(NavKind.DRAWER, Tabs.navigation(LayoutMode.MINIMAL, 1280, 800))
+        assertEquals(NavKind.BAR, Tabs.navigation(LayoutMode.DEFAULT, WindowShape(411, 891)))
+        assertEquals(NavKind.RAIL, Tabs.navigation(LayoutMode.DEFAULT, WindowShape(891, 411)))
+        assertEquals(NavKind.RAIL, Tabs.navigation(LayoutMode.DEFAULT, WindowShape(800, 1280)))
+        assertEquals(NavKind.TOP_TABS, Tabs.navigation(LayoutMode.TOP_TABS, WindowShape(411, 891)))
+        assertEquals(NavKind.RAIL, Tabs.navigation(LayoutMode.TOP_TABS, WindowShape(891, 411)))
+        assertEquals(NavKind.BAR, Tabs.navigation(LayoutMode.MAINTAINER, WindowShape(411, 891)))
+        // small phone on its side, small split screens
+        assertEquals(NavKind.RAIL, Tabs.navigation(LayoutMode.DEFAULT, WindowShape(590, 336)))
+        assertEquals(NavKind.BAR, Tabs.navigation(LayoutMode.DEFAULT, WindowShape(412, 400)))
+        assertEquals(NavKind.BAR, Tabs.navigation(LayoutMode.DEFAULT, WindowShape(360, 350)))
+        assertEquals(NavKind.TOP_TABS, Tabs.navigation(LayoutMode.TOP_TABS, WindowShape(412, 400)))
+        assertEquals(NavKind.DRAWER, Tabs.navigation(LayoutMode.MINIMAL, WindowShape(1280, 800)))
     }
 
     @Test
@@ -79,6 +100,10 @@ class TabsTest {
         assertFalse(Tabs.twoPane(411))
         assertFalse(Tabs.twoPane(600))
         assertTrue(Tabs.twoPane(811))
+        // upright tablet beside the rail, unfolded foldable
+        assertTrue(Tabs.twoPane(800 - Tabs.RAIL))
+        assertFalse(Tabs.twoPane(670 - Tabs.RAIL))
+        for (room in Tabs.TWO_PANE..1400) assertTrue(room - Tabs.listPane(room) >= 420)
     }
 
     @Test fun placeMovesAddsAndClamps() {

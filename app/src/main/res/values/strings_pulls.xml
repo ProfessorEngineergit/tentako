@@ -23,9 +23,6 @@
     <string name="pulls_check_neutral">Neutral</string>
     <string name="pulls_check_skipped">Skipped</string>
     <string name="pulls_check_cancelled">Cancelled</string>
-    <string name="pulls_duration_seconds">%1$d s</string>
-    <string name="pulls_duration_minutes">%1$d min %2$d s</string>
-    <string name="pulls_duration_hours">%1$d h %2$d min</string>
 
     <!-- Reviews -->
     <string name="pulls_review_approved">Approved</string>
@@ -50,13 +47,8 @@
     <string name="pulls_forbidden_text">Your token may lack a scope, or the organization needs single sign-on. The page on GitHub works either way.</string>
 
     <!-- Screens -->
-    <string name="pulls_title_card">Pull request</string>
-    <string name="pulls_refresh">Refresh</string>
     <string name="pulls_action_files">Files changed</string>
-    <string name="pulls_action_commits">Commits</string>
-    <string name="pulls_action_checks">Checks</string>
     <string name="pulls_checks">Checks</string>
-    <string name="pulls_checks_summary">Passed: %1$d · failed: %2$d · running: %3$d</string>
     <string name="pulls_no_checks">No checks on this commit</string>
     <string name="pulls_open_details">Open details</string>
     <string name="pulls_copy_branch">Copy branch name</string>
@@ -86,12 +78,8 @@
     <string name="pulls_delete_branch_after">Delete %1$s after merging</string>
     <string name="pulls_branch_auto_deleted">This repository deletes the branch after merging.</string>
     <string name="pulls_status_merging">Merging</string>
-    <string name="pulls_status_merging_text">Sending the merge to GitHub.</string>
-    <string name="pulls_status_merged">Merged</string>
-    <string name="pulls_status_merged_text">The changes are in the base branch.</string>
-    <string name="pulls_status_closed">Closed</string>
-    <string name="pulls_status_closed_text">Closed without merging.</string>
-    <string name="pulls_status_draft">Draft</string>
+    <string name="pulls_status_merged_text">The changes are in %1$s.</string>
+    <string name="pulls_status_closed_text">Nothing was merged.</string>
     <string name="pulls_status_draft_text">Mark it as ready when it can be reviewed and merged.</string>
     <string name="pulls_status_conflicts">Merge conflicts</string>
     <string name="pulls_status_conflicts_text">Resolve the conflicts on GitHub or locally first.</string>
@@ -104,7 +92,7 @@
     <string name="pulls_status_pending">Checks are running</string>
     <string name="pulls_status_pending_text">Some checks have not finished yet.</string>
     <string name="pulls_status_checking">Checking mergeability</string>
-    <string name="pulls_status_checking_text">GitHub is still working it out. Refresh in a moment.</string>
+    <string name="pulls_status_checking_text">GitHub is still working it out.</string>
     <string name="pulls_status_ready">Ready to merge</string>
     <string name="pulls_status_ready_text">No conflicts with the base branch.</string>
     <string name="pulls_method_merge">Merge commit</string>
@@ -120,7 +108,7 @@
     <string name="pulls_commit_message_default">Empty: GitHub\'s default</string>
     <string name="pulls_merge_not_ready">GitHub may refuse the merge until the requirements are met.</string>
     <string name="pulls_merge_confirm_title">Merge #%1$d?</string>
-    <string name="pulls_merge_confirm_text">%1$s: %2$s into %3$s of %4$s. You can undo it for a few seconds.</string>
+    <string name="pulls_merge_confirm_text">%1$s: %2$s into %3$s of %4$s.</string>
     <string name="pulls_merge_confirm_delete">Afterwards the branch %1$s is deleted.</string>
     <string name="pulls_event_comment">Comment</string>
     <string name="pulls_event_comment_text">General feedback without approving.</string>
@@ -131,7 +119,7 @@
     <string name="pulls_event_own">Not possible on your own pull request.</string>
     <string name="pulls_review_no_comments">No line comments yet</string>
     <string name="pulls_open_files">Files changed</string>
-    <string name="pulls_review_summary">Leave a summary (optional for approvals)</string>
+    <string name="pulls_review_summary">Summary. Optional, except when you request changes</string>
     <string name="pulls_submit_review">Submit review</string>
     <string name="pulls_discard_review">Discard</string>
     <string name="pulls_discard_review_title">Discard pending review?</string>
@@ -184,7 +172,7 @@
     <string name="pulls_no_patch">GitHub does not send a diff for binary files and very large changes. The page on GitHub shows it.</string>
     <string name="pulls_image_old">Before</string>
     <string name="pulls_image_new">After</string>
-    <string name="pulls_image_failed">Could not load the image. Images of private repositories only show on GitHub for now.</string>
+    <string name="pulls_image_failed">Could not load the image.</string>
     <string name="pulls_commits_title">Commits</string>
     <string name="pulls_no_commits">No commits</string>
     <string name="pulls_commit_screen_title">Commit %1$s</string>
@@ -298,15 +286,55 @@
     <string name="pulls_revert_text">GitHub opens a new pull request into %1$s that undoes these changes. Nothing changes until it is merged.</string>
     <string name="pulls_snack_reverting">Opening a revert pull request…</string>
     <string name="pulls_file_types">File types (tap to hide)</string>
-    <string name="pulls_hold_to">Hold to %1$s</string>
+    <string name="pulls_hold_to">Hold: %1$s</string>
     <string name="pulls_hold_keep">Keep holding…</string>
-    <string name="pulls_hold_done">Merged</string>
-    <string name="pulls_hold_hint">Hold the button. Letting go early cancels, and after merging you still get a few seconds to undo.</string>
+    <string name="pulls_hold_hint">Hold the button. Letting go early cancels.</string>
     <string name="pulls_resumed_at">Back where you were: %1$s</string>
     <string name="pulls_resumed_top">To the top</string>
     <string name="pulls_entry_approved">%1$s approved these changes</string>
     <string name="pulls_entry_changes">%1$s requested changes</string>
     <string name="pulls_entry_reviewed">%1$s reviewed</string>
     <string name="pulls_entry_dismissed">%1$s reviewed (dismissed)</string>
-    <string name="pulls_entry_files">See code comments</string>
+    <string name="pulls_empty_file">Empty file.</string>
+    <string name="pulls_draft_stray">Line no longer in this diff</string>
+    <string name="pulls_draft_to_summary">Move to summary</string>
+    <string name="pulls_draft_in_summary">Moved to the review summary</string>
+    <string name="pulls_threads_elsewhere">Conversations on files that are no longer changed</string>
+    <string name="pulls_new_commits">New commits</string>
+    <string name="pulls_new_commits_show">Show</string>
+    <string name="pulls_files_cut">GitHub only sends the first %1$d of %2$d files.</string>
+    <string name="pulls_partial">Some of this could not be loaded.</string>
+    <string name="pulls_undo_hint">You can undo it for a few seconds.</string>
+    <string name="pulls_review_older">There are new commits. This review is about %1$s, the version you read.</string>
+    <plurals name="pulls_review_stray">
+        <item quantity="one">%1$d comment is on a line that is no longer in the diff.</item>
+        <item quantity="other">%1$d comments are on lines that are no longer in the diff.</item>
+    </plurals>
+    <string name="pulls_review_started">You started a review on GitHub. This one is submitted together with it, GitHub allows only one at a time.</string>
+    <string name="pulls_review_started_apart">You started a review on GitHub for another version. Submit or discard that one first.</string>
+    <string name="pulls_review_started_discard">Discard the one on GitHub</string>
+    <string name="pulls_review_started_discard_text">Its comments on GitHub are deleted. What you wrote here stays.</string>
+    <string name="pulls_discard_summary_text">The summary will be lost.</string>
+    <string name="pulls_change_discard_review">Discard review on GitHub</string>
+    <string name="pulls_snack_review_discarded">Discarding the review on GitHub…</string>
+    <string name="pulls_status_closing">Closing</string>
+    <string name="pulls_status_reopening">Reopening</string>
+    <string name="pulls_status_sending_text">On its way to GitHub.</string>
+    <string name="pulls_stacked">Part of a stack</string>
+    <string name="pulls_stacked_text">It is merged together with the ones below it. That only works on GitHub.</string>
+    <string name="pulls_disabled">Pull requests are switched off in this repository.</string>
+    <string name="pulls_commit_verified">Verified</string>
+    <string name="pulls_commit_files_cut">GitHub only sends the first %1$d files.</string>
+    <string name="pulls_check_timed_out">Timed out</string>
+    <string name="pulls_check_action_required">Action required</string>
+    <string name="pulls_check_waiting">Waiting</string>
+    <string name="pulls_check_stale">Stale</string>
+    <string name="pulls_check_startup_failure">Failed to start</string>
+    <string name="pulls_compare_diverged">Both sides have moved on. This shows what %2$s added since it left %1$s, not what %1$s got in the meantime.</string>
+    <string name="pulls_into">Repository</string>
+    <string name="pulls_status_waiting">Checks need approval</string>
+    <string name="pulls_status_waiting_text">Someone has to approve or answer them before they go on.</string>
+    <string name="pulls_new_untitled">Add a title.</string>
+    <string name="pulls_commits_cut">GitHub only lists the first %1$d commits here.</string>
+    <string name="pulls_solve_conflicts">Resolve on the web</string>
 </resources>

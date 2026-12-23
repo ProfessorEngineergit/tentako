@@ -2,16 +2,19 @@ package io.github.professorengineergit.tentako.features.people.markdown
 
 /** flowcharts, sequence diagrams, pie charts, drawn natively (no JS). Anything else shows as source */
 sealed interface Diagram {
+    /** something in the source could not be drawn, so the picture is not the whole truth */
+    val partial: Boolean get() = false
+
     enum class Shape { BOX, ROUND, STADIUM, CIRCLE, DIAMOND, HEXAGON, DATABASE, FLAG }
     enum class Line { SOLID, DOTTED, THICK, NONE }
 
     data class Node(val id: String, val label: String, val shape: Shape)
     data class Edge(val from: String, val to: String, val label: String?, val line: Line, val arrow: Boolean, val back: Boolean = false)
-    data class Flowchart(val horizontal: Boolean, val reversed: Boolean, val nodes: List<Node>, val edges: List<Edge>) : Diagram
+    data class Flowchart(val horizontal: Boolean, val reversed: Boolean, val nodes: List<Node>, val edges: List<Edge>, override val partial: Boolean = false) : Diagram
 
     data class Message(val from: String, val to: String, val text: String, val dashed: Boolean, val arrow: Boolean)
     data class Note(val over: List<String>, val text: String)
-    data class Sequence(val participants: List<Pair<String, String>>, val steps: List<Any>) : Diagram
+    data class Sequence(val participants: List<Pair<String, String>>, val steps: List<Any>, override val partial: Boolean = false) : Diagram
 
     data class Pie(val title: String?, val slices: List<Pair<String, Double>>) : Diagram
 
@@ -19,10 +22,22 @@ sealed interface Diagram {
 }
 
 object Mermaid {
+    // more than this nobody can read on a phone, and the drawing would outgrow what a canvas can hold
+    private const val MAX_SOURCE = 30_000
+    private const val MAX_LINE = 2_000
+    private const val MAX_NODES = 200
+    private const val MAX_EDGES = 400
+    private const val MAX_PEOPLE = 30
+    private const val MAX_STEPS = 200
+    private const val MAX_SLICES = 60
+    private const val MAX_LABEL = 200
+
     fun parse(source: String): Diagram {
+        if (source.length > MAX_SOURCE) return Diagram.Unsupported("")
         val lines = source.replace("\r", "").split('\n')
             .map { it.substringBefore("%%").trim() }
             .filter { it.isNotEmpty() }
+            .also { all -> if (all.any { it.length > MAX_LINE }) return Diagram.Unsupported("") }
             .dropWhile { it.startsWith("---") || it.startsWith("title:") || it.startsWith("config:") } // front matter, roughly
         val header = lines.firstOrNull() ?: return Diagram.Unsupported("")
         val type = header.substringBefore(' ').lowercase()
@@ -43,7 +58,7 @@ object Mermaid {
         "[" to "]" to Diagram.Shape.BOX, "(" to ")" to Diagram.Shape.ROUND, "{" to "}" to Diagram.Shape.DIAMOND,
         ">" to "]" to Diagram.Shape.FLAG,
     )
-    private val nodeId = Regex("^([A-Za-z0-9_]+)")
+    private val nodeId = Regex("^[\\p{L}\\p{N}_]+(?:-(?![-.>])[\\p{L}\\p{N}_]+)*")
     // --> --- -.-> ==> <--> --o --x, with optional text "-- text -->" or "-->|text|"
     private val edge = Regex("^\\s*(<?)(-{2,}|-\\.+-|={2,}|~{3})(-?[>ox]?)\\s*(?:\\|([^|]*)\\|)?\\s*")
     private val textEdge = Regex("^\\s*(<?)(--|==|-\\.)\\s+(.+?)\\s+(-{2,}|-?\\.+-|={2,})([>ox]?)\\s*")
@@ -52,10 +67,13 @@ object Mermaid {
         val dir = header.split(Regex("\\s+")).getOrNull(1)?.uppercase() ?: "TD"
         val nodes = LinkedHashMap<String, Diagram.Node>()
         val edges = mutableListOf<Diagram.Edge>()
-        val skip = setOf("classdef", "class", "style", "linkstyle", "click", "direction", "end", "acctitle", "accdescr", "subgraph")
-        for (statement in body.flatMap { it.split(';') }.map { it.trim() }.filter { it.isNotEmpty() }) {
+        val skip = setOf("classdef", "class", "style", "linkstyle", "click", "end", "acctitle", "accdescr")
+        val groups = setOf("subgraph", "direction")
+        var partial = false
+        for (statement in body.flatMap(::statements).map { it.trim() }.filter { it.isNotEmpty() }) {
             val word = statement.substringBefore(' ').lowercase()
             if (word in skip || word.substringBefore(':') in skip) continue
+            if (word in groups) { partial = true; continue }
             var rest = statement
             var previous: List<String> = emptyList()
             var pendingEdge: Triple<String?, Diagram.Line, Pair<Boolean, Boolean>>? = null
@@ -71,7 +89,8 @@ object Mermaid {
                     if (rest.startsWith(":::")) rest = rest.drop(3).dropWhile { it.isLetterOrDigit() || it == '_' }.trimStart()
                     if (rest.startsWith("&")) rest = rest.removePrefix("&").trimStart() else break
                 }
-                if (group.isEmpty()) break
+                if (group.isEmpty()) { partial = true; break }
+                if (nodes.size > MAX_NODES || edges.size + previous.size.toLong() * group.size > MAX_EDGES) return Diagram.Unsupported("flowchart")
                 pendingEdge?.let { (label, line, flags) ->
                     for (a in previous) for (b in group) edges += Diagram.Edge(a, b, label, line, flags.first, flags.second)
                 }
@@ -92,12 +111,31 @@ object Mermaid {
                         )
                         rest = rest.substring(plainEdge.range.last + 1)
                     }
-                    else -> rest = ""
+                    else -> { if (rest.isNotEmpty()) partial = true; rest = "" }
                 }
             }
         }
         if (nodes.isEmpty()) return Diagram.Unsupported("flowchart")
-        return Diagram.Flowchart(dir == "LR" || dir == "RL", dir == "BT" || dir == "RL", nodes.values.toList(), edges)
+        return Diagram.Flowchart(dir == "LR" || dir == "RL", dir == "BT" || dir == "RL", nodes.values.toList(), edges, partial)
+    }
+
+    /** `a --> b; b --> c`, but not the `;` of a label */
+    private fun statements(line: String): List<String> {
+        if (';' !in line) return listOf(line)
+        val out = mutableListOf<String>()
+        var start = 0
+        var depth = 0
+        var quoted = false
+        line.forEachIndexed { i, c ->
+            when {
+                c == '"' -> quoted = !quoted
+                quoted -> Unit
+                c in "[({" -> depth++
+                c in "])}" -> if (depth > 0) depth--
+                c == ';' && depth == 0 -> { out += line.substring(start, i); start = i + 1 }
+            }
+        }
+        return out + line.substring(start)
     }
 
     private fun lineOf(token: String) = when {
@@ -132,6 +170,7 @@ object Mermaid {
         .replace("&quot;", "\"").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
         .replace(Regex("^`|`$"), "")
         .let(Emoji::replace)
+        .let { if (it.length > MAX_LABEL) it.take(MAX_LABEL).trimEnd() + "…" else it }
 
     // Sequence diagrams
 
@@ -142,10 +181,14 @@ object Mermaid {
     private fun sequence(body: List<String>): Diagram {
         val people = LinkedHashMap<String, String>()
         val steps = mutableListOf<Any>()
+        // no lines or boxes of their own, the messages say the same
+        val silent = setOf("autonumber", "activate", "deactivate", "end", "title", "create", "destroy", "link", "links", "acctitle", "accdescr")
+        var partial = false
         for (line in body) {
+            if (people.size > MAX_PEOPLE || steps.size > MAX_STEPS) return Diagram.Unsupported("sequenceDiagram")
             val p = participant.find(line)
             if (p != null) {
-                people.getOrPut(p.groupValues[2]) { p.groupValues[3].ifBlank { p.groupValues[2] } }
+                people.getOrPut(p.groupValues[2]) { cleanLabel(p.groupValues[3].ifBlank { p.groupValues[2] }) }
                 continue
             }
             val n = note.find(line)
@@ -155,7 +198,11 @@ object Mermaid {
                 steps += Diagram.Note(over, cleanLabel(n.groupValues[2]))
                 continue
             }
-            val m = message.find(line) ?: continue
+            val m = message.find(line)
+            if (m == null) {
+                if (line.substringBefore(' ').substringBefore(':').lowercase() !in silent) partial = true
+                continue
+            }
             val from = m.groupValues[1].trim()
             val to = m.groupValues[5].trim()
             people.getOrPut(from) { from }
@@ -163,7 +210,8 @@ object Mermaid {
             steps += Diagram.Message(from, to, cleanLabel(m.groupValues[6]), m.groupValues[2] == "--", m.groupValues[3] != ")")
         }
         if (people.isEmpty()) return Diagram.Unsupported("sequenceDiagram")
-        return Diagram.Sequence(people.map { it.key to it.value }, steps)
+        if (people.size > MAX_PEOPLE || steps.size > MAX_STEPS) return Diagram.Unsupported("sequenceDiagram")
+        return Diagram.Sequence(people.map { it.key to it.value }, steps, partial)
     }
 
     // Pie charts
@@ -179,7 +227,7 @@ object Mermaid {
             val value = m.groupValues[2].toDoubleOrNull() ?: continue
             if (value > 0) slices += m.groupValues[1] to value
         }
-        if (slices.isEmpty()) return Diagram.Unsupported("pie")
+        if (slices.isEmpty() || slices.size > MAX_SLICES) return Diagram.Unsupported("pie")
         return Diagram.Pie(title, slices)
     }
 
@@ -193,16 +241,21 @@ object Mermaid {
         // DFS for back edges so loops don't grow layers forever
         val state = HashMap<String, Int>()
         val forward = mutableListOf<Pair<String, String>>()
-        fun visit(n: String) {
-            state[n] = 1
-            for (e in chart.edges.filter { it.from == n }) {
-                when (state[e.to]) {
-                    null -> { forward += n to e.to; visit(e.to) }
-                    2 -> forward += n to e.to
+        val targets = chart.edges.groupBy({ it.from }, { it.to })
+        fun visit(first: String) {
+            val path = ArrayDeque<Pair<String, Iterator<String>>>()
+            fun enter(n: String) { state[n] = 1; path.addLast(n to targets[n].orEmpty().iterator()) }
+            enter(first)
+            while (path.isNotEmpty()) {
+                val (n, next) = path.last()
+                if (!next.hasNext()) { state[n] = 2; path.removeLast(); continue }
+                val to = next.next()
+                when (state[to]) {
+                    null -> { forward += n to to; enter(to) }
+                    2 -> forward += n to to
                     else -> Unit // back edge
                 }
             }
-            state[n] = 2
         }
         ids.forEach { if (state[it] == null) visit(it) }
         forward.distinct().forEach { (a, b) -> out[a]?.add(b); incoming[b]?.add(a) }

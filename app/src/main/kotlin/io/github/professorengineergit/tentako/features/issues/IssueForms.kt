@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+
 /** one field of an issue form (YAML in `.github/ISSUE_TEMPLATE`) */
 sealed interface FormElement {
     val id: String
@@ -67,7 +68,8 @@ object IssueForms {
     fun parseForm(file: String, text: String): IssueTemplate? {
         val root = runCatching { Yaml.parse(text) }.getOrNull() as? Map<*, *> ?: return null
         val body = root.list("body").orEmpty()
-        val elements = body.mapIndexedNotNull { index, item -> element(index, item) }
+        val seen = mutableSetOf<String>()
+        val elements = body.mapIndexedNotNull { index, item -> element(index, item, seen) }
         if (elements.isEmpty()) return null
         return IssueTemplate(
             file = file,
@@ -82,11 +84,12 @@ object IssueForms {
         )
     }
 
-    private fun element(index: Int, item: Any?): FormElement? {
+    private fun element(index: Int, item: Any?, seen: MutableSet<String>): FormElement? {
         val type = item.str("type") ?: return null
         val attributes = item.map("attributes")
-        val id = item.str("id") ?: "field$index"
         val label = attributes.str("label").orEmpty()
+        // by label, so an answer follows its question when the order changes
+        val id = item.str("id") ?: label.takeIf { it.isNotBlank() }?.let { "label:$it" }?.takeIf(seen::add) ?: "field$index"
         val description = attributes.str("description")
         val required = item.map("validations").bool("required")
         return when (type) {
@@ -164,6 +167,32 @@ object IssueForms {
             (e as? FormElement.Dropdown)?.default?.takeIf { it in e.options.indices }?.let { e.id to setOf(it) }
         }.toMap(),
     )
+
+    /** options a link picks by name, `?os=Android` */
+    fun chosenBy(form: List<FormElement>, params: Map<String, String>): Map<String, Set<Int>> = form.filterIsInstance<FormElement.Dropdown>().mapNotNull { e ->
+        val wanted = params[e.id]?.split(',')?.map { it.trim() } ?: return@mapNotNull null
+        val picked = e.options.indices.filter { i -> wanted.any { it.equals(e.options[i], ignoreCase = true) } }
+        (e.id to picked.take(if (e.multiple) picked.size else 1).toSet()).takeIf { picked.isNotEmpty() }
+    }.toMap()
+
+    /** labels of the chosen options, see [places] */
+    fun names(form: List<FormElement>, chosen: Map<String, Set<Int>>): Map<String, List<String>> = form.mapNotNull { e ->
+        (e.id to chosen[e.id].orEmpty().sorted().mapNotNull { e.optionNames().getOrNull(it) }).takeIf { it.second.isNotEmpty() }
+    }.toMap()
+
+    /** where options with these labels are now. Fields that lost all of theirs are left out */
+    fun places(form: List<FormElement>, names: Map<String, List<String>>): Map<String, Set<Int>> = form.mapNotNull { e ->
+        val wanted = names[e.id] ?: return@mapNotNull null
+        val found = e.optionNames().withIndex().filter { it.value in wanted }.map { it.index }
+        val fits = if (e is FormElement.Dropdown && !e.multiple) found.take(1) else found
+        (e.id to fits.toSet()).takeIf { fits.isNotEmpty() }
+    }.toMap()
+
+    private fun FormElement.optionNames(): List<String> = when (this) {
+        is FormElement.Dropdown -> options
+        is FormElement.Checkboxes -> options.map { it.label }
+        else -> emptyList()
+    }
 
     /** in form order */
     fun missing(form: List<FormElement>, values: FormValues): List<String> = form.mapNotNull { e ->

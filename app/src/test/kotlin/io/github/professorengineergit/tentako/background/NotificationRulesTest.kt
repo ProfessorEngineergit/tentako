@@ -165,4 +165,11 @@ class NotificationRulesTest {
         assertFalse(NotificationRules.wanted(bump, all, "octo", ownRepos = true, quietBots = true))
         assertTrue(NotificationRules.wanted(bump, all, "octo", ownRepos = true, quietBots = false))
     }
+
+    @Test
+    fun linksLeadToTheServerOfTheAccount() {
+        val web = "https://ghe.example.com"
+        assertEquals("$web/octo/repo/pull/7", NotificationRules.link(item("1"), web))
+        assertEquals("$web/octo/repo", NotificationRules.link(item("1", kind = SubjectKind.RELEASE, number = null), web))
+    }
 }

@@ -6,6 +6,11 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.ui.rememberConfirm
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +19,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.material3.Surface
+import io.github.professorengineergit.tentako.data.AppGraph
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,17 +92,17 @@ fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
     val prefs = PullsSettings.value
     val methods = state.repo?.methods?.ifEmpty { null } ?: MergeMethod.entries
     var method by rememberSaveable { mutableStateOf(prefs.mergeMethod?.takeIf { it in methods } ?: methods.first()) }
-    fun defaultTitle(m: MergeMethod) = if (m == MergeMethod.SQUASH) "${pull.title} (#${pull.number})" else "Merge pull request #${pull.number} from ${pull.headLabel.replace(':', '/')}"
     var titles by rememberSaveable { mutableStateOf(mapOf<String, String>()) }
-    // edits stick per method, switching back keeps them
-    val title = titles[method.name] ?: defaultTitle(method)
+    // edits stick per method, switching back keeps them. Empty = the repository's own setting decides
+    val title = titles[method.name].orEmpty()
     var message by rememberSaveable { mutableStateOf("") }
     val autoDelete = state.repo?.deleteBranchOnMerge == true
-    var deleteBranch by rememberSaveable { mutableStateOf(prefs.deleteBranch && !autoDelete && pull.headRepo != null) }
-    var confirm by remember { mutableStateOf(false) }
+    var deleteBranch by rememberSaveable { mutableStateOf(prefs.deleteBranch && !autoDelete && state.canDeleteBranch) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
     val status = PullLogic.status(pull, state.counts)
     val ready = status == PullLogic.Status.READY || status == PullLogic.Status.CHECKING
-    val canAuto = state.repo?.allowAutoMerge == true && !pull.autoMerge && !ready
+    val canAuto = !pull.autoMerge && !ready && (state.access?.canAutoMerge ?: (state.repo?.allowAutoMerge == true))
+    val undo = AppGraph.settings.value.undoSeconds > 0
 
     // rest sinks back while holding
     var hold by remember { mutableFloatStateOf(0f) }
@@ -113,7 +121,19 @@ fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
           Column(sink(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.pulls_merge_title, pull.number), style = MaterialTheme.typography.titleLarge)
             Hint(stringResource(R.string.pulls_merge_into, pull.headLabel, pull.baseRef))
-            if (methods.size > 1) {
+            // three names don't fit beside each other on a phone
+            val narrow = LocalConfiguration.current.let { (it.screenWidthDp - 40) / it.fontScale < methods.size * 140 }
+            if (methods.size > 1 && narrow) Column(Modifier.selectableGroup()) {
+                methods.forEach { m ->
+                    Row(
+                        Modifier.fillMaxWidth().selectable(selected = method == m, role = Role.RadioButton) { method = m }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = method == m, onClick = null)
+                        Text(stringResource(methodText(m)), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+            } else if (methods.size > 1) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     methods.forEachIndexed { i, m ->
                         SegmentedButton(selected = method == m, onClick = { method = m }, shape = SegmentedButtonDefaults.itemShape(i, methods.size)) {
@@ -129,7 +149,7 @@ fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
             }))
             AnimatedVisibility(method != MergeMethod.REBASE) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(title, { titles = titles + (method.name to it) }, label = { Text(stringResource(R.string.pulls_commit_title)) }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(title, { titles = titles + (method.name to it) }, label = { Text(stringResource(R.string.pulls_commit_title)) }, placeholder = { Text(stringResource(R.string.pulls_commit_message_default)) }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(
                         message, { message = it }, label = { Text(stringResource(R.string.pulls_commit_message)) },
                         placeholder = { Text(stringResource(R.string.pulls_commit_message_default)) }, minLines = 3, maxLines = 8, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
@@ -138,7 +158,7 @@ fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
             }
             when {
                 autoDelete -> Hint(stringResource(R.string.pulls_branch_auto_deleted))
-                pull.headRepo != null -> CheckRow(stringResource(R.string.pulls_delete_branch_after, pull.headRef), deleteBranch) { deleteBranch = it }
+                state.canDeleteBranch -> CheckRow(stringResource(R.string.pulls_delete_branch_after, pull.headRef), deleteBranch) { deleteBranch = it }
             }
             if (!ready) Text(stringResource(R.string.pulls_merge_not_ready), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
           }
@@ -146,21 +166,27 @@ fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
             if (queue != null) {
                 // merge queue: GitHub merges once the queue's checks pass
                 Hint(stringResource(R.string.pulls_queue_text))
+                // not ready yet: GitHub puts it in the queue by itself once it is
+                val later = !queue.inQueue && canAuto
                 Button(
-                    onClick = { model.queue(!queue.inQueue); onDismiss() }, modifier = Modifier.fillMaxWidth(),
+                    onClick = { if (later) model.autoMerge(method) else model.queue(!queue.inQueue); onDismiss() }, modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.waiting(Change.QUEUE) && !state.waiting(Change.AUTO_MERGE),
                     colors = ButtonDefaults.buttonColors(containerColor = mergedColor(), contentColor = Color.White),
-                ) { Text(stringResource(if (queue.inQueue) R.string.pulls_dequeue else R.string.pulls_enqueue)) }
-            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                ) { Text(stringResource(if (queue.inQueue) R.string.pulls_dequeue else if (later) R.string.pulls_auto_merge_on else R.string.pulls_enqueue)) }
+            } else FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(),
+                maxItemsInEachRow = if (tight()) 1 else 2,
+            ) {
                 if (canAuto) {
-                    OutlinedButton(onClick = { model.autoMerge(method, title, message); onDismiss() }, modifier = Modifier.weight(1f).then(sink())) {
-                        Text(stringResource(R.string.pulls_auto_merge_on), maxLines = 2)
+                    OutlinedButton(onClick = { model.autoMerge(method, title, message); onDismiss() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp).then(sink())) {
+                        Text(stringResource(R.string.pulls_auto_merge_on), maxLines = 2, textAlign = TextAlign.Center)
                     }
                 }
                 val scope = rememberCoroutineScope()
                 HoldButton(
                     label = stringResource(R.string.pulls_hold_to, stringResource(methodText(method))),
                     holdingLabel = stringResource(R.string.pulls_hold_keep),
-                    doneLabel = stringResource(R.string.pulls_hold_done),
+                    doneLabel = stringResource(R.string.pulls_snack_merging),
                     color = mergedColor(),
                     onConfirmed = {
                         model.merge(method, title, message, deleteBranch)
@@ -172,7 +198,7 @@ fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
                     onProgress = { hold = it },
                 )
             }
-            if (queue == null) Box(sink()) { Hint(stringResource(R.string.pulls_hold_hint)) }
+            if (queue == null) Box(sink()) { Hint(stringResource(R.string.pulls_hold_hint) + if (undo) " " + stringResource(R.string.pulls_undo_hint) else "") }
         }
     }
     if (confirm) {
@@ -182,7 +208,8 @@ fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
             text = {
                 Text(
                     stringResource(R.string.pulls_merge_confirm_text, stringResource(methodText(method)), pull.headLabel, pull.baseRef, model.repository) +
-                        if (deleteBranch) "\n\n" + stringResource(R.string.pulls_merge_confirm_delete, pull.headRef) else "",
+                        (if (undo) " " + stringResource(R.string.pulls_undo_hint) else "") +
+                        (if (deleteBranch) "\n\n" + stringResource(R.string.pulls_merge_confirm_delete, pull.headRef) else ""),
                 )
             },
             confirmButton = {
@@ -222,28 +249,43 @@ fun MarkdownPreview(text: String) {
     }
 }
 
+/** [onOpenFiles] null: they are behind the sheet already */
 @Composable
-fun SubmitReviewSheet(model: PullModel, state: PullState, onDismiss: () -> Unit, onOpenFiles: () -> Unit) {
+fun SubmitReviewSheet(model: PullModel, state: PullState, onDismiss: () -> Unit, onOpenFiles: (() -> Unit)?, onShowNew: () -> Unit) {
     val pull = state.shown ?: return
     val draft = state.draft
     var summary by rememberSaveable { mutableStateOf(draft?.summary.orEmpty()) }
     var event by rememberSaveable { mutableStateOf(ReviewEvent.COMMENT) }
     var preview by rememberSaveable { mutableStateOf(false) }
-    var discard by remember { mutableStateOf(false) }
+    var discard by rememberSaveable { mutableStateOf(false) }
+    var discardStarted by rememberSaveable { mutableStateOf(false) }
     val comments = draft?.comments?.size ?: 0
-    LaunchedEffect(summary) {
-        delay(300)
-        if (summary != (PullsStore.review(model.repository, model.number)?.summary ?: "")) {
-            PullsStore.editReview(model.repository, model.number, pull.headSha) { it.copy(summary = summary) }
+    val read = remember(draft, pull.headSha) { model.readHead() }
+    val stray = draft?.stray(read).orEmpty()
+    val started = state.startedElsewhere?.takeIf { !state.waiting(Change.DISCARD_REVIEW) }
+    // its lines are another version's, ours would land beside them
+    val apart = started != null && comments > 0 && started.commitId != read
+    fun keep(text: String) {
+        if (text != (PullsStore.review(model.repository, model.number)?.summary ?: "")) {
+            PullsStore.editReview(model.repository, model.number, read) { it.copy(summary = text) }
         }
     }
-    val canSend = when (event) {
-        ReviewEvent.APPROVE -> true
-        else -> summary.isNotBlank() || comments > 0
+    LaunchedEffect(summary) {
+        delay(300)
+        keep(summary)
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val close = { keep(summary); onDismiss() }
+    val confirm = rememberConfirm()
+    val canSend = stray.isEmpty() && !apart && !state.waiting(Change.REVIEW) && when (event) {
+        ReviewEvent.APPROVE -> true
+        // GitHub wants to know what should change, line comments alone are refused
+        ReviewEvent.REQUEST_CHANGES -> summary.isNotBlank()
+        ReviewEvent.COMMENT -> summary.isNotBlank() || comments > 0 || started != null
+    }
+    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        // the buttons stay in view on a low screen
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp),
+            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.pulls_finish_review), style = MaterialTheme.typography.titleLarge)
@@ -253,8 +295,15 @@ fun SubmitReviewSheet(model: PullModel, state: PullState, onDismiss: () -> Unit,
                     else pluralStringResource(R.plurals.pulls_review_comments, comments, comments),
                     Modifier.weight(1f),
                 )
-                TextButton(onClick = onOpenFiles) { Text(stringResource(R.string.pulls_open_files)) }
+                if (onOpenFiles != null) TextButton(onClick = { keep(summary); onOpenFiles() }) { Text(stringResource(R.string.pulls_open_files)) }
             }
+            if (read != pull.headSha) Notice(stringResource(R.string.pulls_review_older, read.take(7)), stringResource(R.string.pulls_new_commits_show)) { keep(summary); onShowNew() }
+            if (stray.isNotEmpty()) Notice(pluralStringResource(R.plurals.pulls_review_stray, stray.size, stray.size), stringResource(R.string.pulls_draft_to_summary)) {
+                keep(summary)
+                PullsStore.editReview(model.repository, model.number, read) { DraftPlaces.intoSummary(it, stray.map { c -> c.id }.toSet()) }
+                summary = PullsStore.review(model.repository, model.number)?.summary.orEmpty()
+            }
+            if (started != null) Notice(stringResource(if (apart) R.string.pulls_review_started_apart else R.string.pulls_review_started), stringResource(R.string.pulls_review_started_discard)) { discardStarted = true }
             WritePreview(preview) { preview = it }
             if (preview) MarkdownPreview(summary) else OutlinedTextField(
                 summary, { summary = it }, placeholder = { Text(stringResource(R.string.pulls_review_summary)) },
@@ -275,22 +324,33 @@ fun SubmitReviewSheet(model: PullModel, state: PullState, onDismiss: () -> Unit,
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (draft != null) TextButton(onClick = { discard = true }) { Text(stringResource(R.string.pulls_discard_review)) }
-                Spacer(Modifier.weight(1f))
-                Button(onClick = { model.submitReview(event, summary); onDismiss() }, enabled = canSend) {
+        }
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+                if (draft != null) TextButton(onClick = { discard = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.pulls_discard_review)) } else Spacer(Modifier)
+                Button(onClick = { confirm.send { model.submitReview(event, summary, started); onDismiss() } }, enabled = canSend) {
                     Text(stringResource(R.string.pulls_submit_review))
                 }
-            }
         }
+    }
+    if (discardStarted && started != null) {
+        AlertDialog(
+            onDismissRequest = { discardStarted = false },
+            title = { Text(stringResource(R.string.pulls_review_started_discard)) },
+            text = { Text(stringResource(R.string.pulls_review_started_discard_text)) },
+            confirmButton = { TextButton(onClick = { discardStarted = false; model.discardStarted(started) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.pulls_discard)) } },
+            dismissButton = { TextButton(onClick = { discardStarted = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
     if (discard) {
         AlertDialog(
             onDismissRequest = { discard = false },
             title = { Text(stringResource(R.string.pulls_discard_review_title)) },
-            text = { Text(pluralStringResource(R.plurals.pulls_discard_review_text, comments, comments)) },
+            text = { Text(if (comments > 0) pluralStringResource(R.plurals.pulls_discard_review_text, comments, comments) else stringResource(R.string.pulls_discard_summary_text)) },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), onClick = {
                     PullsStore.saveReview(null, model.repository, model.number)
                     discard = false
                     onDismiss()
@@ -298,6 +358,16 @@ fun SubmitReviewSheet(model: PullModel, state: PullState, onDismiss: () -> Unit,
             },
             dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+@Composable
+private fun Notice(text: String, action: String, onClick: () -> Unit) = Surface(
+    shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.fillMaxWidth(),
+) {
+    Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 8.dp))
+        TextButton(onClick = onClick, modifier = Modifier.align(Alignment.End)) { Text(action) }
     }
 }
 
@@ -320,11 +390,12 @@ fun ReviewersSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
     val people by produceState<List<String>?>(null) { value = PullsData.collaborators(model.repository) ?: emptyList() }
     val teams by produceState(emptyList<String>()) { value = PullsData.teams(model.repository) }
     var query by rememberSaveable { mutableStateOf("") }
-    var users by remember { mutableStateOf(setOf<String>()) }
-    var picked by remember { mutableStateOf(setOf<String>()) }
+    var users by rememberSaveable { mutableStateOf(setOf<String>()) }
+    var picked by rememberSaveable { mutableStateOf(setOf<String>()) }
     val taken = pull.requestedReviewers.toSet() + pull.author
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // the button stays in view above the keyboard, the list takes what is left
+        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.pulls_request_reviewers), style = MaterialTheme.typography.titleLarge)
             SearchField(query, { query = it.trim().removePrefix("@") }, stringResource(R.string.pulls_search_people))
             val list = people
@@ -336,7 +407,7 @@ fun ReviewersSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
                 val teamMatches = teams.filter { it !in pull.requestedTeams && q in it.lowercase() }
                 val typed = query.takeIf { GitHubLinks.isLogin(it) && it !in list && it !in taken }
                 if (list.isEmpty()) Hint(stringResource(R.string.pulls_people_unavailable))
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 480.dp)) {
                     if (typed != null) item { CheckRow(stringResource(R.string.pulls_ask_login, typed), typed in users) { users = if (it) users + typed else users - typed } }
                     items(teamMatches, key = { "t:$it" }) { t -> CheckRow("@$t", t in picked) { picked = if (it) picked + t else picked - t } }
                     items(matches, key = { "u:$it" }) { u -> CheckRow(u, u in users) { users = if (it) users + u else users - u } }
@@ -345,8 +416,6 @@ fun ReviewersSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
                 Button(onClick = { model.requestReviewers(users, picked); onDismiss() }, enabled = users.isNotEmpty() || picked.isNotEmpty()) {
-                    Icon(TentakoIcons.Discussion, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.pulls_request))
                 }
             }

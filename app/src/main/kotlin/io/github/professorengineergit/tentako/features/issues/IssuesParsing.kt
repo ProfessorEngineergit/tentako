@@ -17,7 +17,7 @@ object IssuesParsing {
             "MERGED" -> ItemState.MERGED
             "CLOSED" -> when {
                 isPull && merged -> ItemState.MERGED
-                reason?.lowercase() == "not_planned" -> ItemState.NOT_PLANNED
+                reason?.lowercase() in setOf("not_planned", "duplicate") -> ItemState.NOT_PLANNED
                 else -> ItemState.CLOSED
             }
             else -> ItemState.UNKNOWN
@@ -25,13 +25,15 @@ object IssuesParsing {
 
     // Thread details (GraphQL)
 
+    private const val COMMENT_FIELDS = "pageInfo { hasPreviousPage startCursor } nodes { id databaseId isMinimized minimizedReason viewerCanMinimize " +
+        "reactionGroups { content viewerHasReacted reactors { totalCount } } }"
+
     const val META_FIELDS = "assignees(first: 20) { nodes { login avatarUrl } } " +
         "labels(first: 50) { nodes { name color description } } " +
         "milestone { number title dueOn state } " +
         "participants(first: 30) { totalCount nodes { login avatarUrl } } " +
         "reactionGroups { content viewerHasReacted reactors { totalCount } } " +
-        "comments(last: 100) { nodes { id databaseId isMinimized minimizedReason viewerCanMinimize " +
-        "reactionGroups { content viewerHasReacted reactors { totalCount } } } }"
+        "comments(last: 100) { $COMMENT_FIELDS }"
 
     const val META_QUERY = "query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { " +
         "id viewerPermission issueOrPullRequest(number: \$number) { __typename " +
@@ -39,6 +41,12 @@ object IssuesParsing {
         "closedByPullRequestsReferences(first: 10, includeClosedPrs: true) { nodes { number title state merged repository { nameWithOwner } } } } " +
         "... on PullRequest { id locked activeLockReason viewerSubscription $META_FIELDS " +
         "closingIssuesReferences(first: 10) { nodes { number title state stateReason repository { nameWithOwner } } } } } } }"
+
+    /** what [META_QUERY] has no room for in long threads */
+    const val OLDER_COMMENTS_QUERY = "query(\$owner: String!, \$name: String!, \$number: Int!, \$before: String!) { repository(owner: \$owner, name: \$name) { " +
+        "issueOrPullRequest(number: \$number) { __typename " +
+        "... on Issue { comments(last: 100, before: \$before) { $COMMENT_FIELDS } } " +
+        "... on PullRequest { comments(last: 100, before: \$before) { $COMMENT_FIELDS } } } } }"
 
     /** separate: needs newer GitHub or extra token scopes, may fail on its own */
     const val TYPES_QUERY = "query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { " +
@@ -79,11 +87,20 @@ object IssuesParsing {
             lockReason = item.activeLockReason?.lowercase()?.replace('_', ' '),
             pinned = item.isPinned,
             reactions = reactions(item.reactionGroups),
-            comments = item.comments?.nodes.orEmpty().filter { it.databaseId != null }.associate {
-                it.databaseId!! to CommentExtra(it.id, reactions(it.reactionGroups), it.isMinimized, it.minimizedReason, it.viewerCanMinimize)
-            },
+            comments = extras(item),
         )
     }
+
+    private fun extras(item: GqlItem) = item.comments?.nodes.orEmpty().filter { it.databaseId != null }.associate {
+        it.databaseId!! to CommentExtra(it.id, reactions(it.reactionGroups), it.isMinimized, it.minimizedReason, it.viewerCanMinimize)
+    }
+
+    fun parseComments(body: String): Map<Long, CommentExtra> =
+        json.decodeFromString<GqlResponse>(body).data?.repository?.issueOrPullRequest?.let(::extras).orEmpty()
+
+    /** where the comments before the ones in [body] start, null = there are none */
+    fun olderComments(body: String): String? =
+        json.decodeFromString<GqlResponse>(body).data?.repository?.issueOrPullRequest?.comments?.pageInfo?.takeIf { it.hasPreviousPage }?.startCursor
 
     private fun reactions(groups: List<GqlReactionGroup>?): Reactions {
         val counts = mutableMapOf<Reaction, Int>()
@@ -162,7 +179,11 @@ object IssuesParsing {
     fun parseUsers(body: String): List<Person> = json.decodeFromString<List<UserDto>>(body).map { Person(it.login, it.avatarUrl.orEmpty()) }
 
     fun parseMilestones(body: String): List<MilestoneInfo> =
-        json.decodeFromString<List<MilestoneDto>>(body).map { MilestoneInfo(it.number, it.title, millis(it.dueOn), it.state == "open") }
+        json.decodeFromString<List<MilestoneDto>>(body).map { it.info() }
+
+    fun parseMilestone(body: String): MilestoneInfo = json.decodeFromString<MilestoneDto>(body).info()
+
+    private fun MilestoneDto.info() = MilestoneInfo(number, title, millis(dueOn), state == "open", description.orEmpty(), openIssues, closedIssues)
 
     /** from `GET /repos/{o}/{r}` */
     fun parsePermission(body: String): Permission {
@@ -177,8 +198,10 @@ object IssuesParsing {
         }
     }
 
+    fun parseFullName(body: String): String = json.decodeFromString<RepoDto>(body).fullName
+
     fun parseRepos(body: String): List<RepoChoice> =
-        json.decodeFromString<List<RepoDto>>(body).filter { it.hasIssues }.map { RepoChoice(it.fullName, it.nodeId, it.private) }
+        json.decodeFromString<List<RepoDto>>(body).filter { it.hasIssues && !it.archived && it.permissions?.push != false }.map { RepoChoice(it.fullName, it.nodeId, it.private) }
 
     data class RawIssue(val title: String, val body: String, val nodeId: String, val author: String)
 
@@ -196,16 +219,21 @@ object IssuesParsing {
     fun parseIssueNumbers(body: String): List<Pair<Int, String>> =
         json.decodeFromString<List<IssueDto>>(body).filter { it.pullRequest == null }.map { it.number to it.title }
 
+    /** number of the issue GitHub just made */
+    fun parseCreated(body: String): Int? = json.decodeFromString<IssueDto>(body).number.takeIf { it > 0 }
+
     fun parseSearch(body: String): SearchPage {
         val dto = json.decodeFromString<SearchDto>(body)
-        return SearchPage(dto.totalCount, dto.items.filter { it.pullRequest == null }.map { it.row() })
+        return SearchPage(dto.totalCount, dto.items.map { it.row() })
     }
+
+    fun parseRow(body: String): IssueRow = json.decodeFromString<IssueDto>(body).row()
 
     private fun IssueDto.row() = IssueRow(
         repository = repositoryUrl?.substringAfter("/repos/").orEmpty(),
         number = number,
         title = title,
-        state = state(state, stateReason),
+        state = if (draft && state == "open") ItemState.DRAFT else state(state, stateReason, pullRequest?.mergedAt != null, pullRequest != null),
         author = user?.login ?: "ghost",
         labels = labels.map { LabelInfo(it.name, it.color, it.description.orEmpty()) },
         assignees = assignees.map { Person(it.login, it.avatarUrl.orEmpty()) },
@@ -214,14 +242,16 @@ object IssuesParsing {
         createdAt = millis(createdAt) ?: 0,
         updatedAt = millis(updatedAt) ?: 0,
         body = body.orEmpty(),
+        isPullRequest = pullRequest != null,
+        locked = locked,
     )
 
     /** `.github/ISSUE_TEMPLATE` via the contents API */
     fun parseDirectory(body: String): List<String> =
         json.decodeFromString<List<ContentDto>>(body).filter { it.type == "file" }.map { it.name }.sorted()
 
-    fun parseSavedReplies(body: String): List<Snippet> =
-        json.decodeFromString<GqlResponse>(body).data?.viewer?.savedReplies?.nodes.orEmpty().map { Snippet(it.title, it.body, it.id) }
+    fun parsePinned(body: String): Set<Int> =
+        json.decodeFromString<GqlResponse>(body).data?.repository?.pinnedIssues?.nodes.orEmpty().mapNotNull { it.issue?.number }.toSet()
 
     fun parseNodeId(body: String): Pair<String, String>? =
         json.decodeFromString<GqlResponse>(body).data?.repository?.issue?.let { it.id to it.title }
@@ -263,10 +293,11 @@ object IssuesParsing {
     // GraphQL answers
 
     @Serializable private data class GqlResponse(val data: GqlData? = null)
-    @Serializable private data class GqlData(val repository: GqlRepository? = null, val viewer: GqlViewer? = null)
-    @Serializable private data class GqlViewer(val savedReplies: GqlNodes<GqlSavedReply>? = null)
-    @Serializable private data class GqlSavedReply(val id: String = "", val title: String = "", val body: String = "")
+    @Serializable private data class GqlData(val repository: GqlRepository? = null)
+    @Serializable private data class GqlPinned(val issue: GqlPinnedIssue? = null)
+    @Serializable private data class GqlPinnedIssue(val number: Int = 0)
     @Serializable private data class GqlRepository(
+        val pinnedIssues: GqlNodes<GqlPinned>? = null,
         val id: String = "",
         val viewerPermission: String? = null,
         val issueOrPullRequest: GqlItem? = null,
@@ -274,7 +305,8 @@ object IssuesParsing {
         val issue: GqlIssueRef? = null,
     )
     @Serializable private data class GqlIssueRef(val id: String, val title: String = "")
-    @Serializable private data class GqlNodes<T>(val nodes: List<T> = emptyList(), val totalCount: Int = 0)
+    @Serializable private data class GqlNodes<T>(val nodes: List<T> = emptyList(), val totalCount: Int = 0, val pageInfo: GqlPageInfo? = null)
+    @Serializable private data class GqlPageInfo(val hasPreviousPage: Boolean = false, val startCursor: String? = null)
     @Serializable private data class GqlUser(val login: String, val avatarUrl: String? = null)
     @Serializable private data class GqlLabel(val name: String, val color: String = "888888", val description: String? = null)
     @Serializable private data class GqlMilestone(val number: Int, val title: String, val dueOn: String? = null, val state: String? = null)
@@ -326,6 +358,7 @@ object IssuesParsing {
     @Serializable private data class LabelDto(val name: String, val color: String = "888888", val description: String? = null)
     @Serializable private data class MilestoneDto(
         val number: Int, val title: String, val state: String = "open", @SerialName("due_on") val dueOn: String? = null,
+        val description: String? = null, @SerialName("open_issues") val openIssues: Int = 0, @SerialName("closed_issues") val closedIssues: Int = 0,
     )
     @Serializable private data class PermissionsDto(
         val admin: Boolean = false, val maintain: Boolean = false, val push: Boolean = false, val triage: Boolean = false, val pull: Boolean = false,
@@ -336,8 +369,9 @@ object IssuesParsing {
         val private: Boolean = false,
         @SerialName("has_issues") val hasIssues: Boolean = true,
         val permissions: PermissionsDto? = null,
+        val archived: Boolean = false,
     )
-    @Serializable private data class PullRef(@SerialName("url") val url: String? = null)
+    @Serializable private data class PullRef(@SerialName("merged_at") val mergedAt: String? = null)
     @Serializable private data class IssueDto(
         val number: Int = 0,
         val title: String = "",
@@ -354,6 +388,8 @@ object IssuesParsing {
         @SerialName("repository_url") val repositoryUrl: String? = null,
         @SerialName("pull_request") val pullRequest: PullRef? = null,
         @SerialName("node_id") val nodeId: String = "",
+        val draft: Boolean = false,
+        val locked: Boolean = false,
     )
     @Serializable private data class SearchDto(@SerialName("total_count") val totalCount: Int = 0, val items: List<IssueDto> = emptyList())
     @Serializable private data class CommentDto(

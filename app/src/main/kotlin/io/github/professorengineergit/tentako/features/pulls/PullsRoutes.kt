@@ -8,7 +8,7 @@ import io.github.professorengineergit.tentako.core.GitHubLinks
  * - `["owner/repo", "12", "files" | "commits" | "checks"]`
  * - `["owner/repo", "commit", "<sha>"]`
  * - `["owner/repo", "new", "base=main", "head=user:branch"]` (base and head optional)
- * - `["owner/repo", "compare", "<base>...<head>"]`
+ * - `["owner/repo", "compare", "<base>...<head>"]`, with two dots for the branches as they are now
  */
 sealed interface PullsPath {
     data object Settings : PullsPath
@@ -17,7 +17,10 @@ sealed interface PullsPath {
     data class Checks(val repository: String, val number: Int) : PullsPath
     data class Commit(val repository: String, val sha: String) : PullsPath
     data class New(val repository: String, val base: String?, val head: String?) : PullsPath
-    data class Compare(val repository: String, val base: String, val head: String) : PullsPath
+    /** [direct]: a link with two dots, which means the difference between both ends and not since they parted */
+    data class Compare(val repository: String, val base: String, val head: String, val direct: Boolean = false) : PullsPath {
+        val range: String get() = base + (if (direct) ".." else "...") + head
+    }
 
     fun parts(): List<String> = when (this) {
         Settings -> listOf("settings")
@@ -26,7 +29,7 @@ sealed interface PullsPath {
         is Checks -> listOf(repository, "$number", "checks")
         is Commit -> listOf(repository, "commit", sha)
         is New -> listOfNotNull(repository, "new", base?.let { "base=$it" }, head?.let { "head=$it" })
-        is Compare -> listOf(repository, "compare", "$base...$head")
+        is Compare -> listOf(repository, "compare", range)
     }
 }
 
@@ -71,11 +74,13 @@ object PullsRoutes {
                 PullsPath.New(repository, base, head)
             }
             "compare" -> path.getOrNull(2)?.takeIf { path.size == 3 }?.let { range ->
-                splitRange(range)?.let { (base, head) -> PullsPath.Compare(repository, base, head) }
+                splitRange(range)?.let { (base, head) -> PullsPath.Compare(repository, base, head, isDirect(range)) }
             }
             else -> null
         }
     }
+
+    private fun isDirect(range: String) = "..." !in range
 
     /** "main...feature" or "main..feature" */
     fun splitRange(range: String): Pair<String, String>? {
@@ -108,6 +113,8 @@ object PullsRoutes {
                 }
             }
             rest[0] == "commit" && rest.size == 2 && isSha(rest[1]) -> PullsPath.Commit(repository, rest[1])
+            // the page to choose two branches
+            rest[0] == "compare" && rest.size == 1 -> PullsPath.New(repository, null, null)
             rest[0] == "compare" && rest.size >= 2 -> {
                 val range = rest.drop(1).joinToString("/")
                 val pair = splitRange(range)
@@ -115,7 +122,7 @@ object PullsRoutes {
                     pair == null && isBranch(range) -> PullsPath.New(repository, null, range)
                     pair == null -> null
                     query["expand"] == "1" -> PullsPath.New(repository, pair.first, pair.second)
-                    else -> PullsPath.Compare(repository, pair.first, pair.second)
+                    else -> PullsPath.Compare(repository, pair.first, pair.second, isDirect(range))
                 }
             }
             else -> null

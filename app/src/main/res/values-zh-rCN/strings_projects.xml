@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="projects_as_board">以看板显示</string>
+    <string name="projects_as_table">以表格显示</string>
+    <string name="projects_add_draft">添加草稿</string>
+    <string name="projects_draft_added">已添加“%1$s”</string>
+    <string name="projects_draft_saved">已保存“%1$s”</string>
+    <string name="projects_changed">已更改“%2$s”的%1$s</string>
+    <string name="projects_unfiltered">GitHub 拒绝了此视图的筛选条件（%1$s），因此显示全部内容。</string>
+    <string name="projects_part">显示 %2$d 项中的 %1$d 项</string>
+    <string name="projects_empty">这里还没有内容</string>
+    <string name="projects_title">标题</string>
+    <string name="projects_text">描述</string>
+    <string name="projects_no_value">无%1$s</string>
+    <string name="projects_sort">排序</string>
+    <string name="projects_sorted_up">升序</string>
+    <string name="projects_sorted_down">降序</string>
+    <string name="projects_hidden">无权访问此项</string>
+    <string name="projects_change">更改%1$s</string>
+    <string name="projects_save">保存</string>
+    <string name="projects_remove">移除</string>
+    <string name="projects_not_a_number">不是数字</string>
+</resources>

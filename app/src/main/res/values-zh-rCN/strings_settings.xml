@@ -26,7 +26,6 @@
     <string name="settings_area_people_summary">图表、数学公式、README</string>
 
     <!-- Appearance -->
-    <string name="settings_header_theme">主题</string>
     <string name="settings_header_layout">形状与布局</string>
     <string name="theme_system_short">系统</string>
     <string name="palette_wallpaper_short">壁纸</string>
@@ -75,7 +74,7 @@
     <string name="set_confirm_bulk">批量更改</string>
     <string name="set_confirm_bulk_summary">将多条通知标记为完成或已读</string>
     <string name="set_confirm_send">发送</string>
-    <string name="set_confirm_send_summary">评论、审查和新 Issue</string>
+    <string name="set_confirm_send_summary">评论、审查、新议题和讨论</string>
     <string name="set_confirm_note">合并、关闭和删除操作始终会先询问。</string>
     <string name="set_undo_summary">完成和发送后“撤销”按钮的显示时长</string>
     <string name="undo_off_short">关闭</string>
@@ -143,4 +142,36 @@
     <string name="set_language">语言</string>
     <string name="set_language_system">跟随系统</string>
     <string name="search_terms_language">语言 翻译 中文 英文 德文 language</string>
+    <string name="set_to_top">“返回顶部”按钮</string>
+    <string name="set_to_top_summary">在长页面向下滑动后显示。返回途中触摸屏幕即可停下。</string>
+    <string name="set_drafts">已保存的草稿</string>
+    <string name="set_drafts_summary">此设备上未发送的 Issue、评论和编辑。点按可删除。</string>
+    <string name="set_drafts_none">无</string>
+    <string name="set_drafts_title">删除所有草稿？</string>
+    <string name="set_drafts_text">你已撰写但未发送的所有内容都会从此设备删除，且无法撤销。</string>
+    <string name="set_drafts_delete">删除</string>
+    <string name="rel_header">新发行版</string>
+    <string name="rel_starred">已加星标的仓库</string>
+    <string name="rel_starred_off">关闭</string>
+    <string name="rel_starred_all">全部</string>
+    <string name="rel_starred_lists">指定列表</string>
+    <string name="rel_lists_none">你还没有星标列表。可在“探索”的星标页面中创建。</string>
+    <string name="rel_pre">包含预发行版</string>
+    <string name="rel_hours">检查频率</string>
+    <string name="rel_repo_remove">点按可停止此仓库的通知</string>
+    <string name="rel_note">也可以单独选择仓库：打开仓库，在菜单中选择“发行版通知”。最多检查 2000 个星标仓库，免打扰时段同样适用。</string>
+    <string name="rel_channel">新发行版</string>
+    <string name="rel_notify">发行版通知</string>
+    <string name="rel_off">已停止 %1$s 的发行版通知</string>
+    <string name="rel_text">新发行版</string>
+    <string name="rel_text_pre">新预发行版</string>
+    <plurals name="rel_hours_n">
+        <item quantity="other">%d 小时</item>
+    </plurals>
+    <plurals name="rel_summary">
+        <item quantity="other">%d 个新发行版</item>
+    </plurals>
+    <string name="set_start_fixed">维护者布局始终从仪表盘开始</string>
+    <string name="set_layout_now">%1$s：%2$s</string>
+    <string name="set_layout_comma">、</string>
 </resources>

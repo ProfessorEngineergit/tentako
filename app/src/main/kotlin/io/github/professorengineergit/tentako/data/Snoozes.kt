@@ -9,14 +9,18 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** GitHub has no snooze, so it's local. Back at the chosen time, or earlier on new activity. */
 class Snoozes(context: Context, private val clock: () -> Long = System::currentTimeMillis) {
-    private data class Entry(val until: Long, val updatedAt: Long)
+    /** [account] null: saved before accounts were told apart */
+    private data class Entry(val until: Long, val updatedAt: Long, val account: String?)
+
+    /** the active account, for threads that don't name theirs */
+    @Volatile var owner: () -> String? = { null }
 
     private val prefs = context.getSharedPreferences("snoozes", Context.MODE_PRIVATE)
     private val current = MutableStateFlow(read())
     val state: StateFlow<Map<String, Long>> get() = untils
     private val untils = MutableStateFlow(current.value.mapValues { it.value.until })
 
-    fun snooze(item: Notification, until: Long) = change { it + (item.id to Entry(until, item.updatedAt)) }
+    fun snooze(item: Notification, until: Long) = change { it + (item.id to Entry(until, item.updatedAt, item.account ?: owner())) }
 
     fun wake(id: String) = change { it - id }
 
@@ -25,10 +29,13 @@ class Snoozes(context: Context, private val clock: () -> Long = System::currentT
         return entry.until > clock() && item.updatedAt <= entry.updatedAt
     }
 
-    /** drops expired ones and threads that are gone */
-    fun prune(present: Collection<Notification>) {
-        val ids = present.map { it.id }.toSet()
-        change { map -> map.filter { (id, e) -> id in ids && e.until > clock() } }
+    /**
+     * Drops expired ones, and threads that are gone. Only for accounts in [complete]: an inbox that failed, wasn't asked
+     * for or has more pages says nothing about the threads it doesn't list.
+     */
+    fun prune(present: Collection<Notification>, complete: Set<String> = emptySet()) {
+        val ids = present.mapTo(HashSet()) { it.id }
+        change { map -> map.filter { (id, e) -> e.until > clock() && (id in ids || e.account !in complete) } }
     }
 
     private fun change(block: (Map<String, Entry>) -> Map<String, Entry>) {
@@ -38,13 +45,13 @@ class Snoozes(context: Context, private val clock: () -> Long = System::currentT
         untils.value = next.mapValues { it.value.until }
         prefs.edit {
             clear()
-            next.forEach { (id, e) -> putString(id, "${e.until}:${e.updatedAt}") }
+            next.forEach { (id, e) -> putString(id, listOfNotNull(e.until, e.updatedAt, e.account).joinToString(":")) }
         }
     }
 
     private fun read(): Map<String, Entry> = prefs.all.mapNotNull { (id, value) ->
-        val parts = (value as? String)?.split(':') ?: return@mapNotNull null
+        val parts = (value as? String)?.split(':', limit = 3) ?: return@mapNotNull null
         val until = parts.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
-        id to Entry(until, parts.getOrNull(1)?.toLongOrNull() ?: 0)
+        id to Entry(until, parts.getOrNull(1)?.toLongOrNull() ?: 0, parts.getOrNull(2))
     }.toMap()
 }

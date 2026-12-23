@@ -26,7 +26,6 @@
     <string name="settings_area_people_summary">Diagramme, Formeln, READMEs</string>
 
     <!-- Appearance -->
-    <string name="settings_header_theme">Design</string>
     <string name="settings_header_layout">Form und Layout</string>
     <string name="theme_system_short">System</string>
     <string name="palette_wallpaper_short">Hintergrund</string>
@@ -75,7 +74,7 @@
     <string name="set_confirm_bulk">Vielem auf einmal</string>
     <string name="set_confirm_bulk_summary">Mehrere Benachrichtigungen erledigen oder als gelesen markieren</string>
     <string name="set_confirm_send">Dem Senden</string>
-    <string name="set_confirm_send_summary">Kommentare, Reviews und neue Issues</string>
+    <string name="set_confirm_send_summary">Kommentare, Reviews, neue Issues und Diskussionen</string>
     <string name="set_confirm_note">Mergen, Schließen und Löschen fragen immer vorher.</string>
     <string name="set_undo_summary">Wie lange „Rückgängig“ nach Erledigen und Senden bleibt</string>
     <string name="undo_off_short">Aus</string>
@@ -144,4 +143,38 @@
     <string name="set_language">Sprache</string>
     <string name="set_language_system">Sprache des Handys</string>
     <string name="search_terms_language">Sprache Übersetzung Englisch Deutsch Chinesisch language 语言 中文</string>
+    <string name="set_to_top">„Nach oben“-Knopf</string>
+    <string name="set_to_top_summary">Erscheint auf langen Seiten nach dem Scrollen. Berühre die Seite, um unterwegs anzuhalten.</string>
+    <string name="set_drafts">Gespeicherte Entwürfe</string>
+    <string name="set_drafts_summary">Nicht gesendete Issues, Kommentare und Änderungen auf diesem Gerät. Tippe, um sie zu löschen.</string>
+    <string name="set_drafts_none">Keine</string>
+    <string name="set_drafts_title">Alle Entwürfe löschen?</string>
+    <string name="set_drafts_text">Alles, was du geschrieben, aber nicht gesendet hast, wird von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="set_drafts_delete">Löschen</string>
+    <string name="rel_header">Neue Releases</string>
+    <string name="rel_starred">Repos mit Stern</string>
+    <string name="rel_starred_off">Aus</string>
+    <string name="rel_starred_all">Alle</string>
+    <string name="rel_starred_lists">Ausgewählte Listen</string>
+    <string name="rel_lists_none">Du hast noch keine Sternlisten. Lege unter Entdecken bei deinen Sternen eine an.</string>
+    <string name="rel_pre">Auch Vorabversionen</string>
+    <string name="rel_hours">Prüfen alle</string>
+    <string name="rel_repo_remove">Tippe, um dieses Repo nicht mehr zu beobachten</string>
+    <string name="rel_note">Du kannst auch einzelne Repos wählen: Öffne eins und tippe im Menü auf „Über Releases benachrichtigen“. Geprüft werden bis zu 2000 Repos mit Stern. Ruhezeiten gelten auch hier.</string>
+    <string name="rel_channel">Neue Releases</string>
+    <string name="rel_notify">Über Releases benachrichtigen</string>
+    <string name="rel_off">Keine Release-Benachrichtigungen mehr für %1$s</string>
+    <string name="rel_text">Neues Release</string>
+    <string name="rel_text_pre">Neue Vorabversion</string>
+    <plurals name="rel_hours_n">
+        <item quantity="one">%d Stunde</item>
+        <item quantity="other">%d Stunden</item>
+    </plurals>
+    <plurals name="rel_summary">
+        <item quantity="one">%d neues Release</item>
+        <item quantity="other">%d neue Releases</item>
+    </plurals>
+    <string name="set_start_fixed">Das Maintainer-Layout beginnt immer mit der Übersicht</string>
+    <string name="set_layout_now">%1$s: %2$s</string>
+    <string name="set_layout_comma">,\u0020</string>
 </resources>

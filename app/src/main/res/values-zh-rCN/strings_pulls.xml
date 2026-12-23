@@ -23,9 +23,6 @@
     <string name="pulls_check_neutral">中性</string>
     <string name="pulls_check_skipped">已跳过</string>
     <string name="pulls_check_cancelled">已取消</string>
-    <string name="pulls_duration_seconds">%1$d 秒</string>
-    <string name="pulls_duration_minutes">%1$d 分 %2$d 秒</string>
-    <string name="pulls_duration_hours">%1$d 小时 %2$d 分</string>
 
     <!-- Reviews -->
     <string name="pulls_review_approved">已批准</string>
@@ -50,13 +47,8 @@
     <string name="pulls_forbidden_text">你的令牌可能缺少某个权限范围，或者该组织需要单点登录。GitHub 上的页面仍可正常使用。</string>
 
     <!-- Screens -->
-    <string name="pulls_title_card">拉取请求</string>
-    <string name="pulls_refresh">刷新</string>
     <string name="pulls_action_files">更改的文件</string>
-    <string name="pulls_action_commits">提交</string>
-    <string name="pulls_action_checks">检查</string>
     <string name="pulls_checks">检查</string>
-    <string name="pulls_checks_summary">通过：%1$d · 失败：%2$d · 运行中：%3$d</string>
     <string name="pulls_no_checks">此提交没有检查</string>
     <string name="pulls_open_details">查看详情</string>
     <string name="pulls_copy_branch">复制分支名</string>
@@ -86,12 +78,8 @@
     <string name="pulls_delete_branch_after">合并后删除 %1$s</string>
     <string name="pulls_branch_auto_deleted">此仓库会在合并后删除分支。</string>
     <string name="pulls_status_merging">正在合并</string>
-    <string name="pulls_status_merging_text">正在将合并发送到 GitHub。</string>
-    <string name="pulls_status_merged">已合并</string>
-    <string name="pulls_status_merged_text">更改已进入基础分支。</string>
-    <string name="pulls_status_closed">已关闭</string>
-    <string name="pulls_status_closed_text">未合并即关闭。</string>
-    <string name="pulls_status_draft">草稿</string>
+    <string name="pulls_status_merged_text">更改已进入 %1$s。</string>
+    <string name="pulls_status_closed_text">没有合并任何内容。</string>
     <string name="pulls_status_draft_text">可以审查和合并时，请将其标记为就绪。</string>
     <string name="pulls_status_conflicts">合并冲突</string>
     <string name="pulls_status_conflicts_text">请先在 GitHub 或本地解决冲突。</string>
@@ -104,7 +92,7 @@
     <string name="pulls_status_pending">检查正在运行</string>
     <string name="pulls_status_pending_text">部分检查尚未完成。</string>
     <string name="pulls_status_checking">正在检查能否合并</string>
-    <string name="pulls_status_checking_text">GitHub 仍在计算中，请稍后刷新。</string>
+    <string name="pulls_status_checking_text">GitHub 仍在计算中。</string>
     <string name="pulls_status_ready">可以合并</string>
     <string name="pulls_status_ready_text">与基础分支没有冲突。</string>
     <string name="pulls_method_merge">合并提交</string>
@@ -120,7 +108,7 @@
     <string name="pulls_commit_message_default">留空：使用 GitHub 默认值</string>
     <string name="pulls_merge_not_ready">在满足要求之前，GitHub 可能会拒绝合并。</string>
     <string name="pulls_merge_confirm_title">合并 #%1$d？</string>
-    <string name="pulls_merge_confirm_text">%1$s：将 %2$s 合并到 %4$s 的 %3$s。几秒内可以撤销。</string>
+    <string name="pulls_merge_confirm_text">%1$s：将 %2$s 合并到 %4$s 的 %3$s。</string>
     <string name="pulls_merge_confirm_delete">之后将删除分支 %1$s。</string>
     <string name="pulls_event_comment">评论</string>
     <string name="pulls_event_comment_text">一般反馈，不批准。</string>
@@ -131,7 +119,7 @@
     <string name="pulls_event_own">不能对自己的拉取请求执行此操作。</string>
     <string name="pulls_review_no_comments">还没有行评论</string>
     <string name="pulls_open_files">更改的文件</string>
-    <string name="pulls_review_summary">写一段总结（批准时可选）</string>
+    <string name="pulls_review_summary">总结。仅在请求更改时必填</string>
     <string name="pulls_submit_review">提交审查</string>
     <string name="pulls_discard_review">舍弃</string>
     <string name="pulls_discard_review_title">舍弃待提交的审查？</string>
@@ -184,7 +172,7 @@
     <string name="pulls_no_patch">GitHub 不会为二进制文件和超大更改发送差异。可在 GitHub 页面上查看。</string>
     <string name="pulls_image_old">之前</string>
     <string name="pulls_image_new">之后</string>
-    <string name="pulls_image_failed">无法加载图片。私有仓库的图片目前只能在 GitHub 上查看。</string>
+    <string name="pulls_image_failed">无法加载图片。</string>
     <string name="pulls_commits_title">提交</string>
     <string name="pulls_no_commits">没有提交</string>
     <string name="pulls_commit_screen_title">提交 %1$s</string>
@@ -286,15 +274,54 @@
     <string name="pulls_revert_text">GitHub 会向 %1$s 新建一个撤销这些更改的拉取请求。合并之前不会有任何变化。</string>
     <string name="pulls_snack_reverting">正在创建还原拉取请求…</string>
     <string name="pulls_file_types">文件类型（点按隐藏）</string>
-    <string name="pulls_hold_to">按住以%1$s</string>
+    <string name="pulls_hold_to">按住：%1$s</string>
     <string name="pulls_hold_keep">继续按住…</string>
-    <string name="pulls_hold_done">已合并</string>
-    <string name="pulls_hold_hint">按住按钮。提前松开即取消；合并后仍有几秒钟可以撤销。</string>
+    <string name="pulls_hold_hint">按住按钮。提前松开即取消。</string>
     <string name="pulls_resumed_at">回到上次的位置：%1$s</string>
     <string name="pulls_resumed_top">回到顶部</string>
     <string name="pulls_entry_approved">%1$s 批准了这些更改</string>
     <string name="pulls_entry_changes">%1$s 请求了更改</string>
     <string name="pulls_entry_reviewed">%1$s 进行了审查</string>
     <string name="pulls_entry_dismissed">%1$s 进行了审查（已驳回）</string>
-    <string name="pulls_entry_files">查看代码评论</string>
+    <string name="pulls_empty_file">空文件。</string>
+    <string name="pulls_draft_stray">该行已不在此差异中</string>
+    <string name="pulls_draft_to_summary">移到总结</string>
+    <string name="pulls_draft_in_summary">已移到审查总结</string>
+    <string name="pulls_threads_elsewhere">不再有更改的文件上的对话</string>
+    <string name="pulls_new_commits">有新提交</string>
+    <string name="pulls_new_commits_show">显示</string>
+    <string name="pulls_files_cut">GitHub 只提供 %2$d 个文件中的前 %1$d 个。</string>
+    <string name="pulls_partial">部分内容无法加载。</string>
+    <string name="pulls_undo_hint">几秒内可以撤销。</string>
+    <string name="pulls_review_older">有新的提交。此审查针对你读过的版本 %1$s。</string>
+    <plurals name="pulls_review_stray">
+        <item quantity="other">%1$d 条评论所在的行已不在差异中。</item>
+    </plurals>
+    <string name="pulls_review_started">你在 GitHub 上已开始一个审查。GitHub 同时只允许一个，因此两者会一起提交。</string>
+    <string name="pulls_review_started_apart">你在 GitHub 上已开始针对另一版本的审查。请先提交或放弃它。</string>
+    <string name="pulls_review_started_discard">放弃 GitHub 上的审查</string>
+    <string name="pulls_review_started_discard_text">它在 GitHub 上的评论会被删除。你在这里写的内容会保留。</string>
+    <string name="pulls_discard_summary_text">总结将会丢失。</string>
+    <string name="pulls_change_discard_review">放弃 GitHub 上的审查</string>
+    <string name="pulls_snack_review_discarded">正在放弃 GitHub 上的审查…</string>
+    <string name="pulls_status_closing">正在关闭</string>
+    <string name="pulls_status_reopening">正在重新打开</string>
+    <string name="pulls_status_sending_text">正在发送到 GitHub。</string>
+    <string name="pulls_stacked">属于一个堆叠</string>
+    <string name="pulls_stacked_text">它会与下方的拉取请求一起合并，只能在 GitHub 上操作。</string>
+    <string name="pulls_disabled">此仓库已关闭拉取请求。</string>
+    <string name="pulls_commit_verified">已验证</string>
+    <string name="pulls_commit_files_cut">GitHub 只提供前 %1$d 个文件。</string>
+    <string name="pulls_check_timed_out">超时</string>
+    <string name="pulls_check_action_required">需要操作</string>
+    <string name="pulls_check_waiting">等待中</string>
+    <string name="pulls_check_stale">已过期</string>
+    <string name="pulls_check_startup_failure">启动失败</string>
+    <string name="pulls_compare_diverged">两边都有新的提交。这里显示的是 %2$s 从 %1$s 分出后新增的内容，不包括 %1$s 之后的更改。</string>
+    <string name="pulls_into">仓库</string>
+    <string name="pulls_status_waiting">检查需要批准</string>
+    <string name="pulls_status_waiting_text">需要有人批准或处理后才能继续。</string>
+    <string name="pulls_new_untitled">请填写标题。</string>
+    <string name="pulls_commits_cut">GitHub 在此仅列出前 %1$d 个提交。</string>
+    <string name="pulls_solve_conflicts">在网页上解决</string>
 </resources>

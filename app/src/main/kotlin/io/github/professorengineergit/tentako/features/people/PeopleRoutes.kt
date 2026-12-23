@@ -31,10 +31,16 @@ object PeopleRoutes {
         if (parts.firstOrNull() == GIST_HOST) return gist(parts.drop(1))
         return when (parts.size) {
             1 -> profile(parts[0], query)
-            2 -> if (parts[0] == "orgs" && isLogin(parts[1])) listOf("org", parts[1]) else null
+            2 -> when {
+                parts[0] == "orgs" && isLogin(parts[1]) -> listOf("org", parts[1])
+                parts[0] == "stars" && isLogin(parts[1]) -> listOf("starred", parts[1])
+                parts[0] == "settings" && parts[1] == "profile" -> listOf("edit")
+                else -> null
+            }
             3 -> when {
                 parts[0] == "orgs" && isLogin(parts[1]) && parts[2] == "repositories" -> listOf("repos", parts[1])
                 parts[0] == "orgs" && isLogin(parts[1]) && parts[2] == "people" -> listOf("members", parts[1])
+                parts[0] == "orgs" && isLogin(parts[1]) && parts[2] == "followers" -> listOf("followers", parts[1])
                 parts[2] == "discussions" && GitHubLinks.isRepository("${parts[0]}/${parts[1]}") ->
                     listOf("${parts[0]}/${parts[1]}", "discussions")
                 else -> null
@@ -52,6 +58,8 @@ object PeopleRoutes {
 
     /** includes the ?tab= variants */
     private fun profile(login: String, query: Map<String, String>): List<String>? {
+        if (login == "discussions") return listOf("discussions")
+        if (login == "dashboard") return listOf("feed")
         if (login.lowercase() in reserved || !isLogin(login)) return null
         return when (query["tab"]) {
             null, "", "overview" -> listOf("user", login)

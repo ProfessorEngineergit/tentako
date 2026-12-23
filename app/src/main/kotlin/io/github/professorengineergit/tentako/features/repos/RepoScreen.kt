@@ -1,5 +1,31 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.underBars
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.alpha
+import io.github.professorengineergit.tentako.features.more.MoreFeature
+import io.github.professorengineergit.tentako.features.more.OfflineMenuItems
+import io.github.professorengineergit.tentako.ui.ForkStep
+import io.github.professorengineergit.tentako.ui.ForkScene
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
+import io.github.professorengineergit.tentako.background.ReleaseWatch
 import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.ui.PopIcon
 import androidx.compose.foundation.background
@@ -15,13 +41,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -37,7 +66,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,11 +73,14 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +95,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -71,12 +104,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.ui.timeWithin
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.burstWhenOn
 import io.github.professorengineergit.tentako.ui.particleBurst
 import io.github.professorengineergit.tentako.data.Freshness
+import io.github.professorengineergit.tentako.data.Session
 import io.github.professorengineergit.tentako.ui.GroupCard
 import io.github.professorengineergit.tentako.ui.ProvideAnchors
 import io.github.professorengineergit.tentako.ui.LocalSettings
@@ -84,12 +122,12 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
+import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.ui.SectionHeader
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.isDark
-import io.github.professorengineergit.tentako.ui.timeText
 
 private fun <T> now(value: T) = Loaded(value, System.currentTimeMillis(), null)
 
@@ -101,21 +139,39 @@ fun RepoScreen(repo: String, main: MainViewModel) {
     val loaded = state.loaded?.value
     val context = LocalContext.current
     val history by ReposHistory.state.collectAsStateWithLifecycle()
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) Snacks.show(Snack(R.string.permission_denied))
+    }
     var menu by remember { mutableStateOf(false) }
     var watchSheet by rememberSaveable { mutableStateOf(false) }
     var forkDialog by rememberSaveable { mutableStateOf(false) }
     var pulls by remember { mutableIntStateOf(0) }
-    val star: LoadModel<Boolean> = viewModel(key = "repos:star:$repo") { LoadModel { now(ReposSource.isStarred(repo)) } }
-    val watch: LoadModel<WatchState> = viewModel(key = "repos:watch:$repo") { LoadModel { now(ReposSource.watchState(repo)) } }
+    val session by AppGraph.session.state.collectAsStateWithLifecycle()
+    val guest = session == Session.Kind.GUEST
+    val star: LoadModel<Boolean> = viewModel(key = "repos:star:$repo:$guest") { LoadModel(autoLoad = !guest) { now(ReposSource.isStarred(repo)) } }
+    val watch: LoadModel<WatchState> = viewModel(key = "repos:watch:$repo:$guest") { LoadModel(autoLoad = !guest) { now(ReposSource.watchState(repo)) } }
+    // the rest of the page starts now too, not after the first answer
+    viewModel(key = RepoModels.countsKey(repo)) { RepoModels.counts(repo) }
+    viewModel(key = RepoModels.readmeKey(repo)) { RepoModels.readme(repo) }
+    languagesModel(repo)
     val pending by AppGraph.outbox.state.collectAsStateWithLifecycle()
     val starState by star.state.collectAsStateWithLifecycle()
     val watchState by watch.state.collectAsStateWithLifecycle()
     val sent by Freshness.recent.collectAsStateWithLifecycle()
-    val starred = ReposActions.shownStar(pending, sent, repo, starState.loaded?.fetchedAt) ?: starState.loaded?.value
+    val starred = rememberStarred(repo, load = false)
+    // what GitHub has, without changes that still wait here
+    val counted = ReposActions.shownStar(emptyList(), sent, repo, starState.loaded?.fetchedAt) ?: starState.loaded?.value
     val watching = ReposActions.shownWatch(pending, sent, repo, watchState.loaded?.fetchedAt) ?: watchState.loaded?.value
     val scopes = remember(repo) { setOf(Freshness.repo(repo)) }
-    KeepFresh(star, scopes)
-    KeepFresh(watch, scopes)
+    if (!guest) {
+        KeepFresh(star, scopes)
+        KeepFresh(watch, scopes)
+    }
+    val scroll = rememberScrollState()
+    val headerEnd = with(LocalDensity.current) { 64.dp.roundToPx() }
+    // the page itself starts with the name
+    val titled by remember(headerEnd) { derivedStateOf { scroll.value > headerEnd } }
+    val title = loaded == null || titled
 
     LaunchedEffect(loaded?.fullName) { loaded?.let(ReposHistory::visited) }
     io.github.professorengineergit.tentako.ui.PrefetchWhenIdle(loaded?.fullName) { owner ->
@@ -124,33 +180,21 @@ fun RepoScreen(repo: String, main: MainViewModel) {
         io.github.professorengineergit.tentako.ui.Prefetch.repoDepth(owner, repo, r.defaultBranch)
     }
 
-    fun toggleStar() {
-        val next = starred != true
-        ReposActions.star(repo, next)
-        if (AppGraph.session.demo) star.edit { next }
+    /** changes need an account */
+    fun change(action: () -> Unit) {
+        if (guest) Snacks.show(Snack(R.string.repos_needs_account, action = R.string.guest_sign_in) { main.leaveGuest() }) else action()
     }
 
     ScreenScaffold(
-        repo.substringAfter('/'), main, subtitle = repo.substringBefore('/'),
+        if (title) repo.substringAfter('/') else "", main, subtitle = if (title) repo.substringBefore('/') else null,
         actions = {
-            if (starred != null) {
-                IconButton(onClick = ::toggleStar) {
-                    PopIcon(
-                        starred, RepoIcons.StarFilled, RepoIcons.Star, StarColor, MaterialTheme.colorScheme.onSurfaceVariant,
-                        stringResource(if (starred) R.string.repos_unstar else R.string.repos_star),
-                    )
-                }
-            }
             IconButton(onClick = { shareText(context, "${Hosts.web}/$repo") }) { Icon(Icons.Outlined.Share, stringResource(R.string.share)) }
             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                val pinned = repo in history.pinned
-                DropdownMenuItem(text = { Text(stringResource(if (pinned) R.string.repos_unpin else R.string.repos_pin)) }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(if (repo in history.pinned) R.string.repos_unpin else R.string.repos_pin)) }, onClick = {
                     menu = false
-                    ReposHistory.togglePin(repo)
+                    togglePin(repo)
                 })
-                DropdownMenuItem(text = { Text(stringResource(R.string.repos_watch)) }, onClick = { menu = false; watchSheet = true })
-                DropdownMenuItem(text = { Text(stringResource(R.string.repos_fork)) }, onClick = { menu = false; forkDialog = true })
                 DropdownMenuItem(text = { Text(stringResource(R.string.copy_link)) }, onClick = {
                     menu = false
                     copyText(context, "link", "${Hosts.web}/$repo")
@@ -160,16 +204,19 @@ fun RepoScreen(repo: String, main: MainViewModel) {
                         menu = false
                         val name = repo.substringAfter('/') + "-" + branch + ".zip"
                         if (Downloads.enqueue(context, Downloads.repoZip(repo, branch), name)) {
-                            io.github.professorengineergit.tentako.ui.Snacks.show(io.github.professorengineergit.tentako.ui.Snack(R.string.repos_snack_downloading, listOf(name)))
+                            Snacks.show(Snack(R.string.repos_snack_downloading, listOf(name)))
                         } else main.webLink = "${Hosts.web}/$repo/archive/refs/heads/$branch.zip"
                     })
                 }
-                if (loaded?.isAdmin == true) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.repos_settings_repo)) }, leadingIcon = { Icon(Icons.Outlined.Settings, null) }, onClick = {
-                        menu = false
-                        main.repos(listOf(repo, "settings"))
-                    })
-                }
+                loaded?.defaultBranch?.let { OfflineMenuItems(repo, it, main) { menu = false } }
+                DropdownMenuItem(text = { Text(stringResource(R.string.more_activity)) }, onClick = {
+                    menu = false
+                    main.navigate(MoreFeature.screen(repo, "activity"))
+                })
+                if (!guest) DropdownMenuItem(text = { Text(stringResource(R.string.more_deployments)) }, onClick = {
+                    menu = false
+                    main.navigate(MoreFeature.screen(repo, "deployments"))
+                })
                 DropdownMenuItem(text = { Text(stringResource(R.string.open_in_web)) }, onClick = {
                     menu = false
                     main.webLink = "${Hosts.web}/$repo"
@@ -179,30 +226,42 @@ fun RepoScreen(repo: String, main: MainViewModel) {
     ) { padding ->
         // also reloads counts and readme
         Loadable(
-            model, Modifier.padding(padding), onWeb = { main.webLink = "${Hosts.web}/$repo" }, scopes = scopes,
-            onRefresh = { model.load(true); star.load(true); watch.load(true); pulls++ },
+            model, Modifier.underBars(padding), onWeb = { main.webLink = "${Hosts.web}/$repo" }, scopes = scopes,
+            onRefresh = {
+                model.load(true)
+                if (!guest) { star.load(true); watch.load(true) }
+                pulls++
+            },
         ) { r ->
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wide = maxWidth >= 720.dp
                 val header: @Composable () -> Unit = {
-                    RepoHeader(r, starred, watching, main, pulls, onStar = ::toggleStar, onWatch = { watchSheet = true }, onFork = { forkDialog = true })
+                    // survives rotation, so a star still waiting here is not taken for a counted one
+                    var atLoad by rememberSaveable(repo, model.loadedAt) { mutableStateOf<Boolean?>(null) }
+                    if (atLoad == null && counted != null) atLoad = counted
+                    RepoHeader(r, shownStars(r.stars, atLoad, starred), starred, main, pulls) { modifier, stacked ->
+                        StarButton(modifier, stacked, guest, starred, failed = starState.problem != null, onRetry = { star.load(true) }) { change { ReposActions.star(repo, starred != true) } }
+                        WatchButton(modifier, stacked, guest, watching, failed = watchState.problem != null, onRetry = { watch.load(true) }) { change { watchSheet = true } }
+                        HeaderButton(RepoIcons.Fork, R.string.repos_button_fork, R.string.repos_fork, modifier, stacked) { change { forkDialog = true } }
+                    }
                     Entries(r, main, pulls)
                 }
                 if (wide) {
                     Row(Modifier.fillMaxSize()) {
-                        Column(Modifier.weight(0.42f).fillMaxSize().verticalScroll(rememberScrollState())) { header() }
+                        Column(Modifier.weight(0.42f).fillMaxSize().verticalScroll(scroll).padding(bottom = LocalCoveredEnd.current + 24.dp)) { header() }
                         val readmeScroll = rememberScrollState()
                         ProvideAnchors(readmeScroll, Modifier.weight(0.58f)) {
-                            Column(Modifier.fillMaxSize().verticalScroll(readmeScroll).padding(end = 8.dp)) { Readme(r, pulls) }
+                            Column(Modifier.fillMaxSize().verticalScroll(readmeScroll).padding(end = 8.dp, bottom = LocalCoveredEnd.current + 24.dp)) { Readme(r, pulls) }
+                            ToTop(readmeScroll, Modifier.align(Alignment.BottomEnd))
                         }
                     }
                 } else {
-                    val scroll = rememberScrollState()
                     ProvideAnchors(scroll) {
-                        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = LocalCoveredEnd.current + 24.dp)) {
                             header()
                             Readme(r, pulls)
                         }
+                        ToTop(scroll, Modifier.align(Alignment.BottomEnd))
                     }
                 }
             }
@@ -210,10 +269,21 @@ fun RepoScreen(repo: String, main: MainViewModel) {
     }
 
     if (watchSheet) {
-        WatchSheet(repo, watching ?: WatchState.PARTICIPATING, main, onDismiss = { watchSheet = false }) { choice ->
+        WatchSheet(
+            repo, watching, main,
+            // nothing to tell guests and samples about
+            releases = if (session == Session.Kind.ACCOUNT) repo in ReleaseWatch.state.collectAsStateWithLifecycle().value.repos else null,
+            onReleases = {
+                val on = ReleaseWatch.toggle(repo)
+                if (on && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            },
+            onDismiss = { watchSheet = false },
+        ) { choice ->
             watchSheet = false
-            ReposActions.watch(repo, choice)
-            if (AppGraph.session.demo) watch.edit { choice }
+            if (choice != watching) {
+                ReposActions.watch(repo, choice)
+                if (AppGraph.session.demo) watch.edit { choice }
+            }
         }
     }
     if (forkDialog) ForkDialog(repo, main) { forkDialog = false }
@@ -230,96 +300,169 @@ private val StarBurst = listOf(androidx.compose.ui.graphics.Color(0xFFF2CC60), S
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RepoHeader(r: Repo, starred: Boolean?, watching: WatchState?, main: MainViewModel, pulls: Int, onStar: () -> Unit, onWatch: () -> Unit, onFork: () -> Unit) {
+private fun RepoHeader(r: Repo, stars: Int, starred: Boolean?, main: MainViewModel, pulls: Int, buttons: @Composable RowScope.(Modifier, stacked: Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    // count from this load already includes our star
-    val loadedStar = remember(r) { mutableStateOf<Boolean?>(null) }
-    if (loadedStar.value == null && starred != null) loadedStar.value = starred
-    // reflect a star toggled here right away
-    val stars = r.stars + when {
-        starred == null || loadedStar.value == null || starred == loadedStar.value -> 0
-        starred -> 1
-        else -> -1
-    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { main.openLink("${Hosts.web}/${r.owner}") }) {
-            Avatar(r.owner, r.ownerAvatar, 24.dp, profile = true)
-            Text(r.owner, style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
-        }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(r.fullName.substringAfter('/'), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
-            Spacer(Modifier.width(8.dp))
+            Avatar(r.owner, r.ownerAvatar, 44.dp, profile = true)
+            Column(Modifier.padding(start = 12.dp)) {
+                Text(
+                    r.owner, style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { main.openLink("${Hosts.web}/${r.owner}") }.padding(vertical = 2.dp),
+                )
+                Text(r.fullName.substringAfter('/'), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (r.isPrivate || r.archived) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (r.isPrivate) Badge(stringResource(R.string.repos_private))
-            if (r.archived) Badge(stringResource(R.string.repos_archived), colors.error)
+            if (r.archived) Badge(stringResource(R.string.repos_archived))
         }
         r.parent?.let { parent ->
             Text(
                 stringResource(R.string.repos_forked_from, parent), style = MaterialTheme.typography.bodySmall, color = colors.primary,
-                modifier = Modifier.clickable { main.repos(RepoPaths.repo(parent)) },
+                modifier = Modifier.clickable { main.repos(RepoPaths.repo(parent)) }.padding(vertical = 4.dp),
             )
             if (r.canPush && !r.archived) ForkSync(r, parent)
         }
-        r.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        r.description?.let { Text(Emoji.replace(it), style = MaterialTheme.typography.bodyLarge) }
         r.homepage?.let { site ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { main.openLink(if (site.startsWith("http")) site else "https://$site") }) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { main.openLink(if (site.startsWith("http")) site else "https://$site") }.padding(vertical = 4.dp)) {
                 Icon(RepoIcons.Link, null, Modifier.size(16.dp), tint = colors.primary)
-                Text(site.removePrefix("https://").removePrefix("http://"), style = MaterialTheme.typography.bodyMedium, color = colors.primary, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
+                Text(
+                    site.removePrefix("https://").removePrefix("http://").removeSuffix("/"), style = MaterialTheme.typography.bodyMedium, color = colors.primary, fontWeight = FontWeight.Medium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp),
+                )
             }
         }
         if (r.topics.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 r.topics.forEach { topic ->
-                    Surface(
-                        shape = CircleShape, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer,
-                        modifier = Modifier.clip(CircleShape).clickable { main.repos(RepoPaths.search(SearchScope.REPOSITORIES, "topic:$topic")) },
-                    ) {
-                        Text(topic, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-                    }
+                    Text(
+                        topic, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
+                        modifier = Modifier.clip(CircleShape).background(colors.surfaceContainerHigh)
+                            .clickable { main.repos(RepoPaths.search(SearchScope.REPOSITORIES, "topic:$topic")) }.padding(horizontal = 12.dp, vertical = 7.dp),
+                    )
                 }
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            StatLink(RepoIcons.Star, stringResource(R.string.repos_count_stars, compactCount(stars))) { main.repos(RepoPaths.section(r.fullName, RepoSection.STARGAZERS)) }
-            StatLink(RepoIcons.Fork, stringResource(R.string.repos_count_forks, compactCount(r.forks))) { main.repos(RepoPaths.section(r.fullName, RepoSection.FORKS)) }
-            StatLink(RepoIcons.Eye, stringResource(R.string.repos_count_watchers, compactCount(r.watchers))) { main.webLink = "${Hosts.web}/${r.fullName}/watchers" }
-            r.license?.let { StatLink(RepoIcons.Law, it) { main.repos(RepoPaths.code(r.fullName, CodeKind.TREE, r.defaultBranch)) } }
+        // GitHub shows who starred or watches only to people with write access
+        fun list(section: RepoSection) = { main.repos(RepoPaths.section(r.fullName, section)) }
+        // in words: the signs stand on the buttons right below, and only there they say what we did
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Count(compactCount(stars), pluralStringResource(R.plurals.repos_n_stars, stars, compactCount(stars)), list(RepoSection.STARGAZERS).takeIf { r.canPush })
+            Count(compactCount(r.forks), pluralStringResource(R.plurals.repos_n_forks, r.forks, compactCount(r.forks)), list(RepoSection.FORKS).takeIf { r.forks > 0 })
+            Count(compactCount(r.watchers), pluralStringResource(R.plurals.repos_n_watchers, r.watchers, compactCount(r.watchers)), list(RepoSection.WATCHERS).takeIf { r.canPush })
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // gold dust when a star lands, the icon already gives the tap
-            FilledTonalButton(onClick = onStar, enabled = starred != null, modifier = Modifier.burstWhenOn(starred, StarBurst, haptic = false, symbol = io.github.professorengineergit.tentako.ui.Symbols.STAR, within = true)) {
-                PopIcon(starred == true, RepoIcons.StarFilled, RepoIcons.Star, StarColor, colors.onSecondaryContainer, null, 18.dp)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(if (starred == true) R.string.repos_starred_button else R.string.repos_star))
-            }
-            OutlinedButton(onClick = onWatch) {
-                Icon(RepoIcons.Eye, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(if (watching == WatchState.ALL) R.string.repos_watching else if (watching == WatchState.IGNORING) R.string.repos_ignoring else R.string.repos_watch))
-            }
-            OutlinedButton(onClick = onFork) {
-                Icon(RepoIcons.Fork, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.repos_fork))
-            }
-        }
+        HeaderButtons(buttons)
         LanguageBar(r.fullName, pulls)
-        r.pushedAt?.let { Text(stringResource(R.string.repos_pushed, timeText(it)), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant) }
+        FactRow {
+            r.license?.let { Stat(RepoIcons.Law, it) }
+            r.pushedAt?.let { Text(stringResource(R.string.repos_pushed, timeWithin(it)), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant) }
+        }
     }
 }
 
+/** "1.284 Sterne", the number stands out. [onClick] opens the list behind it */
 @Composable
-private fun StatLink(icon: ImageVector, text: String, onClick: () -> Unit) {
-    Row(Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp))
+private fun Count(number: String, text: String, onClick: (() -> Unit)?) {
+    val colors = MaterialTheme.colorScheme
+    val at = text.indexOf(number)
+    Text(
+        buildAnnotatedString {
+            append(text)
+            if (at >= 0) addStyle(SpanStyle(color = colors.onSurface, fontWeight = FontWeight.SemiBold), at, at + number.length)
+        },
+        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1,
+        modifier = Modifier.clip(CircleShape).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 10.dp),
+    )
+}
+
+/** three equal buttons in one row. all put the sign over the label when one label, in any state, needs it */
+@Composable
+private fun HeaderButtons(buttons: @Composable RowScope.(Modifier, stacked: Boolean) -> Unit) {
+    val labels = listOf(
+        R.string.repos_button_star, R.string.repos_button_starred, R.string.repos_button_watch,
+        R.string.repos_button_watching, R.string.repos_button_ignoring, R.string.repos_button_fork,
+    ).map { stringResource(it) }
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    val gap = 6.dp
+    BoxWithConstraints(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
+        val density = LocalDensity.current
+        val widest = remember(labels, style, density) { with(density) { labels.maxOf { measurer.measure(it, style, maxLines = 1).size.width }.toDp() } }
+        val stacked = widest + ButtonSign + ButtonGap + ButtonEdge * 2 + 2.dp > (maxWidth - gap * 2) / 3
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) { buttons(Modifier.weight(1f), stacked) }
     }
 }
+
+private val ButtonSign = 18.dp
+private val ButtonGap = 4.dp
+private val ButtonEdge = 8.dp
+
+@Composable
+private fun StarButton(modifier: Modifier, stacked: Boolean, guest: Boolean, starred: Boolean?, failed: Boolean, onRetry: () -> Unit, onClick: () -> Unit) {
+    val known = guest || starred != null
+    HeaderButton(
+        null, if (!known) null else if (starred == true) R.string.repos_button_starred else R.string.repos_button_star,
+        if (starred == true) R.string.repos_starred_button else R.string.repos_star,
+        // gold dust when a star lands, the icon already gives the tap
+        modifier.burstWhenOn(starred, StarBurst, haptic = false, symbol = io.github.professorengineergit.tentako.ui.Symbols.STAR, within = true),
+        stacked, on = starred == true, enabled = known || failed, onClick = if (known) onClick else onRetry,
+        sign = { PopIcon(starred == true, RepoIcons.StarFilled, RepoIcons.Star, StarColor, androidx.compose.material3.LocalContentColor.current, null, ButtonSign) },
+    )
+}
+
+@Composable
+private fun WatchButton(modifier: Modifier, stacked: Boolean, guest: Boolean, watching: WatchState?, failed: Boolean, onRetry: () -> Unit, onClick: () -> Unit) {
+    val known = guest || watching != null
+    val (label, full) = when (watching) {
+        WatchState.ALL -> R.string.repos_button_watching to R.string.repos_watching
+        WatchState.IGNORING -> R.string.repos_button_ignoring to R.string.repos_ignoring
+        else -> R.string.repos_button_watch to R.string.repos_watch
+    }
+    HeaderButton(
+        if (watching == WatchState.IGNORING) RepoIcons.EyeOff else RepoIcons.Eye, label.takeIf { known }, full, modifier, stacked,
+        on = watching == WatchState.ALL, enabled = known || failed, onClick = if (known) onClick else onRetry,
+    )
+}
+
+/** [label] is short, null while unknown. [full] is what it means, for TalkBack */
+@Composable
+private fun HeaderButton(
+    icon: ImageVector?, label: Int?, full: Int, modifier: Modifier, stacked: Boolean, on: Boolean = false, enabled: Boolean = true,
+    sign: @Composable () -> Unit = { Icon(icon!!, null, Modifier.size(ButtonSign)) }, onClick: () -> Unit,
+) {
+    val description = stringResource(full)
+    val text: @Composable (Modifier) -> Unit = {
+        val style = MaterialTheme.typography.labelLarge
+        Text(
+            if (label == null) "…" else stringResource(label), it.clearAndSetSemantics { contentDescription = description }, maxLines = 1, softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp), style = style,
+        )
+    }
+    val padding = PaddingValues(horizontal = ButtonEdge, vertical = 8.dp)
+    val content: @Composable RowScope.() -> Unit = {
+        if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            sign()
+            text(Modifier)
+        } else {
+            sign()
+            text(Modifier.padding(start = ButtonGap))
+        }
+    }
+    val shape = if (stacked) RoundedCornerShape(20.dp) else ButtonDefaults.shape
+    if (on) FilledTonalButton(onClick, modifier, enabled, shape, contentPadding = padding, content = content)
+    else OutlinedButton(onClick, modifier, enabled, shape, contentPadding = padding, content = content)
+}
+
+@Composable
+private fun languagesModel(repo: String): LoadModel<List<Pair<String, Long>>> = viewModel(key = "repos:languages:$repo") { LoadModel { ReposSource.languages(repo, it) } }
 
 // one bar like github.com
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LanguageBar(repo: String, pulls: Int) {
-    val model: LoadModel<List<Pair<String, Long>>> = viewModel(key = "repos:languages:$repo") { LoadModel { ReposSource.languages(repo, it) } }
+    val model = languagesModel(repo)
     PulledWith(pulls, model)
     val state by model.state.collectAsStateWithLifecycle()
     val languages = state.loaded?.value.orEmpty()
@@ -335,7 +478,7 @@ private fun LanguageBar(repo: String, pulls: Int) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LanguageDot(name, 8.dp)
                     Text(
-                        "$name ${"%.1f".format(bytes * 100 / total)}%", style = MaterialTheme.typography.labelSmall,
+                        "$name ${share(bytes.toDouble() / total.toDouble())}", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp),
                     )
                 }
@@ -355,11 +498,12 @@ private fun Entries(r: Repo, main: MainViewModel, pulls: Int) {
     val web = "${Hosts.web}/$repo"
     val items = buildList {
         add(Section(RepoIcons.Code, stringResource(R.string.repos_code), r.defaultBranch) { main.repos(RepoPaths.code(repo, CodeKind.TREE, r.defaultBranch)) })
-        if (r.hasIssues) add(Section(TentakoIcons.IssueOpen, stringResource(R.string.repos_issues), issues?.toString()) { main.navigate(Route.Screen("issues", listOf(repo, "issues"))) })
-        add(Section(TentakoIcons.PullRequest, stringResource(R.string.repos_pulls), pulls?.toString()) { main.repos(RepoPaths.section(repo, RepoSection.PULLS)) })
+        if (r.hasIssues) add(Section(TentakoIcons.IssueOpen, stringResource(R.string.repos_issues), issues?.let { compactCount(it) }) { main.navigate(Route.Screen("issues", listOf(repo, "issues"))) })
+        if (r.hasPulls) add(Section(TentakoIcons.PullRequest, stringResource(R.string.repos_pulls), pulls?.let { compactCount(it) }) { main.repos(RepoPaths.section(repo, RepoSection.PULLS)) })
         add(Section(TentakoIcons.Checks, stringResource(R.string.repos_actions)) { main.navigate(Route.Screen("actions", listOf(repo))) })
         add(Section(TentakoIcons.Release, stringResource(R.string.repos_releases)) { main.repos(RepoPaths.section(repo, RepoSection.RELEASES)) })
         if (r.hasDiscussions) add(Section(TentakoIcons.Discussion, stringResource(R.string.repos_discussions)) { main.openLink("$web/discussions") })
+        if (r.canPush) add(Section(io.github.professorengineergit.tentako.features.issues.IssueIcons.Project, stringResource(R.string.repos_projects)) { main.repos(listOf("projects", "repo", repo)) })
         if (r.hasWiki) add(Section(RepoIcons.Wiki, stringResource(R.string.repos_wiki)) { main.repos(listOf(repo, "wiki")) })
         add(Section(TentakoIcons.Commit, stringResource(R.string.repos_commits)) { main.repos(RepoPaths.code(repo, CodeKind.COMMITS, r.defaultBranch)) })
         add(Section(RepoIcons.Branch, stringResource(R.string.repos_branches)) { main.repos(RepoPaths.section(repo, RepoSection.BRANCHES)) })
@@ -381,18 +525,26 @@ private fun Entries(r: Repo, main: MainViewModel, pulls: Int) {
                 )
             }
         }
-    } else GroupCard { items.forEach { Entry(it.icon, it.title, it.detail, onClick = it.onClick) } }
+    } else {
+        // the readme says what this is, it should not start two screens down
+        var all by rememberSaveable(repo) { mutableStateOf(false) }
+        GroupCard {
+            (if (all) items else items.take(FIRST_SECTIONS)).forEach { Entry(it.icon, it.title, it.detail, onClick = it.onClick) }
+            if (items.size > FIRST_SECTIONS) Entry(if (all) RepoIcons.Up else RepoIcons.Down, stringResource(if (all) R.string.repos_less else R.string.more)) { all = !all }
+        }
+    }
 }
+
+private const val FIRST_SECTIONS = 5
 
 private class Section(val icon: ImageVector, val title: String, val detail: String? = null, val onClick: () -> Unit)
 
 @Composable
-private fun Entry(icon: ImageVector, title: String, detail: String? = null, web: Boolean = false, onClick: () -> Unit) {
+private fun Entry(icon: ImageVector, title: String, detail: String? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
         Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp).weight(1f))
         if (detail != null) Text(detail, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (web) Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -402,11 +554,13 @@ private fun Readme(r: Repo, pulls: Int) {
     val state by model.state.collectAsStateWithLifecycle()
     KeepFresh(model, remember(r.fullName) { setOf(Freshness.repo(r.fullName)) })
     PulledWith(pulls, model)
+    if (state.loaded == null) state.problem?.let { ProblemLine(it, Modifier.padding(top = 8.dp)) { model.load(true) } }
     val readme = state.loaded?.value ?: return
     val dark = isDark(LocalSettings.current, isSystemInDarkTheme())
-    val text = remember(readme, dark) {
-        ReadmeLinks.rewrite(readme.second, r.fullName, r.defaultBranch, readme.first.substringBeforeLast('/', ""), dark)
+    val rewritten by produceState<String?>(null, readme, dark) {
+        value = withContext(Dispatchers.Default) { ReadmeLinks.rewrite(readme.second, r.fullName, r.defaultBranch, readme.first.substringBeforeLast('/', ""), dark) }
     }
+    val text = rewritten ?: return
     SectionHeader(readme.first.substringAfterLast('/'), Modifier.padding(top = 8.dp))
     Surface(
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -418,9 +572,9 @@ private fun Readme(r: Repo, pulls: Int) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WatchSheet(repo: String, current: WatchState, main: MainViewModel, onDismiss: () -> Unit, onChoose: (WatchState) -> Unit) {
+private fun WatchSheet(repo: String, current: WatchState?, main: MainViewModel, releases: Boolean?, onReleases: () -> Unit, onDismiss: () -> Unit, onChoose: (WatchState) -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Text(stringResource(R.string.repos_watch_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             listOf(
                 Triple(WatchState.PARTICIPATING, R.string.repos_watch_participating, R.string.repos_watch_participating_text),
@@ -428,21 +582,31 @@ private fun WatchSheet(repo: String, current: WatchState, main: MainViewModel, o
                 Triple(WatchState.IGNORING, R.string.repos_watch_ignore, R.string.repos_watch_ignore_text),
             ).forEach { (state, title, text) ->
                 Row(
-                    Modifier.fillMaxWidth().selectable(selected = current == state, role = Role.RadioButton) { onChoose(state) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().selectable(selected = current == state, role = Role.RadioButton) { onChoose(state) }.padding(horizontal = 24.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected = current == state, onClick = null)
-                    Column(Modifier.padding(start = 12.dp)) {
+                    Column(Modifier.padding(start = 16.dp)) {
                         Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
                         Text(stringResource(text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
+            if (releases != null) Row(
+                Modifier.fillMaxWidth().toggleable(releases, role = Role.Switch) { onReleases() }.padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(stringResource(R.string.rel_notify), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.repos_watch_releases_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(releases, onCheckedChange = null)
+            }
             Row(
                 Modifier.fillMaxWidth().clickable { onDismiss(); main.webLink = "${Hosts.web}/$repo" }.padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(TentakoIcons.OpenInNew, null, Modifier.size(20.dp))
+                Icon(TentakoIcons.OpenInNew, null, Modifier.size(24.dp).padding(2.dp))
                 Column(Modifier.padding(start = 16.dp)) {
                     Text(stringResource(R.string.repos_watch_custom), style = MaterialTheme.typography.bodyLarge)
                     Text(stringResource(R.string.repos_watch_custom_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -455,38 +619,49 @@ private fun WatchSheet(repo: String, current: WatchState, main: MainViewModel, o
 // waits until GitHub finished the copy, then opens it
 @Composable
 private fun ForkDialog(repo: String, main: MainViewModel, onDismiss: () -> Unit) {
-    var sending by remember { mutableStateOf<String?>(null) }
-    val pending by AppGraph.outbox.state.collectAsStateWithLifecycle()
-    LaunchedEffect(sending, pending) {
+    var sending by rememberSaveable { mutableStateOf<String?>(null) }
+    var step by rememberSaveable { mutableStateOf(ForkStep.READY) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(sending) {
         val id = sending ?: return@LaunchedEffect
-        val item = pending.firstOrNull { it.id == id }
-        when {
-            item == null -> {
-                val me = ReposSource.viewer()
-                onDismiss()
-                if (me == null) Snacks.show(Snack(R.string.repos_forked, listOf(repo.substringAfter('/'))))
-                else {
-                    Snacks.show(Snack(R.string.repos_forked, listOf("$me/${repo.substringAfter('/')}")))
-                    main.repos(RepoPaths.repo("$me/${repo.substringAfter('/')}"))
-                }
-            }
-            item.error != null -> {
-                onDismiss()
-                Snacks.show(Snack(R.string.repos_fork_failed, listOf(item.error)))
-            }
-        }
+        if (settled(id)) {
+            // GitHub picks another name when this one is taken
+            val answer = AppGraph.outbox.results.value[id]
+            val copy = answer?.let { runCatching { ReposJson.repo(it).fullName }.getOrNull() }
+            step = ForkStep.DONE
+            delay(FORK_DONE_MS)
+            Snacks.show(Snack(R.string.repos_forked, listOf(copy ?: repo.substringAfter('/'))))
+            onDismiss()
+            if (copy != null) main.repos(RepoPaths.repo(copy))
+        } else onDismiss()
     }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.repos_fork_title, repo)) },
-        text = { Text(stringResource(if (sending != null) R.string.repos_forking else R.string.repos_fork_text)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ForkScene(step, Modifier.fillMaxWidth())
+                // both keep their room, the dialog must not jump
+                Box {
+                    val shown = if (step == ForkStep.READY) R.string.repos_fork_text else if (step == ForkStep.DONE) R.string.repos_fork_done else R.string.repos_forking
+                    listOf(R.string.repos_fork_text, R.string.repos_forking, R.string.repos_fork_done).forEach {
+                        Text(stringResource(it), if (it == shown) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier.alpha(0f).clearAndSetSemantics {})
+                    }
+                }
+            }
+        },
         confirmButton = {
-            TextButton(enabled = sending == null, onClick = {
-                if (AppGraph.session.demo) {
+            TextButton(enabled = step == ForkStep.READY, onClick = {
+                if (AppGraph.session.demo) scope.launch {
+                    step = ForkStep.COPYING
+                    delay(1_800)
+                    step = ForkStep.DONE
+                    delay(FORK_DONE_MS)
                     onDismiss()
                     Snacks.show(Snack(R.string.repos_demo_not_sent))
                 } else {
                     sending = ReposActions.fork(repo)?.id
+                    if (sending != null) step = ForkStep.COPYING
                 }
             }) { Text(stringResource(R.string.repos_fork)) }
         },
@@ -494,6 +669,15 @@ private fun ForkDialog(repo: String, main: MainViewModel, onDismiss: () -> Unit)
     )
 }
 
+
+/** long enough to see the new end light up */
+private const val FORK_DONE_MS = 1_100L
+
+/** false when it was refused or taken back */
+private suspend fun settled(id: String): Boolean {
+    val refused = AppGraph.outbox.state.first { items -> items.none { it.id == id } || items.any { it.id == id && it.error != null } }.any { it.id == id }
+    return !refused && ReposEdits.delivered(id)
+}
 
 /** "3 commits behind" with a sync button, like the banner on github.com */
 @Composable
@@ -503,27 +687,19 @@ private fun ForkSync(r: Repo, parent: String) {
     var reload by remember { mutableIntStateOf(0) }
     var synced by remember { mutableIntStateOf(0) }
     var sending by rememberSaveable(r.fullName) { mutableStateOf<String?>(null) }
-    val pending by AppGraph.outbox.state.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(r.fullName, reload) { behind = ReposSource.behindParent(r.fullName, parent, r.defaultBranch, refresh = reload > 0) }
-    LaunchedEffect(sending, pending) {
+    LaunchedEffect(sending) {
         val id = sending ?: return@LaunchedEffect
-        val item = pending.firstOrNull { it.id == id }
-        when {
-            item == null -> {
-                sending = null
-                synced++
-                Snacks.show(Snack(R.string.repos_synced, listOf(parent)))
-                delay(950)
-                behind = 0
-                reload++
-            }
-            item.error != null -> {
-                sending = null
-                haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                Snacks.show(Snack(R.string.repos_sync_failed, listOf(item.error)))
-            }
-        }
+        val done = settled(id)
+        sending = null
+        if (done) {
+            synced++
+            Snacks.show(Snack(R.string.repos_synced, listOf(parent)))
+            delay(950)
+            behind = 0
+            reload++
+        } else haptics.performHapticFeedback(HapticFeedbackType.Reject)
     }
     val count = behind ?: return
     if (count == 0 && sending == null) {
@@ -549,3 +725,6 @@ private fun ForkSync(r: Repo, parent: String) {
         }
     }
 }
+
+private fun share(part: Double): String =
+    java.text.NumberFormat.getPercentInstance().apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }.format(part)

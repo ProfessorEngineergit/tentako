@@ -1,7 +1,10 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.core.ItemState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IssueQueryTest {
@@ -22,7 +25,6 @@ class IssueQueryTest {
             filter.query("octo/app"),
         )
         assertEquals("updated", filter.sort.field)
-        assertEquals(7, filter.activeCount)
     }
 
     @Test
@@ -36,7 +38,7 @@ class IssueQueryTest {
 
     @Test
     fun parsesWebsiteQuery() {
-        val filter = IssueFilter.parse("is:issue+state:open+label:\"good first issue\" assignee:@me sort:updated-desc repo:x/y flaky test")
+        val filter = IssueFilter.parse("is:issue state:open label:\"good first issue\" assignee:@me sort:updated-desc repo:x/y flaky test")
         assertEquals(StateFilter.OPEN, filter.state)
         assertEquals(listOf("good first issue"), filter.labels)
         assertEquals(true, filter.assignedToMe)
@@ -63,6 +65,42 @@ class IssueQueryTest {
     }
 
     @Test
+    fun plusIsPartOfAName() {
+        assertEquals(listOf("C++"), IssueFilter.parse("label:C++").labels)
+        assertEquals("c++ crash", IssueFilter.parse("c++ crash").text)
+        assertEquals("repo:o/r is:issue label:\"needs C++ help\"", IssueFilter.parse("label:\"needs C++ help\"").query("o/r"))
+    }
+
+    @Test
+    fun pullRequestsWithALabel() {
+        val filter = IssueFilter.parse("is:pr is:open label:\"good first issue\"")
+        assertTrue(filter.pulls)
+        assertEquals("repo:o/r is:pr is:open label:\"good first issue\"", filter.query("o/r"))
+        assertEquals(filter, IssueFilter.parse(filter.visibleQuery()))
+    }
+
+    @Test
+    fun typingKeepsTheChips() {
+        val filter = IssueFilter(labels = listOf("bug"), text = "old")
+        assertEquals(filter.copy(text = "new words"), filter.typed("new words"))
+        assertEquals(filter.copy(text = "", state = StateFilter.CLOSED, labels = listOf("bug", "ui")), filter.typed("is:closed label:ui"))
+        assertEquals(filter.copy(text = ""), filter.typed(""))
+    }
+
+    @Test
+    fun whatStillBelongsInTheList() {
+        val row = IssueRow("o/r", 1, "t", ItemState.OPEN, "ann", listOf(LabelInfo("Bug", "ff0000")), listOf(Person("me", "")), "v1", 0, 0, 0, "")
+        assertTrue(IssueFilter(labels = listOf("bug"), milestone = "V1", assignedToMe = true).keeps(row, "me"))
+        assertFalse(IssueFilter().keeps(row.copy(state = ItemState.NOT_PLANNED), "me"))
+        assertTrue(IssueFilter().keeps(row.copy(state = ItemState.DRAFT), "me"))
+        assertTrue(IssueFilter(state = StateFilter.CLOSED).keeps(row.copy(state = ItemState.MERGED), "me"))
+        assertFalse(IssueFilter(noLabel = true).keeps(row, "me"))
+        assertFalse(IssueFilter(noAssignee = true).keeps(row, "me"))
+        assertFalse(IssueFilter(assignedToMe = true).keeps(row, "you"))
+        assertTrue(IssueFilter(assignedToMe = true).keeps(row, null))
+    }
+
+    @Test
     fun links() {
         assertEquals(listOf("o/r", "issues"), IssueLinks.route(listOf("o", "r", "issues"), emptyMap()))
         assertEquals(
@@ -76,5 +114,14 @@ class IssueQueryTest {
         assertNull(IssueLinks.route(listOf("o", "r", "issues", "12"), emptyMap()))
         assertNull(IssueLinks.route(listOf("o", "r", "pulls"), emptyMap()))
         assertNull(IssueLinks.route(listOf("o", "..", "issues"), emptyMap()))
+    }
+
+    @Test
+    fun peopleRoundTrip() {
+        val filter = IssueFilter(author = "dependabot[bot]", assignee = "coral")
+        assertEquals("is:open author:app/dependabot assignee:coral", filter.visibleQuery())
+        assertEquals(filter, IssueFilter.parse(filter.visibleQuery()))
+        assertEquals(IssueFilter(createdByMe = true), IssueFilter().typed("author:@me"))
+        assertEquals("assignee:*", IssueFilter().typed("assignee:*").text)
     }
 }

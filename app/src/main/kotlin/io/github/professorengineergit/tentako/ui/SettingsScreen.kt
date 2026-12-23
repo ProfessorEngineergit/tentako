@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.foundation.layout.PaddingValues
+import io.github.professorengineergit.tentako.data.Tabs
+import androidx.compose.runtime.LaunchedEffect
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -8,7 +11,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,6 +58,7 @@ internal enum class Page(val key: String, @StringRes val title: Int, @StringRes 
     INBOX("inbox", R.string.settings_inbox, R.string.settings_inbox_summary),
     READING("reading", R.string.settings_reading, R.string.settings_reading_summary),
     NOTIFICATIONS("notifications", R.string.settings_notifications, R.string.settings_notifications_summary),
+    WIDGETS("widgets", R.string.settings_widgets, R.string.settings_widgets_summary),
     DATA("data", R.string.settings_data, R.string.settings_data_summary),
     ACCOUNT("account", R.string.settings_account, R.string.settings_account_summary),
     ABOUT("about", R.string.settings_about, R.string.settings_about_summary),
@@ -68,6 +71,7 @@ internal fun Page.icon(): ImageVector = when (this) {
     Page.INBOX -> TentakoIcons.Inbox
     Page.READING -> TentakoIcons.OpenInNew
     Page.NOTIFICATIONS -> Icons.Outlined.Notifications
+    Page.WIDGETS -> TentakoIcons.Widgets
     Page.DATA -> TentakoIcons.Storage
     Page.ACCOUNT -> Icons.Outlined.AccountCircle
     Page.ABOUT -> Icons.Outlined.Info
@@ -93,7 +97,7 @@ internal fun AreaSettings.icon(): ImageVector = when (this) {
 }
 
 private val GROUPS: List<Pair<Int, List<Any>>> = listOf(
-    R.string.settings_group_look to listOf(Page.APPEARANCE, Page.TEXT),
+    R.string.settings_group_look to listOf(Page.APPEARANCE, Page.TEXT, Page.WIDGETS),
     R.string.settings_group_use to listOf(Page.GENERAL, Page.INBOX, Page.READING, Page.NOTIFICATIONS),
     R.string.settings_group_areas to AreaSettings.entries,
     R.string.settings_group_app to listOf(Page.DATA, Page.ACCOUNT, Page.ABOUT),
@@ -105,27 +109,38 @@ private fun parse(key: String): Pair<Page, String?> {
     return page to key.substringAfter('#', "").ifEmpty { null }
 }
 
+/** list and page side by side */
+@Composable
+private fun settingsWide(): Boolean = LocalWindowShape.current.width >= Tabs.TWO_PANE
+
 @Composable
 fun SettingsScreen(main: MainViewModel) {
     var query by rememberSaveable { mutableStateOf("") }
-    // wide screens: page next to the list
-    var chosen by rememberSaveable { mutableStateOf(Page.APPEARANCE.key) }
+    val wide = settingsWide()
+    // turned to narrow: the page that was next to the list stays on screen
+    var wasWide by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(wide) {
+        val open = main.settingsPage
+        if (wasWide && !wide && open != null) main.navigate(Route.SettingsPage(open))
+        wasWide = wide
+    }
+    val chosen = main.settingsPage ?: Page.APPEARANCE.key
     ScreenScaffold(stringResource(R.string.tab_settings), main) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-            val wide = maxWidth >= 600.dp
+        Box(Modifier.fillMaxSize().underBars(padding)) {
             val open: (Page, String?) -> Unit = { page, focus ->
                 val key = page.key + (focus?.let { "#$it" } ?: "")
-                if (wide) chosen = key else main.navigate(Route.SettingsPage(key))
+                if (wide) main.settingsPage = key else main.navigate(Route.SettingsPage(key))
             }
             if (!wide) {
                 Overview(query, { query = it }, selected = null, open = open, main = main, modifier = Modifier.fillMaxSize())
             } else {
                 Row(Modifier.fillMaxSize()) {
-                    Overview(query, { query = it }, parse(chosen).first, open, main, Modifier.width(380.dp).fillMaxHeight())
+                    val list = (LocalWindowShape.current.width * 2 / 5).coerceIn(280, 380).dp
+                    Overview(query, { query = it }, parse(chosen).first, open, main, Modifier.width(list).fillMaxHeight())
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = MaterialTheme.shapes.extraLarge,
-                        modifier = Modifier.weight(1f).fillMaxHeight().padding(end = 16.dp, bottom = 16.dp),
+                        modifier = Modifier.weight(1f).fillMaxHeight().padding(end = 16.dp, bottom = LocalCoveredEnd.current + 16.dp),
                     ) {
                         val motion = MaterialTheme.motionScheme
                         AnimatedContent(
@@ -180,8 +195,13 @@ private fun Overview(
             },
             label = "settingsSearch",
         ) { empty ->
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                if (empty) Categories(selected, open, main) else Results(query, open, main)
+            val scroll = rememberScrollState()
+            Box {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = LocalCoveredEnd.current + 24.dp)) {
+                    if (empty) Categories(selected, open, main) else Results(query, open, main)
+                }
+                // slides out below the search field like below any bar
+                BarFade(PaddingValues(0.dp)) { (scroll.value / 40f).coerceAtMost(1f) }
             }
         }
     }
@@ -190,7 +210,7 @@ private fun Overview(
 @Composable
 private fun Categories(selected: Page?, open: (Page, String?) -> Unit, main: MainViewModel) {
     var badge = 0
-    GROUPS.forEach { (heading, entries) ->
+    GROUPS.forEachIndexed { section, (heading, entries) ->
         val start = badge
         badge += entries.size
         SettingsGroup(title = stringResource(heading)) {
@@ -198,10 +218,10 @@ private fun Categories(selected: Page?, open: (Page, String?) -> Unit, main: Mai
                 row {
                     when (entry) {
                         is Page -> NavRow(
-                            stringResource(entry.title), stringResource(entry.summary), entry.icon(), start + i, selected = entry == selected,
+                            stringResource(entry.title), stringResource(entry.summary), entry.icon(), start + i, tone = section, selected = entry == selected,
                         ) { open(entry, null) }
                         is AreaSettings -> NavRow(
-                            stringResource(entry.title), stringResource(entry.summary), entry.icon(), start + i,
+                            stringResource(entry.title), stringResource(entry.summary), entry.icon(), start + i, tone = section,
                         ) { main.navigate(entry.route) }
                     }
                 }
@@ -226,7 +246,7 @@ private fun Results(query: String, open: (Page, String?) -> Unit, main: MainView
         found.take(40).forEach { entry ->
             val target = byId.getValue(entry.id)
             row {
-                NavRow(entry.title, entry.where, target.icon, target.badge) {
+                NavRow(entry.title, entry.where, target.icon, target.badge, tone = GROUPS.indexOfFirst { target.target in it.second }) {
                     when (val to = target.target) {
                         is Page -> open(to, target.key)
                         is AreaSettings -> main.navigate(to.route)
@@ -248,6 +268,7 @@ internal fun PageContent(page: Page, main: MainViewModel) {
         Page.INBOX -> InboxPage()
         Page.READING -> ReadingPage()
         Page.NOTIFICATIONS -> NotificationsPage()
+        Page.WIDGETS -> WidgetsPage()
         Page.DATA -> DataPage()
         Page.ACCOUNT -> AccountPage(main)
         Page.ABOUT -> AboutPage(main)
@@ -257,8 +278,16 @@ internal fun PageContent(page: Page, main: MainViewModel) {
 @Composable
 fun SettingsPageScreen(main: MainViewModel, key: String) {
     val (page, focus) = parse(key)
+    // turned to wide: back to the list, with this page next to it
+    val wide = settingsWide()
+    LaunchedEffect(wide) {
+        if (wide && main.stack.size > 1 && main.stack[main.stack.size - 2] == Route.Settings && main.stack.last() == Route.SettingsPage(key)) {
+            main.settingsPage = key
+            main.back()
+        }
+    }
     ScreenScaffold(stringResource(page.title), main) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+        Column(Modifier.fillMaxSize().underBars(padding).verticalScroll(rememberScrollState()).padding(bottom = LocalCoveredEnd.current + 32.dp)) {
             CompositionLocalProvider(LocalSettingFocus provides focus) { PageContent(page, main) }
         }
     }

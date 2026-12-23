@@ -5,6 +5,7 @@ import io.github.professorengineergit.tentako.core.Importance
 import android.content.Context
 import io.github.professorengineergit.tentako.core.ContributionCalendar
 import io.github.professorengineergit.tentako.core.Notification
+import io.github.professorengineergit.tentako.core.Reason
 import io.github.professorengineergit.tentako.core.SubjectKind
 import io.github.professorengineergit.tentako.core.WorkItem
 import io.github.professorengineergit.tentako.core.ItemState
@@ -77,7 +78,7 @@ data class InboxItem(
     val number: Int? = null,
     val title: String,
     val kind: SubjectKind,
-    val reason: io.github.professorengineergit.tentako.core.Reason,
+    val reason: Reason,
     val updatedAt: Long,
     val url: String,
     val unread: Boolean = true,
@@ -107,7 +108,10 @@ data class InboxEntry(
     val items: List<InboxItem>,
     val fetchedAt: Long,
     val stale: Boolean,
-    val withRead: Boolean = false,
+    /** unread ones per reason, [items] may not hold them all */
+    val reasons: Map<Reason, Int> = emptyMap(),
+    val problem: LoadProblem? = null,
+    val attemptedAt: Long = 0,
 ) {
     companion object {
         // unread, then tier, then newest
@@ -115,10 +119,23 @@ data class InboxEntry(
             val order = compareBy<Notification> { Importance.tier(it, login) }.thenByDescending { it.updatedAt }
             val (unread, read) = all.partition { it.unread }
             val items = (unread.sortedWith(order) + read.sortedByDescending { it.updatedAt }).take(MAX_ITEMS)
-            return InboxEntry(unread.size, more, items.map { InboxItem.of(it, login) }, fetchedAt, stale)
+            return InboxEntry(unread.size, more, items.map { InboxItem.of(it, login) }, fetchedAt, stale, unread.groupingBy { it.reason }.eachCount())
         }
 
         const val MAX_ITEMS = 30
+
+        /**
+         * What the app's inbox would show of [all]: without done and snoozed threads, and with what still waits to be sent.
+         * [read] thread id -> read up to this time
+         */
+        fun visible(
+            all: List<Notification>,
+            hidden: (Notification) -> Boolean,
+            done: Set<String>,
+            read: Map<String, Long>,
+        ): List<Notification> = all
+            .filter { it.id !in done && !hidden(it) }
+            .map { n -> if (n.unread && read[n.id]?.let { n.updatedAt <= it } == true) n.copy(unread = false) else n }
     }
 }
 
@@ -140,6 +157,8 @@ data class ReviewsEntry(val count: Int, val items: List<ReviewItem>, val fetched
 data class Snapshot(
     /** never show data from another session kind */
     val kind: Session.Kind = Session.Kind.SIGNED_OUT,
+    /** [Session.owner], another account's data is never shown either */
+    val owner: String? = null,
     /** by configured login, [GraphConfig.ME] for signed-in user */
     val calendars: Map<String, CalendarEntry> = emptyMap(),
     val inbox: InboxEntry? = null,
@@ -204,6 +223,14 @@ object WidgetStore {
     suspend fun saveSettings(appWidgetId: Int, config: WidgetConfig) {
         settingsState.update { it + (appWidgetId to config.normalized()) }
         write(SETTINGS, encodeSettings(settingsState.value))
+    }
+
+    /** a repository got another name, widgets about it go on */
+    suspend fun renamed(old: String, new: String) {
+        val next = settingsState.value.mapValues { (_, c) -> c.renamed(old, new) }
+        if (next == settingsState.value) return
+        settingsState.value = next
+        write(SETTINGS, encodeSettings(next))
     }
 
     fun markDemoRead(before: Long) {

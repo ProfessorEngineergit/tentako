@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -23,10 +24,14 @@ internal class WidgetState(
     val demoReadBefore: Long = 0,
     /** false in previews, taps do nothing there */
     val interactive: Boolean = true,
+    /** [Session.owner] of the active account */
+    val owner: String? = null,
 ) {
-    private val account get() = session == Session.Kind.ACCOUNT && snapshot.kind == session
+    /** the snapshot belongs to the account that is signed in now */
+    val account get() = session == Session.Kind.ACCOUNT && snapshot.kind == session && snapshot.owner == owner
     val demo get() = session == Session.Kind.DEMO
-    val signedOut get() = session == Session.Kind.SIGNED_OUT
+    /** a guest has no inbox, and GitHub's searches and graphs need an account too */
+    val signedOut get() = session == Session.Kind.SIGNED_OUT || session == Session.Kind.GUEST
 
     val readBefore: Long get() = if (demo) demoReadBefore else if (account) snapshot.readBefore else 0
 
@@ -74,15 +79,18 @@ abstract class TentakoWidget internal constructor(internal val widgetKind: Widge
             val graphs by WidgetStore.configs.collectAsState()
             val snapshot by WidgetStore.snapshot.collectAsState()
             val session by AppGraph.session.state.collectAsState()
+            val active by AppGraph.session.active.collectAsState()
+            val owner = remember(session, active) { AppGraph.session.owner }
             val busy by WidgetSync.busy.collectAsState()
             val armed by WidgetStore.armed.collectAsState()
             val demoRead by WidgetStore.demoReadBefore.collectAsState()
+            val app by AppGraph.settings.state.collectAsState()
             val config = settings[appWidgetId] ?: WidgetConfig.defaultFor(widgetKind)
             val state = WidgetState(
                 appWidgetId, config, graphs[appWidgetId] ?: GraphConfig(), snapshot, session,
-                busy = busy, armed = appWidgetId in armed, demoReadBefore = demoRead,
+                busy = busy, armed = appWidgetId in armed, demoReadBefore = demoRead, owner = owner,
             )
-            WidgetTheme(config.style) { Content(state) }
+            WidgetTheme(config.style, app.palette) { Content(state) }
         }
     }
 

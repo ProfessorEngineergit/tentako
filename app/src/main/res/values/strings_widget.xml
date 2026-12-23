@@ -16,7 +16,7 @@
     <string name="widget_sign_in">Sign in to Tentako</string>
     <string name="widget_sign_in_text">Then your GitHub shows up here.</string>
     <string name="widget_loading">Loading…</string>
-    <string name="widget_waiting">Shows up once you\'re online</string>
+    <string name="widget_waiting">Couldn\'t load yet. It tries again by itself.</string>
 
     <!-- Contribution graph -->
     <string name="widget_you">You</string>
@@ -83,7 +83,7 @@
     <string name="widget_mark_all">Mark all as read</string>
     <string name="widget_mark_all_confirm">Tap again</string>
     <string name="widget_list_empty">Nothing here</string>
-    <string name="widget_problem_invalid">GitHub can\'t run this search. Check it in the widget settings.</string>
+    <string name="widget_problem_invalid">GitHub can\'t run this search. Tap to change it.</string>
     <string name="widget_problem_not_found">Not found, or you have no access</string>
     <string name="widget_reason_author">Yours</string>
     <string name="widget_reason_ci">CI</string>
@@ -112,7 +112,7 @@
     <string name="widget_state_done">Closed</string>
     <string name="widget_state_not_planned">Not planned</string>
     <string name="widget_search_setup">Choose a search</string>
-    <string name="widget_search_setup_text">Long-press the widget and pick Settings.</string>
+    <string name="widget_search_setup_text">Tap here to set one up.</string>
 
     <string name="widget_ci_title">CI</string>
     <string name="widget_ci_setup">Choose repositories</string>
@@ -234,4 +234,18 @@
         <item quantity="one">%1$d hour</item>
         <item quantity="other">%1$d hours</item>
     </plurals>
+    <string name="widget_problem_access">Your sign-in doesn\'t allow this</string>
+    <string name="widget_problem_sign_in">Sign in again in Tentako</string>
+    <string name="widget_ci_approval">Needs approval</string>
+    <string name="widget_waiting_short">Not loaded yet</string>
+    <string name="widget_problem_invalid_short">Can\'t run this search</string>
+    <string name="settings_widgets">Widgets</string>
+    <string name="settings_widgets_summary">Change the ones on your home screen, add new ones</string>
+    <string name="widgets_here">On your home screen</string>
+    <string name="widgets_none">No widget yet</string>
+    <string name="widgets_none_text">Pick one below. You can change everything about it later.</string>
+    <string name="widgets_edit">Customize</string>
+    <string name="widgets_add">Add a widget</string>
+    <string name="widgets_add_note">Android asks where it should go, then the builder opens. You can place a kind more than once, each with its own look.</string>
+    <string name="widgets_add_by_hand">Your home screen app does not let other apps add widgets. Touch and hold an empty spot there, choose Widgets, then Tentako.</string>
 </resources>

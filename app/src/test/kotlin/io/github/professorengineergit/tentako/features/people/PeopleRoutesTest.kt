@@ -16,7 +16,7 @@ class PeopleRoutesTest {
         for (path in listOf(
             "settings", "notifications", "explore", "marketplace", "pulls", "issues", "orgs", "organizations", "sponsors",
             "features", "topics", "trending", "collections", "about", "pricing", "login", "logout", "new", "search",
-            "codespaces", "apps", "enterprise", "security", "site", "readme", "stars", "dashboard", "account",
+            "codespaces", "apps", "enterprise", "security", "site", "readme", "stars", "account",
             "customer-stories", "team", "events", "resources", "solutions", "copilot", "github-copilot", "home", "nonprofit", "mobile",
         )) {
             assertNull(path, route(path))
@@ -70,5 +70,13 @@ class PeopleRoutesTest {
         assertNull(route("gist", "discover"))
         assertNull(route("gist", "octocat", "not-a-gist"))
         assertNull(route("gist", "octocat", id, "raw", "x"))
+    }
+
+    @Test fun pagesThatAreNoAccounts() {
+        assertEquals(listOf("discussions"), PeopleRoutes.route(listOf("discussions"), emptyMap()))
+        assertEquals(listOf("feed"), PeopleRoutes.route(listOf("dashboard"), emptyMap()))
+        assertEquals(listOf("edit"), PeopleRoutes.route(listOf("settings", "profile"), emptyMap()))
+        assertEquals(listOf("starred", "o"), PeopleRoutes.route(listOf("stars", "o"), emptyMap()))
+        assertEquals(listOf("followers", "o"), PeopleRoutes.route(listOf("orgs", "o", "followers"), emptyMap()))
     }
 }

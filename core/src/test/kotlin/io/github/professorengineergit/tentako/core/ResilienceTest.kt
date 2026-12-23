@@ -3,6 +3,7 @@ package io.github.professorengineergit.tentako.core
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.After
@@ -141,5 +142,79 @@ class ResilienceTest {
             assertEquals(422, e.code)
             assertEquals("Could not resolve to a node", e.message)
         }
+    }
+
+    @Test fun theSavedCopyComesWithoutAskingGitHub() = runTest {
+        try {
+            withContext(SavedOnly()) { api.notifications(includeRead = true) }
+            fail()
+        } catch (_: NothingSaved) {
+        }
+        assertEquals(0, server.requestCount)
+        server.enqueue(ok(notification))
+        api.notifications(includeRead = true)
+        val saved = withContext(SavedOnly()) { api.notifications(includeRead = true) }
+        assertEquals("Hi", saved.value.single().title)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test fun numberedPagesAreKnownInAdvance() {
+        val link = """<https://x/c?per_page=100&page=2>; rel="next", <https://x/c?per_page=100&page=4>; rel="last""""
+        assertEquals(listOf(2, 3, 4).map { "https://x/c?per_page=100&page=$it" }, GitHubApi.numberedPages(link, 10))
+        assertEquals(2, GitHubApi.numberedPages(link, 3)?.size)
+        assertNull(GitHubApi.numberedPages("""<https://x/c?after=abc>; rel="next"""", 10))
+        assertNull(GitHubApi.numberedPages(null, 10))
+    }
+
+    @Test fun aWriteThatBreaksOffIsSentOnce() = runTest {
+        server.enqueue(MockResponse.Builder().onRequestStart(mockwebserver3.SocketEffect.CloseSocket()).build())
+        server.enqueue(ok("{}"))
+        try {
+            api.write("POST", "/repos/o/r/issues", "{}")
+            fail()
+        } catch (e: OfflineException) {
+            assertTrue(e.sent)
+        }
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test fun anUnreachableServerNeverGotTheWrite() = runTest {
+        server.close()
+        try {
+            api.write("POST", "/repos/o/r/issues", "{}")
+            fail()
+        } catch (e: OfflineException) {
+            assertEquals(false, e.sent)
+        }
+    }
+
+    @Test fun aThreadThatMovedBetweenPagesIsListedOnce() = runTest {
+        server.enqueue(ok(notification).newBuilder().addHeader("Link", "<${server.url("/notifications?page=2")}>; rel=\"next\"").build())
+        server.enqueue(ok(notification))
+        assertEquals(1, api.notifications(includeRead = true).value.size)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun aVeryLongThreadKeepsItsNewestComments() = runTest {
+        val asked = java.util.Collections.synchronizedList(mutableListOf<Int>())
+        server.dispatcher = object : mockwebserver3.Dispatcher() {
+            override fun dispatch(request: mockwebserver3.RecordedRequest): MockResponse {
+                val url = request.url
+                if (!url.encodedPath.endsWith("/comments")) return ok("""{"number":7,"title":"Long","state":"closed","state_reason":"duplicate","body":"b","created_at":"2026-01-02T03:04:05Z","html_url":"https://github.com/o/r/issues/7","user":{"login":"mona"}}""")
+                val page = url.queryParameter("page")?.toInt() ?: 1
+                asked += page
+                fun at(n: Int, rel: String) = "<${url.newBuilder().setQueryParameter("page", "$n")}>; rel=\"$rel\""
+                val body = """[{"id":$page,"body":"c$page","created_at":"2026-01-02T03:04:05Z","html_url":"","user":{"login":"mona"}}]"""
+                return ok(body).newBuilder().apply { if (page < 15) addHeader("Link", at(page + 1, "next") + ", " + at(15, "last")) }.build()
+            }
+        }
+        val thread = api.thread("o/r", 7).value
+        assertEquals(listOf(1L) + (7L..15L), thread.comments.map { it.id })
+        assertEquals(LeftOut(after = 1, count = 500), thread.leftOut)
+        assertEquals(ItemState.NOT_PLANNED, thread.state)
+        assertEquals(10, asked.size)
+        val whole = api.thread("o/r", 7, whole = true).value
+        assertEquals((1L..15L).toList(), whole.comments.map { it.id })
+        assertNull(whole.leftOut)
     }
 }

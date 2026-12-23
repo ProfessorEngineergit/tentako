@@ -1,6 +1,7 @@
 package io.github.professorengineergit.tentako.features.actions
 
 import io.github.professorengineergit.tentako.core.GitHubLinks
+import io.github.professorengineergit.tentako.core.Workflow
 
 /**
  * Routes:
@@ -57,7 +58,7 @@ object ActionsLinks {
 /** "branch:main is:failure actor:me" -> API filters */
 data class RunFilter(
     val workflowId: Long? = null,
-    /** resolved to [workflowId] once workflows load */
+    /** file or name, resolved to [workflowId] once workflows load */
     val workflowFile: String? = null,
     val branch: String? = null,
     val status: String? = null,
@@ -65,6 +66,18 @@ data class RunFilter(
     val actor: String? = null,
 ) {
     val isEmpty: Boolean get() = this == RunFilter()
+
+    /** the API knows files, not names */
+    val needsWorkflows: Boolean get() = workflowFile != null && !workflowFile.endsWith(".yml") && !workflowFile.endsWith(".yaml")
+
+    /** rows leave these on their own */
+    val passing: Boolean get() = status in PASSING
+
+    fun resolve(workflows: List<Workflow>): RunFilter {
+        val wanted = workflowFile ?: return this
+        val found = workflows.firstOrNull { it.fileName == wanted } ?: workflows.firstOrNull { it.name.equals(wanted, ignoreCase = true) } ?: return this
+        return copy(workflowId = found.id, workflowFile = null)
+    }
 
     fun query(page: Int, perPage: Int): String = buildList {
         add("per_page=$perPage")
@@ -77,11 +90,12 @@ data class RunFilter(
 
     companion object {
         val STATUSES = listOf("success", "failure", "in_progress", "queued", "waiting", "action_required", "cancelled", "skipped")
+        private val PASSING = setOf("in_progress", "queued", "waiting", "action_required")
         val EVENTS = listOf("push", "pull_request", "pull_request_target", "workflow_dispatch", "schedule", "release", "merge_group", "workflow_run")
 
         fun parse(text: String, me: String?): RunFilter {
             var filter = RunFilter()
-            for (token in text.split(' ').filter { it.isNotBlank() }) {
+            for (token in tokens(text)) {
                 val key = token.substringBefore(':', "")
                 val value = token.substringAfter(':', "").trim('"')
                 if (value.isEmpty()) continue
@@ -95,6 +109,24 @@ data class RunFilter(
                 }
             }
             return filter
+        }
+
+        fun needsViewer(text: String) = "@me" in text
+
+        /** spaces inside quotes belong to the value */
+        internal fun tokens(text: String): List<String> {
+            val out = mutableListOf<String>()
+            val token = StringBuilder()
+            var quoted = false
+            for (c in text) {
+                if (c == '"') quoted = !quoted
+                if (c.isWhitespace() && !quoted) {
+                    if (token.isNotEmpty()) out += token.toString()
+                    token.clear()
+                } else token.append(c)
+            }
+            if (token.isNotEmpty()) out += token.toString()
+            return out
         }
 
         private fun encode(value: String) = java.net.URLEncoder.encode(value, "UTF-8")

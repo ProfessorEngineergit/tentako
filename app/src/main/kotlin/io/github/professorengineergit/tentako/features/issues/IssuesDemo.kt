@@ -23,16 +23,11 @@ object IssuesDemo {
     )
 
     val milestones = listOf(
-        MilestoneInfo(3, "2.2.0", System.currentTimeMillis() + 14 * 24 * HOUR),
-        MilestoneInfo(4, "3.0.0"),
+        MilestoneInfo(3, "2.2.0", System.currentTimeMillis() + 14 * 24 * HOUR, description = "Pictures and diagrams without a connection", openIssues = 3, closedIssues = 9),
+        MilestoneInfo(4, "3.0.0", openIssues = 5),
     )
 
     val types = listOf(IssueTypeInfo("Bug", "red"), IssueTypeInfo("Feature", "blue"), IssueTypeInfo("Task", "yellow"))
-
-    val savedReplies = listOf(
-        Snippet("Thanks", "Thanks for reporting this! Could you tell us which version you use?", "demo1"),
-        Snippet("Duplicate", "Closing this as a duplicate. Please follow the other issue for updates.", "demo2"),
-    )
 
     fun meta(number: Int) = ThreadMeta(
         nodeId = "demo-$number",
@@ -96,7 +91,8 @@ object IssuesDemo {
             val number = 10 + i * 3
             IssueRow(
                 repository = repository, number = number, title = title,
-                state = if (i == 3 && filter.state != StateFilter.OPEN) ItemState.CLOSED else ItemState.OPEN,
+                state = if (i == titles.lastIndex) (if (filter.pulls) ItemState.MERGED else ItemState.CLOSED)
+                else if (filter.pulls && i == 1) ItemState.DRAFT else ItemState.OPEN,
                 author = people[i % people.size].login,
                 labels = if (triage) emptyList() else listOf(labels[i % labels.size]),
                 assignees = if (triage || i % 2 == 0) emptyList() else listOf(people[1]),
@@ -105,9 +101,15 @@ object IssuesDemo {
                 createdAt = ago(200 - i * 20),
                 updatedAt = ago(i * 5 + 1),
                 body = "Steps to reproduce:\n\n1. Open the app\n2. Do the thing\n\nIt should work, but it doesn't.",
+                isPullRequest = filter.pulls, locked = i == 4,
             )
         }.filter { !triage || it.number !in handled }
             .filter { filter.text.isBlank() || it.title.contains(filter.text, ignoreCase = true) }
+            .filter { filter.state == StateFilter.ALL || (filter.state == StateFilter.CLOSED) == (it.state == ItemState.CLOSED || it.state == ItemState.MERGED) }
+            .filter { row -> filter.labels.all { wanted -> row.labels.any { it.name.equals(wanted, ignoreCase = true) } } }
+            .filter { filter.milestone == null || it.milestone == filter.milestone }
+            .filter { (filter.author ?: VIEWER.takeIf { filter.createdByMe })?.equals(it.author, ignoreCase = true) ?: true }
+            .filter { row -> (filter.assignee ?: VIEWER.takeIf { filter.assignedToMe })?.let { a -> row.assignees.any { it.login.equals(a, ignoreCase = true) } } ?: true }
         val sorted = if (filter.sort == IssueSort.OLDEST) rows.sortedBy { it.createdAt } else rows
         return SearchPage(sorted.size, sorted)
     }

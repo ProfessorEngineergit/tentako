@@ -10,7 +10,8 @@ object ReposDemo {
     private fun ago(hours: Int) = System.currentTimeMillis() - hours * HOUR
 
     /** in memory only */
-    val starred = mutableSetOf("example/ink")
+    val starred by lazy { (repos.filter { it.stars > 1000 }.map { it.fullName } + "example/ink").toMutableSet() }
+    fun starredNames(): Set<String> = starred.toSet()
     val watching = mutableMapOf<String, WatchState>()
     val extraBranches = mutableMapOf<String, MutableList<Branch>>()
     val deletedBranches = mutableSetOf<String>()
@@ -31,7 +32,7 @@ object ReposDemo {
         return Repo(
             fullName = s.fullName, owner = s.fullName.substringBefore('/'), ownerAvatar = null, description = s.description,
             homepage = "https://example.com", topics = listOf("android", "markdown", "compose"), license = "Apache-2.0",
-            stars = s.stars + if (fullName in starred) 0 else 0, forks = s.forks, watchers = 18, openIssues = 23,
+            stars = s.stars, forks = s.forks, watchers = 18, openIssues = 23,
             defaultBranch = "main", language = s.language, isPrivate = false, isFork = false, parent = null, archived = false,
             hasIssues = true, hasWiki = true, hasDiscussions = true, canPush = s.fullName.startsWith("example/"),
             isAdmin = s.fullName.startsWith("example/"), pushedAt = s.updatedAt,
@@ -56,8 +57,6 @@ object ReposDemo {
 
     val readme = """
         # Ink
-
-        <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg"><img src="docs/logo.svg" alt="Ink logo" width="120"></picture></p>
 
         Markdown rendering for **Jetpack Compose**: headings, tables, task lists and SVG images.
 
@@ -141,6 +140,10 @@ object ReposDemo {
             extraBranches[repo].orEmpty()).filterNot { "$repo:${it.name}" in deletedBranches }
 
     fun tags() = listOf(Tag("v2.1.0", "d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0a1b2c3"), Tag("v2.0.0", "e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0a1b2c3d4"))
+
+    fun refDetails(names: List<String>): Map<String, RefDetail> = names.withIndex().associate { (i, n) ->
+        n to RefDetail(ago(2 + i * 31), if (i % 2 == 0) "coral" else "drift", if (n == "feature/svg-images") 42 else null)
+    }
 
     fun commits(): List<CommitItem> = listOf(
         CommitItem("a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0", "Render SVG images\n\nUses Coil's SVG decoder.", "Coral", "coral", null, ago(2), true),

@@ -10,7 +10,10 @@ import kotlinx.coroutines.launch
 open class TentakoApplication : Application(), coil3.SingletonImageLoader.Factory {
     override fun newImageLoader(context: coil3.PlatformContext): coil3.ImageLoader =
         coil3.ImageLoader.Builder(context)
-            .components { add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { AppGraph.imageHttp })) }
+            .components {
+                add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { AppGraph.imageHttp }))
+                add(io.github.professorengineergit.tentako.features.people.markdown.SvgPictures())
+            }
             .build()
 
     override fun attachBaseContext(base: android.content.Context) {

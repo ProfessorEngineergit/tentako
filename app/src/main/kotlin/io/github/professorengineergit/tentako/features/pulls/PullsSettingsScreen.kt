@@ -27,7 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
+import io.github.professorengineergit.tentako.ui.CodeFont
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,7 +81,7 @@ fun DiffOptions() {
 @Composable
 private fun Sample(prefs: PullsPrefs) {
     val states = LocalStateColors.current
-    val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = prefs.fontSize.sp)
+    val style = TextStyle(fontFamily = CodeFont, fontSize = prefs.fontSize.sp)
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(vertical = 6.dp)) {
             Text(" 12 −" + Diff.expandTabs("\tval size = 20", prefs.tabWidth), style = style, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.onSurface)

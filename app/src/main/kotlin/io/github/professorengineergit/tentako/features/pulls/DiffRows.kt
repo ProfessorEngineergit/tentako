@@ -6,8 +6,8 @@ class FileView(val file: FileChange) {
     val changes: Map<Int, IntRange> = Diff.changes(hunks)
     val lineCount: Int = hunks.sumOf { it.lines.size }
     // so all lines of a file scroll sideways together
-    val maxChars: Int = hunks.maxOfOrNull { h -> h.lines.maxOfOrNull { Diff.expandTabs(it.text, 8).length } ?: 0 } ?: 0
-    val maxNumber: Int = hunks.maxOfOrNull { maxOf(it.oldStart + it.oldCount, it.newStart + it.newCount) } ?: 0
+    val columns: Int = hunks.maxOfOrNull { h -> h.lines.maxOfOrNull { Diff.columns(Diff.shown(it.text, 8)) } ?: 0 } ?: 0
+    val maxNumber: Int = hunks.maxOfOrNull { maxOf(it.nextOld, it.nextNew) } ?: 0
     val path: String get() = file.filename
     // big diffs wait for a tap
     val large: Boolean get() = lineCount > LARGE_LINES
@@ -28,6 +28,7 @@ sealed interface DiffRow {
     /** no patch (binary/too large) or large diff not loaded yet */
     data class Notice(override val file: Int, val large: Boolean) : DiffRow { override val key get() = "n$file" }
     data class Outdated(override val file: Int) : DiffRow { override val key get() = "o$file" }
+    data class OnFile(override val file: Int) : DiffRow { override val key get() = "a$file" }
     data class HunkHeader(override val file: Int, val hunk: Int) : DiffRow { override val key get() = "h$file:$hunk" }
     data class Whitespace(override val file: Int, val hunk: Int) : DiffRow { override val key get() = "w$file:$hunk" }
     data class Unified(override val file: Int, val line: DiffLine) : DiffRow { override val key get() = "l$file:${line.index}" }
@@ -52,12 +53,10 @@ internal object Gaps {
         if (hunks.isEmpty()) return null
         return if (h < hunks.size) {
             val hunk = hunks[h]
-            val first = if (h == 0) 1 else hunks[h - 1].let { it.newStart + it.newCount }
-            Gap(first, hunk.newStart - 1, hunk.oldStart - hunk.newStart)
+            Gap(if (h == 0) 1 else hunks[h - 1].nextNew, hunk.firstNew - 1, hunk.firstOld - hunk.firstNew)
         } else {
             val prev = hunks.last()
-            val first = prev.newStart + prev.newCount
-            Gap(first, total, (prev.oldStart + prev.oldCount) - first)
+            Gap(prev.nextNew, total, prev.nextOld - prev.nextNew)
         }
     }
 
@@ -77,6 +76,14 @@ internal object Gaps {
     }
 }
 
+/** rows and the files their numbers mean, always from the same moment */
+class DiffContent(val views: List<FileView>, val rows: List<DiffRow>) {
+    /** index of each file's header in [rows] */
+    val starts: IntArray = IntArray(views.size).also { out -> rows.forEachIndexed { i, row -> if (row is DiffRow.Header) out[row.file] = i } }
+
+    fun end(file: Int): Int = if (file + 1 < starts.size) starts[file + 1] else rows.size
+}
+
 object DiffRows {
     /** [anchored]: per path, line indexes with comments below them */
     fun build(
@@ -87,12 +94,14 @@ object DiffRows {
         showWhitespace: Boolean,
         anchored: (String) -> Set<Int>,
         hasOutdated: (String) -> Boolean,
+        hasOnFile: (String) -> Boolean = { false },
         expansion: ((FileView) -> Expansion?)? = null,
     ): List<DiffRow> {
         val rows = ArrayList<DiffRow>()
         files.forEachIndexed { f, view ->
             rows += DiffRow.Header(f)
             if (view.path in collapsed) return@forEachIndexed
+            if (hasOnFile(view.path)) rows += DiffRow.OnFile(f)
             if (hasOutdated(view.path)) rows += DiffRow.Outdated(f)
             if (view.hunks.isEmpty() || (view.large && view.path !in loadedLarge)) {
                 rows += DiffRow.Notice(f, large = view.hunks.isNotEmpty())
@@ -100,7 +109,8 @@ object DiffRows {
                 return@forEachIndexed
             }
             val marks = anchored(view.path)
-            val more = if (view.file.status == FileStatus.REMOVED) null else expansion?.invoke(view)
+            // nothing around the hunks of a file that is all new or all gone
+            val more = if (view.file.status == FileStatus.REMOVED || view.file.status == FileStatus.ADDED) null else expansion?.invoke(view)
             fun gap(h: Int) {
                 more ?: return
                 val gap = Gaps.of(view.hunks, h, more.lines?.size) ?: return
@@ -118,7 +128,7 @@ object DiffRows {
             view.hunks.forEachIndexed { h, hunk ->
                 gap(h)
                 rows += DiffRow.HunkHeader(f, h)
-                if (!showWhitespace && hunk.whitespaceOnly) {
+                if (!showWhitespace && hunk.whitespaceOnly && hunk.lines.none { it.index in marks }) {
                     rows += DiffRow.Whitespace(f, h)
                     return@forEachIndexed
                 }
@@ -142,6 +152,4 @@ object DiffRows {
         }
         return rows
     }
-
-    fun headerIndex(rows: List<DiffRow>, file: Int): Int = rows.indexOfFirst { it is DiffRow.Header && it.file == file }
 }

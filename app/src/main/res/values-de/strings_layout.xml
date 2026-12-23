@@ -24,7 +24,7 @@
     <string name="layout_motion">Animationen</string>
     <string name="open_menu">Menü öffnen</string>
     <string name="pane_empty">Nichts geöffnet</string>
-    <string name="pane_empty_text">Wähle eine Benachrichtigung oder ein Issue, um es hier zu lesen.</string>
+    <string name="pane_empty_text">Wähle einen Eintrag aus der Liste, um ihn hier zu lesen.</string>
     <string name="dash_needs_review">Review nötig</string>
     <string name="dash_assigned">Zugewiesen</string>
     <string name="dash_mentions">Erwähnungen</string>
@@ -40,7 +40,7 @@
     <string name="actions_hub_failing">Fehlgeschlagene Checks</string>
     <string name="actions_hub_repos">Deine Repositorys</string>
     <string name="actions_hub_empty">Noch keine Repositorys</string>
-    <string name="actions_hub_empty_text">Repositorys aus deiner Inbox und deiner Arbeit erscheinen hier, jeweils mit ihren Workflow-Läufen.</string>
+    <string name="actions_hub_empty_text">Repositorys aus deinem Posteingang und deiner Arbeit erscheinen hier, jeweils mit ihren Workflow-Läufen.</string>
     <string name="actions_hub_note">GitHub hat keine Liste aller Läufe über alle Repositorys, also wähle eins.</string>
     <string name="tab_feed">Feed</string>
     <string name="arrange_title">Tabs anordnen</string>
@@ -54,4 +54,7 @@
     <string name="arrange_remove">Aus der Leiste entfernen</string>
     <string name="arrange_move_left">Nach links</string>
     <string name="arrange_move_right">Nach rechts</string>
+    <string name="pane_empty_inbox">Wähle eine Benachrichtigung, um sie hier zu lesen.</string>
+    <string name="dash_unread_of">%1$d ungelesen von %2$d</string>
+    <string name="layout_tabs_text_menu">Wähle, was im Menü steht und in welcher Reihenfolge.</string>
 </resources>

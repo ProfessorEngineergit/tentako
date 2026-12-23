@@ -18,12 +18,18 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import io.github.professorengineergit.tentako.MainActivity
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.core.ActionsJson
+import io.github.professorengineergit.tentako.core.GitHubException
+import io.github.professorengineergit.tentako.core.GitHubLinks
 import io.github.professorengineergit.tentako.core.Job
+import io.github.professorengineergit.tentako.core.RateLimitException
 import io.github.professorengineergit.tentako.core.RunState
 import io.github.professorengineergit.tentako.core.WorkflowRun
 import io.github.professorengineergit.tentako.data.AppGraph
-import io.github.professorengineergit.tentako.features.actions.ActionsData
+import io.github.professorengineergit.tentako.features.actions.label
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -37,23 +43,29 @@ import kotlinx.coroutines.flow.map
 class RunFollower(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val repo = inputData.getString(REPO) ?: return Result.failure()
+        val repo = inputData.getString(REPO)?.takeIf(GitHubLinks::isRepository) ?: return Result.failure()
         val runId = inputData.getLong(RUN, 0L).takeIf { it != 0L } ?: return Result.failure()
         val account = inputData.getString(ACCOUNT)
         val id = notificationId(runId)
         ensureChannel(applicationContext)
-        val started = System.currentTimeMillis()
+        // the system may stop and restart this work, that doesn't start the time again
+        val started = inputData.getLong(STARTED, 0L).takeIf { it > 0 } ?: System.currentTimeMillis()
         var failures = 0
         var last: Pair<WorkflowRun, List<Job>>? = null
         while (System.currentTimeMillis() - started < MAX_MILLIS) {
-            // switched account meanwhile: this token can't see the run any more
-            if (account != null && AppGraph.session.active.value != account) break
-            val now = runCatching {
-                val run = ActionsData.run(repo, runId, null, refresh = true).value
-                run to ActionsData.jobs(repo, run, null, refresh = true).value
-            }.getOrNull()
+            // signed out meanwhile, nobody else may ask for it. A switch changes nothing
+            if (account != null && account !in AppGraph.session.accounts.value) return Result.success()
+            val now = try {
+                load(repo, runId, account, last)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // gone, no access any more or token expired: asking again won't help
+                if (e is GitHubException && e !is RateLimitException && e.code in 401..499) break
+                null
+            }
             if (now == null) {
-                if (++failures >= 5) break
+                if (++failures >= MAX_FAILURES) break
             } else {
                 failures = 0
                 last = now
@@ -62,13 +74,30 @@ class RunFollower(context: Context, params: WorkerParameters) : CoroutineWorker(
                     finished(run, jobs, id)
                     return Result.success()
                 }
-                setForeground(ForegroundInfo(id, live(run, jobs), foregroundType()))
+                try {
+                    setForeground(ForegroundInfo(id, live(run, jobs), foregroundType()))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: IllegalStateException) {
+                    // not allowed when started again from the background. Goes on unseen, the result still comes
+                }
             }
-            delay(if (failures > 0) 20_000L else 8_000L)
+            delay(pause(System.currentTimeMillis() - started, failures))
         }
         // gave up following, the run itself may still be going
         last?.let { (run, jobs) -> stale(run, jobs, id) }
         return Result.success()
+    }
+
+    /** null = only a saved copy. The jobs alone say enough until all known ones are done */
+    private suspend fun load(repo: String, runId: Long, account: String?, last: Pair<WorkflowRun, List<Job>>?): Pair<WorkflowRun, List<Job>>? {
+        val api = if (account != null) AppGraph.apiFor(account) else AppGraph.api
+        val path = "/repos/$repo/actions/runs/$runId"
+        val jobs = api.readAll("$path/jobs?per_page=100", refresh = true, maxPages = 3) { ActionsJson.jobs(it) }
+        if (jobs.stale != null) return null
+        if (last != null && jobs.value.any { it.state.isActive }) return last.first to jobs.value
+        val run = api.read(path, refresh = true) { ActionsJson.run(it, repo) }
+        return if (run.stale != null) null else run.value to jobs.value
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
@@ -105,7 +134,7 @@ class RunFollower(context: Context, params: WorkerParameters) : CoroutineWorker(
             val style = Notification.ProgressStyle()
                 .setStyledByProgress(false)
                 .setProgress(done)
-                .setProgressSegments(jobs.ifEmpty { null }?.map { Notification.ProgressStyle.Segment(1).setColor(jobColor(it.state)) }
+                .setProgressSegments(jobs.ifEmpty { null }?.map { Notification.ProgressStyle.Segment(1).setColor(color(it.state)) }
                     ?: listOf(Notification.ProgressStyle.Segment(1).setColor(QUEUED_COLOR)))
             if (failed > 0) style.setProgressIndeterminate(false)
             val builder = Notification.Builder(context, CHANNEL)
@@ -138,20 +167,21 @@ class RunFollower(context: Context, params: WorkerParameters) : CoroutineWorker(
 
     private fun finished(run: WorkflowRun, jobs: List<Job>, id: Int) {
         val context = applicationContext
-        val ok = run.state == RunState.SUCCESS
+        val failed = jobs.count { it.state.isFailure }
         val text = when {
-            ok -> context.getString(R.string.live_run_success, jobs.size)
-            run.state == RunState.CANCELLED -> context.getString(R.string.live_run_cancelled)
-            else -> context.getString(R.string.live_run_failed, jobs.count { it.state.isFailure }.coerceAtLeast(1))
+            run.state == RunState.SUCCESS && jobs.isNotEmpty() -> context.resources.getQuantityString(R.plurals.bg_run_passed, jobs.size, jobs.size)
+            run.state.isFailure && failed > 0 -> context.resources.getQuantityString(R.plurals.bg_run_failed, failed, failed)
+            else -> context.getString(run.state.label())
         }
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_tentako)
-            .setColor(if (ok) SUCCESS_COLOR else FAILURE_COLOR)
+            .setColor(color(run.state))
             .setContentTitle(context.getString(R.string.live_run_title, run.name, run.number))
             .setContentText(text)
             .setSubText(run.repository)
             .setContentIntent(open(run))
             .setAutoCancel(true)
+            .addExtras(Notifier.owned(inputData.getString(ACCOUNT)))
             .build()
         post(id + 1, n)
     }
@@ -164,6 +194,7 @@ class RunFollower(context: Context, params: WorkerParameters) : CoroutineWorker(
             .setContentText(context.getString(R.string.live_run_stopped_following, jobs.count { !it.state.isActive }, jobs.size))
             .setContentIntent(open(run))
             .setAutoCancel(true)
+            .addExtras(Notifier.owned(inputData.getString(ACCOUNT)))
             .setSilent(true)
             .build()
         post(id + 1, n)
@@ -176,17 +207,16 @@ class RunFollower(context: Context, params: WorkerParameters) : CoroutineWorker(
 
     private fun open(run: WorkflowRun): PendingIntent {
         val context = applicationContext
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(run.webUrl)).setPackage(context.packageName)
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(run.webUrl)).setClass(context, MainActivity::class.java).setPackage(context.packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .apply { inputData.getString(ACCOUNT)?.let { putExtra(EXTRA_ACCOUNT, it) } }
+            .forAccount(context, inputData.getString(ACCOUNT))
         return PendingIntent.getActivity(context, notificationId(run.id), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
-    private fun jobColor(state: RunState): Int = when {
-        state == RunState.SUCCESS -> SUCCESS_COLOR
-        state.isFailure -> FAILURE_COLOR
-        state == RunState.IN_PROGRESS -> RUNNING_COLOR
-        state == RunState.CANCELLED || state == RunState.SKIPPED -> Color.GRAY
+    private fun color(state: RunState): Int = when (state) {
+        RunState.SUCCESS -> SUCCESS_COLOR
+        RunState.FAILURE, RunState.TIMED_OUT, RunState.STARTUP_FAILURE -> FAILURE_COLOR
+        RunState.IN_PROGRESS, RunState.ACTION_REQUIRED -> RUNNING_COLOR
         else -> QUEUED_COLOR
     }
 
@@ -194,9 +224,23 @@ class RunFollower(context: Context, params: WorkerParameters) : CoroutineWorker(
         private const val REPO = "repo"
         private const val RUN = "run"
         private const val ACCOUNT = "account"
+        private const val STARTED = "started"
+        private const val TAG = "follow-run"
         private const val CHANNEL = "live_runs"
         const val ACTION_STOP = "io.github.professorengineergit.tentako.action.STOP_FOLLOWING"
         private const val MAX_MILLIS = 2 * 60 * 60 * 1000L
+
+        /** about ten minutes without an answer */
+        private const val MAX_FAILURES = 12
+
+        /** most runs are over within minutes, a long one is asked less and less often */
+        internal fun pause(ageMs: Long, failures: Int): Long = when {
+            failures > 0 -> (failures * 20_000L).coerceAtMost(60_000L)
+            ageMs < 5 * 60_000L -> 8_000L
+            ageMs < 20 * 60_000L -> 15_000L
+            else -> 30_000L
+        }
+
         private val SUCCESS_COLOR = Color.rgb(0x2D, 0xA4, 0x4E)
         private val FAILURE_COLOR = Color.rgb(0xCF, 0x22, 0x2E)
         private val RUNNING_COLOR = Color.rgb(0xD2, 0x99, 0x22)
@@ -206,13 +250,21 @@ class RunFollower(context: Context, params: WorkerParameters) : CoroutineWorker(
         private fun workName(runId: Long) = "follow-run-$runId"
 
         fun follow(context: Context, repository: String, runId: Long) {
+            val account = AppGraph.session.active.value
             val request = OneTimeWorkRequestBuilder<RunFollower>()
-                .setInputData(workDataOf(REPO to repository, RUN to runId, ACCOUNT to AppGraph.session.active.value))
+                .setInputData(workDataOf(REPO to repository, RUN to runId, ACCOUNT to account, STARTED to System.currentTimeMillis()))
+                .addTag(TAG)
+                .addTag("$TAG:$account")
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(workName(runId), ExistingWorkPolicy.KEEP, request)
         }
 
         fun stop(context: Context, runId: Long) = WorkManager.getInstance(context).cancelUniqueWork(workName(runId))
+
+        /** runs followed as [account], null = all */
+        fun stopAll(context: Context, account: String? = null) {
+            WorkManager.getInstance(context).cancelAllWorkByTag(if (account == null) TAG else "$TAG:$account")
+        }
 
         fun following(context: Context, runId: Long): Flow<Boolean> =
             WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(workName(runId)).map { infos -> infos.any { !it.state.isFinished } }

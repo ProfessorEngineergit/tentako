@@ -16,15 +16,14 @@
     <string name="actions_run_line">%1$s #%2$d · %3$s</string>
     <string name="actions_run_number">%1$s #%2$d</string>
     <string name="actions_attempt">Attempt %1$d</string>
-    <string name="actions_triggered">%1$s by %2$s %3$s</string>
+    <string name="actions_triggered">%1$s by %2$s · %3$s</string>
     <string name="actions_total_duration">Total duration %1$s</string>
     <string name="actions_from_fork">From the fork %1$s</string>
     <string name="actions_earlier_attempts">Earlier attempts</string>
     <string name="actions_duration_hm">%1$dh %2$dm</string>
     <string name="actions_duration_ms">%1$dm %2$ds</string>
     <string name="actions_duration_s">%1$ds</string>
-    <string name="actions_auto_refresh">Refresh every %1$d s while open</string>
-    <string name="actions_auto_refresh_note">Off by default to spare GitHub\'s limits. Unchanged answers cost nothing.</string>
+    <string name="actions_auto_refresh">Refresh every %1$d s</string>
     <string name="actions_filter_workflow">Workflow</string>
     <string name="actions_filter_branch">Branch</string>
     <string name="actions_filter_branch_other">Other branch…</string>
@@ -105,7 +104,6 @@
     <string name="actions_download_on_web">Download on the web</string>
     <string name="actions_log_running">This job is still running</string>
     <string name="actions_log_running_text">GitHub only hands out a log once the job is done. The web shows it live.</string>
-    <string name="actions_log_web_hint">Logs can also be read on the web.</string>
     <string name="actions_log_empty">This log is empty</string>
     <string name="actions_log_cut">Only the first %1$d MB are shown. The rest is on the web.</string>
     <string name="actions_log_error_prefix">Error:</string>
@@ -179,4 +177,13 @@
         <item quantity="one">%1$d artifact</item>
         <item quantity="other">%1$d artifacts</item>
     </plurals>
+    <string name="actions_dispatch_missing">The workflow file does not exist on %1$s.</string>
+    <string name="actions_dispatch_preview_plain">Runs %1$s on %2$s</string>
+    <string name="actions_input_empty">(empty)</string>
+    <string name="actions_part_annotations">Annotations could not be loaded</string>
+    <string name="actions_part_artifacts">Artifacts could not be loaded</string>
+    <string name="actions_part_deployments">Waiting approvals could not be loaded</string>
+    <string name="actions_duration_m">%1$dm</string>
+    <string name="actions_duration_h">%1$dh</string>
+    <string name="actions_pull">Pull request #%1$s</string>
 </resources>

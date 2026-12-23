@@ -2,14 +2,12 @@ package io.github.professorengineergit.tentako.features.people.markdown
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,13 +48,15 @@ private fun diagramColors(): DiagramColors {
     return DiagramColors(c.surfaceContainerHigh, c.outline, c.onSurface, c.onSurfaceVariant, c.surface)
 }
 
-// wide diagrams scroll sideways instead of shrinking
+/** a canvas can't be larger, whatever the screen */
+private const val MAX_PIXELS = 30_000f
+
+/** draws the diagram at its own size, the caller lets it scroll or zoom. too large ones are left to [tooLarge] */
 @Composable
-fun MermaidView(diagram: Diagram, description: String, modifier: Modifier = Modifier) {
-    val scroll = rememberScrollState()
-    Box(modifier.horizontalScroll(scroll).semantics { contentDescription = description }) {
+fun MermaidView(diagram: Diagram, description: String, modifier: Modifier = Modifier, tooLarge: @Composable () -> Unit = {}) {
+    Box(modifier.semantics { contentDescription = description }) {
         when (diagram) {
-            is Diagram.Flowchart -> Flowchart(diagram)
+            is Diagram.Flowchart -> Flowchart(diagram, tooLarge)
             is Diagram.Sequence -> Sequence(diagram)
             is Diagram.Pie -> Pie(diagram)
             is Diagram.Unsupported -> Unit
@@ -67,7 +67,7 @@ fun MermaidView(diagram: Diagram, description: String, modifier: Modifier = Modi
 private class Placed(val node: Diagram.Node, val text: TextLayoutResult, var rect: Rect)
 
 @Composable
-private fun Flowchart(chart: Diagram.Flowchart) {
+private fun Flowchart(chart: Diagram.Flowchart, tooLarge: @Composable () -> Unit) {
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.bodySmall
     val colors = diagramColors()
@@ -118,6 +118,7 @@ private fun Flowchart(chart: Diagram.Flowchart) {
         }
     }
     val (placed, total) = layout
+    if (total.width > MAX_PIXELS || total.height > MAX_PIXELS) return tooLarge()
     val pad = with(density) { 4.dp.toPx() }
     Canvas(Modifier.padding(4.dp).size(with(density) { (total.width + 2 * pad).toDp() }, with(density) { (total.height + 2 * pad).toDp() })) {
         shift(pad, pad)

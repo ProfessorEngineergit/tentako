@@ -15,7 +15,7 @@ class SettingsJsonTest {
             "notifyReasons" to setOf("MENTION", "CI"),
         ),
         "issues" to mapOf("defaultList" to "ASSIGNED", "recent" to "a/b\nc/d"),
-        "pulls_settings" to mapOf("lastSeen" to 1_734_000_000_000L),
+        "pulls_settings" to mapOf("tabWidth" to 4),
         "account" to mapOf("token" to "secret"),
     )
 
@@ -28,7 +28,7 @@ class SettingsJsonTest {
         assertEquals(10, app["undoSeconds"])
         assertEquals(1.15f, app["textScale"])
         assertEquals(setOf("MENTION", "CI"), app["notifyReasons"])
-        assertEquals(1_734_000_000_000L, back.getValue("pulls_settings")["lastSeen"])
+        assertEquals(4, back.getValue("pulls_settings")["tabWidth"])
     }
 
     @Test
@@ -53,6 +53,22 @@ class SettingsJsonTest {
         assertEquals(setOf("issues", "settings"), read.keys)
         assertEquals(mapOf("triageLabel" to "triage"), read["issues"])
         assertEquals(mapOf("theme" to "LIGHT"), read["settings"])
+    }
+
+    @Test
+    fun valuesOfAnotherTypeOrOutOfRangeAreLeftOut() {
+        val text = """
+            {"format": "tentako-settings", "version": 1, "files": {
+              "settings": {
+                "undoSeconds": {"string": "5"}, "backgroundMinutes": {"long": 30}, "quietFrom": {"int": 99}, "textScale": {"int": 1},
+                "pureBlack": {"string": "true"}, "theme": {"bool": true}, "tabs": {"strings": ["INBOX"]}, "notifyReasons": {"string": "CI"},
+                "unknownSetting": {"int": 1}, "quietUntil": {"int": 6}
+              },
+              "repos_settings": {"fontSize": {"int": -3}},
+              "pulls_settings": []
+            }}
+        """.trimIndent()
+        assertEquals(mapOf("settings" to mapOf("quietUntil" to 6)), SettingsJson.decode(text))
     }
 
     @Test
