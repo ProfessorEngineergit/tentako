@@ -6,6 +6,7 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.core.SavedFirst
 import io.github.professorengineergit.tentako.core.CheckState
 import io.github.professorengineergit.tentako.ui.TentakoLoader
 import io.github.professorengineergit.tentako.ui.RefreshBox
@@ -95,8 +96,7 @@ class Loader<T>(private val fetch: suspend (refresh: Boolean) -> Loaded<T>) : Vi
         current.update { it.copy(loading = true, failure = null) }
         job = viewModelScope.launch {
             try {
-                val loaded = fetch(refresh)
-                current.update { it.copy(loaded = loaded, loading = false) }
+                SavedFirst.run(refresh, load = fetch) { loaded -> current.update { it.copy(loaded = loaded, loading = false) } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -297,7 +297,7 @@ fun PendingChanges(
 }
 
 /** changes that hold something typed. Taken back, that becomes a draft again */
-private val WRITTEN = setOf(Change.REVIEW, Change.COMMENT, Change.REPLY)
+internal val WRITTEN = setOf(Change.REVIEW, Change.COMMENT, Change.REPLY)
 
 /** part of the screen is missing, which must not read as "there is none" */
 @Composable

@@ -286,7 +286,7 @@
     <string name="pulls_revert_text">GitHub opens a new pull request into %1$s that undoes these changes. Nothing changes until it is merged.</string>
     <string name="pulls_snack_reverting">Opening a revert pull request…</string>
     <string name="pulls_file_types">File types (tap to hide)</string>
-    <string name="pulls_hold_to">Hold: %1$s</string>
+    <string name="pulls_hold_to">Hold to merge</string>
     <string name="pulls_hold_keep">Keep holding…</string>
     <string name="pulls_hold_hint">Hold the button. Letting go early cancels.</string>
     <string name="pulls_resumed_at">Back where you were: %1$s</string>
@@ -337,4 +337,11 @@
     <string name="pulls_new_untitled">Add a title.</string>
     <string name="pulls_commits_cut">GitHub only lists the first %1$d commits here.</string>
     <string name="pulls_solve_conflicts">Resolve on the web</string>
+    <string name="pulls_filter_files_on">Filter files, some are hidden</string>
+    <string name="pulls_show_all_files">Show all</string>
+    <string name="pulls_next_unviewed">Next file not viewed yet</string>
+    <string name="pulls_dismiss_review">Dismiss review</string>
+    <string name="pulls_dismiss_review_text">The review by %1$s stays readable but no longer counts for merging.</string>
+    <string name="pulls_dismiss_review_reason">Reason</string>
+    <string name="pulls_snack_review_dismissed">Dismissing review…</string>
 </resources>

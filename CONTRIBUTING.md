@@ -37,7 +37,7 @@ belongs.
 - Names say what something is; comments say why, in plain sentences.
 - Texts in the app are short and friendly. Say what happened and what the person can do, without
   jargon or blame. The German texts use "du".
-- Material 3 components first. Colours come from the theme; GitHub's state colours are in
+- Material 3 components first. Colors come from the theme; GitHub's state colors are in
   `LocalStateColors`.
 
 ## Reporting problems
@@ -45,7 +45,7 @@ belongs.
 Use the issue templates. For a crash, the steps to get there and the Android version help most.
 Never post your access token, not even a part of it.
 
-## Licence
+## License
 
 By contributing you agree that your contribution is licensed under the
 [GPL-3.0](LICENSE), like the rest of the project.

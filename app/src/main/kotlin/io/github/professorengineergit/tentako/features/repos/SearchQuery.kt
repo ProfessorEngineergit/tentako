@@ -11,7 +11,11 @@ data class SearchFilters(
     /** "issue", "pr" or null */
     val type: String? = null,
 ) {
-    val count: Int get() = listOf(sort != null, language.isNotBlank(), state != null, type != null).count { it }
+    /** only what a search for [scope] uses */
+    fun countFor(scope: SearchScope): Int = listOf(
+        sort != null && sort in sorts(scope), language.isNotBlank() && scope in LANGUAGE_SCOPES,
+        state != null && scope == SearchScope.ISSUES, type != null && scope == SearchScope.ISSUES,
+    ).count { it }
 
     companion object {
         fun sorts(scope: SearchScope): List<String?> = when (scope) {
@@ -41,6 +45,11 @@ object SearchQuery {
         return parts.filter { it.isNotEmpty() }.joinToString(" ")
     }
 
+    private val place = Regex("(^|\\s)-?(repo|org|user|language|path|extension|filename|size|in|fork|is):(\"[^\"]*\"|\\S*)", RegexOption.IGNORE_CASE)
+
+    /** GitHub looks through code only for words, a place alone is refused */
+    fun lacksWords(text: String, scope: SearchScope): Boolean = text.isBlank() || (scope == SearchScope.CODE && text.replace(place, " ").isBlank())
+
     /** for "open on the web" */
     fun webUrl(query: String, scope: SearchScope): String {
         val type = when (scope) {
@@ -55,4 +64,4 @@ object SearchQuery {
     }
 }
 
-private val LANGUAGE_SCOPES = setOf(SearchScope.REPOSITORIES, SearchScope.CODE, SearchScope.USERS)
+internal val LANGUAGE_SCOPES = setOf(SearchScope.REPOSITORIES, SearchScope.CODE, SearchScope.USERS)

@@ -1,5 +1,12 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.Json
+import io.github.professorengineergit.tentako.data.Freshness
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Outbox
@@ -70,10 +77,16 @@ object ReposActions {
     }
 
     /** GitHub returns the existing fork, so sending twice is harmless */
-    fun fork(repo: String): Outbox.Pending? {
+    fun fork(repo: String, organization: String? = null, name: String? = null): Outbox.Pending? {
         if (graph.session.demo) return null
-        return graph.outbox.add(Outbox.Kind.REQUEST, 0, method = "POST", path = "/repos/$repo/forks", body = "{}", tag = forkTag(repo))
+        return graph.outbox.add(Outbox.Kind.REQUEST, 0, method = "POST", path = "/repos/$repo/forks", body = forkBody(organization, name), tag = forkTag(repo))
     }
+
+    /** null = your own account and the same name */
+    internal fun forkBody(organization: String?, name: String?): String = buildJsonObject {
+        organization?.let { put("organization", it) }
+        name?.let { put("name", it) }
+    }.toString()
 
     fun syncTag(repo: String) = "repos:sync:$repo"
 
@@ -122,10 +135,52 @@ object ReposActions {
             }
         }
 
-    private fun undoSnack(text: Int, id: String, arg: String? = null) {
+    /** null [id]: all of this repository */
+    fun releaseTag(repo: String, id: Long?) = "repos:release:$repo:${id ?: ""}"
+
+    /** with what is on its way or arrived after loading, null once it is deleted */
+    fun shownRelease(release: Release, items: List<Outbox.Pending>, sent: List<Freshness.Delivered>, repo: String, loadedAt: Long?): Release? {
+        val tag = releaseTag(repo, release.id)
+        val changes = sent.filter { it.item.tag == tag && it.at > (loadedAt ?: 0) }.map { it.item } + items.filter { it.tag == tag && it.error == null }
+        return changes.fold(release as Release?) { now, item ->
+            val o = item.body?.let { runCatching { Json.parseToJsonElement(it).jsonObject }.getOrNull() }
+            when {
+                item.method == "DELETE" -> null
+                now == null || o == null -> now
+                else -> now.copy(
+                    name = o["name"]?.jsonPrimitive?.contentOrNull ?: now.name, body = o["body"]?.jsonPrimitive?.contentOrNull ?: now.body,
+                    prerelease = o["prerelease"]?.jsonPrimitive?.booleanOrNull ?: now.prerelease, draft = o["draft"]?.jsonPrimitive?.booleanOrNull ?: now.draft,
+                )
+            }
+        }
+    }
+
+    fun editRelease(repo: String, release: Release, body: JsonObject, onUndo: () -> Unit) {
+        if (body.isNotEmpty()) sendRelease(repo, release, "PATCH", body, R.string.repos_snack_release_saving, onUndo)
+    }
+
+    fun publishRelease(repo: String, release: Release) =
+        sendRelease(repo, release, "PATCH", buildJsonObject { put("draft", false) }, R.string.repos_snack_release_publishing)
+
+    /** false when nothing will be deleted */
+    fun deleteRelease(repo: String, release: Release) = sendRelease(repo, release, "DELETE", null, R.string.repos_snack_release_deleting)
+
+    private fun sendRelease(repo: String, release: Release, method: String, body: JsonObject?, text: Int, onUndo: () -> Unit = {}): Boolean {
+        if (graph.session.demo) {
+            Snacks.show(Snack(R.string.repos_demo_not_sent))
+            return false
+        }
+        val pending = graph.outbox.add(
+            Outbox.Kind.REQUEST, undoMillis, method = method, path = "/repos/$repo/releases/${release.id}", body = body?.toString(), tag = releaseTag(repo, release.id),
+        )
+        undoSnack(text, pending.id, release.title, onUndo)
+        return true
+    }
+
+    private fun undoSnack(text: Int, id: String, arg: String? = null, onUndo: () -> Unit = {}) {
         Snacks.show(
             Snack(text, listOfNotNull(arg), action = if (undoMillis > 0) R.string.undo else null) {
-                if (graph.outbox.cancel(id) == null) Snacks.show(Snack(R.string.too_late_to_undo))
+                if (graph.outbox.cancel(id) == null) Snacks.show(Snack(R.string.too_late_to_undo)) else onUndo()
             },
         )
     }

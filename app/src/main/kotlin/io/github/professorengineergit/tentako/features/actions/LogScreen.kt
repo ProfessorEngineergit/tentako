@@ -1,5 +1,20 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.LinesBar
+import io.github.professorengineergit.tentako.features.repos.shareText
+import io.github.professorengineergit.tentako.features.repos.copyText
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.runtime.rememberCoroutineScope
@@ -8,8 +23,6 @@ import io.github.professorengineergit.tentako.features.repos.ProblemLine
 import io.github.professorengineergit.tentako.features.repos.ProblemState
 import io.github.professorengineergit.tentako.ui.TentakoLoader
 import io.github.professorengineergit.tentako.ui.RefreshBox
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -18,7 +31,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -101,7 +113,7 @@ private const val MAX_COLUMNS = 1_500
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
+fun LogScreen(repository: String, jobId: Long, step: Int?, main: MainViewModel) {
     val model: LogViewModel = viewModel(key = "actions-log:$repository:$jobId") { LogViewModel(repository, jobId) }
     val state by model.state.collectAsStateWithLifecycle()
     val found by model.matches.collectAsStateWithLifecycle()
@@ -120,6 +132,12 @@ fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
     var openSections by rememberSaveable { mutableStateOf<Set<Int>?>(null) }
     var openGroups by rememberSaveable { mutableStateOf(setOf<Int>()) }
     var target by remember { mutableStateOf<Int?>(null) }
+    var targetSection by remember { mutableStateOf<Int?>(null) }
+    // brought to its step or to the error, later the place is the reader's
+    var arrived by rememberSaveable { mutableStateOf(false) }
+    // numbers of the first line picked and of the last one tapped
+    var pickedFrom by rememberSaveable { mutableStateOf<Int?>(null) }
+    var pickedTo by rememberSaveable { mutableStateOf<Int?>(null) }
     val log = state.log
     if (log != null && openSections == null) openSections = LogRows.initiallyOpen(log)
 
@@ -143,6 +161,38 @@ fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
             target = null
         }
     }
+    LaunchedEffect(targetSection, rows) {
+        val index = LogRows.indexOfSection(rows, targetSection ?: return@LaunchedEffect)
+        if (index >= 0) list.scrollToItem(index)
+        targetSection = null
+    }
+    LaunchedEffect(log) {
+        if (log == null || arrived) return@LaunchedEffect
+        arrived = true
+        val section = step?.let { LogRows.sectionOf(log, it) }
+        if (section != null) {
+            openSections = openSections.orEmpty() + section
+            targetSection = section
+        } else if (step == null && job?.state?.isFailure == true) state.firstError?.let(::reveal)
+    }
+    val from = pickedFrom
+    val to = pickedTo
+    val picked = remember(rows, from, to) { if (from == null || to == null) emptyList() else LogRows.picked(rows, from, to) }
+    fun unpick() {
+        pickedFrom = null
+        pickedTo = null
+    }
+    /** [use] gets the picked lines, as much of them as another app takes */
+    fun take(use: (String) -> Unit) {
+        val text = picked.joinToString("\n") { it.text }
+        if (text.length > SHARE_LIMIT) Snacks.show(Snack(R.string.actions_share_cut))
+        use(text.takeLast(SHARE_LIMIT))
+        unpick()
+    }
+    BackHandler(enabled = picked.isNotEmpty()) { unpick() }
+    // the bar keeps its number while it slides away
+    var count by remember { mutableIntStateOf(0) }
+    if (picked.isNotEmpty()) count = picked.size
     LaunchedEffect(query) { model.search(query) }
     LaunchedEffect(found) {
         if (found.query != query || found.query == searchedFor) return@LaunchedEffect
@@ -156,6 +206,14 @@ fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
         title = job?.name ?: stringResource(R.string.actions_log_title),
         subtitle = repository,
         main = main,
+        bottomBar = {
+            AnimatedVisibility(picked.isNotEmpty(), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+                LinesBar(pluralStringResource(R.plurals.selected_count, count, count), stringResource(R.string.actions_select_hint), onCancel = ::unpick) {
+                    IconButton(onClick = { take { copyText(context, "log", it) } }) { Icon(TentakoIcons.Copy, stringResource(R.string.repos_copy)) }
+                    IconButton(onClick = { take { shareText(context, it) } }) { Icon(TentakoIcons.Share, stringResource(R.string.share)) }
+                }
+            }
+        },
         actions = {
             if (log != null) {
                 IconButton(onClick = { searching = !searching; focusSearch = searching; if (!searching) query = "" }) {
@@ -247,6 +305,12 @@ fun LogScreen(repository: String, jobId: Long, main: MainViewModel) {
                     else -> LogList(
                         rows = rows, list = list, settings = settings, query = found.query,
                         currentMatch = matches.getOrNull(match),
+                        picked = if (picked.isEmpty()) IntRange.EMPTY else picked.first().number..picked.last().number,
+                        // like in a diff: another line extends, the only one once more lets go
+                        onPick = { line ->
+                            if (picked.isEmpty()) pickedFrom = line
+                            if (picked.singleOrNull()?.number == line) unpick() else pickedTo = line
+                        },
                         onToggleSection = { id -> openSections = openSections.orEmpty().let { if (id in it) it - id else it + id } },
                         onToggleGroup = { id -> openGroups = if (id in openGroups) openGroups - id else openGroups + id },
                     )
@@ -291,10 +355,14 @@ private fun LogList(
     settings: ActionsSettings,
     query: String,
     currentMatch: Int?,
+    /** line numbers */
+    picked: IntRange,
+    onPick: (Int) -> Unit,
     onToggleSection: (Int) -> Unit,
     onToggleGroup: (Int) -> Unit,
 ) {
-    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val pickColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
     val palette = logPalette()
     val style = TextStyle(fontFamily = CodeFont, fontSize = settings.logFontSize.sp, lineHeight = (settings.logFontSize * 1.45f).sp)
     val measurer = rememberTextMeasurer()
@@ -310,7 +378,8 @@ private fun LogList(
                 when (row) {
                     is LogRow.Section -> SectionRow(row, onToggleSection)
                     is LogRow.GroupHeader -> Row(
-                        Modifier.fillMaxWidth().clickable { onToggleGroup(row.group.id) }.padding(horizontal = 4.dp, vertical = 1.dp),
+                        Modifier.fillMaxWidth().background(if (row.group.header.number in picked) pickColor else Color.Transparent)
+                            .clickable { onToggleGroup(row.group.id) }.padding(horizontal = 4.dp, vertical = 1.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
@@ -331,14 +400,14 @@ private fun LogList(
                             else -> Color.Transparent
                         }
                         Row(
-                            Modifier.fillMaxWidth().background(background).combinedClickable(
-                                onClick = {},
-                                onLongClickLabel = stringResource(R.string.actions_copy_line),
+                            Modifier.fillMaxWidth().background(background).background(if (line.number in picked) pickColor else Color.Transparent).combinedClickable(
+                                onClick = { if (!picked.isEmpty()) onPick(line.number) },
+                                onLongClickLabel = stringResource(R.string.pulls_select_lines),
                                 onLongClick = {
-                                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("log line", line.text))
-                                    Snacks.show(Snack(R.string.actions_line_copied, listOf(line.number)))
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onPick(line.number)
                                 },
-                            ).padding(start = if (row.inGroup) 20.dp else 4.dp, end = 8.dp),
+                            ).semantics { if (line.number in picked) selected = true }.padding(start = if (row.inGroup) 20.dp else 4.dp, end = 8.dp),
                         ) {
                             Text(
                                 line.number.toString().padStart(gutterChars), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),

@@ -26,7 +26,7 @@ object Importance {
     fun tier(item: Notification, login: String?): Tier = when {
         isBot(item) -> Tier.REST
         item.reason.needsYou -> Tier.NEEDS_YOU
-        item.reason == Reason.AUTHOR || item.reason == Reason.CI -> Tier.YOURS
+        item.reason == Reason.AUTHOR || item.reason == Reason.COMMENT || item.reason == Reason.CI -> Tier.YOURS
         item.reason == Reason.SUBSCRIBED && ownRepo(item, login) -> Tier.YOURS
         else -> Tier.REST
     }

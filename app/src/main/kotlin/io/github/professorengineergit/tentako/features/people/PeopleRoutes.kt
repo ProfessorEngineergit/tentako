@@ -20,6 +20,7 @@ object PeopleRoutes {
     )
 
     private val gistId = Regex("[0-9a-fA-F]{20,40}")
+    private val discussionComment = Regex("discussioncomment-([0-9]+)")
     private val sha = Regex("[0-9a-fA-F]{7,40}")
 
     fun isGistId(id: String) = gistId.matches(id)
@@ -42,14 +43,14 @@ object PeopleRoutes {
                 parts[0] == "orgs" && isLogin(parts[1]) && parts[2] == "people" -> listOf("members", parts[1])
                 parts[0] == "orgs" && isLogin(parts[1]) && parts[2] == "followers" -> listOf("followers", parts[1])
                 parts[2] == "discussions" && GitHubLinks.isRepository("${parts[0]}/${parts[1]}") ->
-                    listOf("${parts[0]}/${parts[1]}", "discussions")
+                    listOf("${parts[0]}/${parts[1]}", "discussions") + (query["discussions_q"]?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }?.takeIf { it.isNotBlank() }?.let { listOf("titled", it) } ?: emptyList())
                 else -> null
             }
             4 -> {
                 val repository = "${parts[0]}/${parts[1]}"
                 val number = parts[3].toIntOrNull()
                 if (parts[2] == "discussions" && number != null && number > 0 && GitHubLinks.isRepository(repository)) {
-                    listOf(repository, "discussions", number.toString())
+                    listOf(repository, "discussions", number.toString()) + listOfNotNull(query["#"]?.let(discussionComment::matchEntire)?.groupValues?.get(1))
                 } else null
             }
             else -> null

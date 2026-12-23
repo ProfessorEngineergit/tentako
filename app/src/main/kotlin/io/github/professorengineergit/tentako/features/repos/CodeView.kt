@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import io.github.professorengineergit.tentako.ui.listEnd
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -137,6 +139,16 @@ fun CodeView(
     val numberWidth = if (settings.lineNumbers) charWidth * (digits + 2) else 0.dp
     val contentWidth = numberWidth + charWidth * (code.longest + 2) + 16.dp
     val horizontal = rememberScrollState()
+    // the lines alone don't bring a match far to the right into view
+    LaunchedEffect(matches, currentMatch, wrap) {
+        val match = matches.getOrNull(currentMatch)
+        if (wrap || match == null) return@LaunchedEffect
+        val view = snapshotFlow { horizontal.viewportSize }.first { it > 0 }
+        with(density) {
+            val text = (numberWidth + 4.dp).toPx()
+            CodeText.sideways(horizontal.value, view, numberWidth.roundToPx(), (text + charWidth.toPx() * match.start).toInt(), (text + charWidth.toPx() * match.end).toInt())
+        }?.let { horizontal.animateScrollTo(it) }
+    }
     val matchesByLine = remember(matches) { matches.withIndex().groupBy { it.value.line } }
 
     Box(

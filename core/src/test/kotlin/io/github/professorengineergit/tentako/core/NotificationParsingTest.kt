@@ -47,6 +47,18 @@ class NotificationParsingTest {
         assertNull(GitHubApi.parseNotifications(payload("Issue", "null", "\"https://api.github.com/x\""), api).single().latestCommentUrl)
     }
 
+    @Test fun releasesAndDiscussionsLeadToTheOneTheyAreAbout() {
+        val release = GitHubApi.parseNotifications(payload("Release", "\"https://api.github.com/repos/octo/repo/releases/42\"")).single()
+        assertEquals("https://github.com/octo/repo/releases?release=42", release.webUrl)
+        val discussion = GitHubApi.parseNotifications(payload("Discussion", "null")).single()
+        assertEquals("https://github.com/octo/repo/discussions?discussions_q=Fix+it", discussion.webUrl)
+    }
+
+    @Test fun anAnswerWhereYouTookPartIsNotJustWatching() {
+        val n = GitHubApi.parseNotifications(payload("Issue", "null").replace("review_requested", "comment")).single()
+        assertEquals(Reason.COMMENT, n.reason)
+    }
+
     @Test fun refusalsSayWhy() {
         assertEquals("Not Found", GitHubApi.refusal("""{"message":"Not Found","documentation_url":"x"}"""))
         assertEquals("A pull request already exists for a:b.", GitHubApi.refusal("""{"message":"Validation Failed","errors":[{"resource":"PullRequest","code":"custom","message":"A pull request already exists for a:b."}]}"""))

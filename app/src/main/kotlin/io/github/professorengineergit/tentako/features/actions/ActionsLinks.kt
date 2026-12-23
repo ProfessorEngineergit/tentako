@@ -8,8 +8,9 @@ import io.github.professorengineergit.tentako.core.Workflow
  *
  * - `[repo]` runs of a repository, `[repo, "filter", query]` with GitHub's filter text,
  *   `[repo, "workflow", "ci.yml"]` runs of one workflow
+ * - `[repo, "ended", filter, workflow, ms(, outcome)]` the run a notification is about
  * - `[repo, "runs", id]` and `[repo, "runs", id, "attempts", n]` a run
- * - `[repo, "jobs", id, "logs"]` a job's log
+ * - `[repo, "jobs", id, "logs"(, step)]` a job's log, open at a step
  * - `[repo, "workflows"]` the workflows, `[repo, "workflows", id, "run"]` starting one
  * - `["settings"]` settings
  */
@@ -19,7 +20,10 @@ object ActionsLinks {
     fun runs(repository: String) = listOf(repository)
     fun run(repository: String, id: Long, attempt: Int? = null) =
         listOf(repository, "runs", id.toString()) + (attempt?.let { listOf("attempts", it.toString()) } ?: emptyList())
-    fun log(repository: String, jobId: Long) = listOf(repository, "jobs", jobId.toString(), "logs")
+
+    /** [step]: number of the step to open it at */
+    fun log(repository: String, jobId: Long, step: Int? = null) = listOf(repository, "jobs", jobId.toString(), "logs") + listOfNotNull(step?.toString())
+
     fun workflows(repository: String) = listOf(repository, "workflows")
     fun dispatch(repository: String, workflowId: Long) = listOf(repository, "workflows", workflowId.toString(), "run")
 
@@ -33,7 +37,13 @@ object ActionsLinks {
         return when {
             rest.isEmpty() -> {
                 val filter = query["query"]?.let(::decodeQuery)?.trim().orEmpty()
-                if (filter.isEmpty()) runs(repository) else listOf(repository, "filter", filter)
+                val workflow = query["workflow"]?.let(::decodeQuery)
+                val ended = query["ended"]?.toLongOrNull()
+                when {
+                    filter.isEmpty() -> runs(repository)
+                    workflow != null && ended != null -> listOfNotNull(repository, "ended", filter, workflow, ended.toString(), query["outcome"])
+                    else -> listOf(repository, "filter", filter)
+                }
             }
             rest[0] == "runs" -> {
                 val runId = id(1) ?: return null

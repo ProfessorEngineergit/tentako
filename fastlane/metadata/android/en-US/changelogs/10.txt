@@ -1,13 +1,13 @@
 Faster, tidier, reworked almost everywhere.
 • What you have seen opens at once, even offline
 • Notifications about new releases: all stars, lists or single repos
-• View and manage labels, milestones and projects
-• Bookmarks, drafts, back to top, tappable paths
-• A better feed with cards
-• Widgets have their own settings page
-• Rename and delete star lists
-• More GitHub links open in the app
+• Manage labels, milestones, projects and releases
+• Bookmarks, drafts, search in a repo, go to file
+• Comment and close in one go
+• Explore: sections stay in view and fold
+• A better feed with cards and filters
+• New animations and vibration
 • Done stays done
-• Landscape, large text, sharp badges
+• Landscape and large text
 
 Ideas and reports: lone-blank. Thank you!

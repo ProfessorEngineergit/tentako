@@ -107,4 +107,26 @@ class ReviewPayloadTest {
         assertEquals("First\n\nLater", both.summary)
         assertEquals(1, both.stray(draft.commitId).size)
     }
+
+    @Test
+    fun aDismissalKeepsItsReason() {
+        assertEquals("""{"message":"Out of date"}""", ReviewPayload.dismissal("Out of date"))
+        assertEquals("Out of date", ReviewPayload.dismissalOf(ReviewPayload.dismissal("Out of date")))
+    }
+
+    @Test
+    fun onlyAChangedMergeTextIsSent() {
+        assertEquals(null, MergeText.sent(null, "Title"))
+        assertEquals(null, MergeText.sent("Title", "Title"))
+        assertEquals("Mine", MergeText.sent("Mine", "Title"))
+        assertEquals("", MergeText.sent("", "Title"))
+        assertEquals(null, MergeText.sent("", null))
+    }
+
+    @Test
+    fun mergeTextsByMethod() {
+        val body = """{"data":{"repository":{"pullRequest":{"mergeTitle":"Merge #1","mergeText":"Fix","squashTitle":"Fix (#1)","squashText":""}}}}"""
+        assertEquals(mapOf(MergeMethod.MERGE to MergeText("Merge #1", "Fix"), MergeMethod.SQUASH to MergeText("Fix (#1)", "")), PullParse.mergeTexts(body))
+        assertEquals(emptyMap<MergeMethod, MergeText>(), PullParse.mergeTexts("""{"data":{"repository":null}}"""))
+    }
 }

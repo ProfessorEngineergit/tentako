@@ -1,5 +1,15 @@
 package io.github.professorengineergit.tentako.features.more
 
+import io.github.professorengineergit.tentako.features.repos.rememberListStateOf
+import androidx.compose.foundation.layout.size
+import kotlinx.coroutines.launch
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.FilterChip
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.professorengineergit.tentako.core.Loaded
+import io.github.professorengineergit.tentako.features.repos.ReposSource
+import io.github.professorengineergit.tentako.features.repos.LoadModel
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import android.content.Context
@@ -83,7 +93,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 object OfflineDownloads {
-    fun start(context: Context, repo: String, ref: String) {
+    /** [quiet]: one of many, who asked says it for all */
+    fun start(context: Context, repo: String, ref: String, quiet: Boolean = false) {
         if (AppGraph.session.demo) {
             Snacks.show(Snack(R.string.repos_demo_not_sent))
             return
@@ -96,7 +107,23 @@ object OfflineDownloads {
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build(),
         )
-        Snacks.show(Snack(R.string.more_offline_started, listOf(repo)))
+        if (!quiet) Snacks.show(Snack(R.string.more_offline_started, listOf(repo)))
+    }
+
+    fun updateAll(context: Context, copies: List<OfflineRepos.Saved>) {
+        copies.forEach { start(context, it.repo, it.ref, quiet = true) }
+        Snacks.show(Snack(R.string.more_offline_updating_all))
+    }
+
+    fun remove(context: Context, repo: String) {
+        cancel(context, repo)
+        val removal = AppGraph.offline.hide(repo)
+        AppGraph.scope.launch(Dispatchers.IO) {
+            // as long as the way back is offered
+            delay(AppGraph.settings.value.undoSeconds.takeIf { it > 0 }?.times(1000L) ?: 12_000L)
+            removal.finish()
+        }
+        Snacks.show(Snack(R.string.more_offline_removed, listOf(repo), action = R.string.undo) { if (!removal.undo()) Snacks.show(Snack(R.string.too_late_to_undo)) })
     }
 
     fun cancel(context: Context, repo: String) {
@@ -145,18 +172,45 @@ class OfflineWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     }
 }
 
-/** for the menu of a repository */
+/** keeps a repository on the device and says whether it is there */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun OfflineMenuItems(repo: String, ref: String, main: MainViewModel, close: () -> Unit) {
+fun OfflineChip(repo: String, ref: String, main: MainViewModel) {
     val context = LocalContext.current
-    val all by AppGraph.offline.saved.collectAsStateWithLifecycle()
-    val saved = all.any { it.repo.equals(repo, ignoreCase = true) }
-    DropdownMenuItem(
-        text = { Text(stringResource(if (saved) R.string.more_offline_update else R.string.more_offline_save)) },
-        onClick = { close(); OfflineDownloads.start(context, repo, ref) },
-    )
-    if (saved) DropdownMenuItem(text = { Text(stringResource(R.string.more_offline_search)) }, onClick = { close(); main.navigate(MoreFeature.screen(repo, "find")) })
+    val copy = AppGraph.offline.saved.collectAsStateWithLifecycle().value.firstOrNull { it.repo.equals(repo, ignoreCase = true) }
+    val download = AppGraph.offline.loading.collectAsStateWithLifecycle().value.entries.firstOrNull { it.key.equals(repo, ignoreCase = true) }?.value
+    val busy = download != null && download.error == null
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = copy != null, onClick = { if (copy != null || busy) menu = true else OfflineDownloads.start(context, repo, ref) },
+            label = {
+                Text(
+                    when {
+                        busy && download.bytes > 0 -> stringResource(R.string.more_offline_loading, Formatter.formatShortFileSize(context, download.bytes))
+                        busy -> stringResource(R.string.more_offline_waiting)
+                        copy != null -> stringResource(R.string.more_offline_kept, timeText(copy.savedAt))
+                        download?.error != null -> joined(download.error, stringResource(R.string.retry))
+                        else -> stringResource(R.string.more_offline_save)
+                    },
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            },
+            leadingIcon = { if (busy) LoadingIndicator(Modifier.size(18.dp)) else Icon(if (copy != null) TentakoIcons.Done else RepoIcons.Download, null, Modifier.size(18.dp)) },
+        )
+        DropdownMenu(menu, { menu = false }) {
+            if (busy) DropdownMenuItem(text = { Text(stringResource(R.string.cancel)) }, onClick = { menu = false; OfflineDownloads.cancel(context, repo) })
+            else if (copy != null) DropdownMenuItem(text = { Text(stringResource(R.string.more_offline_update)) }, onClick = { menu = false; OfflineDownloads.start(context, repo, ref) })
+            if (copy != null) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.more_offline_search)) }, onClick = { menu = false; main.navigate(MoreFeature.screen(repo, "find")) })
+                DropdownMenuItem(text = { Text(stringResource(R.string.more_offline_remove)) }, onClick = { menu = false; OfflineDownloads.remove(context, repo) })
+            }
+        }
+    }
 }
+
+/** pushed to after the copy was made */
+internal fun movedOn(copy: OfflineRepos.Saved, pushedAt: Long?) = pushedAt != null && pushedAt > copy.savedAt
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -174,12 +228,23 @@ fun OfflineScreen(main: MainViewModel) {
             Box(Modifier.underBars(padding)) { EmptyState(RepoIcons.Download, stringResource(R.string.more_offline_empty), stringResource(R.string.more_offline_empty_text)) }
             return@ScreenScaffold
         }
+        // one question for all of them
+        val names = saved.map { it.repo }
+        val pushed: LoadModel<Map<String, Long>> = viewModel(key = "more:offline:pushed:${names.joinToString()}") {
+            LoadModel(autoLoad = !AppGraph.session.guest && names.isNotEmpty()) { Loaded(ReposSource.summaries(names).associate { it.fullName.lowercase() to it.updatedAt }, System.currentTimeMillis(), null) }
+        }
+        val pushedAt = pushed.state.collectAsStateWithLifecycle().value.loaded?.value.orEmpty()
         LazyColumn(Modifier.fillMaxSize().underBars(padding), contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (saved.size > 1) item {
+                Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {
+                    TextButton(enabled = saved.any { loading[it.repo].let { l -> l == null || l.error != null } }, onClick = { OfflineDownloads.updateAll(context, saved) }) { Text(stringResource(R.string.more_offline_update_all)) }
+                }
+            }
             itemsIndexed(rows, key = { _, it -> it.lowercase() }) { i, repo ->
                 val copy = saved.firstOrNull { it.repo.equals(repo, ignoreCase = true) }
                 val download = loading[repo]
                 Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().grouped(i, rows.size)) {
-                    OfflineRow(repo, copy, download, main)
+                    OfflineRow(repo, copy, download, moved = copy != null && movedOn(copy, pushedAt[repo.lowercase()]), main)
                     if (download != null && download.error == null) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 }
             }
@@ -188,7 +253,7 @@ fun OfflineScreen(main: MainViewModel) {
 }
 
 @Composable
-private fun OfflineRow(repo: String, copy: OfflineRepos.Saved?, download: OfflineRepos.Loading?, main: MainViewModel) {
+private fun OfflineRow(repo: String, copy: OfflineRepos.Saved?, download: OfflineRepos.Loading?, moved: Boolean, main: MainViewModel) {
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     val detail = when {
@@ -196,7 +261,7 @@ private fun OfflineRow(repo: String, copy: OfflineRepos.Saved?, download: Offlin
         download != null && download.bytes > 0 -> stringResource(R.string.more_offline_loading, Formatter.formatShortFileSize(context, download.bytes))
         download != null -> stringResource(R.string.more_offline_waiting)
         copy != null -> joined(
-            copy.ref, pluralStringResource(R.plurals.more_files, copy.files, copy.files), Formatter.formatShortFileSize(context, copy.bytes),
+            if (moved) stringResource(R.string.more_offline_moved) else null, copy.ref, pluralStringResource(R.plurals.more_files, copy.files, copy.files), Formatter.formatShortFileSize(context, copy.bytes),
             timeText(copy.savedAt),
         )
         else -> null
@@ -210,9 +275,7 @@ private fun OfflineRow(repo: String, copy: OfflineRepos.Saved?, download: Offlin
                 DropdownMenuItem(text = { Text(stringResource(R.string.more_offline_update)) }, onClick = { menu = false; OfflineDownloads.start(context, repo, copy.ref) })
                 DropdownMenuItem(text = { Text(stringResource(R.string.more_offline_remove)) }, onClick = {
                     menu = false
-                    OfflineDownloads.cancel(context, repo)
-                    AppGraph.offline.remove(repo)
-                    Snacks.show(Snack(R.string.more_offline_removed, listOf(repo)))
+                    OfflineDownloads.remove(context, repo)
                 })
             }
         }
@@ -254,7 +317,7 @@ fun OfflineSearchScreen(repo: String, main: MainViewModel) {
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                 )
                 result.files.isEmpty() && result.matches.isEmpty() -> EmptyState(Icons.Filled.Search, stringResource(R.string.more_find_nothing))
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
+                else -> LazyColumn(Modifier.fillMaxSize(), rememberListStateOf(result.words), contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
                     fun open(path: String, line: Int?) = main.repos(RepoPaths.code(repo, CodeKind.BLOB, saved.ref, path, line?.let { LineRange(it) }))
                     if (result.files.isNotEmpty()) item { SectionHeader(stringResource(R.string.more_find_files), Modifier.widthIn(max = ReadableWidth)) }
                     itemsIndexed(result.files, key = { _, it -> "f:$it" }) { i, path ->

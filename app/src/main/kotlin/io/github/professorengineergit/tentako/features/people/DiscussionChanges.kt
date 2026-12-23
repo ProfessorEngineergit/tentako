@@ -24,7 +24,7 @@ internal class OwnMutation(val query: String, private val input: JsonObject) {
 internal fun Discussion.with(bodies: List<String?>): Discussion = bodies.mapNotNull(OwnMutation::of).fold(this) { d, m -> d.with(m) }
 
 private fun Discussion.with(m: OwnMutation): Discussion {
-    val id = m["subjectId"] ?: m["commentId"] ?: m["id"] ?: return this
+    val id = m["subjectId"] ?: m["commentId"] ?: m["id"] ?: m["discussionId"] ?: return this
     return when (m.query) {
         PeopleBodies.ADD_UPVOTE, PeopleBodies.REMOVE_UPVOTE -> {
             val up = m.query == PeopleBodies.ADD_UPVOTE
@@ -50,8 +50,28 @@ private fun Discussion.with(m: OwnMutation): Discussion {
         PeopleBodies.EDIT_COMMENT -> change(id) { it.copy(body = m["body"] ?: it.body, edited = true) }
         // GitHub keeps a deleted comment as long as it has replies
         PeopleBodies.DELETE_COMMENT -> copy(comments = comments.filter { it.id != id || it.replies.isNotEmpty() }.map { c -> c.copy(replies = c.replies.filter { it.id != id }) })
+        PeopleBodies.EDIT_DISCUSSION -> copy(title = m["title"] ?: title, body = m["body"] ?: body, edited = true)
+        PeopleBodies.CLOSE_DISCUSSION -> copy(closed = true, closeReason = m["reason"], viewerCanClose = false, viewerCanReopen = true)
+        PeopleBodies.REOPEN_DISCUSSION -> copy(closed = false, closeReason = null, viewerCanClose = true, viewerCanReopen = false)
         else -> this
     }
+}
+
+private fun DiscussionComment.isAt(comment: String) = url?.substringAfter('#', "") == "discussioncomment-$comment"
+
+/** where a linked comment stands in the list on screen, null if it was not loaded. [waiting]: replies of ours below a comment */
+internal fun Discussion.rowOf(comment: String, waiting: (String) -> Int): Int? {
+    // the question comes first
+    var row = 1
+    comments.forEachIndexed { index, c ->
+        if (missing > 0 && index == gap) row++
+        if (c.isAt(comment)) return row
+        val reply = c.replies.indexOfFirst { it.isAt(comment) }
+        if (reply >= 0) return row + 1 + reply
+        // and the line with the reply button
+        row += 1 + c.replies.size + waiting(c.id) + 1
+    }
+    return null
 }
 
 private fun Discussion.change(id: String, how: (DiscussionComment) -> DiscussionComment) = copy(comments = comments.map { c ->

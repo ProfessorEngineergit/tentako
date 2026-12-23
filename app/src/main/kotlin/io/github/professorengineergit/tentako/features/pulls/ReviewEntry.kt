@@ -1,5 +1,17 @@
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.data.AppGraph
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,10 +63,42 @@ fun ReviewEntry(review: ReviewInfo, thread: Thread, main: MainViewModel) {
             review.submittedAt?.let { Text(" · " + timeText(it), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
         }
         if (review.body.isNotBlank()) MarkdownText(review.body)
-        if (review.state != ReviewState.APPROVED) {
-            TextButton(onClick = {
+        val model = pullModel(thread.repository, thread.number)
+        val state by model.state.collectAsStateWithLifecycle()
+        val counts = review.state == ReviewState.APPROVED || review.state == ReviewState.CHANGES_REQUESTED
+        val dismiss = counts && state.canPush && state.shown?.open == true && !AppGraph.session.guest
+        var asking by rememberSaveable { mutableStateOf(false) }
+        FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
+            if (review.state != ReviewState.APPROVED) TextButton(onClick = {
                 main.navigate(Route.Screen(PullsFeature.id, PullsPath.Files(thread.repository, thread.number).parts()))
             }) { Text(stringResource(R.string.pulls_open_files)) }
+            if (dismiss) TextButton(onClick = { asking = true }, enabled = !state.dismissing(review)) {
+                Text(stringResource(if (state.dismissing(review)) R.string.pending_sending else R.string.pulls_dismiss_review))
+            }
         }
+        if (asking) DismissDialog(review, onDismiss = { asking = false }) { reason -> asking = false; model.dismissReview(review, reason) }
     }
+}
+
+@Composable
+private fun DismissDialog(review: ReviewInfo, onDismiss: () -> Unit, onSend: (String) -> Unit) {
+    val key = PullsOutbox.dismissKey(review.id)
+    var reason by rememberSaveable { mutableStateOf(AppGraph.drafts.get(key)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.pulls_dismiss_review)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.pulls_dismiss_review_text, review.author))
+                OutlinedTextField(
+                    reason, { reason = it; AppGraph.drafts.put(key, it) }, label = { Text(stringResource(R.string.pulls_dismiss_review_reason)) },
+                    maxLines = 5, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = reason.isNotBlank(), onClick = { AppGraph.drafts.put(key, ""); onSend(reason.trim()) }) { Text(stringResource(R.string.pulls_dismiss_review)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }

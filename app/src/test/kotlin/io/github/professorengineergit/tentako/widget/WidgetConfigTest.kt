@@ -2,6 +2,7 @@ package io.github.professorengineergit.tentako.widget
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -85,5 +86,21 @@ class WidgetConfigTest {
         assertEquals(Backdrop.ACCENT, WidgetConfig.defaultFor(WidgetKind.BADGE).style.backdrop)
         assertTrue(WidgetKind.CI.needsSetup)
         assertFalse(WidgetKind.INBOX.needsSetup)
+    }
+
+    @Test fun whatIsWrittenButNotAddedCounts() {
+        assertEquals("octo/ink", typedRepository(" https://github.com/octo/ink/ ", emptyList()))
+        assertNull(typedRepository("Octo/Ink", listOf("octo/ink")))
+        assertNull(typedRepository("octo", emptyList()))
+        assertEquals("coral", typedLogin("@coral", listOf(GraphConfig.ME)))
+        assertNull(typedLogin("Coral", listOf("coral")))
+        assertNull(typedLogin("", emptyList()))
+    }
+
+    @Test fun suggestionsAreNewAndFitTheText() {
+        val known = listOf("octo/ink", "octo/reef", "Octo/Ink", "coral/kelp")
+        assertEquals(listOf("octo/ink", "coral/kelp"), suggestedRepos(known, listOf("Octo/Reef"), ""))
+        assertEquals(listOf("coral/kelp"), suggestedRepos(known, emptyList(), "KEL"))
+        assertEquals(emptyList<String>(), suggestedRepos(known, emptyList(), "octo/ink"))
     }
 }

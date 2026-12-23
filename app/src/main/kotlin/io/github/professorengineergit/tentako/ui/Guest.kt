@@ -90,3 +90,22 @@ fun GuestBar(main: MainViewModel) {
         }
     }
 }
+
+/** the same place in the demo: nothing here is real, and a way in */
+@Composable
+fun DemoBar(main: MainViewModel) {
+    val colors = MaterialTheme.colorScheme
+    Surface(color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.clickable(onClickLabel = stringResource(R.string.accounts_title)) { main.accountSheet = true }
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(stringResource(R.string.demo_title), style = MaterialTheme.typography.titleSmall)
+                if (!LocalWindowShape.current.low) Text(stringResource(R.string.demo_text), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            }
+            FilledTonalButton(onClick = { main.addingAccount = true }) { Text(stringResource(R.string.guest_sign_in)) }
+        }
+    }
+}

@@ -84,10 +84,12 @@ data class InboxItem(
     val unread: Boolean = true,
     // Importance.Tier ordinal. old saved rows: by reason
     val tier: Int = if (reason.needsYou) 0 else 2,
+    /** the thread, null in rows saved by older versions */
+    val id: String? = null,
 ) {
     companion object {
         fun of(n: Notification, login: String? = null) =
-            InboxItem(n.repository, n.number, n.title, n.kind, n.reason, n.updatedAt, threadUrl(n), n.unread, Importance.tier(n, login).ordinal)
+            InboxItem(n.repository, n.number, n.title, n.kind, n.reason, n.updatedAt, threadUrl(n), n.unread, Importance.tier(n, login).ordinal, n.id)
 
         // open natively when it's an issue/PR
         private fun threadUrl(n: Notification): String {

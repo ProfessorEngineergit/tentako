@@ -1,5 +1,13 @@
 package io.github.professorengineergit.tentako.ui
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.CoroutineScope
+import io.github.professorengineergit.tentako.features.issues.IssuesStore
+import io.github.professorengineergit.tentako.features.Features
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
 import io.github.professorengineergit.tentako.features.pulls.PullsData
 import android.net.ConnectivityManager
 import android.os.SystemClock
@@ -20,12 +28,17 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /** [version] changes when the thing changes, e.g. updated_at in ms */
-data class PreloadTarget(val repository: String, val number: Int, val version: Long) {
-    val key get() = "$repository#$number"
+data class PreloadTarget(val repository: String, val number: Int, val version: Long, /** any other page instead of a thread */ val page: Route.Screen? = null) {
+    val key get() = if (page != null) "$page" else "$repository#$number"
+
+    companion object {
+        /** null for pages that have nothing to fetch ahead */
+        fun page(route: Route?, version: Long): PreloadTarget? =
+            (route as? Route.Screen)?.takeIf { Features.byId(it.feature)?.preloads(it.path) == true }?.let { PreloadTarget("", 0, version, it) }
+    }
 }
 
 /**
@@ -68,20 +81,102 @@ class PreloadBudget(private val perHour: Int, private val clock: () -> Long = Sy
 }
 
 /**
- * Fetches threads into the HTTP cache on disk. Nothing is dropped when a row scrolls away: the cache throws out what
+ * Runs what rows need, several at a time and in their order. First what a page shows at once, for every row, and as
+ * soon as a row has that, what lies further down, beside the others. A row is never asked for twice at the same time.
+ */
+class PreloadQueue<T>(
+    private val scope: CoroutineScope,
+    private val key: (T) -> String,
+    private val version: (T) -> Long,
+    /** false: not now, try again another time */
+    private val first: suspend (T) -> Boolean,
+    private val rest: suspend (T) -> Unit,
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
+) {
+    private val front = Semaphore(4)
+    private val back = Semaphore(3)
+    /** key -> version that is saved */
+    private val ready = ConcurrentHashMap<String, Long>()
+    private val whole = ConcurrentHashMap<String, Long>()
+    private val refused = ConcurrentHashMap<String, Long>()
+    private val running = ConcurrentHashMap<String, Job>()
+
+    fun isReady(item: T) = (ready[key(item)] ?: -1) >= version(item)
+
+    fun isWhole(item: T) = (whole[key(item)] ?: -1) >= version(item)
+
+    /** also what is on its way: it was asked for in another account's name */
+    fun clear() {
+        running.values.forEach { it.cancel() }
+        running.clear()
+        ready.clear()
+        whole.clear()
+        refused.clear()
+    }
+
+    /** opened while it was being fetched: the rest of that is quicker than asking again */
+    suspend fun join(key: String) {
+        running[key]?.join()
+    }
+
+    /** what started ends, also when this is cancelled because the list moves on: half an answer is wasted data */
+    suspend fun load(items: List<T>) = coroutineScope {
+        items.forEach { item ->
+            // undispatched: they queue up in the order of the list
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                if (!isReady(item)) step(front, key(item), item, ready, first)
+                if (isReady(item) && !isWhole(item)) step(back, key(item) + "+", item, whole) { rest(it); true }
+            }
+        }
+    }
+
+    private suspend fun step(slots: Semaphore, name: String, item: T, done: ConcurrentHashMap<String, Long>, work: suspend (T) -> Boolean) {
+        running[name]?.let { return it.join() }
+        // GitHub said no a moment ago
+        if (clock() - (refused[name] ?: Long.MIN_VALUE / 2) < REFUSED_MS) return
+        slots.acquire()
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                if (work(item)) {
+                    if (done.size > 2_000) done.clear()
+                    done[key(item)] = version(item)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // opening it says what is wrong
+                refused[name] = clock()
+            }
+        }
+        val other = running.putIfAbsent(name, job)
+        if (other != null) {
+            job.cancel()
+            slots.release()
+            return other.join()
+        }
+        job.invokeOnCompletion { running.remove(name, job); slots.release() }
+        job.join()
+    }
+
+    private companion object {
+        const val REFUSED_MS = 5 * 60_000L
+    }
+}
+
+/**
+ * Fetches pages into the caches on disk. Nothing is dropped when a row scrolls away: the cache throws out what
  * wasn't used for longest once it is full, so the top of the list is still there on the way back
  */
 object Preloader {
     private val wifi = PreloadBudget(400)
     private val metered = PreloadBudget(40)
-    private val slots = Semaphore(2)
-    /** key -> version that is saved */
-    private val ready = ConcurrentHashMap<String, Long>()
+    private val queue = PreloadQueue(AppGraph.scope, PreloadTarget::key, PreloadTarget::version, ::open, ::rest)
 
     fun mode(): PreloadMode? {
         if (!Background.allowed() || AppGraph.session.guest) return null
         // guesses stop long before real requests have to
-        if ((AppGraph.limits.state.value["core"]?.remaining ?: Int.MAX_VALUE) < 1_500) return null
+        val limits = AppGraph.limits.state.value
+        if ((limits["core"]?.remaining ?: Int.MAX_VALUE) < 1_500 || (limits["graphql"]?.remaining ?: Int.MAX_VALUE) < 1_500) return null
         val wanted = AppGraph.settings.value.preload
         if (wanted == PreloadMode.OFF) return null
         if (AppGraph.connectivity.state.value.unmetered) return PreloadMode.WIFI
@@ -92,41 +187,55 @@ object Preloader {
     private fun dataSaver(): Boolean = AppGraph.context.getSystemService(ConnectivityManager::class.java)
         .restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
 
-    fun isReady(target: PreloadTarget) = (ready[target.key] ?: -1) >= target.version
+    fun clear() = queue.clear()
 
-    fun clear() = ready.clear()
+    /** before asking GitHub for a page somebody opened. What is saved is on screen already */
+    suspend fun join(key: String) {
+        if (currentCoroutineContext()[SavedOnly] == null) queue.join(key)
+    }
 
-    suspend fun load(target: PreloadTarget) {
-        if (isReady(target)) return
-        slots.withPermit {
-            val now = mode() ?: return
-            try {
-                // a copy from after the last change is as good as a new one
-                val saved = runCatching { withContext(SavedOnly()) { AppGraph.api.thread(target.repository, target.number) } }.getOrNull()
-                var thread = saved
-                if (thread == null || thread.fetchedAt < target.version) {
-                    if (!(if (now == PreloadMode.WIFI) wifi else metered).take()) return
-                    thread = AppGraph.api.thread(target.repository, target.number, refresh = saved != null)
-                    if (thread.stale != null) return
-                    if (thread.value.isPullRequest) pull(target, refresh = saved != null, all = now == PreloadMode.WIFI)
-                }
-                if (ready.size > 2_000) ready.clear()
-                ready[target.key] = target.version
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // opening it says what is wrong
-            }
+    suspend fun join(page: Route.Screen) = join("$page")
+
+    suspend fun load(targets: List<PreloadTarget>) = queue.load(targets)
+
+    private suspend fun open(target: PreloadTarget): Boolean {
+        val now = mode() ?: return false
+        val budget = if (now == PreloadMode.WIFI) wifi else metered
+        if (target.page != null) {
+            if (!budget.take()) return false
+            Features.byId(target.page.feature)?.preload(target.page.path, all = false)
+            return true
+        }
+        // a copy from after the last change is as good as a new one
+        val saved = runCatching { withContext(SavedOnly()) { AppGraph.api.thread(target.repository, target.number) } }.getOrNull()
+        if (saved != null && saved.fetchedAt >= target.version) return true
+        if (!budget.take()) return false
+        return AppGraph.api.thread(target.repository, target.number, refresh = saved != null).stale == null
+    }
+
+    private suspend fun rest(target: PreloadTarget) {
+        val all = mode() == PreloadMode.WIFI
+        if (target.page != null) {
+            if (all) Features.byId(target.page.feature)?.preload(target.page.path, all = true)
+            return
+        }
+        val thread = withContext(SavedOnly()) { AppGraph.api.thread(target.repository, target.number) }.value
+        coroutineScope {
+            if (all) launch { IssuesStore.warm(target.repository, target.number) }
+            if (thread.isPullRequest) pull(target, all)
         }
     }
 }
 
 /** what the top of a pull request shows. Mobile data gets it without reviews and checks */
-private suspend fun pull(target: PreloadTarget, refresh: Boolean, all: Boolean) {
-    val pull = PullsData.pull(target.repository, target.number, refresh)
-    if (!all) return
-    PullsData.reviews(target.repository, target.number, refresh)
-    PullsData.checks(target.repository, pull.value.headSha, refresh)
+private suspend fun pull(target: PreloadTarget, all: Boolean) = coroutineScope {
+    if (all) {
+        launch { PullsData.quietly { PullsData.reviews(target.repository, target.number, false) } }
+        launch { PullsData.quietly { PullsData.repository(target.repository, false) } }
+        launch { PullsData.access(target.repository, target.number) }
+    }
+    val pull = PullsData.pull(target.repository, target.number, false)
+    if (all) PullsData.quietly { PullsData.checks(target.repository, pull.value.headSha, false) }
 }
 
 /** [targets] in list order, by the item key used in the list. Rows without one (headers) don't matter */
@@ -166,7 +275,7 @@ fun PreloadRows(state: LazyListState, targets: Map<Any, PreloadTarget>) {
                         val end = keys.indexOf(rows.last().key)
                         PreloadPlan.order(lookedAt, keys.subList(0, first).asReversed(), keys.subList(end + 1, keys.size), down, metered)
                             .mapNotNull { now[it] }
-                            .forEach { Preloader.load(it) }
+                            .let { Preloader.load(it) }
                     } finally {
                         val stayed = SystemClock.elapsedRealtime() - since
                         rows.forEach { seen[it.key] = (seen[it.key] ?: 0) + stayed }

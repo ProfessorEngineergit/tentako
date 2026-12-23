@@ -16,7 +16,6 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
@@ -60,7 +59,7 @@ internal fun InboxContent(state: WidgetState) {
         val count = WidgetLayout.unreadText(inbox, state.readBefore, config)
         val problem = problemText(context, inbox?.problem)
         val short = problemText(context, inbox?.problem, short = true)
-        val title = config.style.title.ifEmpty { context.getString(R.string.widget_inbox_title) }
+        val title = state.title(context.getString(R.string.widget_inbox_title))
         // the count matters more than the button
         val markAll = config.showMarkAll && (unread ?: 0) > 0 &&
             WidgetLayout.headerParts(innerSize(12).first, textZoom(), title, count, refreshButtons(config) + 1).pill
@@ -73,7 +72,7 @@ internal fun InboxContent(state: WidgetState) {
         val buttons = config.showRefresh || buttonCount > 0
         when (WidgetLayout.listLayout(size.width.value, size.height.value)) {
             ListLayout.BADGE -> BadgeContent(R.drawable.widget_ic_inbox, count, null, headerTap)
-            ListLayout.COUNT -> BadgeContent(R.drawable.widget_ic_inbox, count, short ?: unreadLabel(context, unread), headerTap)
+            ListLayout.COUNT -> BadgeContent(R.drawable.widget_ic_inbox, count, short ?: state.whose ?: unreadLabel(context, unread), headerTap)
             ListLayout.STRIP -> {
                 Strip(R.drawable.widget_ic_inbox, title, count, headerTap, short, inbox?.fetchedAt, inbox?.stale == true, buttonCount) { InboxButtons(state, markAll) }
             }
@@ -131,7 +130,7 @@ private fun InboxRow(item: InboxItem, config: WidgetConfig, interactive: Boolean
         title = item.title,
         meta = meta,
         highlight = why,
-        onClick = if (interactive) openApp(context, item.url) else null,
+        onClick = if (interactive) open(context, WidgetTarget.Url(item.url, item.id.takeIf { item.unread })) else null,
         bold = item.unread,
     )
 }
@@ -171,6 +170,7 @@ private fun reasonText(context: Context, reason: Reason, all: Boolean): String? 
     Reason.MENTION -> context.getString(R.string.widget_reason_mention)
     Reason.ASSIGN -> context.getString(R.string.widget_reason_assign)
     Reason.AUTHOR -> if (all) context.getString(R.string.widget_reason_author) else null
+    Reason.COMMENT -> if (all) context.getString(R.string.widget_reason_comment) else null
     Reason.CI -> if (all) context.getString(R.string.widget_reason_ci) else null
     else -> null
 }

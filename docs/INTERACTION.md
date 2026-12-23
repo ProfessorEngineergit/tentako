@@ -37,7 +37,7 @@ are not lists (tabs, home sections). Lists always select.
 - Inbox: select notifications → done, read, snooze, mute.
 - Issue and pull request lists of a repository, triage queue: select → label, assign, close.
 - My work and the Pulls tab (across repositories): select → copy or share the links.
-- Repository lists: pin or unpin.
+- Repository lists: a menu to pin, star, save to a list or share.
 - Code view, logs, diffs: select or copy lines.
 - Tab bar, rail and top tabs: arrange. Up to six tabs fit in the bar; TalkBack gets "move left", "move right" and "remove" actions on each tab.
 - Images in markdown: a menu with open on the web, copy link and share. A tap still opens a

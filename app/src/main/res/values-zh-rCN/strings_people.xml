@@ -19,7 +19,6 @@
     <string name="people_add_file">添加文件</string>
     <string name="people_answer">回答</string>
     <string name="people_answered">已回答</string>
-    <string name="people_archived">已归档</string>
     <string name="people_body">正文</string>
     <string name="people_busy">忙碌</string>
     <string name="people_busy_hint">其他人会看到你可能回复较晚。</string>
@@ -95,7 +94,6 @@
     <string name="people_preset_focus">专注中</string>
     <string name="people_preset_holiday">休假中</string>
     <string name="people_preset_sick">病假中</string>
-    <string name="people_private">私有</string>
     <string name="people_profile">个人资料</string>
     <string name="people_projects">项目</string>
     <string name="people_public">公开</string>
@@ -270,5 +268,30 @@
     <string name="people_delete_comment_text">%1$s 的评论将被删除，GitHub 无法恢复。</string>
     <plurals name="people_upvotes">
         <item quantity="other">%d 票</item>
+    </plurals>
+    <string name="people_edit_discussion">编辑讨论</string>
+    <string name="people_delete_discussion_title">删除讨论？</string>
+    <string name="people_delete_discussion_text">“%1$s”及其所有评论将被删除，GitHub 无法恢复。</string>
+    <string name="people_close_resolved">作为已解决关闭</string>
+    <string name="people_close_outdated">作为已过时关闭</string>
+    <string name="people_closed">已关闭</string>
+    <string name="people_closed_resolved">已作为已解决关闭</string>
+    <string name="people_closed_outdated">已作为已过时关闭</string>
+    <string name="people_closed_duplicate">已作为重复关闭</string>
+    <string name="people_snack_discussion_saved">讨论已保存</string>
+    <string name="people_snack_discussion_closed">讨论已关闭</string>
+    <string name="people_snack_discussion_reopened">讨论已重新打开</string>
+    <string name="people_snack_discussion_deleted">讨论已删除</string>
+    <string name="people_comment_not_loaded">评论未加载</string>
+    <string name="people_set_status">设置状态</string>
+    <string name="people_no_mail_app">未找到邮件应用</string>
+    <string name="feed_filter">筛选</string>
+    <string name="feed_show_all">显示全部 %1$d 个</string>
+    <string name="feed_show_people">显示是谁</string>
+    <string name="people_copy_file">复制 %1$s</string>
+    <string name="people_find">查找用户</string>
+    <string name="people_clear">清除</string>
+    <plurals name="people_searched_first">
+        <item quantity="other">仅搜索了前 %1$d 位用户。</item>
     </plurals>
 </resources>

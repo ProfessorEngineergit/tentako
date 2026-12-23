@@ -282,7 +282,7 @@
     <string name="pulls_revert_text">GitHub öffnet einen neuen Pull Request in %1$s, der diese Änderungen zurücknimmt. Erst wenn er gemergt wird, ändert sich etwas.</string>
     <string name="pulls_snack_reverting">Revert-Pull-Request wird geöffnet …</string>
     <string name="pulls_file_types">Dateitypen (tippen zum Ausblenden)</string>
-    <string name="pulls_hold_to">Halten: %1$s</string>
+    <string name="pulls_hold_to">Zum Mergen halten</string>
     <string name="pulls_hold_keep">Weiter halten …</string>
     <string name="pulls_hold_hint">Knopf gedrückt halten. Früher loslassen bricht ab.</string>
     <string name="pulls_resumed_at">Weiter, wo du warst: %1$s</string>
@@ -333,4 +333,11 @@
     <string name="pulls_new_untitled">Gib noch einen Titel ein.</string>
     <string name="pulls_commits_cut">GitHub listet hier nur die ersten %1$d Commits auf.</string>
     <string name="pulls_solve_conflicts">Im Web lösen</string>
+    <string name="pulls_filter_files_on">Dateien filtern, einige sind ausgeblendet</string>
+    <string name="pulls_show_all_files">Alle zeigen</string>
+    <string name="pulls_next_unviewed">Nächste noch nicht angesehene Datei</string>
+    <string name="pulls_dismiss_review">Review verwerfen</string>
+    <string name="pulls_dismiss_review_text">Das Review von %1$s bleibt lesbar, zählt aber nicht mehr für das Mergen.</string>
+    <string name="pulls_dismiss_review_reason">Grund</string>
+    <string name="pulls_snack_review_dismissed">Review wird verworfen…</string>
 </resources>

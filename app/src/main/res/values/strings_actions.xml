@@ -123,8 +123,6 @@
     <string name="actions_font_smaller">Smaller text</string>
     <string name="actions_share_log">Share log</string>
     <string name="actions_share_cut">The log is long, so only its end is shared.</string>
-    <string name="actions_copy_line">Copy line</string>
-    <string name="actions_line_copied">Copied line %1$d</string>
     <string name="actions_run_workflow">Run workflow</string>
     <string name="actions_show_runs">Show runs</string>
     <string name="actions_enable_workflow">Enable workflow</string>
@@ -186,4 +184,6 @@
     <string name="actions_duration_m">%1$dm</string>
     <string name="actions_duration_h">%1$dh</string>
     <string name="actions_pull">Pull request #%1$s</string>
+    <string name="actions_hub_involved">From your inbox and My work</string>
+    <string name="actions_select_hint">Tap another line to extend</string>
 </resources>

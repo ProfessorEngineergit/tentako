@@ -57,7 +57,6 @@ import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 data class GistDraft(val description: String = "", val public: Boolean = false, val files: List<DraftFile> = listOf(DraftFile()))
@@ -217,7 +216,7 @@ private fun GistForm(gist: Gist?, loader: Loader<Gist>?, main: MainViewModel) {
                             when {
                                 file.content.isBlank() -> Text(stringResource(R.string.nothing_to_preview), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 isMd -> MarkdownText(file.content)
-                                else -> CodeView(file.content, wrap = true, maxLines = 400)
+                                else -> CodeView(file.content, file.filename, wrap = true, maxLines = 400)
                             }
                         } else {
                             val locked = gist?.files?.firstOrNull { it.filename == file.original }?.truncated == true

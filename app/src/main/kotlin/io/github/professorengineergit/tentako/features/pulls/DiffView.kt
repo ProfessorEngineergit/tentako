@@ -6,6 +6,13 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.data.plainText
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import io.github.professorengineergit.tentako.core.CheckState
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -154,7 +161,7 @@ fun rememberDiffStyle(prefs: PullsPrefs, paneWidth: Dp): DiffStyle {
     }
 }
 
-/** [start] = where the long press began, [end] = last tap */
+/** [start] = the first line, [end] = last tap */
 data class LineSelection(val path: String, val start: DiffLine, val end: DiffLine) {
     fun covers(path: String, line: DiffLine): Boolean {
         if (path != this.path || line.hunk != start.hunk) return false
@@ -165,11 +172,20 @@ data class LineSelection(val path: String, val start: DiffLine, val end: DiffLin
     val anchor: CommentAnchor? get() = Diff.anchor(start, end)
 }
 
+/** A tap starts here, another one in the same hunk extends, one elsewhere starts anew. The only line once more lets go */
+internal fun LineSelection?.tapped(path: String, line: DiffLine): LineSelection? = when {
+    this == null || path != this.path || line.hunk != start.hunk -> LineSelection(path, line, line)
+    start.index == end.index && line.index == start.index -> null
+    else -> copy(end = line)
+}
+
 /** read-only diffs (commits, comparisons) pass none */
 class DiffActions(
     val selection: LineSelection?,
     val onLine: (FileView, DiffLine) -> Unit,
     val onLongLine: (FileView, DiffLine) -> Unit,
+    /** on the numbers and the sign: straight to a comment */
+    val onGutter: (FileView, DiffLine) -> Unit,
     val isViewed: (FileChange) -> Boolean,
     val onViewed: (FileChange, Boolean) -> Unit,
     val onReply: (ReviewThread) -> Unit,
@@ -213,6 +229,8 @@ class DiffPaneState(collapsed: Set<String> = emptySet()) {
     var revealed by mutableStateOf(mapOf<String, Map<Int, Int>>())
     internal var loadingContext by mutableStateOf(setOf<String>())
     val list = LazyListState()
+    /** the file it came back to, while that is said */
+    var resumedAt by mutableStateOf<String?>(null)
     var content by mutableStateOf(DiffContent(emptyList(), emptyList()))
         internal set
     internal val scrolls = HashMap<String, ScrollState>()
@@ -528,17 +546,27 @@ private fun lineBackground(line: DiffLine?, colors: DiffColors, gutter: Boolean)
 }
 
 @Composable
-private fun Modifier.lineTaps(view: FileView, line: DiffLine?, actions: DiffActions?): Modifier {
+private fun Modifier.lineTaps(view: FileView, line: DiffLine?, actions: DiffActions?, gutter: Dp): Modifier {
     if (actions == null || !actions.canWrite || line == null || !line.commentable) return this
+    val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
-    return this.combinedClickable(
-        onClickLabel = stringResource(R.string.pulls_comment_line),
+    val comment = stringResource(R.string.pulls_comment_line)
+    // where the finger went down, a click from a screen reader has no place
+    val down = remember { floatArrayOf(Float.MAX_VALUE) }
+    return this.pointerInput(Unit) {
+        awaitEachGesture { down[0] = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position.x }
+    }.semantics { customActions = listOf(CustomAccessibilityAction(comment) { actions.onGutter(view, line); true }) }.combinedClickable(
+        onClickLabel = stringResource(R.string.pulls_select_lines),
         onLongClickLabel = stringResource(R.string.pulls_select_lines),
         onLongClick = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             actions.onLongLine(view, line)
         },
-        onClick = { actions.onLine(view, line) },
+        onClick = {
+            val x = down[0]
+            down[0] = Float.MAX_VALUE
+            if (x < with(density) { gutter.toPx() }) actions.onGutter(view, line) else actions.onLine(view, line)
+        },
     )
 }
 
@@ -557,7 +585,7 @@ private fun UnifiedLine(view: FileView, line: DiffLine, tokens: List<Token>?, st
     Row(
         Modifier.fillMaxWidth().background(lineBackground(line, colors, gutter = false))
             .drawBehind { drawRect(gutter, Offset.Zero, Size((numberWidth * 2).toPx(), size.height)) }
-            .selected(selected, colors).lineTaps(view, line, actions),
+            .selected(selected, colors).lineTaps(view, line, actions, numberWidth * 2 + style.charWidth * 2),
     ) {
         if (line.kind == LineKind.NOTE) {
             Text(line.text, style = style.text, color = muted, modifier = Modifier.padding(start = numberWidth * 2 + style.charWidth * 2))
@@ -597,7 +625,7 @@ private fun Half(view: FileView, line: DiffLine?, side: Side, tokens: List<Token
     Row(
         modifier.background(if (empty) emptyColor else lineBackground(line, colors, gutter = false))
             .drawBehind { if (!empty) drawRect(gutter, Offset.Zero, Size(numberWidth.toPx(), size.height)) }
-            .selected(selected, colors).lineTaps(view, shown ?: line?.takeIf { side == Side.LEFT && it.kind == LineKind.CONTEXT }, actions),
+            .selected(selected, colors).lineTaps(view, shown ?: line?.takeIf { side == Side.LEFT && it.kind == LineKind.CONTEXT }, actions, numberWidth),
     ) {
         if (line == null) {
             Spacer(Modifier.height(style.lineHeight))
@@ -730,7 +758,7 @@ fun ThreadCard(thread: ReviewThread, actions: DiffActions?, showHunk: Boolean) {
                     if (thread.resolved) Pill(stringResource(R.string.pulls_resolved), LocalStateColors.current.merged)
                     if (thread.outdated) Pill(stringResource(R.string.pulls_outdated_label), checkColor(CheckState.PENDING))
                     Text(
-                        if (open) "" else "${thread.root.author}: ${thread.root.body.lineSequence().firstOrNull().orEmpty()}",
+                        if (open) "" else "${thread.root.author}: ${plainText(thread.root.body, 120)}",
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp),
                     )
                     Icon(Icons.Filled.KeyboardArrowDown, stringResource(if (open) R.string.pulls_collapse else R.string.pulls_expand), Modifier.rotate(if (open) 180f else 0f))

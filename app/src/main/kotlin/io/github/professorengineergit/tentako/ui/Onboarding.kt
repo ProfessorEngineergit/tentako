@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.Tabs
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -47,9 +48,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.FilledTonalButton
@@ -59,7 +58,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,7 +78,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -386,12 +383,14 @@ internal fun mayNotify(context: Context): Boolean = Build.VERSION.SDK_INT < Buil
 /** after first sign-in or the demo, each step skippable */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SetupScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
+fun SetupScreen(main: MainViewModel, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val settings by AppGraph.settings.state.collectAsState()
     val context = LocalContext.current
     // one check right away, so the first notification is about something new
     val finish = {
         if (AppGraph.settings.value.backgroundMinutes > 0 && AppGraph.session.state.value == Session.Kind.ACCOUNT) BackgroundSync.checkNow(context)
+        // the start tab may be another one now, a link that is open on top stays
+        main.replaceRoot(AppGraph.settings.value.let { Route.of(Tabs.start(it.layout, it.tabs, it.startTab)) })
         onDone()
     }
     // a no is a no: on into the app, settings > notifications says how to change it
@@ -408,6 +407,8 @@ fun SetupScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text(stringResource(R.string.onb_setup_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.onb_setup_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val import = settingsImport()
+            FilledTonalButton(onClick = import.pick, enabled = !import.busy) { Text(stringResource(R.string.onb_load)) }
 
             Text(stringResource(R.string.layout_title), style = MaterialTheme.typography.titleMedium)
             // four in a row or two and two, never three and one
@@ -417,22 +418,8 @@ fun SetupScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 LayoutMode.entries.forEach { mode ->
-                    val selected = settings.layout == mode
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).selectable(selected, role = Role.RadioButton) {
-                            AppGraph.settings.update { it.copy(layout = mode) }
-                        }.padding(2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ) { LayoutPreview(mode, Modifier.padding(8.dp).size(width = 52.dp, height = 92.dp)) }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            stringResource(layoutName(mode)), style = MaterialTheme.typography.labelMedium, maxLines = 1,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        )
+                    LayoutChoice(mode, selected = settings.layout == mode, level = LocalSettings.current.motion, modifier = Modifier.weight(1f)) {
+                        AppGraph.settings.update { it.copy(layout = mode) }
                     }
                 }
             }
@@ -442,7 +429,7 @@ fun SetupScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
             Choices(ThemeMode.entries, settings.theme, { when (it) {
                 ThemeMode.SYSTEM -> R.string.onb_theme_system; ThemeMode.LIGHT -> R.string.onb_theme_light; ThemeMode.DARK -> R.string.onb_theme_dark
             } }) { v -> AppGraph.settings.update { it.copy(theme = v) } }
-            Choices(listOf(Palette.WALLPAPER, Palette.GITHUB, Palette.TENTAKO), settings.palette, { when (it) {
+            Choices(listOfNotNull(Palette.WALLPAPER.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }, Palette.GITHUB, Palette.TENTAKO), settings.shownPalette, { when (it) {
                 Palette.WALLPAPER -> R.string.onb_palette_wallpaper; Palette.TENTAKO -> R.string.onb_palette_tentako
                 else -> R.string.onb_palette_github
             } }) { v -> AppGraph.settings.update { it.copy(palette = v) } }

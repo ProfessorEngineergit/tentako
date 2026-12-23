@@ -1,5 +1,12 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.withFrameNanos
+import io.github.professorengineergit.tentako.core.Hosts
+import androidx.compose.ui.platform.LocalContext
+import android.text.format.DateUtils
+import android.content.Context
 import io.github.professorengineergit.tentako.features.actions.ActionsIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -24,7 +31,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -102,12 +108,16 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
     val settings = LocalSettings.current
     val selection = rememberSelection()
     val confirm = rememberConfirm()
-    val rows = rememberLazyListState()
+    val rows = rememberListPlaces().of(state.filter)
     BarComesBack(rows, scroll.state)
     // ids, so the question is still there after a rotation
     var snoozing by rememberSaveable { mutableStateOf<List<String>?>(null) }
     PreloadRows(rows, remember(state.sections) {
-        state.sections.flatMap { it.items }.filter { it.number != null && it.account == null }.associate { it.id to PreloadTarget(it.repository, it.number!!, it.updatedAt) }
+        state.sections.flatMap { it.items }.filter { it.account == null }.mapNotNull { item ->
+            val number = item.number
+            val target = if (number != null) PreloadTarget(item.repository, number, item.updatedAt) else PreloadTarget.page(main.featureRoute(item.webUrl, native = true), item.updatedAt)
+            target?.let { item.id to it }
+        }.toMap()
     })
     KeepFresh(state.fetchedAt, failed = state.fetchedAt == null && state.problem != null, busy = state.loading, scopes = remember { setOf(io.github.professorengineergit.tentako.data.Freshness.INBOX) }) { model.load(it) }
     val shown = state.sections.flatMap { it.items }
@@ -128,9 +138,8 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
             if (selection.active) SelectionBar(selection, all = { shown.map { it.id } }) {
                 IconButton(onClick = { confirm.bulk(picked().size, R.string.action_done) { model.done(picked()); selection.clear() } }) { Icon(TentakoIcons.Done, stringResource(R.string.action_done)) }
                 IconButton(onClick = { confirm.bulk(picked().size, R.string.action_read) { model.read(picked()); selection.clear() } }) { Icon(TentakoIcons.MarkRead, stringResource(R.string.action_read)) }
-                if (state.filter != InboxFilter.SNOOZED) {
-                    IconButton(onClick = { snoozing = picked().map { it.id } }) { Icon(TentakoIcons.Snooze, stringResource(R.string.action_snooze)) }
-                }
+                if (state.filter == InboxFilter.SNOOZED) IconButton(onClick = { model.wake(picked()); selection.clear() }) { Icon(TentakoIcons.Inbox, stringResource(R.string.threads_wake)) }
+                else IconButton(onClick = { snoozing = picked().map { it.id } }) { Icon(TentakoIcons.Snooze, stringResource(R.string.action_snooze)) }
                 IconButton(onClick = { confirm.bulk(picked().size, R.string.action_mute) { model.mute(picked()); selection.clear() } }) { Icon(TentakoIcons.Mute, stringResource(R.string.action_mute)) }
             } else RootTopBar(
                 title = stringResource(R.string.tab_inbox),
@@ -151,7 +160,7 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
                     state.sections.isEmpty() && state.problem != null -> EmptyState(
                         TentakoIcons.CloudOff, state.problem!!.message(), action = stringResource(R.string.retry),
                     ) { model.load(refresh = true) }
-                    state.sections.isEmpty() -> InboxZero()
+                    state.sections.isEmpty() -> InboxZero(cut = state.cut && state.filter != InboxFilter.SNOOZED) { main.webLink = "${Hosts.web}/notifications" }
                     else -> LazyColumn(Modifier.fillMaxSize(), rows, contentPadding = listEnd()) {
                         state.problem?.let { problem ->
                             item { RefreshFailed(problem, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { model.load(refresh = true) } }
@@ -171,12 +180,15 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
                                     onOpen = { openNotification(item, model, main, settings.openMarksRead) },
                                     highlighted = open != null && item.number?.let { Motion.threadKey(item.repository, it) } == open,
                                     selection = selection,
-                                    snoozed = state.filter == InboxFilter.SNOOZED,
+                                    snoozedUntil = if (state.filter == InboxFilter.SNOOZED) state.snoozedUntil[item.id] else null,
                                     modifier = Modifier.animateItem(
                                         Motion.itemFade(settings.motion), Motion.itemPlacement(settings.motion), Motion.itemFade(settings.motion),
                                     ).padding(horizontal = GroupMargin, vertical = GroupGap / 2).clip(groupShape(index, section.items.size)),
                                 )
                             }
+                        }
+                        if (state.cut && state.filter != InboxFilter.SNOOZED) item(key = "older") {
+                            OlderOnWeb(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp)) { main.webLink = "${Hosts.web}/notifications" }
                         }
                     }
                 }
@@ -197,8 +209,22 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
 @Composable
 private fun FilterRow(state: InboxState, onSelect: (InboxFilter) -> Unit) {
     var more by remember { mutableStateOf(false) }
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(InboxFilter.entries.filter { it.primary }) { filter ->
+    val primary = InboxFilter.entries.filter { it.primary }
+    val row = rememberLazyListState()
+    // the chip in use is always whole on screen, the last one takes on longer names
+    LaunchedEffect(state.filter) {
+        val index = primary.indexOf(state.filter).let { if (it < 0) primary.size else it }
+        withFrameNanos { }
+        val area = row.layoutInfo
+        val chip = area.visibleItemsInfo.firstOrNull { it.index == index }
+        val end = area.viewportEndOffset - area.afterContentPadding
+        when {
+            chip == null || chip.offset < 0 -> row.animateScrollToItem(index)
+            chip.offset + chip.size > end -> row.animateScrollBy((chip.offset + chip.size - end).toFloat())
+        }
+    }
+    LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(primary) { filter ->
             FilterChip(
                 selected = state.filter == filter,
                 onClick = { onSelect(filter) },
@@ -245,7 +271,7 @@ fun openNotification(item: Notification, model: InboxViewModel, main: MainViewMo
     // clear it from the shade
     if (!AppGraph.session.demo) Notifier(AppGraph.context).let { it.cancel(item.id); it.updateSummary(silent = true, removed = listOf(item.id)) }
     val number = item.number
-    if (number != null) main.navigate(Route.Thread(item.repository, number, item.title)) else main.openLink(item.webUrl)
+    if (number != null) main.navigate(Route.Thread(item.repository, number, item.title, item.commentId)) else main.openLink(item.webUrl, here = true)
 }
 
 /** without [snooze] (snoozed list) the snooze swipe wakes it instead */
@@ -253,9 +279,16 @@ fun swipeAction(action: SwipeAction, item: Notification, model: InboxViewModel, 
     when (action) {
         SwipeAction.DONE -> model.done(item)
         SwipeAction.READ -> model.read(item)
-        SwipeAction.SNOOZE -> if (snooze == null) model.wake(item) else snooze(item)
+        SwipeAction.SNOOZE -> if (snooze == null) model.wake(listOf(item)) else snooze(item)
         SwipeAction.NONE -> Unit
     }
+}
+
+/** right and left. Snoozed ones can always be woken, whatever was chosen: in the place of a swipe that says less there */
+internal fun swipesFor(right: SwipeAction, left: SwipeAction, snoozed: Boolean): Pair<SwipeAction, SwipeAction> = when {
+    !snoozed || right == SwipeAction.SNOOZE || left == SwipeAction.SNOOZE -> right to left
+    left == SwipeAction.DONE && right != SwipeAction.DONE -> SwipeAction.SNOOZE to left
+    else -> right to SwipeAction.SNOOZE
 }
 
 /** colour fills and icon pops (with a tick) once the swipe passes the threshold */
@@ -268,10 +301,12 @@ fun SwipeRow(
     modifier: Modifier,
     highlighted: Boolean = false,
     selection: Selection? = null,
-    snoozed: Boolean = false,
+    /** set in the list of snoozed ones */
+    snoozedUntil: Long? = null,
 ) {
     val selecting = selection?.active == true
     val settings = LocalSettings.current
+    val (swipeRight, swipeLeft) = swipesFor(settings.swipeRight, settings.swipeLeft, snoozedUntil != null)
     // not saved: a row that undo brings back starts where it belongs
     val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled) { it * SWIPE_THRESHOLD } }
     val scope = rememberCoroutineScope()
@@ -293,10 +328,10 @@ fun SwipeRow(
     SwipeToDismissBox(
         state = state,
         modifier = modifier.onSizeChanged { width = it.width },
-        enableDismissFromStartToEnd = !selecting && settings.swipeRight != SwipeAction.NONE,
-        enableDismissFromEndToStart = !selecting && settings.swipeLeft != SwipeAction.NONE,
+        enableDismissFromStartToEnd = !selecting && swipeRight != SwipeAction.NONE,
+        enableDismissFromEndToStart = !selecting && swipeLeft != SwipeAction.NONE,
         onDismiss = { direction ->
-            val action = if (direction == SwipeToDismissBoxValue.StartToEnd) settings.swipeRight else settings.swipeLeft
+            val action = if (direction == SwipeToDismissBoxValue.StartToEnd) swipeRight else swipeLeft
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             onAction(action)
             scope.launch {
@@ -307,12 +342,13 @@ fun SwipeRow(
         },
         backgroundContent = {
             val toRight = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-            val action = if (toRight) settings.swipeRight else settings.swipeLeft
+            val action = if (toRight) swipeRight else swipeLeft
             val colors = MaterialTheme.colorScheme
             val (palette, icon, label) = when (action) {
                 SwipeAction.DONE -> Triple(SwipePalettes.getValue(action), TentakoIcons.Done, R.string.action_done)
                 SwipeAction.READ -> Triple(SwipePalettes.getValue(action), TentakoIcons.MarkRead, R.string.action_read)
-                SwipeAction.SNOOZE -> Triple(SwipePalettes.getValue(action), TentakoIcons.Snooze, if (snoozed) R.string.threads_wake else R.string.action_snooze)
+                SwipeAction.SNOOZE -> if (snoozedUntil != null) Triple(SwipePalettes.getValue(action), TentakoIcons.Inbox, R.string.threads_wake)
+                else Triple(SwipePalettes.getValue(action), TentakoIcons.Snooze, R.string.action_snooze)
                 SwipeAction.NONE -> Triple(emptyList(), TentakoIcons.Done, R.string.action_done)
             }
             val onColor = Color.White
@@ -368,14 +404,14 @@ fun SwipeRow(
                 clip = lift > 0f
                 shadowElevation = 6.dp.toPx() * lift
             },
-        ) { NotificationRow(item, highlighted, onOpen, selection) }
+        ) { NotificationRow(item, highlighted, onOpen, selection, snoozedUntil) }
     }
 }
 
 private const val SWIPE_THRESHOLD = 0.35f
 
 @Composable
-private fun NotificationRow(item: Notification, highlighted: Boolean, onOpen: () -> Unit, selection: Selection?) {
+private fun NotificationRow(item: Notification, highlighted: Boolean, onOpen: () -> Unit, selection: Selection?, snoozedUntil: Long?) {
     val selected = selection != null && item.id in selection
     val compact = LocalSettings.current.density == RowDensity.COMPACT
     val colors = MaterialTheme.colorScheme
@@ -435,7 +471,10 @@ private fun NotificationRow(item: Notification, highlighted: Boolean, onOpen: ()
                 color = if (item.unread) colors.onSurface else quiet,
                 maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
             )
-            if (!compact) {
+            if (snoozedUntil != null) Text(
+                stringResource(R.string.snooze_back, backAt(LocalContext.current, snoozedUntil)), style = MaterialTheme.typography.labelSmall, color = colors.primary,
+            )
+            else if (!compact) {
                 Text(
                     stringResource(reasonText(item.reason)), style = MaterialTheme.typography.labelSmall,
                     color = if (item.unread && item.reason.needsYou && !io.github.professorengineergit.tentako.core.Importance.isBot(item)) colors.tertiary else quiet,
@@ -444,6 +483,11 @@ private fun NotificationRow(item: Notification, highlighted: Boolean, onOpen: ()
         }
     }
 }
+
+/** "18:00" today, "Mon 08:00" on another day; nothing is snoozed for longer than a week */
+internal fun backAt(context: Context, until: Long): String = DateUtils.formatDateTime(
+    context, until, DateUtils.FORMAT_SHOW_TIME or if (DateUtils.isToday(until)) 0 else DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -479,14 +523,24 @@ internal fun SnoozeSheet(onDismiss: () -> Unit, onPick: (Long) -> Unit) {
 
 // inbox zero is worth a moment: the particles fly into a check, and you can stir them
 @Composable
-private fun InboxZero() {
+private fun InboxZero(cut: Boolean, onOlder: () -> Unit) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         SwarmScene(Modifier.fillMaxWidth().weight(1f), centerFraction = 0.55f, only = 3, sizeFraction = 0.42f)
         Text(stringResource(R.string.empty_inbox), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
         Text(
             stringResource(R.string.empty_inbox_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 56.dp),
+            textAlign = TextAlign.Center, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = if (cut) 12.dp else 56.dp),
         )
+        if (cut) OlderOnWeb(Modifier.padding(start = 32.dp, end = 32.dp, bottom = 24.dp), onOlder)
+    }
+}
+
+/** GitHub has more than the pages the inbox loads */
+@Composable
+private fun OlderOnWeb(modifier: Modifier, onOpen: () -> Unit) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.inbox_cut, InboxViewModel.LIST_LIMIT), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        TextButton(onClick = onOpen) { Text(stringResource(R.string.inbox_cut_open)) }
     }
 }
 

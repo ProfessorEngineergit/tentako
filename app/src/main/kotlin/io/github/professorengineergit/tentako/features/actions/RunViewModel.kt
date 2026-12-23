@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.core.SavedFirst
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.professorengineergit.tentako.R
@@ -108,37 +109,12 @@ class RunViewModel(val repository: String, val runId: Long, val attempt: Int?) :
         }
         task = viewModelScope.launch {
             try {
-                coroutineScope {
-                    val jobs = async { ActionsData.jobs(repository, runId, attempt, refresh).value }
-                    val run = ActionsData.run(repository, runId, attempt, refresh)
-                    local.update { it.copy(run = run) }
-                    launch {
-                        part(RunPart.ARTIFACTS) {
-                            val artifacts = ActionsData.artifacts(repository, run.value, refresh)
-                            local.update { it.copy(artifacts = artifacts) }
-                        }
-                    }
-                    launch {
-                        part(RunPart.DEPLOYMENTS) {
-                            val waiting = if (run.value.state != RunState.WAITING) emptyList() else ActionsData.pendingDeployments(repository, run.value, refresh)
-                            local.update { it.copy(deployments = waiting) }
-                        }
-                    }
-                    val jobList = jobs.await()
-                    local.update { it.copy(jobs = jobList, problem = null) }
-                    // annotations cost a request per job: failed first, capped
-                    val wanted = jobList.filter { !it.state.isActive && it.state != RunState.SKIPPED }
-                        .sortedByDescending { it.state.isFailure }.take(8).filter { it.id !in noted }
-                    part(RunPart.ANNOTATIONS) {
-                        wanted.map { job ->
-                            async {
-                                val notes = ActionsData.annotations(repository, job, refresh)
-                                noted += job.id
-                                local.update { if (notes.isEmpty()) it.copy(annotations = it.annotations - job.id) else it.copy(annotations = it.annotations + (job.id to notes)) }
-                            }
-                        }.awaitAll()
-                    }
+                if (!refresh && local.value.run == null) {
+                    SavedFirst.fill({ ActionsData.run(repository, runId, attempt, false) }) { fetch(false, saved = true); local.update { it.copy(loading = false) } }
+                    // annotations of the saved copy may be from halfway through the run
+                    noted.clear()
                 }
+                fetch(refresh)
                 local.update { l ->
                     val ids = l.jobs.map { it.id }.toSet()
                     l.copy(loading = false, annotations = l.annotations.filterKeys { it in ids })
@@ -151,15 +127,50 @@ class RunViewModel(val repository: String, val runId: Long, val attempt: Int?) :
         }
     }
 
+    /** [saved]: only from the phone, what is missing there is simply not here yet */
+    private suspend fun fetch(refresh: Boolean, saved: Boolean = false) {
+        coroutineScope {
+            val jobs = async { ActionsData.jobs(repository, runId, attempt, refresh).value }
+            val run = ActionsData.run(repository, runId, attempt, refresh)
+            local.update { it.copy(run = run) }
+            launch {
+                part(RunPart.ARTIFACTS, saved) {
+                    val artifacts = ActionsData.artifacts(repository, run.value, refresh)
+                    local.update { it.copy(artifacts = artifacts) }
+                }
+            }
+            launch {
+                part(RunPart.DEPLOYMENTS, saved) {
+                    val waiting = if (run.value.state != RunState.WAITING) emptyList() else ActionsData.pendingDeployments(repository, run.value, refresh)
+                    local.update { it.copy(deployments = waiting) }
+                }
+            }
+            val jobList = jobs.await()
+            local.update { it.copy(jobs = jobList, problem = null) }
+            // annotations cost a request per job: failed first, capped
+            val wanted = jobList.filter { !it.state.isActive && it.state != RunState.SKIPPED }
+                .sortedByDescending { it.state.isFailure }.take(8).filter { it.id !in noted }
+            part(RunPart.ANNOTATIONS, saved) {
+                wanted.map { job ->
+                    async {
+                        val notes = ActionsData.annotations(repository, job, refresh)
+                        noted += job.id
+                        local.update { if (notes.isEmpty()) it.copy(annotations = it.annotations - job.id) else it.copy(annotations = it.annotations + (job.id to notes)) }
+                    }
+                }.awaitAll()
+            }
+        }
+    }
+
     /** the run is worth showing without it, but not without a word */
-    private suspend fun part(part: RunPart, block: suspend CoroutineScope.() -> Unit) {
+    private suspend fun part(part: RunPart, quietly: Boolean, block: suspend CoroutineScope.() -> Unit) {
         try {
             coroutineScope(block)
             local.update { it.copy(missing = it.missing - part) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            local.update { it.copy(missing = it.missing + part) }
+            if (!quietly) local.update { it.copy(missing = it.missing + part) }
         }
     }
 

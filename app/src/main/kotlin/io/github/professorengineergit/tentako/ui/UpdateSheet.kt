@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,14 +47,20 @@ fun UpdateSheet() {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(Unit) { if (Updates.auto(context)) Updates.check(context) }
+    var mustBeAllowed by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        mustBeAllowed = Updates.mustBeAllowed(context)
         Updates.resume(context)
         if (Updates.auto(context)) scope.launch { Updates.check(context) }
     }
     val offer by Updates.offer.collectAsStateWithLifecycle()
     val download by Updates.download.collectAsStateWithLifecycle()
     val available = offer ?: return
-    ModalBottomSheet(onDismissRequest = { if (download !is Updates.Download.Running) Updates.later() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    // a download goes on in the background, the sheet comes back when it is done
+    var away by remember { mutableStateOf(false) }
+    LaunchedEffect(download is Updates.Download.Running) { if (download !is Updates.Download.Running) away = false }
+    if (away) return
+    ModalBottomSheet(onDismissRequest = { if (download is Updates.Download.Running) away = true else Updates.later() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.update_title, available.version), style = MaterialTheme.typography.headlineSmall)
             Text(
@@ -64,6 +73,9 @@ fun UpdateSheet() {
                     MarkdownText(available.release.body, repository = Updates.REPO)
                 }
             }
+            if (mustBeAllowed) Text(
+                stringResource(R.string.update_allow), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             when (val d = download) {
                 is Updates.Download.Running -> {
                     val p = d.progress

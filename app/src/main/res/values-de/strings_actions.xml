@@ -123,8 +123,6 @@
     <string name="actions_font_smaller">Kleinere Schrift</string>
     <string name="actions_share_log">Log teilen</string>
     <string name="actions_share_cut">Das Log ist lang, deshalb wird nur das Ende geteilt.</string>
-    <string name="actions_copy_line">Zeile kopieren</string>
-    <string name="actions_line_copied">Kopiert: Zeile %1$d</string>
     <string name="actions_run_workflow">Workflow ausführen</string>
     <string name="actions_show_runs">Ausführungen zeigen</string>
     <string name="actions_enable_workflow">Workflow aktivieren</string>
@@ -186,4 +184,6 @@
     <string name="actions_duration_m">%1$d min</string>
     <string name="actions_duration_h">%1$d Std.</string>
     <string name="actions_pull">Pull Request #%1$s</string>
+    <string name="actions_hub_involved">Aus Posteingang und Meine Arbeit</string>
+    <string name="actions_select_hint">Tippe auf eine weitere Zeile, um zu erweitern</string>
 </resources>

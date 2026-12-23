@@ -196,4 +196,18 @@ class OutboxTest {
     private companion object {
         const val HOUR = 3_600_000L
     }
+
+    @Test fun holdingBackGivesTheWholeTimeAgain() = runBlocking {
+        val box = outbox()
+        val first = box.add(Outbox.Kind.READ, HOUR, threadId = "1")
+        now += HOUR / 2
+        val second = box.add(Outbox.Kind.READ, HOUR, threadId = "2")
+        assertEquals(setOf(first.id, second.id), box.hold(setOf(first.id, second.id, "gone"), HOUR))
+        // the first one would have left by now
+        now += HOUR / 2 + 1; box.flush()
+        assertTrue(seen.isEmpty())
+        now += HOUR; box.flush()
+        assertEquals(2, seen.size)
+        assertEquals(emptySet<String>(), box.hold(setOf(first.id), HOUR))
+    }
 }

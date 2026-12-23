@@ -6,13 +6,10 @@ import io.github.professorengineergit.tentako.features.more.BlockDialog
 import io.github.professorengineergit.tentako.features.more.BlockMenuItem
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Email
 import io.github.professorengineergit.tentako.features.more.MoreFeature
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -183,12 +180,9 @@ private fun FollowButton(p: Profile, following: Boolean, loader: Loader<Profile>
     fun toggle() {
         val next = !following
         if (PeopleApi.demo) loader.edit { it.copy(viewerIsFollowing = next, followers = it.followers + if (next) 1 else -1) }
-        PeopleWrites.send(
-            if (next) "PUT" else "DELETE", "/user/following/${p.login}", null, "follow:${p.login}",
-            if (next) R.string.people_snack_following else R.string.people_snack_unfollowed,
-        )
+        sendFollow(p.login, next)
     }
-    Box(Modifier.burstWhenOn(following, symbol = 3)) {
+    Box(Modifier.burstWhenOn(following)) {
         if (following) FilledTonalButton(onClick = ::toggle, modifier = Modifier.fillMaxWidth()) {
             Icon(TentakoIcons.Done, null, Modifier.size(18.dp))
             Text(stringResource(R.string.people_following_state), Modifier.padding(start = 8.dp))

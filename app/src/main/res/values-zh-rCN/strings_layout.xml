@@ -40,7 +40,7 @@
     <string name="actions_hub_failing">失败的检查</string>
     <string name="actions_hub_repos">你的仓库</string>
     <string name="actions_hub_empty">还没有仓库</string>
-    <string name="actions_hub_empty_text">收件箱和你的工作中涉及的仓库会显示在这里，并附带各自的工作流运行。</string>
+    <string name="actions_hub_empty_text">这里会显示来自收件箱、我的工作和探索的仓库，以及各自的工作流运行。</string>
     <string name="actions_hub_note">GitHub 不提供跨所有仓库的运行列表，请选择一个仓库。</string>
     <string name="tab_feed">动态</string>
     <string name="arrange_title">排列标签页</string>

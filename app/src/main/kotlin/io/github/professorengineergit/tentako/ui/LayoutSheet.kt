@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.selection.toggleable
@@ -140,6 +141,9 @@ fun LayoutSheet(main: MainViewModel) {
                     MotionLevel.entries, settings.motion,
                     label = { when (it) { MotionLevel.FULL -> R.string.motion_full; MotionLevel.REDUCED -> R.string.motion_reduced; MotionLevel.OFF -> R.string.motion_off } },
                 ) { value -> AppGraph.settings.update { it.copy(motion = value) } }
+                TextButton(onClick = { main.layoutSheet = false; main.navigate(Route.Settings) }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                    Text(stringResource(R.string.layout_all_settings))
+                }
             }
         }
     }
@@ -158,7 +162,7 @@ private fun <T> Choice(options: List<T>, selected: T, label: (T) -> Int, onSelec
     Segments(selected, options, { stringResource(label(it)) }, Modifier.padding(horizontal = 20.dp), onSelect = onSelect)
 
 @Composable
-private fun LayoutChoice(mode: LayoutMode, selected: Boolean, level: MotionLevel, modifier: Modifier, onClick: () -> Unit) {
+internal fun LayoutChoice(mode: LayoutMode, selected: Boolean, level: MotionLevel, modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val border by animateColorAsState(if (selected) colors.primary else colors.outlineVariant, label = "layoutBorder")
     val scale by animateFloatAsState(if (selected) 1f else 0.94f, Motion.bouncy(level), label = "layoutScale")

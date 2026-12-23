@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.widget.whoseData
 import android.widget.RemoteViews
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -122,7 +123,7 @@ private fun PlacedRow(widget: Placed, config: WidgetConfig, graph: GraphConfig, 
     val snapshot by WidgetStore.snapshot.collectAsStateWithLifecycle()
     val size = widget.size ?: naturalSize(widget.kind)
     val picture = picture(widget.kind, size, config, graph, snapshot, session) {
-        WidgetState(0, config, graph, snapshot, session, interactive = false, owner = AppGraph.session.owner)
+        WidgetState(0, config, graph, snapshot, session, interactive = false, owner = AppGraph.session.owner, whose = whoseData())
     }
     val you = stringResource(R.string.widget_you)
     val about = config.style.title.ifBlank {

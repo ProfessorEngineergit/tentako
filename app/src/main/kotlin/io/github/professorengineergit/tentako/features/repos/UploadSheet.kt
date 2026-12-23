@@ -22,7 +22,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +81,7 @@ class UploadModel(private val repo: String, private val ref: String, private val
     /** name to reason */
     var skipped by mutableStateOf<List<Pair<String, Int>>>(emptyList())
         private set
+    var message by mutableStateOf("")
     var busy by mutableStateOf(false)
         private set
     var refusal by mutableStateOf<Problem?>(null)
@@ -111,6 +111,7 @@ class UploadModel(private val repo: String, private val ref: String, private val
         files = emptyList()
         skipped = emptyList()
         refusal = null
+        message = ""
     }
 
     /** one commit for all files, on top of the branch as it is now */
@@ -119,6 +120,7 @@ class UploadModel(private val repo: String, private val ref: String, private val
         val fitting = files.filter { it.bytes != null }
         if (AppGraph.session.demo) {
             Snacks.show(Snack(R.string.repos_demo_not_sent))
+            clear()
             onSent()
             return
         }
@@ -133,6 +135,7 @@ class UploadModel(private val repo: String, private val ref: String, private val
                     else -> {
                         val additions = fitting.map { f -> listOf(dir, f.name).filter { it.isNotEmpty() }.joinToString("/") to f.bytes!! }
                         ReposEdits.commitChanges(repo, ref, target.head, message, additions, emptyList(), R.string.repos_snack_uploading, label(fitting))
+                        clear()
                         onSent()
                         null
                     }
@@ -148,20 +151,19 @@ class UploadModel(private val repo: String, private val ref: String, private val
     }
 }
 
-/** contents API; same name gets replaced, [existing] tells which */
+/** contents API; same name gets replaced, [existing] tells which. closing it keeps what was picked */
 @Composable
 fun UploadSheet(model: UploadModel, ref: String, dir: String, existing: Set<String>, onPick: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val defaultMessage = stringResource(R.string.repos_upload_message)
-    var message by rememberSaveable { mutableStateOf("") }
     val fitting = model.files.filter { it.bytes != null }
     FormSheet(
         stringResource(R.string.repos_upload_files), onDismiss,
         buttons = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            TextButton(enabled = !model.busy, onClick = { model.clear(); onDismiss() }) { Text(stringResource(if (model.files.isEmpty()) R.string.cancel else R.string.repos_discard)) }
             Button(enabled = fitting.isNotEmpty() && !model.busy, onClick = {
                 model.send(
-                    message.trim().ifEmpty { defaultMessage },
+                    model.message.trim().ifEmpty { defaultMessage },
                     { sent -> if (sent.size == 1) sent.single().name else context.resources.getQuantityString(R.plurals.repos_files_count, sent.size, sent.size) },
                     onDismiss,
                 )
@@ -169,6 +171,8 @@ fun UploadSheet(model: UploadModel, ref: String, dir: String, existing: Set<Stri
         },
     ) {
         Text(stringResource(R.string.repos_upload_to, if (dir.isEmpty()) "/" else "$dir/", ref), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // said before one goes looking for a file
+        Text(stringResource(R.string.repos_upload_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         model.files.forEach { f ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(RepoIcons.File, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -199,8 +203,7 @@ fun UploadSheet(model: UploadModel, ref: String, dir: String, existing: Set<Stri
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.repos_add_files))
         }
-        OutlinedTextField(message, { message = it }, label = { Text(stringResource(R.string.repos_commit_message)) }, placeholder = { Text(defaultMessage) }, modifier = Modifier.fillMaxWidth())
-        Text(stringResource(R.string.repos_upload_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(model.message, { model.message = it }, label = { Text(stringResource(R.string.repos_commit_message)) }, placeholder = { Text(defaultMessage) }, modifier = Modifier.fillMaxWidth())
         model.refusal?.let { Text(it.message(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
     }
 }

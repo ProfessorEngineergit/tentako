@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.core.SavedFirst
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.professorengineergit.tentako.core.Job
@@ -79,7 +80,9 @@ class LogViewModel(val repository: String, val jobId: Long) : ViewModel() {
         if (!quiet) current.update { it.copy(loading = true, problem = null) }
         task = viewModelScope.launch {
             try {
-                val job = ActionsData.job(repository, jobId, refresh)
+                // a finished job never changes, a rerun gets a number of its own
+                val job = (if (refresh) null else SavedFirst.saved({ 0 }) { ActionsData.job(repository, jobId, it) }?.takeIf { !it.value.state.isActive })
+                    ?: ActionsData.job(repository, jobId, refresh)
                 current.update { it.copy(job = job, running = job.value.state.isActive) }
                 if (job.value.state.isActive) {
                     current.update { it.copy(loading = false, problem = null) }

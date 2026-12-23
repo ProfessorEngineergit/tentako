@@ -1,5 +1,10 @@
 package io.github.professorengineergit.tentako.widget
 
+import io.github.professorengineergit.tentako.core.GitHubLinks
+import io.github.professorengineergit.tentako.core.Hosts
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.activity.compose.BackHandler
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
@@ -187,15 +192,27 @@ private fun BuilderScreen(
     val graph = remember(graphText) { saver.decodeFromString(GraphConfig.serializer(), graphText) }
     val setConfig: (WidgetConfig) -> Unit = { configText = saver.encodeToString(WidgetConfig.serializer(), it) }
     val setGraph: (GraphConfig) -> Unit = { graphText = saver.encodeToString(GraphConfig.serializer(), it) }
+    // in the field for a repository or a person, not added yet
+    var typed by rememberSaveable { mutableStateOf("") }
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    val dirty = config != start || graph != startGraph || typed.isNotBlank()
+    BackHandler(enabled = dirty) { leaving = true }
     var cells by rememberSaveable { mutableStateOf(if (placedSize != null) null else naturalCells(kind)) }
     val previewSize = cells?.let { cellSize(it.first, it.second) } ?: placedSize ?: cellSize(4, 2)
     val canSave = when (kind) {
         WidgetKind.GRAPH -> graph.logins.isNotEmpty()
-        WidgetKind.CI -> config.repos.isNotEmpty()
+        WidgetKind.CI -> config.repos.isNotEmpty() || typedRepository(typed, config.repos) != null
         WidgetKind.SEARCH -> config.query.isNotBlank()
         WidgetKind.ACTIONS -> config.actions.isNotEmpty() && !config.issueRepoWrong
         else -> true
     }
+    if (leaving) AlertDialog(
+        onDismissRequest = { leaving = false },
+        title = { Text(stringResource(R.string.people_discard_title)) },
+        text = { Text(stringResource(R.string.people_discard_text)) },
+        confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.people_discard)) } },
+        dismissButton = { TextButton(onClick = { leaving = false }) { Text(stringResource(R.string.people_keep_editing)) } },
+    )
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
     Scaffold(
@@ -216,7 +233,7 @@ private fun BuilderScreen(
                         )
                     }
                 },
-                navigationIcon = { IconButton(onClick = onCancel) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) } },
+                navigationIcon = { IconButton(onClick = { if (dirty) leaving = true else onCancel() }) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) } },
             )
         },
         bottomBar = {
@@ -231,7 +248,12 @@ private fun BuilderScreen(
                         )
                     }
                     val button = @Composable {
-                        Button(onClick = { onSave(config.normalized(), graph) }, enabled = canSave) {
+                        Button(onClick = { 
+                            // written but the plus forgotten still counts
+                            val repos = if (kind == WidgetKind.CI) config.repos + listOfNotNull(typedRepository(typed, config.repos)) else config.repos
+                            val logins = if (kind == WidgetKind.GRAPH) graph.logins + listOfNotNull(typedLogin(typed, graph.logins)) else graph.logins
+                            onSave(config.copy(repos = repos).normalized(), graph.copy(logins = logins))
+                        }, enabled = canSave) {
                             Text(stringResource(if (isNew) R.string.widget_config_add else R.string.widget_config_save))
                         }
                     }
@@ -262,7 +284,7 @@ private fun BuilderScreen(
                 SizeChips(cells, placedSize != null) { cells = it }
             }
             val options = @Composable {
-                BuilderSections(kind, config, graph, setConfig, setGraph)
+                BuilderSections(kind, config, graph, setConfig, setGraph, typed) { typed = it }
                 Spacer(Modifier.height(24.dp))
             }
             if (wide) {
@@ -284,6 +306,13 @@ private fun BuilderScreen(
     }
 }
 
+/** what the text in the field stands for, null if that is nothing new */
+internal fun typedRepository(text: String, have: List<String>): String? =
+    text.trim().removePrefix("${Hosts.web}/").trimEnd('/').takeIf { repo -> GitHubLinks.isRepository(repo) && have.none { it.equals(repo, ignoreCase = true) } }
+
+internal fun typedLogin(text: String, have: List<String>): String? =
+    text.trim().removePrefix("@").removePrefix("${Hosts.web}/").trimEnd('/').takeIf { login -> GitHubLinks.isLogin(login) && have.none { it.equals(login, ignoreCase = true) } }
+
 // rendered by Glance exactly like on the home screen
 @Composable
 private fun PreviewPane(kind: WidgetKind, config: WidgetConfig, graph: GraphConfig, size: DpSize, available: Dp) {
@@ -296,7 +325,7 @@ private fun PreviewPane(kind: WidgetKind, config: WidgetConfig, graph: GraphConf
     val shown = DpSize(min(size.width, available - 64.dp), min(size.height, maxHeight))
     var views by remember { mutableStateOf<RemoteViews?>(null) }
     LaunchedEffect(kind, config, graph, session, active, snapshot, palette, shown) {
-        val state = WidgetState(0, config.normalized(), graph, snapshot, session, interactive = false, owner = AppGraph.session.owner)
+        val state = WidgetState(0, config.normalized(), graph, snapshot, session, interactive = false, owner = AppGraph.session.owner, whose = whoseData())
         views = drawWidget(context, kind, state, shown, palette)
     }
     val scheme = MaterialTheme.colorScheme

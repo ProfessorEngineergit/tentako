@@ -28,14 +28,55 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.coroutines.executeAsync
 
-// reads shortly after a write skip the 60 s http cache
+/**
+ * When we last changed what. Reads shortly after skip the 60 s http cache, and saved copies from before don't count.
+ * Told apart by repository and number: reading a notification or closing one issue says nothing about the others.
+ */
 object Writes {
-    @Volatile var lastAt: Long = 0L
-        private set
-
     const val WINDOW_MS = 120_000L
 
-    fun note(at: Long = System.currentTimeMillis()) { lastAt = maxOf(lastAt, at) }
+    private const val ALL = "*"
+    private const val INBOX = "notifications"
+    private val at = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val place = Regex("""(?:^|/)(?:repos|starred|subscriptions)/([^/?#]+/[^/?#]+)(?:/(?:issues|pulls)/(\d+))?""")
+    /** saved GraphQL answers go by keys like "issues:meta:owner/repo#12" */
+    private val inKey = Regex("""([A-Za-z0-9][A-Za-z0-9_-]*/[A-Za-z0-9._-]+)(?:#(\d+))?""")
+
+    /** [path] of the request, null when it could have changed anything */
+    fun note(path: String? = null, now: Long = System.currentTimeMillis()) {
+        val clean = path?.substringBefore('?')
+        val match = clean?.let(place::find)
+        val scope = when {
+            clean == null -> ALL
+            match != null -> {
+                val (repo, number) = match.destructured
+                val name = repo.lowercase()
+                // whatever happened to a number also shows in the repository's lists
+                mark(name, now)
+                if (number.isEmpty()) "$name/$ALL" else "$name#$number"
+            }
+            clean.trimEnd('/').endsWith("/$INBOX") || "/$INBOX/" in clean -> INBOX
+            else -> ALL
+        }
+        mark(scope, now)
+    }
+
+    private fun mark(scope: String, now: Long) {
+        at.merge(scope, now, ::maxOf)
+    }
+
+    /** the last change that may show in [what]: an address, or the key of a saved GraphQL answer */
+    fun lastFor(what: String?): Long {
+        val everywhere = at[ALL] ?: 0
+        val match = what?.let { place.find(it.substringBefore('?')) ?: if ("://" in it || it.startsWith("/")) null else inKey.find(it) }
+            // my lists and searches: anything may be in there
+            ?: return at.filterKeys { it != INBOX || what?.contains(INBOX) == true }.values.maxOrNull() ?: 0
+        val (repo, number) = match.destructured
+        val name = repo.lowercase()
+        return maxOf(everywhere, if (number.isEmpty()) at[name] ?: 0 else maxOf(at["$name/$ALL"] ?: 0, at["$name#$number"] ?: 0))
+    }
+
+    internal fun forget() = at.clear()
 }
 
 /** REST + GraphQL. Every read carries its freshness */
@@ -118,15 +159,16 @@ class GitHubApi(
         return Loaded(thread, all.minOf { it.receivedAt }, all.firstNotNullOfOrNull { it.stale })
     }
 
-    /** newest first */
-    suspend fun search(query: String, refresh: Boolean = false): Loaded<List<WorkItem>> {
+    /** newest first, [SEARCH_PAGE] at a time */
+    suspend fun search(query: String, refresh: Boolean = false, page: Int = 1): Loaded<List<WorkItem>> {
         val url = "$api/search/issues".toHttpUrl().newBuilder()
             .addQueryParameter("q", query)
             .addQueryParameter("sort", "updated")
-            .addQueryParameter("per_page", "50")
+            .addQueryParameter("per_page", "$SEARCH_PAGE")
+            .apply { if (page > 1) addQueryParameter("page", "$page") }
             .build().toString()
-        val page = get(url, refresh, JSON)
-        val items = json.decodeFromString<SearchDto>(page.body).items.map { dto ->
+        val answer = get(url, refresh, JSON)
+        val items = json.decodeFromString<SearchDto>(answer.body).items.map { dto ->
             WorkItem(
                 repository = dto.repositoryUrl.substringAfter("/repos/"),
                 number = dto.number,
@@ -139,7 +181,7 @@ class GitHubApi(
                 webUrl = dto.htmlUrl,
             )
         }
-        return Loaded(items, page.receivedAt, page.stale)
+        return Loaded(items, answer.receivedAt, answer.stale)
     }
 
     /** via latest_comment_url. Null if it points at the issue itself or has no body */
@@ -161,7 +203,7 @@ class GitHubApi(
         return client.newCall(request).executeAsync().use { response ->
             val text = withContext(Dispatchers.IO) { response.body.string() }
             if (!response.isSuccessful) throw failure(response, text)
-            Writes.note()
+            Writes.note("/repos/$repository/issues/$number")
             val dto = json.decodeFromString<CommentDto>(text)
             Comment(dto.user?.login ?: "ghost", dto.body.orEmpty(), millis(dto.createdAt), dto.id)
         }
@@ -232,7 +274,7 @@ class GitHubApi(
                 val errors = runCatching { json.decodeFromString<GraphQlErrors>(text).errors }.getOrNull()
                 if (!errors.isNullOrEmpty()) throw GitHubException(422, errors.first().message)
             }
-            Writes.note()
+            Writes.note(path.takeIf { it != "/graphql" })
             text
         }
     }
@@ -262,7 +304,7 @@ class GitHubApi(
         if (token().isNullOrBlank()) throw GitHubException(401, "Sign in to use this")
         currentCoroutineContext()[SavedOnly]?.let { only ->
             val saved = key?.let { withContext(Dispatchers.IO) { store?.get(it) } } ?: throw only.miss()
-            only.used(saved.savedAt)
+            only.used(saved.savedAt, Writes.lastFor(key))
             return Page(saved.body, saved.savedAt, null, Headers.headersOf())
         }
         val payload = buildJsonObject {
@@ -308,12 +350,12 @@ class GitHubApi(
         val saved = currentCoroutineContext()[SavedOnly]
         if (saved != null) builder.cacheControl(Http.SAVED)
         // still sends the ETag, an unchanged answer costs no rate limit
-        else if (refresh || clock() - Writes.lastAt < Writes.WINDOW_MS) builder.cacheControl(REVALIDATE)
+        else if (refresh || clock() - Writes.lastFor(url) < Writes.WINDOW_MS) builder.cacheControl(REVALIDATE)
         return client.newCall(builder.build()).executeAsync().use { response ->
             val body = withContext(Dispatchers.IO) { response.body.string() }
             if (saved != null && response.code == 504) throw saved.miss()
             if (!response.isSuccessful) throw failure(response, body)
-            saved?.used(response.receivedResponseAtMillis)
+            saved?.used(response.receivedResponseAtMillis, Writes.lastFor(url))
             val stale = response.header(Http.STALE_HEADER)?.let(Staleness::valueOf)
             Page(body, response.receivedResponseAtMillis, stale, response.headers)
         }
@@ -336,9 +378,10 @@ class GitHubApi(
     }
 
     private suspend fun send(builder: Request.Builder) {
-        client.newCall(builder.header("Accept", JSON).build()).executeAsync().use { response ->
+        val request = builder.header("Accept", JSON).build()
+        client.newCall(request).executeAsync().use { response ->
             if (!response.isSuccessful) throw failure(response, withContext(Dispatchers.IO) { response.body.string() })
-            Writes.note()
+            Writes.note(request.url.encodedPath)
         }
     }
 
@@ -355,6 +398,7 @@ class GitHubApi(
         const val FULL = "application/vnd.github.full+json"
         const val RAW = "application/vnd.github.raw+json"
         const val DIFF = "application/vnd.github.diff"
+        const val SEARCH_PAGE = 50
 
         val decoder = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
@@ -399,10 +443,15 @@ class GitHubApi(
         }
 
         /** no run URL for CI notifications, but the title names the branch, so open that branch's runs */
-        internal fun actionsUrl(base: String, title: String): String {
+        internal fun actionsUrl(base: String, title: String, endedAt: Long? = null): String {
             val branch = Regex("""for (\S+) branch$""").find(title.trim())?.groupValues?.get(1)
                 ?: return "$base/actions"
-            return "$base/actions?query=" + java.net.URLEncoder.encode("branch:$branch", "UTF-8")
+            val runs = "$base/actions?query=" + java.net.URLEncoder.encode("branch:$branch", "UTF-8")
+            // GitHub ignores the rest, here it finds the run itself
+            val workflow = Regex("""^(.+?) workflow run\b""").find(title.trim())?.groupValues?.get(1)
+            if (endedAt == null || workflow == null) return runs
+            val outcome = Regex("""workflow run\b.*?\b(failed|succeeded|cancelled)\b""").find(title)?.groupValues?.get(1)
+            return runs + "&workflow=" + java.net.URLEncoder.encode(workflow, "UTF-8") + "&ended=$endedAt" + (outcome?.let { "&outcome=$it" } ?: "")
         }
 
         internal fun nextLink(header: String?): String? = link(header, "next")
@@ -449,7 +498,9 @@ class GitHubApi(
                         "assign" -> Reason.ASSIGN
                         "author" -> Reason.AUTHOR
                         "ci_activity" -> Reason.CI
-                        "subscribed", "manual", "comment", "state_change" -> Reason.SUBSCRIBED
+                        // took part in it
+                        "comment", "state_change" -> Reason.COMMENT
+                        "subscribed", "manual" -> Reason.SUBSCRIBED
                         else -> Reason.OTHER
                     },
                     unread = dto.unread,
@@ -459,9 +510,10 @@ class GitHubApi(
                     webUrl = when {
                         kind == SubjectKind.PULL_REQUEST && number != null -> "$base/pull/$number"
                         kind == SubjectKind.ISSUE && number != null -> "$base/issues/$number"
-                        kind == SubjectKind.RELEASE -> "$base/releases"
-                        kind == SubjectKind.DISCUSSION -> "$base/discussions"
-                        kind == SubjectKind.CHECK_SUITE -> actionsUrl(base, dto.subject.title)
+                        // on the web both show the list, the app finds the one it is about
+                        kind == SubjectKind.RELEASE -> dto.subject.url?.substringAfterLast('/')?.toLongOrNull()?.let { "$base/releases?release=$it" } ?: "$base/releases"
+                        kind == SubjectKind.DISCUSSION -> "$base/discussions?discussions_q=" + java.net.URLEncoder.encode(dto.subject.title, "UTF-8")
+                        kind == SubjectKind.CHECK_SUITE -> actionsUrl(base, dto.subject.title, millis(dto.updatedAt))
                         else -> base
                     },
                 )

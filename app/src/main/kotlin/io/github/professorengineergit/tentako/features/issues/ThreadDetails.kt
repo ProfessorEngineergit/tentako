@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -404,34 +406,39 @@ private fun LinkedLine(
     }
 }
 
-/** "#12", "owner/repo#12" or a link */
+/** "#12", "owner/repo#12", a link, or words to pick from */
 @Composable
 private fun RelateDialog(title: String, repository: String, self: Int, onDismiss: () -> Unit, onFound: (RelatedIssue) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var notFound by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    fun take(reference: String) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            // an issue can't belong to itself
+            val found = IssuesStore.findIssue(repository, reference)?.takeIf { it.number != self || it.repository != repository }
+            busy = false
+            if (found == null) notFound = true else onFound(found)
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = text, onValueChange = { text = it; notFound = false }, singleLine = true,
-                label = { Text(stringResource(R.string.issues_relation_hint)) },
-                isError = notFound,
-                supportingText = if (notFound) ({ Text(stringResource(R.string.issues_relation_not_found)) }) else null,
-            )
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it; notFound = false }, singleLine = true,
+                    label = { Text(stringResource(R.string.issues_relation_hint)) },
+                    isError = notFound,
+                    supportingText = if (notFound) ({ Text(stringResource(R.string.issues_relation_not_found)) }) else null,
+                )
+                IssueMatches(repository, self, text) { take("#${it.number}") }
+            }
         },
         confirmButton = {
-            TextButton(enabled = text.isNotBlank() && !busy, onClick = {
-                busy = true
-                scope.launch {
-                    // an issue can't belong to itself
-                    val found = IssuesStore.findIssue(repository, text)?.takeIf { it.number != self || it.repository != repository }
-                    busy = false
-                    if (found == null) notFound = true else onFound(found)
-                }
-            }) { Text(stringResource(R.string.issues_relation_add)) }
+            TextButton(enabled = IssueReference.parse(text, repository) != null && !busy, onClick = { take(text) }) { Text(stringResource(R.string.issues_relation_add)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

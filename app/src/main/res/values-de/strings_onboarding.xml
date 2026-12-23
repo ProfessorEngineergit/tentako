@@ -6,8 +6,8 @@
     <string name="onb_next">Weiter</string>
     <string name="onb_start">Los geht’s</string>
     <string name="onb_setup_title">Kurz einrichten</string>
-    <string name="onb_setup_text">Ein paar kurze Entscheidungen. Du kannst alles später in den Einstellungen ändern.</string>
-    <string name="onb_layout_hint">Halte die Tab-Leiste jederzeit gedrückt, um zu wechseln.</string>
+    <string name="onb_setup_text">Ein paar kurze Entscheidungen. Du findest alles später unter „Du“ hinter dem Zahnrad.</string>
+    <string name="onb_layout_hint">Du kannst jederzeit wechseln: Tippe oben rechts auf das Layout-Symbol.</string>
     <string name="onb_look">Aussehen</string>
     <string name="onb_theme_system">System</string>
     <string name="onb_theme_light">Hell</string>
@@ -58,4 +58,7 @@
     <string name="onb_4_title">Noch besser: Widgets.</string>
     <string name="onb_4_text">Acht Stück für deinen Startbildschirm. Farbe, Ecken, Dichte, Inhalt: Jedes sieht so aus, wie du es willst.</string>
     <string name="news_widgets_button">Widgets ansehen</string>
+    <string name="onb_load">Einstellungen aus einer Datei laden</string>
+    <string name="signin_browser_why">GitHubs Seite verlangt viel, weil es für private Repositorys und Benachrichtigungen keine kleineren Berechtigungen gibt. Tentako macht nur, was du antippst.</string>
+    <string name="signin_other_account">Im Browser musst du bei GitHub mit dem anderen Konto angemeldet sein, sonst landest du wieder bei diesem.</string>
 </resources>

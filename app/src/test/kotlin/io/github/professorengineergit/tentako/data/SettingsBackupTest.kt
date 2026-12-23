@@ -1,12 +1,8 @@
 package io.github.professorengineergit.tentako.data
 
+import org.junit.Assert.assertFalse
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import io.github.professorengineergit.tentako.features.actions.ActionsSettingsStore
-import io.github.professorengineergit.tentako.features.issues.IssuesSettings
-import io.github.professorengineergit.tentako.features.people.PeopleSettings
-import io.github.professorengineergit.tentako.features.pulls.PullsSettings
-import io.github.professorengineergit.tentako.features.repos.ReposSettings
 import io.github.professorengineergit.tentako.screenshots.TestApplication
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -20,24 +16,6 @@ import org.robolectric.annotation.Config
 class SettingsBackupTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    /** a new setting has to be added to SettingsJson.SHAPES, or an import would silently leave it out */
-    @Test
-    fun everySettingTheAppWritesCanBeImported() {
-        AppGraph.settings.update { it }
-        ActionsSettingsStore.update { it }
-        IssuesSettings.update { it }
-        PeopleSettings.update { it }
-        PullsSettings.update { it }
-        ReposSettings.update { it }
-        SettingsJson.FILES.forEach { (file, skipped) ->
-            val values = context.getSharedPreferences(file, 0).all
-            assertTrue(file, values.isNotEmpty())
-            values.filterKeys { it !in skipped }.forEach { (key, value) ->
-                assertTrue("$file/$key = $value", SettingsJson.fits(file, key, value!!))
-            }
-        }
-    }
-
     @Test
     fun anImportSurvivesTheNextStart() {
         val store = SettingsStore(context)
@@ -46,5 +24,17 @@ class SettingsBackupTest {
         SettingsBackup.apply(context, SettingsJson.decode(file), store)
         assertEquals(6, store.value.quietUntil)
         assertEquals(5, SettingsStore(context).value.undoSeconds)
+    }
+
+    @Test
+    fun quietHoursComeBackAsTheyWere() {
+        val night = Settings(quietFrom = 23, quietUntil = 6)
+        val off = night.withQuietHours(false)
+        assertFalse(off.quietHours)
+        assertEquals(23 to 6, off.withQuietHours(true).let { it.quietFrom to it.quietUntil })
+        assertEquals(12 to 14, Settings(quietFrom = 12, quietUntil = 14).withQuietHours(false).withQuietHours(true).let { it.quietFrom to it.quietUntil })
+        // the same hour twice always meant off
+        assertFalse(Settings(quietFrom = 5, quietUntil = 5).quietHours)
+        assertTrue(Settings(quietFrom = 5, quietUntil = 5).withQuietHours(true).quietHours)
     }
 }

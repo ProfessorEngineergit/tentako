@@ -140,4 +140,29 @@ class LogParserTest {
         assertEquals(setOf("1.log", "1.log.cut"), file.parentFile.list()!!.toSet())
         dir.deleteRecursively()
     }
+
+    @Test fun aStepLeadsToItsPartOfTheLog() {
+        val parsed = LogParser.parse(log, steps)
+        val section = LogRows.sectionOf(parsed, 4)!!
+        assertEquals("Run ./gradlew test", parsed.sections.first { it.id == section }.name)
+        assertNull(LogRows.sectionOf(parsed, 3))
+        assertEquals(section, (LogRows.visible(parsed, emptySet(), emptySet())[LogRows.indexOfSection(LogRows.visible(parsed, emptySet(), emptySet()), section)] as LogRow.Section).section.id)
+    }
+
+    @Test fun pickedLinesAreTheOnesOnScreen() {
+        val parsed = LogParser.parse(log, steps)
+        val rows = LogRows.visible(parsed, setOf(0), emptySet())
+        // the group is closed, its lines stay out
+        val lines = LogRows.picked(rows, 6, 1)
+        assertEquals("Current runner version: '2.321.0'", lines.first().text)
+        assertEquals("Complete job name: test", lines.last().text)
+        assertTrue(lines.none { it.text == "Ubuntu" })
+        assertTrue(lines.any { it.text == "Operating System" })
+    }
+
+    @Test fun theErrorOfTheFailedStepComesFirst() {
+        val noisy = log.replace("git version 2.47.1", "##[error]only a complaint")
+        assertEquals(18, LogRows.firstError(LogParser.parse(noisy, steps)))
+        assertEquals(12, LogRows.firstError(LogParser.parse(noisy)))
+    }
 }

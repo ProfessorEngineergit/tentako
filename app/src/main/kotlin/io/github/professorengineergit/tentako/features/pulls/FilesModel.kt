@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.core.SavedFirst
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -180,6 +181,15 @@ class FilesModel(val repository: String, val number: Int) : ViewModel() {
                     val latest = PullsData.pull(repository, number, true).value
                     if (latest.headSha != local.value.head) {
                         local.update { it.copy(newHead = latest.headSha, loading = false) }
+                        return@launch
+                    }
+                }
+                val saved = !refresh && !demo && local.value.files == null && SavedFirst.fill({ PullsData.pull(repository, number, false) }) { fetch(false) }
+                if (saved && local.value.files != null) {
+                    // somebody may be reading already, a new diff waits until it is asked for
+                    val latest = PullsData.pull(repository, number, false).value
+                    if (latest.headSha != local.value.head) {
+                        local.update { it.copy(newHead = latest.headSha) }
                         return@launch
                     }
                 }

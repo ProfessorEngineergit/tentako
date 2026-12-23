@@ -67,4 +67,35 @@ class DiscussionChangesTest {
         assertEquals(GistDraft("d", true, listOf(DraftFile("a.kt", "x"))), PeopleDrafts.json.decodeFromString<GistDraft>(gist))
         assertTrue(PeopleDrafts.of(pending("discussion:o/r#1", up("D"))).isEmpty())
     }
+
+    @Test fun ownDiscussionChanges() {
+        val edited = d.with(listOf(PeopleBodies.editDiscussion("D", " new title ", "new text")))
+        assertEquals(listOf("new title", "new text", true), listOf(edited.title, edited.body, edited.edited))
+        val closed = d.copy(viewerCanClose = true).with(listOf(PeopleBodies.closeDiscussion("D", "OUTDATED")))
+        assertTrue(closed.closed && closed.viewerCanReopen && !closed.viewerCanClose)
+        assertEquals("OUTDATED", closed.closeReason)
+        assertFalse(closed.with(listOf(PeopleBodies.subject(PeopleBodies.REOPEN_DISCUSSION, "discussionId", "D"))).closed)
+        assertEquals(
+            mapOf("discussion:o/r#1:edit:D" to "text", "discussion:o/r#1:edit:D:title" to "title"),
+            PeopleDrafts.of(pending("discussion:o/r#1", PeopleBodies.editDiscussion("D", "title", "text"))),
+        )
+    }
+
+    @Test fun linkedCommentIsFound() {
+        fun at(id: String, vararg replies: DiscussionComment) = comment(id, *replies).copy(url = "https://github.com/o/r/discussions/1#discussioncomment-$id")
+        val long = d.copy(comments = listOf(at("1", at("11"), at("12")), at("2"), at("3")), gap = 2, missing = 5)
+        fun row(id: String) = long.rowOf(id) { if (it == "1") 1 else 0 }
+        // question, 1, 11, 12, one of ours, reply button, 2, reply button, gap, 3
+        assertEquals(listOf(1, 2, 3, 6, 9), listOf("1", "11", "12", "2", "3").map(::row))
+        assertEquals(null, row("4"))
+    }
+
+    @Test fun gistComments() {
+        val all = listOf(GistComment(1, "ann", "a", 0), GistComment(2, "ann", "b", 0))
+        val edit = pending("gist-comment:9", PeopleBodies.gistComment("new"), "PATCH").copy(path = "/gists/9/comments/2")
+        val delete = pending("gist-comment:9", "", "DELETE").copy(path = "/gists/9/comments/1")
+        assertEquals(listOf(all[1].copy(body = "new")), all.with(listOf(edit, delete)))
+        assertEquals(all, all.with(listOf(pending("gist-comment:9", PeopleBodies.gistComment("another")).copy(path = "/gists/9/comments"))))
+        assertEquals(mapOf("gist-comment:9:edit:2" to "new"), PeopleDrafts.of(edit))
+    }
 }

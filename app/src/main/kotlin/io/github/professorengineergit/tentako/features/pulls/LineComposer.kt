@@ -6,14 +6,15 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.professorengineergit.tentako.data.plainText
+import io.github.professorengineergit.tentako.features.issues.MarkdownField
 import io.github.professorengineergit.tentako.ui.rememberConfirm
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -30,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -77,6 +77,7 @@ sealed interface ComposerTarget {
 /** Saved while typing. New comments join the pending review or go out right away. */
 @Composable
 fun LineComposer(
+    repository: String,
     target: ComposerTarget,
     reviewStarted: Boolean,
     onDismiss: () -> Unit,
@@ -126,7 +127,7 @@ fun LineComposer(
             if (target is ComposerTarget.Reply) {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Text(
-                        target.thread.comments.last().body, maxLines = 4, style = MaterialTheme.typography.bodySmall,
+                        plainText(target.thread.comments.last().body), maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.fillMaxWidth().padding(10.dp),
                     )
                 }
@@ -135,9 +136,9 @@ fun LineComposer(
             if (preview) {
                 MarkdownPreview(text)
             } else {
-                OutlinedTextField(
-                    text, { text = it }, minLines = 4, maxLines = 12, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.comment_placeholder)) }, textStyle = MaterialTheme.typography.bodyMedium,
+                MarkdownField(
+                    text, { text = it }, stringResource(R.string.comment_placeholder), repository, minLines = 4,
+                    known = (target as? ComposerTarget.Reply)?.thread?.comments.orEmpty().map { it.author }.distinct(),
                 )
             }
             val suggestion = Diff.suggestion(lines)

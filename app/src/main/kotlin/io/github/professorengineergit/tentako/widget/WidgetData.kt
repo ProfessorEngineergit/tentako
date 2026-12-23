@@ -100,7 +100,11 @@ object WidgetApi {
         }
     }
 
-    fun runsPath(repository: String): String = "/repos/$repository/actions/runs?per_page=1&exclude_pull_requests=true"
+    /** [branch] null: of every branch */
+    fun runsPath(repository: String, branch: String?): String =
+        "/repos/$repository/actions/runs?" + (branch?.let { "branch=${URLEncoder.encode(it, "UTF-8")}&" } ?: "") + "per_page=50&exclude_pull_requests=true"
+
+    fun parseDefaultBranch(body: String): String? = json.decodeFromString<RepoHead>(body).defaultBranch
 
     fun parseIssues(body: String): ListEntry {
         val dto = json.decodeFromString<IssueSearch>(body)
@@ -121,14 +125,20 @@ object WidgetApi {
         )
     }
 
-    /** null if the repo has no runs */
-    fun parseLatestRun(body: String): RunInfo? = json.decodeFromString<Runs>(body).runs.firstOrNull()?.let {
+    /** how the repository is doing: the newest run of every workflow, of those the worst. Null without runs */
+    fun parseWorstRun(body: String): RunInfo? {
+        // runs of pull requests say nothing about the repository
+        val newest = json.decodeFromString<Runs>(body).runs.filterNot { it.event.orEmpty().startsWith("pull_request") }.distinctBy { it.workflowId ?: it.name }.map(::info)
+        val worst = worstState(newest.map { it.state })
+        return newest.firstOrNull { it.state == worst }
+    }
+
+    private fun info(it: RunDto) =
         RunInfo(
             id = it.id, name = it.displayTitle ?: it.name ?: "", branch = it.headBranch,
             state = ciState(it.status, it.conclusion), number = it.runNumber, event = it.event,
             actor = it.actor?.login, updatedAt = it.updatedAt?.let(::time) ?: 0, url = it.htmlUrl,
         )
-    }
 
     /** saved under its own names, what they stand for is decided in one place for the whole app */
     fun ciState(status: String?, conclusion: String?): CiState = when (CheckState.of(status, conclusion)) {
@@ -206,11 +216,15 @@ object WidgetApi {
     )
 
     @Serializable
+    private class RepoHead(@SerialName("default_branch") val defaultBranch: String? = null)
+
+    @Serializable
     private class Runs(@SerialName("workflow_runs") val runs: List<RunDto> = emptyList())
 
     @Serializable
     private class RunDto(
         val id: Long,
+        @SerialName("workflow_id") val workflowId: Long? = null,
         val name: String? = null,
         @SerialName("display_title") val displayTitle: String? = null,
         @SerialName("head_branch") val headBranch: String? = null,

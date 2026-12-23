@@ -160,6 +160,16 @@ object PeopleApi {
         return cards
     }
 
+    /** login -> do we follow them. Without those nobody can follow, like ourselves */
+    suspend fun followed(logins: List<String>): Loaded<Map<String, Boolean>> {
+        val known = logins.filter(PeopleRoutes::isLogin)
+        if (demo) return now(known.associateWith { it in PeopleDemo.followed })
+        if (known.isEmpty()) return now(emptyMap())
+        val fields = known.mapIndexed { i, login -> "u$i: user(login: \"$login\") { viewerIsFollowing viewerCanFollow }" }
+        val page = api.query("query { ${fields.joinToString(" ")} }", key = "people:followed:${known.joinToString(",")}", partial = true)
+        return Loaded(PeopleParse.followed(page.value, known), page.fetchedAt, page.stale)
+    }
+
     const val PAGE_SIZE = 50
 
     /** 1-based */
@@ -270,6 +280,18 @@ object PeopleApi {
         ) {}
     }
 
+    /** notifications name a discussion only by its title. null if none is called exactly that */
+    suspend fun discussionTitled(repository: String, title: String): Loaded<Int?> {
+        if (demo) return now(PeopleDemo.discussions(repository, null).firstOrNull { it.title == title }?.number)
+        // words only, a colon or a quote would mean something else to the search
+        val words = title.replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        val answer = api.query(
+            "query(\$q: String!) { search(query: \$q, type: DISCUSSION, first: 20) { nodes { ... on Discussion { $SUMMARY repository { nameWithOwner } } } } }",
+            buildJsonObject { put("q", "repo:${repo(repository)} in:title sort:updated-desc $words") }, "people:discussion-titled:$repository#0:$title",
+        )
+        return Loaded(PeopleParse.discussions(answer.value, null).firstOrNull { it.title.trim() == title.trim() }?.number, answer.fetchedAt, answer.stale)
+    }
+
     private const val REACTIONS = "viewerCanReact lastEditedAt reactionGroups { content viewerHasReacted reactors { totalCount } }"
     private const val COMMENT = "id body createdAt isAnswer upvoteCount viewerHasUpvoted viewerCanUpvote viewerCanMarkAsAnswer " +
         "viewerCanUnmarkAsAnswer viewerCanUpdate viewerCanDelete url isMinimized minimizedReason authorAssociation author { __typename login } $REACTIONS"
@@ -281,7 +303,7 @@ object PeopleApi {
         val page = api.query(
             "query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { viewerPermission " +
                 "discussion(number: \$number) { id number title body createdAt upvoteCount viewerHasUpvoted viewerCanUpvote " +
-                "isAnswered locked author { __typename login } category { name emoji isAnswerable } labels(first: 20) { nodes { name color } } $REACTIONS " +
+                "isAnswered locked closed stateReason viewerCanUpdate viewerCanClose viewerCanReopen viewerCanDelete author { __typename login } category { name emoji isAnswerable } labels(first: 20) { nodes { name color } } $REACTIONS " +
                 "poll { question totalVoteCount options(first: 20) { nodes { option totalVoteCount } } } " +
                 // the newest too, otherwise an own comment never shows up in a long one
                 "comments(first: 60) { totalCount $WITH_REPLIES } newest: comments(last: 15) { $WITH_REPLIES } } } }",

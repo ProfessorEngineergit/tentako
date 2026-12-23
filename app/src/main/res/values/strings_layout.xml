@@ -40,7 +40,7 @@
     <string name="actions_hub_failing">Failing checks</string>
     <string name="actions_hub_repos">Your repositories</string>
     <string name="actions_hub_empty">No repositories yet</string>
-    <string name="actions_hub_empty_text">Repositories from your inbox and your work show up here, each with its workflow runs.</string>
+    <string name="actions_hub_empty_text">Repositories from your inbox, My work and Explore show up here, each with its workflow runs.</string>
     <string name="actions_hub_note">GitHub has no list of runs across all repositories, so pick one.</string>
     <string name="tab_feed">Feed</string>
     <string name="arrange_title">Arrange tabs</string>

@@ -1,10 +1,8 @@
 package io.github.professorengineergit.tentako.widget
 
 import androidx.compose.ui.graphics.Color
-import io.github.professorengineergit.tentako.core.GitHubException
 import io.github.professorengineergit.tentako.core.ItemState
 import io.github.professorengineergit.tentako.core.Notification
-import io.github.professorengineergit.tentako.core.RateLimitException
 import io.github.professorengineergit.tentako.core.Reason
 import io.github.professorengineergit.tentako.core.SubjectKind
 import io.github.professorengineergit.tentako.data.Palette

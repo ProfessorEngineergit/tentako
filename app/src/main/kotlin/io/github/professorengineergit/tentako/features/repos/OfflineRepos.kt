@@ -41,6 +41,9 @@ class OfflineRepos(private val dir: File, private val account: () -> String?, pr
     // the last opened archive, reading a folder tree of a big one takes a moment
     private var open: Tree? = null
 
+    /** cards of copies that are being removed, their files are still there */
+    private val leaving = mutableSetOf<File>()
+
     init {
         reload()
     }
@@ -54,7 +57,7 @@ class OfflineRepos(private val dir: File, private val account: () -> String?, pr
     @Synchronized fun reload() {
         close()
         val home = home(account())
-        current.value = home.listFiles { f -> f.extension == "json" }.orEmpty()
+        current.value = home.listFiles { f -> f.extension == "json" && f !in leaving }.orEmpty()
             .mapNotNull { f -> runCatching { JSON.decodeFromString<Saved>(f.readText()) }.getOrNull() }
             .filter { archive(home, it.repo).exists() }
             .sortedBy { it.repo.lowercase() }
@@ -97,6 +100,7 @@ class OfflineRepos(private val dir: File, private val account: () -> String?, pr
                 close()
                 if (!part.renameTo(archive(home, repo))) throw IOException("Could not store the archive")
                 card(home, repo).writeText(JSON.encodeToString(entry))
+                leaving -= card(home, repo)
                 if (home == home(account())) reload()
             }
             downloads.update { it - repo }
@@ -108,12 +112,24 @@ class OfflineRepos(private val dir: File, private val account: () -> String?, pr
         }
     }
 
-    @Synchronized fun remove(repo: String) {
+    fun remove(repo: String) { hide(repo).finish() }
+
+    /** gone from every list, the files only with [Removal.finish] */
+    @Synchronized fun hide(repo: String): Removal {
         close()
         val home = home(account())
-        card(home, repo).delete()
-        archive(home, repo).delete()
+        leaving += card(home, repo)
         current.update { all -> all.filterNot { it.repo.equals(repo, ignoreCase = true) } }
+        return Removal(card(home, repo), archive(home, repo))
+    }
+
+    /** only one of the two counts, and neither once the repository was saved again */
+    inner class Removal internal constructor(private val card: File, private val archive: File) {
+        fun finish() = synchronized(this@OfflineRepos) {
+            if (leaving.remove(card)) { card.delete(); archive.delete() }
+        }
+
+        fun undo(): Boolean = synchronized(this@OfflineRepos) { leaving.remove(card).also { if (it) reload() } }
     }
 
     /** null = everyone's */

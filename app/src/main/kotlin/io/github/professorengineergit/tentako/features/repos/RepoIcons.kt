@@ -63,6 +63,8 @@ object RepoIcons {
     val Wrap = icon("wrap", Line("M4,6 H20 M4,12 H17 a3,3 0 0,1 0,6 H12 M4,18 H8"), Line("M14,16 L12,18 L14,20"))
     val Numbers = icon("numbers", Line("M10,4 L8,20 M16,4 L14,20 M4,9 H20 M4,15 H20"))
     val Raw = icon("raw", Line("M5,4 H19 M5,9 H19 M5,14 H14 M5,19 H11"))
+    val Contents = icon("contents", Line("M9,6 H20 M9,12 H20 M9,18 H20"), Fill(circle(4.5f, 6f, 1.3f)), Fill(circle(4.5f, 12f, 1.3f)), Fill(circle(4.5f, 18f, 1.3f)))
+    val SelectText = icon("selectText", Line("M12,5 V19"), Line("M8,3 a4,2 0 0,1 4,2 a4,2 0 0,1 4,-2 M8,21 a4,2 0 0,0 4,-2 a4,2 0 0,0 4,2"))
     val Up = icon("up", Line("M6,15 L12,9 L18,15"))
     val Down = icon("down", Line("M6,9 L12,15 L18,9"))
     val Undo = icon("undo", Line("M9,14 L4,9 L9,4"), Line("M4,9 H15 a5,5 0 0,1 0,10 H11"))

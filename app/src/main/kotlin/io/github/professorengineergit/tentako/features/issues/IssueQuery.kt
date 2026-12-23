@@ -10,8 +10,17 @@ enum class IssueSort(val field: String, val order: String, val qualifier: String
     NEWEST("created", "desc", "created-desc"),
     OLDEST("created", "asc", "created-asc"),
     UPDATED("updated", "desc", "updated-desc"),
+    STALE("updated", "asc", "updated-asc"),
     COMMENTS("comments", "desc", "comments-desc"),
-    REACTIONS("reactions", "desc", "reactions-desc"),
+    REACTIONS("reactions", "desc", "reactions-desc");
+
+    /** the list then says when something last happened, not when it was opened */
+    val byUpdate get() = field == "updated"
+
+    companion object {
+        /** `updated` alone means the newest first, like on the website */
+        fun of(value: String): IssueSort? = value.lowercase().let { v -> entries.firstOrNull { it.qualifier == v || it.qualifier == "$v-desc" } }
+    }
 }
 
 /** round-trips with a search query; unknown qualifiers stay in [text] */
@@ -59,9 +68,13 @@ data class IssueFilter(
     fun queryIn(scope: List<String>): String = buildList {
         addAll(scope)
         if (!pulls) add("is:issue")
-        val visible = tokens(visibleQuery()).filterNot { it.startsWith("sort:") }.joinToString(" ")
+        // the known ones travel beside the query, see [ownSort]
+        val visible = tokens(visibleQuery()).filterNot { it.startsWith("sort:") && IssueSort.of(it.substringAfter(':')) != null }.joinToString(" ")
         if (visible.isNotBlank()) add(visible)
     }.joinToString(" ")
+
+    /** an order only GitHub knows was typed, [sort] must not contradict it */
+    val ownSort: Boolean get() = tokens(text).any { it.startsWith("sort:", ignoreCase = true) }
 
     /** the search box holds free text, but qualifiers typed there work too and turn into chips */
     fun typed(query: String): IssueFilter = read(query, copy(text = ""))
@@ -136,7 +149,7 @@ data class IssueFilter(
                     lower == "no:assignee" -> filter.copy(noAssignee = true)
                     lower.startsWith("label:") && value.isNotEmpty() -> filter.copy(labels = (filter.labels + unquote(value)).distinct())
                     lower.startsWith("milestone:") && value.isNotEmpty() -> filter.copy(milestone = unquote(value))
-                    lower.startsWith("sort:") -> filter.copy(sort = IssueSort.entries.firstOrNull { it.qualifier == value.lowercase() } ?: filter.sort)
+                    lower.startsWith("sort:") && IssueSort.of(value) != null -> filter.copy(sort = IssueSort.of(value) ?: filter.sort)
                     else -> {
                         rest += token
                         filter

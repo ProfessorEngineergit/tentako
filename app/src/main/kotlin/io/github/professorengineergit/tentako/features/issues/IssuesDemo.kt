@@ -110,7 +110,11 @@ object IssuesDemo {
             .filter { filter.milestone == null || it.milestone == filter.milestone }
             .filter { (filter.author ?: VIEWER.takeIf { filter.createdByMe })?.equals(it.author, ignoreCase = true) ?: true }
             .filter { row -> (filter.assignee ?: VIEWER.takeIf { filter.assignedToMe })?.let { a -> row.assignees.any { it.login.equals(a, ignoreCase = true) } } ?: true }
-        val sorted = if (filter.sort == IssueSort.OLDEST) rows.sortedBy { it.createdAt } else rows
+        val sorted = when (filter.sort) {
+            IssueSort.OLDEST -> rows.sortedBy { it.createdAt }
+            IssueSort.STALE -> rows.sortedBy { it.updatedAt }
+            else -> rows
+        }
         return SearchPage(sorted.size, sorted)
     }
 

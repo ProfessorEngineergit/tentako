@@ -274,7 +274,7 @@
     <string name="pulls_revert_text">GitHub 会向 %1$s 新建一个撤销这些更改的拉取请求。合并之前不会有任何变化。</string>
     <string name="pulls_snack_reverting">正在创建还原拉取请求…</string>
     <string name="pulls_file_types">文件类型（点按隐藏）</string>
-    <string name="pulls_hold_to">按住：%1$s</string>
+    <string name="pulls_hold_to">按住以合并</string>
     <string name="pulls_hold_keep">继续按住…</string>
     <string name="pulls_hold_hint">按住按钮。提前松开即取消。</string>
     <string name="pulls_resumed_at">回到上次的位置：%1$s</string>
@@ -324,4 +324,11 @@
     <string name="pulls_new_untitled">请填写标题。</string>
     <string name="pulls_commits_cut">GitHub 在此仅列出前 %1$d 个提交。</string>
     <string name="pulls_solve_conflicts">在网页上解决</string>
+    <string name="pulls_filter_files_on">筛选文件，部分文件已隐藏</string>
+    <string name="pulls_show_all_files">显示全部</string>
+    <string name="pulls_next_unviewed">下一个未查看的文件</string>
+    <string name="pulls_dismiss_review">驳回审查</string>
+    <string name="pulls_dismiss_review_text">%1$s 的审查仍可查看，但不再计入合并条件。</string>
+    <string name="pulls_dismiss_review_reason">原因</string>
+    <string name="pulls_snack_review_dismissed">正在驳回审查…</string>
 </resources>

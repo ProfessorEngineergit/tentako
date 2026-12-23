@@ -4,7 +4,6 @@ import io.github.professorengineergit.tentako.features.more.MoreFeature
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
 import io.github.professorengineergit.tentako.core.Hosts
 import android.net.Uri
 import android.text.format.Formatter
@@ -155,7 +154,6 @@ internal fun DataPage() {
     var confirmDrafts by remember { mutableStateOf(false) }
     val draftBumps by AppGraph.drafts.changes.collectAsStateWithLifecycle()
     var busy by remember { mutableStateOf(false) }
-    var incoming by remember { mutableStateOf<Map<String, Map<String, Any>>?>(null) }
     LaunchedEffect(Unit) { size = withContext(Dispatchers.IO) { AppGraph.cacheBytes() } }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
@@ -168,19 +166,7 @@ internal fun DataPage() {
                 .onFailure { Snacks.show(Snack(R.string.backup_export_failed)) }
         }
     }
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        busy = true
-        scope.launch {
-            val result = runCatching { SettingsBackup.read(context, uri) }
-            busy = false
-            result.onSuccess { files ->
-                if (files.isEmpty()) Snacks.show(Snack(R.string.backup_empty)) else incoming = files
-            }.onFailure {
-                Snacks.show(Snack(if (it is SettingsJson.BadFile) R.string.backup_not_ours else R.string.backup_import_failed))
-            }
-        }
-    }
+    val import = settingsImport()
 
     SettingsGroup(title = stringResource(R.string.settings_header_storage)) {
         row("cache") {
@@ -218,11 +204,9 @@ internal fun DataPage() {
             }
         }
         row("import") {
-            NavRow(stringResource(R.string.backup_import), stringResource(R.string.backup_import_summary), trailing = null) {
-                importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
-            }
+            NavRow(stringResource(R.string.backup_import), stringResource(R.string.backup_import_summary), trailing = null, onClick = import.pick)
         }
-        if (busy) row { Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
+        if (busy || import.busy) row { Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
     }
     SettingsNote(stringResource(R.string.backup_note))
     SettingsGroup(title = stringResource(R.string.header_pending)) {
@@ -266,6 +250,30 @@ internal fun DataPage() {
             dismissButton = { TextButton(onClick = { confirmDrafts = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+internal class SettingsImport(val busy: Boolean, val pick: () -> Unit)
+
+/** asks for the file and once more before it replaces anything */
+@Composable
+internal fun settingsImport(): SettingsImport {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var incoming by remember { mutableStateOf<Map<String, Map<String, Any>>?>(null) }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch {
+            val result = runCatching { SettingsBackup.read(context, uri) }
+            busy = false
+            result.onSuccess { files ->
+                if (files.isEmpty()) Snacks.show(Snack(R.string.backup_empty)) else incoming = files
+            }.onFailure {
+                Snacks.show(Snack(if (it is SettingsJson.BadFile) R.string.backup_not_ours else R.string.backup_import_failed))
+            }
+        }
+    }
     incoming?.let { files ->
         val count = files.values.sumOf { it.size }
         AlertDialog(
@@ -282,26 +290,22 @@ internal fun DataPage() {
             dismissButton = { TextButton(onClick = { incoming = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    return SettingsImport(busy) { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
 }
 
 @Composable
 internal fun AccountPage(main: MainViewModel) {
     val session by AppGraph.session.state.collectAsStateWithLifecycle()
     val active by AppGraph.session.active.collectAsStateWithLifecycle()
-    val login = active?.takeIf { it != Session.UNKNOWN }?.let(Session::loginOf)
+    val accounts by AppGraph.session.accounts.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf(false) }
+    val signedIn = session == Session.Kind.ACCOUNT
     SettingsGroup {
-        row("account") {
-            InfoRow(
-                when (session) {
-                    Session.Kind.DEMO -> stringResource(R.string.account_demo)
-                    Session.Kind.GUEST, Session.Kind.SIGNED_OUT -> stringResource(R.string.account_guest)
-                    else -> login?.let { stringResource(R.string.account_signed_in, it) } ?: stringResource(R.string.account_signed_in_unknown)
-                },
-            )
-        }
+        if (signedIn) row("accounts") { Column { accounts.forEach { AccountRow(main, it, active) } } }
+        else row("account") { InfoRow(stringResource(if (session == Session.Kind.DEMO) R.string.account_demo else R.string.account_guest)) }
+        row("addAccount") { AddAccountRow(main, first = !signedIn) }
     }
-    val unsent = AppGraph.outbox.state.collectAsStateWithLifecycle().value.count { it.account == null || it.account == active }
+    if (signedIn) SettingsNote(stringResource(R.string.accounts_note))
     if (session == Session.Kind.ACCOUNT || session == Session.Kind.DEMO) {
         androidx.compose.material3.OutlinedButton(
             onClick = { confirm = true },
@@ -310,24 +314,30 @@ internal fun AccountPage(main: MainViewModel) {
         ) { Text(stringResource(if (session == Session.Kind.DEMO) R.string.leave_demo else R.string.sign_out)) }
     }
     if (session == Session.Kind.ACCOUNT) SettingsNote(stringResource(R.string.account_note))
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(stringResource(if (session == Session.Kind.DEMO) R.string.leave_demo_title else R.string.sign_out_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (unsent > 0) Text(pluralStringResource(R.plurals.sign_out_unsent, unsent, unsent), color = MaterialTheme.colorScheme.error)
-                    Text(stringResource(R.string.sign_out_drafts))
-                    if (session == Session.Kind.ACCOUNT) {
-                        Text(stringResource(R.string.sign_out_token))
-                        TextButton(onClick = { main.webLink = "${Hosts.web}/settings/tokens" }) { Text(stringResource(R.string.sign_out_revoke)) }
-                    }
+    if (confirm) SignOutDialog(main) { confirm = false }
+}
+
+@Composable
+internal fun SignOutDialog(main: MainViewModel, onDismiss: () -> Unit) {
+    val session by AppGraph.session.state.collectAsStateWithLifecycle()
+    val active by AppGraph.session.active.collectAsStateWithLifecycle()
+    val unsent = AppGraph.outbox.state.collectAsStateWithLifecycle().value.count { it.account == null || it.account == active }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (session == Session.Kind.DEMO) R.string.leave_demo_title else R.string.sign_out_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (unsent > 0) Text(pluralStringResource(R.plurals.sign_out_unsent, unsent, unsent), color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.sign_out_drafts))
+                if (session == Session.Kind.ACCOUNT) {
+                    Text(stringResource(R.string.sign_out_token))
+                    TextButton(onClick = { main.webLink = "${Hosts.web}/settings/tokens" }) { Text(stringResource(R.string.sign_out_revoke)) }
                 }
-            },
-            confirmButton = { TextButton(onClick = { confirm = false; main.signOut() }) { Text(stringResource(if (session == Session.Kind.DEMO) R.string.leave_demo else R.string.sign_out)) } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onDismiss(); main.signOut() }) { Text(stringResource(if (session == Session.Kind.DEMO) R.string.leave_demo else R.string.sign_out)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
@@ -378,6 +388,7 @@ private const val REPO = "https://github.com/ProfessorEngineergit/tentako"
     Palette.TOKYO_NIGHT -> R.string.palette_tokyo_night
     Palette.ROSE_PINE -> R.string.palette_rose_pine
     Palette.ONE -> R.string.palette_one
+    Palette.MONOKAI -> R.string.palette_monokai
 }
 
 @StringRes internal fun accentText(a: Accent) = when (a) {

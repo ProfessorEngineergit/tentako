@@ -1,10 +1,13 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.features.repos.shareText
+import io.github.professorengineergit.tentako.features.issues.IssueActions
+import io.github.professorengineergit.tentako.features.issues.AttachButton
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.pluralStringResource
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -149,12 +152,26 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
     var composing by rememberSaveable { mutableStateOf(false) }
     var confirmClose by rememberSaveable { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<Action?>(null) }
+    // the one the tabs use
+    val inbox: InboxViewModel = viewModel { InboxViewModel() }
+    val inboxState by inbox.state.collectAsStateWithLifecycle()
+    val entry = inboxState.entryOf(model.repository, model.number)
+    var snoozing by rememberSaveable { mutableStateOf(false) }
     val low = lowWindow()
     val guest = AppGraph.session.guest
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val block = thread?.let { t -> Features.all.firstNotNullOfOrNull { it.commentBlock(t) } }
+
+    // a quote is there to be answered
+    val quoted by IssueActions.quoted.collectAsStateWithLifecycle()
+    var focus by remember { mutableStateOf(false) }
+    LaunchedEffect(quoted, block) {
+        if (quoted != model.draftKey || thread == null) return@LaunchedEffect
+        IssueActions.quoted.value = null
+        if (block == null) { focus = true; composing = true } else Snacks.show(Snack(R.string.issues_snack_quoted))
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -163,12 +180,12 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
                 navigationIcon = { IconButton(onClick = { main.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 title = { ThreadPlace(model.repository, model.number, main) },
                 actions = {
-                    val context = LocalContext.current
-                    IconButton(onClick = {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, webUrl)
-                        context.startActivity(Intent.createChooser(send, null))
-                    }) { Icon(TentakoIcons.Share, stringResource(R.string.share)) }
-                    ThreadMenu(state, model, main, webUrl, onSheet = { sheet = it }, onConfirmClose = { confirmClose = true }) {
+                    if (entry != null) IconButton(onClick = { inbox.done(entry); main.back() }) { Icon(TentakoIcons.Done, stringResource(R.string.action_done)) }
+                    val snoozed = entry != null && inboxState.isSnoozed(entry)
+                    ThreadMenu(
+                        state, model, main, webUrl, onSheet = { sheet = it }, onConfirmClose = { confirmClose = true },
+                        snooze = entry?.let { if (snoozed) R.string.threads_wake to { inbox.wake(listOf(it)) } else R.string.action_snooze to { snoozing = true } },
+                    ) {
                         scope.launch { list.scrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) }
                     }
                 },
@@ -176,9 +193,9 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
             )
         },
         // low windows keep their height for the text
-        bottomBar = { if (thread != null && !low) CommentBar(model, block, guest) { if (guest) main.leaveGuest() else composing = true } },
+        bottomBar = { if (thread != null && !low) CommentBar(model, block, guest) { if (guest) main.leaveGuest() else { focus = false; composing = true } } },
         floatingActionButton = {
-            if (thread != null && low && block == null && !guest) FloatingActionButton(onClick = { composing = true }) {
+            if (thread != null && low && block == null && !guest) FloatingActionButton(onClick = { focus = false; composing = true }) {
                 Icon(Icons.Outlined.Edit, stringResource(R.string.write_comment))
             }
         },
@@ -214,7 +231,11 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
     }
 
     sheet?.let { action -> ActionSheet(action) { sheet = null } }
-    if (composing) Composer(model, low, onDismiss = { composing = false }, onUploadOnWeb = { main.webLink = webUrl })
+    if (composing) Composer(model, low, focus, onDismiss = { composing = false }, onUploadOnWeb = { main.webLink = webUrl })
+    if (snoozing) SnoozeSheet(onDismiss = { snoozing = false }) { until ->
+        snoozing = false
+        entry?.let { inbox.snooze(it, until); main.back() }
+    }
     if (confirmClose) AlertDialog(
         onDismissRequest = { confirmClose = false },
         title = { Text(stringResource(R.string.confirm_close_pr)) },
@@ -224,55 +245,80 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
     )
 }
 
-/** repository and number first, the owner small below. A tap leads to the repository */
+/** Repository and number first, the owner small below. Each leads to its own page, together they fill the height of the bar */
 @Composable
 private fun ThreadPlace(repository: String, number: Int, main: MainViewModel) {
-    val label = stringResource(R.string.threads_open_repository)
-    Column(
-        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClickLabel = label) { main.openLink("${Hosts.web}/$repository") }.padding(horizontal = 4.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        RepoLabel(repository.substringAfter('/'), number, MaterialTheme.typography.titleMedium, MaterialTheme.colorScheme.onSurface)
-        Text(
-            repository.substringBefore('/'), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+    val owner = repository.substringBefore('/')
+    @Composable
+    fun Part(label: String, url: String, align: Alignment, content: @Composable () -> Unit) = Box(
+        Modifier.heightIn(min = 32.dp).widthIn(min = 96.dp).clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClickLabel = label) { main.openLink(url) }.padding(horizontal = 4.dp),
+        contentAlignment = align,
+    ) { content() }
+    Column {
+        Part(stringResource(R.string.threads_open_repository), "${Hosts.web}/$repository", Alignment.BottomStart) {
+            RepoLabel(repository.substringAfter('/'), number, MaterialTheme.typography.titleMedium, MaterialTheme.colorScheme.onSurface)
+        }
+        Part(stringResource(R.string.open_profile, owner), "${Hosts.web}/$owner", Alignment.TopStart) {
+            Text(owner, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
+/** the ways to close or reopen a thread, with the words for doing just that and for a comment before it */
+private class StateChange(val kind: Outbox.Kind, val label: Int, val withComment: Int)
+
+private fun stateChanges(state: ItemState?, isPullRequest: Boolean): List<StateChange> = when (state) {
+    ItemState.OPEN, ItemState.DRAFT -> if (isPullRequest) listOf(StateChange(Outbox.Kind.CLOSE, R.string.close_pull_request, R.string.comment_and_close)) else listOf(
+        StateChange(Outbox.Kind.CLOSE, R.string.close_completed, R.string.comment_and_close),
+        StateChange(Outbox.Kind.CLOSE_NOT_PLANNED, R.string.close_not_planned, R.string.comment_and_close_not_planned),
+    )
+    ItemState.CLOSED, ItemState.NOT_PLANNED -> listOf(StateChange(Outbox.Kind.REOPEN, R.string.reopen, R.string.comment_and_reopen))
+    else -> emptyList()
+}
+
+/** what may be done to the state of this thread. Permission unknown yet = offered, GitHub decides */
 @Composable
-private fun ThreadMenu(state: DetailState, model: DetailViewModel, main: MainViewModel, webUrl: String, onSheet: (Action) -> Unit, onConfirmClose: () -> Unit, onNewest: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val thread = state.loaded?.value
+private fun allowedChanges(state: DetailState, model: DetailViewModel): List<StateChange> {
+    val thread = state.loaded?.value ?: return emptyList()
     val me by IssuesStore.viewer.collectAsState()
     val meta by remember(model) { IssuesStore.meta(model.repository, model.number) }.collectAsState(IssuesStore.MetaState())
+    val may = !AppGraph.session.guest && (meta.loaded?.value?.permission?.canTriage != false || (me != null && thread.author == me))
+    return if (may) stateChanges(state.state, thread.isPullRequest) else emptyList()
+}
+
+@Composable
+private fun ThreadMenu(
+    state: DetailState, model: DetailViewModel, main: MainViewModel, webUrl: String, onSheet: (Action) -> Unit, onConfirmClose: () -> Unit,
+    /** for a thread in the inbox: word and action */
+    snooze: Pair<Int, () -> Unit>?,
+    onNewest: () -> Unit,
+) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    val thread = state.loaded?.value
+    val changes = allowedChanges(state, model)
     @Composable
-    fun Entry(text: Int, onClick: () -> Unit) = DropdownMenuItem(text = { Text(stringResource(text)) }, onClick = { open = false; onClick() })
+    fun Entry(text: Int, danger: Boolean = false, onClick: () -> Unit) =
+        DropdownMenuItem(text = { Text(stringResource(text), color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified) }, onClick = { open = false; onClick() })
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             // a few comments are quicker to scroll
-            if ((thread?.comments?.size ?: 0) > 5) Entry(R.string.threads_newest_comment, onNewest)
-            val current = state.state
-            // unknown yet = offered, GitHub decides
-            val may = !AppGraph.session.guest && (meta.loaded?.value?.permission?.canTriage != false || (me != null && thread?.author == me))
-            if (thread != null && current != null && may) when (current) {
-                ItemState.OPEN, ItemState.DRAFT -> if (thread.isPullRequest) Entry(R.string.close_pull_request) {
+            if ((thread?.comments?.size ?: 0) > 5) Entry(R.string.threads_newest_comment, onClick = onNewest)
+            snooze?.let { (label, run) -> Entry(label, onClick = run) }
+            changes.forEach { change ->
+                Entry(change.label) {
                     // undo is the way back, without it ask first
-                    if (AppGraph.settings.value.undoSeconds > 0) model.change(Outbox.Kind.CLOSE) else onConfirmClose()
-                } else {
-                    Entry(R.string.close_completed) { model.change(Outbox.Kind.CLOSE) }
-                    Entry(R.string.close_not_planned) { model.change(Outbox.Kind.CLOSE_NOT_PLANNED) }
+                    if (thread?.isPullRequest == true && change.kind == Outbox.Kind.CLOSE && AppGraph.settings.value.undoSeconds == 0) onConfirmClose() else model.change(change.kind)
                 }
-                ItemState.CLOSED, ItemState.NOT_PLANNED -> Entry(R.string.reopen) { model.change(Outbox.Kind.REOPEN) }
-                else -> Unit
             }
             thread?.let { t ->
                 Features.all.flatMap { it.threadActions(t) }.forEach { action ->
-                    Entry(action.label) { if (action.sheet != null) onSheet(action) else action.run(main) }
+                    Entry(action.label, action.danger) { if (action.sheet != null) onSheet(action) else action.run(main) }
                 }
             }
+            Entry(R.string.share) { shareText(context, webUrl) }
             Entry(R.string.copy_link) { copyText(webUrl, "link") }
             Entry(R.string.open_in_web) { main.webLink = webUrl }
         }
@@ -419,7 +465,13 @@ private fun Opening(state: DetailState, thread: Thread, model: DetailViewModel, 
         val opening = remember(thread) { Comment(thread.author, thread.body, thread.createdAt, url = thread.webUrl, raw = thread.raw) }
         PostHeader(
             thread.author, thread.createdAt, association = thread.authorAssociation,
-            menu = if (thread.body.isBlank()) null else ({ CommentMenu(Features.all.flatMap { it.commentActions(thread, opening) }, main, onSheet) }),
+            menu = {
+                // editing appears once it is known who is asking
+                val me by IssuesStore.viewer.collectAsState()
+                val meta by remember(thread.repository, thread.number) { IssuesStore.meta(thread.repository, thread.number) }.collectAsState(IssuesStore.MetaState())
+                val actions = remember(thread, opening, me, meta) { Features.all.flatMap { it.commentActions(thread, opening) } }
+                CommentMenu(actions, main, onSheet)
+            },
         )
         ThreadLabels(thread, main)
         if (thread.body.isBlank()) Text(stringResource(R.string.no_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -521,7 +573,7 @@ private fun PendingItem(item: Outbox.Pending, isPullRequest: Boolean, model: Det
 /** draft is saved while typing; send is undoable for a few seconds. The text scrolls, the buttons never leave the screen */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Composer(model: DetailViewModel, low: Boolean, onDismiss: () -> Unit, onUploadOnWeb: () -> Unit) {
+private fun Composer(model: DetailViewModel, low: Boolean, focus: Boolean, onDismiss: () -> Unit, onUploadOnWeb: () -> Unit) {
     val confirm = rememberConfirm()
     // own copy, a text field must not wait for a flow
     var text by remember { mutableStateOf(model.draft.value) }
@@ -530,8 +582,7 @@ private fun Composer(model: DetailViewModel, low: Boolean, onDismiss: () -> Unit
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.keepDraft() }
     DisposableEffect(model) { onDispose { model.keepDraft() } }
     var preview by rememberSaveable { mutableStateOf(false) }
-    var attach by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
+    val state by model.state.collectAsStateWithLifecycle()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = if (low) 4.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(if (low) 4.dp else 12.dp)) {
             if (!low) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -548,16 +599,39 @@ private fun Composer(model: DetailViewModel, low: Boolean, onDismiss: () -> Unit
                     else MarkdownText(text)
                 }
             } else {
-                val thread = model.state.collectAsStateWithLifecycle().value.loaded?.value
+                val thread = state.loaded?.value
                 MarkdownField(
                     text, set, stringResource(R.string.comment_placeholder), model.repository, Modifier.weight(1f, fill = false),
-                    minLines = if (low) 1 else 6, marks = !low, soft = true,
+                    minLines = if (low) 1 else 6, marks = !low, soft = true, focus = focus,
                     // whoever wrote last is the most likely one
                     known = remember(thread) { thread?.let { t -> (t.comments.asReversed().map { it.author } + t.author).distinct() }.orEmpty() },
                 )
             }
+            // large text needs the room: without the icon, and on a line of its own
+            val large = LocalDensity.current.fontScale >= 1.5f
+            val changes = allowedChanges(state, model)
+            @Composable
+            fun Send(modifier: Modifier) = Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+                // the menu keeps its place, the word gives way
+                Button(onClick = { confirm.send { model.send(text); onDismiss() } }, enabled = text.isNotBlank(), modifier = Modifier.weight(1f, fill = false)) {
+                    if (!large) {
+                        Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(stringResource(R.string.comment), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (changes.isNotEmpty()) Box {
+                    var more by remember { mutableStateOf(false) }
+                    IconButton(onClick = { more = true }, enabled = text.isNotBlank()) { Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.more)) }
+                    DropdownMenu(more, { more = false }) {
+                        changes.forEach { change ->
+                            DropdownMenuItem(text = { Text(stringResource(change.withComment)) }, onClick = { more = false; confirm.send { model.send(text, change.kind); onDismiss() } })
+                        }
+                    }
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { attach = true }) { Icon(TentakoIcons.Attach, stringResource(R.string.attach)) }
+                AttachButton(text, set) { model.keepDraft(); onUploadOnWeb() }
                 SavedRepliesButton(text) { reply -> set(text + (if (text.isEmpty() || text.endsWith("\n")) "" else "\n\n") + reply); preview = false }
                 if (low) IconButton(onClick = { preview = !preview }) {
                     if (preview) Icon(Icons.Outlined.Edit, stringResource(R.string.write)) else Icon(RepoIcons.Eye, stringResource(R.string.preview))
@@ -569,39 +643,10 @@ private fun Composer(model: DetailViewModel, low: Boolean, onDismiss: () -> Unit
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(horizontal = 4.dp).alpha(if (cut) 0f else 1f),
                 )
-                Button(onClick = { confirm.send { model.send(text); onDismiss() } }, enabled = text.isNotBlank()) {
-                    // large text needs the room
-                    if (LocalDensity.current.fontScale < 1.5f) {
-                        Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(stringResource(R.string.comment), maxLines = 1)
-                }
+                if (!large || low) Send(Modifier)
             }
+            if (large && !low) Send(Modifier.align(Alignment.End))
         }
-    }
-    if (attach) {
-        // no upload API for apps, so explain and offer the two workarounds
-        AlertDialog(
-            onDismissRequest = { attach = false },
-            title = { Text(stringResource(R.string.attach_title)) },
-            text = { Text(stringResource(R.string.attach_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    attach = false
-                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("comment", text))
-                    model.keepDraft()
-                    Snacks.show(Snack(R.string.copied_for_web))
-                    onUploadOnWeb()
-                }) { Text(stringResource(R.string.attach_on_web)) }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    attach = false
-                    set(text + (if (text.isEmpty() || text.endsWith("\n")) "" else "\n") + "[](https://)")
-                }) { Text(stringResource(R.string.attach_link)) }
-            },
-        )
     }
 }
 
@@ -623,7 +668,7 @@ private fun CommentMenu(actions: List<Action>, main: MainViewModel, onSheet: (Ac
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             actions.forEach { action ->
-                DropdownMenuItem(text = { Text(stringResource(action.label)) }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(action.label), color = if (action.danger) MaterialTheme.colorScheme.error else Color.Unspecified) }, onClick = {
                     open = false
                     if (action.sheet != null) onSheet(action) else action.run(main)
                 })

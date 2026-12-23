@@ -6,8 +6,8 @@
     <string name="onb_next">Next</string>
     <string name="onb_start">Get started</string>
     <string name="onb_setup_title">Quick setup</string>
-    <string name="onb_setup_text">A few quick choices. You can change everything later in the settings.</string>
-    <string name="onb_layout_hint">Tap and hold the tab bar any time to switch.</string>
+    <string name="onb_setup_text">A few quick choices. You find all of them later under You, behind the gear.</string>
+    <string name="onb_layout_hint">You can switch any time: tap the layout icon at the top right.</string>
     <string name="onb_look">Look</string>
     <string name="onb_theme_system">System</string>
     <string name="onb_theme_light">Light</string>
@@ -56,6 +56,9 @@
     <string name="about_news">What’s new</string>
     <string name="about_news_summary">See the short tour of this version again</string>
     <string name="onb_4_title">Even better: widgets.</string>
-    <string name="onb_4_text">Eight of them for your home screen. Colours, corners, density, content: every one looks the way you want.</string>
+    <string name="onb_4_text">Eight of them for your home screen. Colors, corners, density, content: every one looks the way you want.</string>
     <string name="news_widgets_button">See the widgets</string>
+    <string name="onb_load">Load settings from a file</string>
+    <string name="signin_browser_why">GitHub\'s page asks for a lot because there are no smaller permissions for private repositories and notifications. Tentako only does what you tap.</string>
+    <string name="signin_other_account">In the browser you have to be signed in to GitHub as the other account, or you end up with this one again.</string>
 </resources>

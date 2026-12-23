@@ -88,4 +88,8 @@
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>
     </plurals>
+    <string name="more_offline_kept">Offline copy · %1$s</string>
+    <string name="more_offline_update_all">Update all</string>
+    <string name="more_offline_updating_all">Updating all offline copies</string>
+    <string name="more_offline_moved">Changed on GitHub since</string>
 </resources>

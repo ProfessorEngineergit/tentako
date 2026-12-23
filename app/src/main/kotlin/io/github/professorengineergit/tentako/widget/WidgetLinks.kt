@@ -3,11 +3,11 @@ package io.github.professorengineergit.tentako.widget
 import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.core.GitHubLinks
 import java.net.URLEncoder
-import java.time.LocalDate
 
 /** [Url]: github.com link, routed natively or to the web. [Section]: no link of its own, passed as an extra. */
 sealed interface WidgetTarget {
-    data class Url(val url: String) : WidgetTarget
+    /** [thread]: the notification it stands for */
+    data class Url(val url: String, val thread: String? = null) : WidgetTarget
     data class Section(val name: String) : WidgetTarget
 
     companion object {
@@ -27,11 +27,6 @@ object WidgetLinks {
     const val HOME = "home"
 
     fun profile(login: String): WidgetTarget = if (GitHubLinks.isLogin(login)) WidgetTarget.Url("${Hosts.web}/$login") else WidgetTarget.App
-
-    /** like clicking a range on GitHub's graph */
-    fun contributions(login: String, from: LocalDate, to: LocalDate): WidgetTarget =
-        if (GitHubLinks.isLogin(login)) WidgetTarget.Url("${Hosts.web}/$login?tab=overview&from=$from&to=$to")
-        else WidgetTarget.App
 
     fun actions(repository: String): WidgetTarget =
         if (GitHubLinks.isRepository(repository)) WidgetTarget.Url("${Hosts.web}/$repository/actions") else WidgetTarget.App

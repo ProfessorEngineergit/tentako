@@ -23,7 +23,8 @@ class Connectivity(context: Context) {
             }
 
             override fun onLost(network: Network) {
-                current.value = read()
+                // asking the system in here can still answer with the lost one. A replacement announces itself above
+                current.value = Status(online = false, unmetered = false)
             }
         })
     }

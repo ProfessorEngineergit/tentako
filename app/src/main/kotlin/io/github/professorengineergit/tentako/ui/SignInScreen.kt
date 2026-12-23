@@ -1,5 +1,15 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.Session
+import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.core.DeviceFlow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
+import android.widget.Toast
+import android.os.Build
+import android.content.ClipboardManager
+import android.content.ClipData
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +71,8 @@ fun SignInScreen(main: MainViewModel, modifier: Modifier = Modifier, adding: Boo
     var server by rememberSaveable { mutableStateOf("") }
     // for people who prefer a token, and for servers of their own
     var byToken by rememberSaveable { mutableStateOf(!main.canUseBrowserSignIn || main.tokenDraft.isNotEmpty()) }
+    // from the demo or as a guest it is the first one
+    val another = adding && AppGraph.session.state.collectAsStateWithLifecycle().value == Session.Kind.ACCOUNT
     val serverKnown = !enterprise || Hosts.normalize(server) != null
     val ready = main.tokenDraft.isNotBlank() && serverKnown && !main.signingIn
     val submit = { if (ready) main.useToken(main.tokenDraft, server.takeIf { enterprise }) }
@@ -76,28 +88,18 @@ fun SignInScreen(main: MainViewModel, modifier: Modifier = Modifier, adding: Boo
 
         val code = main.deviceCode
         if (code != null) {
-            Text(stringResource(R.string.enter_code))
-            SelectionContainer { Text(code.userCode, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold) }
-            val context = androidx.compose.ui.platform.LocalContext.current
-            Button(onClick = {
-                // GitHub's page wants the code typed in, so have it ready on the clipboard
-                val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("GitHub code", code.userCode))
-                if (android.os.Build.VERSION.SDK_INT < 33) {
-                    android.widget.Toast.makeText(context, R.string.signin_code_copied, android.widget.Toast.LENGTH_SHORT).show()
-                }
-                main.webLink = code.verificationUri
-            }) { Text(stringResource(R.string.open_github)) }
-            LoadingIndicator()
-            TextButton(onClick = main::cancelSignIn) { Text(stringResource(R.string.cancel)) }
+            CodeSteps(code, main, another)
             return@Column
         }
         if (main.canUseBrowserSignIn) {
             Button(onClick = main::signInWithBrowser, enabled = !main.signingIn, modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()) { Text(stringResource(R.string.sign_in)) }
-            Text(
-                stringResource(R.string.signin_browser_how), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 480.dp),
-            )
+            if (another) OtherAccountHint()
+            listOf(R.string.signin_browser_how, R.string.signin_browser_why).forEach {
+                Text(
+                    stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 480.dp),
+                )
+            }
         }
         if (main.signingIn) LoadingIndicator()
         main.signInError?.let { Text(it.message(), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
@@ -168,3 +170,41 @@ fun SignInScreen(main: MainViewModel, modifier: Modifier = Modifier, adding: Boo
 }
 
 private const val NEW_TOKEN_PATH = "/settings/tokens/new?description=Tentako&scopes=notifications,repo,read:org,user,gist,workflow,security_events,project"
+
+@Composable
+private fun OtherAccountHint() = Text(
+    stringResource(R.string.signin_other_account), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 480.dp),
+)
+
+/** the code is on the clipboard before anybody has to ask for it */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CodeSteps(code: DeviceFlow.Code, main: MainViewModel, another: Boolean) {
+    if (main.signInConfirmed) {
+        LoadingIndicator()
+        Text(stringResource(R.string.signin_confirmed), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        return
+    }
+    val context = LocalContext.current
+    val copy = { context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("GitHub code", code.userCode)) }
+    // once per code, turning the phone must not overwrite what was copied since
+    var copied by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(code.userCode) { if (copied != code.userCode) { copy(); copied = code.userCode } }
+    val network by AppGraph.connectivity.state.collectAsStateWithLifecycle()
+    Text(stringResource(R.string.enter_code))
+    SelectionContainer { Text(code.userCode, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold) }
+    Text(stringResource(R.string.signin_code_copied), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
+    if (another) OtherAccountHint()
+    Button(onClick = { copy(); main.webLink = code.verificationUri }, modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()) { Text(stringResource(R.string.open_github)) }
+    FilledTonalButton(onClick = {
+        copy()
+        // newer versions show it themselves
+        if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.signin_code_copied, Toast.LENGTH_SHORT).show()
+    }, modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()) { Text(stringResource(R.string.signin_copy_code)) }
+    LoadingIndicator()
+    Text(
+        stringResource(if (network.online) R.string.signin_waiting else R.string.signin_waiting_offline),
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+    )
+    TextButton(onClick = main::cancelSignIn) { Text(stringResource(R.string.cancel)) }
+}

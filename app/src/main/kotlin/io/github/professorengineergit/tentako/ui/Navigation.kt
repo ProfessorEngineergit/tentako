@@ -330,7 +330,7 @@ fun TopTabs(tabs: List<TabSpec>, selected: TabId?, labels: TabLabels, onSelect: 
 }
 
 @Composable
-fun DrawerTabs(tabs: List<TabSpec>, selected: TabId?, onSelect: (TabSpec) -> Unit, onLayout: () -> Unit) {
+fun DrawerTabs(tabs: List<TabSpec>, selected: TabId?, onSelect: (TabSpec) -> Unit, onSettings: () -> Unit, onLayout: () -> Unit) {
     Column(Modifier.padding(horizontal = 12.dp).verticalScroll(rememberScrollState())) {
         Text(
             stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge,
@@ -351,6 +351,12 @@ fun DrawerTabs(tabs: List<TabSpec>, selected: TabId?, onSelect: (TabSpec) -> Uni
             selected = false,
             onClick = onLayout,
             icon = { Icon(LayoutIcons.Layout, null) },
+        )
+        NavigationDrawerItem(
+            label = { Text(stringResource(R.string.tab_settings)) },
+            selected = false,
+            onClick = onSettings,
+            icon = { Icon(Icons.Outlined.Settings, null) },
         )
     }
 }

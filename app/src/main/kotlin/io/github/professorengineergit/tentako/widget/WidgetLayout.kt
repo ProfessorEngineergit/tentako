@@ -1,6 +1,5 @@
 package io.github.professorengineergit.tentako.widget
 
-import kotlin.math.floor
 import kotlin.math.max
 
 enum class ListLayout {

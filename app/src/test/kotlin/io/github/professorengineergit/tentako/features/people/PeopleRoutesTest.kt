@@ -25,6 +25,11 @@ class PeopleRoutesTest {
         assertNull(route("Settings"))
     }
 
+    @Test fun aDiscussionCanBeNamedByItsTitle() {
+        assertEquals(listOf("octo/hello", "discussions", "titled", "A + B?"), route("octo", "hello", "discussions", query = mapOf("discussions_q" to "A+%2B+B%3F")))
+        assertEquals(listOf("octo/hello", "discussions"), route("octo", "hello", "discussions"))
+    }
+
     @Test fun invalidLoginsAreNotClaimed() {
         assertNull(route("-bad"))
         assertNull(route("bad-"))
@@ -51,6 +56,9 @@ class PeopleRoutesTest {
     @Test fun discussions() {
         assertEquals(listOf("octo/repo", "discussions"), route("octo", "repo", "discussions"))
         assertEquals(listOf("octo/repo", "discussions", "42"), route("octo", "repo", "discussions", "42"))
+        fun linked(anchor: String) = PeopleRoutes.route(listOf("octo", "repo", "discussions", "42"), mapOf("#" to anchor))
+        assertEquals(listOf("octo/repo", "discussions", "42", "123"), linked("discussioncomment-123"))
+        assertEquals(listOf("octo/repo", "discussions", "42"), linked("discussion-42"))
         assertNull(route("octo", "repo", "discussions", "categories"))
         assertNull(route("octo", "repo", "discussions", "0"))
         assertNull(route("octo", "repo", "issues"))

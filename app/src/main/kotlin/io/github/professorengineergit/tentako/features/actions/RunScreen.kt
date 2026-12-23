@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.layout.height
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -207,7 +208,7 @@ fun RunDetail(repository: String, runId: Long, attempt: Int?, main: MainViewMode
                         rerunPending = ActionsWrites.key(Change.RERUN_JOB, job.id) in state.active,
                         canRerun = !run.state.isActive && attempt == null,
                         onToggle = { expanded = if (job.id in expanded) expanded - job.id else expanded + job.id },
-                        onLog = { main.navigate(Route.Screen(ActionsFeature.id, ActionsLinks.log(repository, job.id))) },
+                        onLog = { step -> main.navigate(Route.Screen(ActionsFeature.id, ActionsLinks.log(repository, job.id, step))) },
                         onRerun = { if (settings.confirmRerun) confirm = Confirm.Rerun(failedOnly = false, jobId = job.id) else model.rerunJob(job, debug = false) },
                         onWeb = { main.webLink = job.webUrl },
                     ) }
@@ -404,8 +405,8 @@ private fun RunMenu(run: WorkflowRun, modifier: Modifier, onConfirm: (Confirm) -
             if (run.state.isActive) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.actions_force_cancel)) }, onClick = { more = false; onConfirm(Confirm.Cancel(force = true)) })
             } else {
-                DropdownMenuItem(text = { Text(stringResource(R.string.actions_delete_logs)) }, onClick = { more = false; onConfirm(Confirm.DeleteLogs) })
-                DropdownMenuItem(text = { Text(stringResource(R.string.actions_delete_run)) }, onClick = { more = false; onConfirm(Confirm.DeleteRun) })
+                DropdownMenuItem(text = { Text(stringResource(R.string.actions_delete_logs), color = MaterialTheme.colorScheme.error) }, onClick = { more = false; onConfirm(Confirm.DeleteLogs) })
+                DropdownMenuItem(text = { Text(stringResource(R.string.actions_delete_run), color = MaterialTheme.colorScheme.error) }, onClick = { more = false; onConfirm(Confirm.DeleteRun) })
             }
         }
     }
@@ -508,7 +509,7 @@ private fun levelLabel(level: AnnotationLevel) = when (level) {
 @Composable
 private fun JobRow(
     job: Job, open: Boolean, rerunPending: Boolean, canRerun: Boolean,
-    onToggle: () -> Unit, onLog: () -> Unit, onRerun: () -> Unit, onWeb: () -> Unit,
+    onToggle: () -> Unit, onLog: (step: Int?) -> Unit, onRerun: () -> Unit, onWeb: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -529,7 +530,7 @@ private fun JobRow(
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.actions_view_log)) }, onClick = { menu = false; onLog() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.actions_view_log)) }, onClick = { menu = false; onLog(null) })
                     if (canRerun && !job.state.isActive) DropdownMenuItem(text = { Text(stringResource(R.string.actions_rerun_job)) }, onClick = { menu = false; onRerun() })
                     if (job.webUrl.isNotEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.open_in_web)) }, onClick = { menu = false; onWeb() })
                 }
@@ -538,7 +539,14 @@ private fun JobRow(
         if (open) {
             Column(Modifier.padding(start = 28.dp, end = 16.dp, bottom = 8.dp)) {
                 job.steps.forEach { step ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // there is a log once the job is done, and only of what ran
+                    val logged = !job.state.isActive && step.state != RunState.SKIPPED
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                            .then(if (logged) Modifier.clickable(onClickLabel = stringResource(R.string.actions_view_log)) { onLog(step.number) } else Modifier)
+                            .heightIn(min = 40.dp).padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         RunStateIcon(step.state, size = 16.dp)
                         Text(
                             step.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -550,7 +558,7 @@ private fun JobRow(
                         }
                     }
                 }
-                TextButton(onClick = onLog) { Text(stringResource(R.string.actions_view_log)) }
+                TextButton(onClick = { onLog(null) }) { Text(stringResource(R.string.actions_view_log)) }
             }
         }
     }

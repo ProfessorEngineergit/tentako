@@ -24,6 +24,12 @@ class RepoPathsTest {
     }
 
     @Test
+    fun onlyFullCommitsAreShortened() {
+        assertEquals("3f2a9c1", shownRef("3f2a9c1d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39"))
+        listOf("main", "feature/svg-images", "v2.1.0", "deadbeef", "").forEach { assertEquals(it, shownRef(it)) }
+    }
+
+    @Test
     fun codeLinksKeepTheRefOpen() {
         assertEquals(listOf("octo/hello", "tree", "", "feature", "x", "src"), route("/octo/hello/tree/feature/x/src"))
         assertEquals(listOf("octo/hello", "blob", "", "main", "a.kt", "#L3-L5"), route("/octo/hello/blob/main/a.kt", mapOf("#" to "L3-L5")))
@@ -35,6 +41,9 @@ class RepoPathsTest {
     fun releasesSearchAndNew() {
         assertEquals(listOf("octo/hello", "releases", "tag", "v1/rc"), route("/octo/hello/releases/tag/v1/rc"))
         assertEquals(listOf("octo/hello", "releases", "latest"), route("/octo/hello/releases/latest"))
+        // how a notification names one
+        assertEquals(RepoPage.Release("octo/hello", null, 77), RepoPaths.decode(route("/octo/hello/releases", mapOf("release" to "77"))!!))
+        assertEquals(listOf("octo/hello", "releases"), route("/octo/hello/releases", mapOf("release" to "x")))
         assertEquals(RepoPage.Release("octo/hello", null, 77), RepoPaths.decode(RepoPaths.draft("octo/hello", 77)))
         assertEquals(RepoPage.Release("octo/hello", "draft"), RepoPaths.decode(RepoPaths.release("octo/hello", "draft")))
         assertEquals(listOf("search", "code", "foo bar"), route("/search", mapOf("q" to "foo+bar", "type" to "code")))

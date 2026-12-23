@@ -335,7 +335,10 @@ object WidgetSync {
             if (now - saved.attemptedAt in 0 until minAge) return saved
         }
         return try {
-            val loaded = AppGraph.api.read(WidgetApi.runsPath(repo), refresh = force, parse = WidgetApi::parseLatestRun)
+            val branch = AppGraph.api.read("/repos/$repo", refresh = false, parse = WidgetApi::parseDefaultBranch).value
+            var loaded = AppGraph.api.read(WidgetApi.runsPath(repo, branch), refresh = force, parse = WidgetApi::parseWorstRun)
+            // workflows that only run for tags leave the branch empty
+            if (loaded.value == null && branch != null) loaded = AppGraph.api.read(WidgetApi.runsPath(repo, null), refresh = force, parse = WidgetApi::parseWorstRun)
             RunsEntry(loaded.value, loaded.fetchedAt, loaded.stale != null, attemptedAt = now)
         } catch (e: GitHubException) {
             when (e.code) {

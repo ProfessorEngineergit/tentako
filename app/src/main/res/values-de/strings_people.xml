@@ -19,7 +19,6 @@
     <string name="people_add_file">Datei hinzufügen</string>
     <string name="people_answer">Antwort</string>
     <string name="people_answered">Beantwortet</string>
-    <string name="people_archived">Archiviert</string>
     <string name="people_body">Text</string>
     <string name="people_busy">Beschäftigt</string>
     <string name="people_busy_hint">Andere sehen, dass du später antworten könntest.</string>
@@ -95,7 +94,6 @@
     <string name="people_preset_focus">Konzentriert</string>
     <string name="people_preset_holiday">Im Urlaub</string>
     <string name="people_preset_sick">Krank</string>
-    <string name="people_private">Privat</string>
     <string name="people_profile">Profil</string>
     <string name="people_projects">Projekte</string>
     <string name="people_public">Öffentlich</string>
@@ -285,5 +283,31 @@
     <plurals name="people_upvotes">
         <item quantity="one">%d Stimme</item>
         <item quantity="other">%d Stimmen</item>
+    </plurals>
+    <string name="people_edit_discussion">Diskussion bearbeiten</string>
+    <string name="people_delete_discussion_title">Diskussion löschen?</string>
+    <string name="people_delete_discussion_text">„%1$s“ und alle Kommentare darin werden gelöscht. GitHub kann das nicht wiederherstellen.</string>
+    <string name="people_close_resolved">Als gelöst schließen</string>
+    <string name="people_close_outdated">Als veraltet schließen</string>
+    <string name="people_closed">Geschlossen</string>
+    <string name="people_closed_resolved">Als gelöst geschlossen</string>
+    <string name="people_closed_outdated">Als veraltet geschlossen</string>
+    <string name="people_closed_duplicate">Als Duplikat geschlossen</string>
+    <string name="people_snack_discussion_saved">Diskussion gespeichert</string>
+    <string name="people_snack_discussion_closed">Diskussion geschlossen</string>
+    <string name="people_snack_discussion_reopened">Diskussion wieder geöffnet</string>
+    <string name="people_snack_discussion_deleted">Diskussion gelöscht</string>
+    <string name="people_comment_not_loaded">Kommentar nicht geladen</string>
+    <string name="people_set_status">Status setzen</string>
+    <string name="people_no_mail_app">Keine E-Mail-App gefunden</string>
+    <string name="feed_filter">Filtern</string>
+    <string name="feed_show_all">Alle %1$d zeigen</string>
+    <string name="feed_show_people">Zeigen, wer</string>
+    <string name="people_copy_file">%1$s kopieren</string>
+    <string name="people_find">Jemanden finden</string>
+    <string name="people_clear">Leeren</string>
+    <plurals name="people_searched_first">
+        <item quantity="one">Nur die erste Person wurde durchsucht.</item>
+        <item quantity="other">Nur die ersten %1$d Personen wurden durchsucht.</item>
     </plurals>
 </resources>

@@ -1,7 +1,7 @@
 package io.github.professorengineergit.tentako.widget
 
+import io.github.professorengineergit.tentako.data.Session
 import io.github.professorengineergit.tentako.core.ItemState
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -56,18 +56,44 @@ class WidgetApiTest {
         assertEquals("Kotlin", row.language)
     }
 
-    @Test fun parsesTheLatestRun() {
+    @Test fun parsesARun() {
         val body = """{"total_count": 120, "workflow_runs": [{"id": 9876543210, "name": "CI", "display_title": "Fix the build",
             "head_branch": "main", "status": "completed", "conclusion": "failure", "run_number": 311, "event": "push",
             "actor": {"login": "coral"}, "updated_at": "2026-12-01T10:00:00Z",
             "html_url": "https://github.com/octo/ink/actions/runs/9876543210"}]}"""
-        val run = WidgetApi.parseLatestRun(body)!!
+        val run = WidgetApi.parseWorstRun(body)!!
         assertEquals(9876543210, run.id)
         assertEquals("Fix the build", run.name)
         assertEquals(CiState.FAILURE, run.state)
         assertEquals("main", run.branch)
         assertEquals("https://github.com/octo/ink/actions/runs/9876543210", run.url)
-        assertNull(WidgetApi.parseLatestRun("""{"total_count": 0, "workflow_runs": []}"""))
+        assertNull(WidgetApi.parseWorstRun("""{"total_count": 0, "workflow_runs": []}"""))
+    }
+
+    private fun run(id: Int, workflow: Int, conclusion: String, event: String = "push") =
+        """{"id": $id, "workflow_id": $workflow, "name": "W$workflow", "status": "completed", "conclusion": "$conclusion", "event": "$event"}"""
+
+    @Test fun theWorstOfTheNewestRunsCounts() {
+        fun shown(vararg runs: String) = WidgetApi.parseWorstRun("""{"workflow_runs": [${runs.joinToString()}]}""")?.id
+        // the lint is green and newest, the tests are not
+        assertEquals(8L, shown(run(9, 1, "success"), run(8, 2, "failure"), run(7, 1, "failure")))
+        // fixed since
+        assertEquals(9L, shown(run(9, 1, "success"), run(8, 1, "failure"), run(7, 2, "success")))
+        // someone's pull request
+        assertEquals(8L, shown(run(9, 1, "failure", "pull_request"), run(8, 1, "success")))
+        assertNull(shown(run(9, 1, "failure", "pull_request_target")))
+    }
+
+    @Test fun defaultBranch() {
+        assertEquals("trunk", WidgetApi.parseDefaultBranch("""{"id": 1, "default_branch": "trunk"}"""))
+        assertNull(WidgetApi.parseDefaultBranch("{}"))
+    }
+
+    @Test fun twoRepositoriesOfTheSameNameShowTheirOwner() {
+        assertEquals(
+            mapOf("octo/ink" to "octo/ink", "Coral/Ink" to "Coral/Ink", "octo/reef" to "reef"),
+            ciNames(listOf("octo/ink", "Coral/Ink", "octo/reef")),
+        )
     }
 
     @Test fun foldsRunStates() {
@@ -92,7 +118,8 @@ class WidgetApiTest {
         assertEquals(SearchType.REPOSITORIES, WidgetApi.typeOf(WidgetApi.key(SearchType.REPOSITORIES, "user:@me")))
         assertEquals("/search/issues?q=is%3Aopen+label%3A%22good+first+issue%22&sort=updated&order=desc&per_page=30",
             WidgetApi.searchPath(SearchType.ISSUES, "is:open label:\"good first issue\""))
-        assertEquals("/repos/octo/ink/actions/runs?per_page=1&exclude_pull_requests=true", WidgetApi.runsPath("octo/ink"))
+        assertEquals("/repos/octo/ink/actions/runs?branch=release%2F1.0&per_page=50&exclude_pull_requests=true", WidgetApi.runsPath("octo/ink", "release/1.0"))
+        assertEquals("/repos/octo/ink/actions/runs?per_page=50&exclude_pull_requests=true", WidgetApi.runsPath("octo/ink", null))
         // reviews widget and review-requested PR widget share one request
         assertEquals(WidgetApi.REVIEWS_QUERY, WidgetApi.pullsQuery(PullsScope.REVIEW_REQUESTED))
     }
@@ -108,10 +135,16 @@ class WidgetApiTest {
         assertEquals(WidgetTarget.Section(WidgetLinks.SEARCH), WidgetLinks.search(SearchType.ISSUES, " "))
         assertEquals(WidgetTarget.Url("https://github.com/octo/ink/actions"), WidgetLinks.actions("octo/ink"))
         assertEquals(WidgetTarget.App, WidgetLinks.actions("../x"))
-        assertEquals(
-            WidgetTarget.Url("https://github.com/coral?tab=overview&from=2026-01-04&to=2026-02-07"),
-            WidgetLinks.contributions("coral", LocalDate.of(2026, 1, 4), LocalDate.of(2026, 2, 7)),
-        )
         assertEquals(WidgetTarget.App, WidgetLinks.profile("not a login"))
+    }
+
+    @Test fun theGraphAlwaysLeadsToThePerson() {
+        val coral = WidgetTarget.Url("https://github.com/coral")
+        val you = WidgetTarget.Section(WidgetLinks.YOU)
+        assertEquals(coral, profileTarget(GraphConfig.ME, CalendarEntry(login = "coral"), Session.Kind.ACCOUNT))
+        assertEquals(coral, profileTarget("coral", null, Session.Kind.ACCOUNT))
+        assertEquals(you, profileTarget(GraphConfig.ME, null, Session.Kind.ACCOUNT))
+        assertEquals(you, profileTarget("coral", null, Session.Kind.DEMO))
+        assertEquals(WidgetTarget.App, profileTarget("coral", null, Session.Kind.SIGNED_OUT))
     }
 }

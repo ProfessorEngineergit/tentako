@@ -36,6 +36,12 @@ class CiWidgetReceiver : TentakoWidgetReceiver() {
     override val glanceAppWidget = CiWidget()
 }
 
+/** without the owner, except where two repositories share a name */
+internal fun ciNames(repos: List<String>): Map<String, String> {
+    val short = repos.groupingBy { it.substringAfter('/').lowercase() }.eachCount()
+    return repos.associateWith { if (short.getValue(it.substringAfter('/').lowercase()) > 1) it else it.substringAfter('/') }
+}
+
 /** failure > waiting for someone > running > success, in the order of CheckState.worst */
 internal fun worstState(states: List<CiState>): CiState? = states.minByOrNull {
     when (it) {
@@ -71,7 +77,8 @@ internal fun CiContent(state: WidgetState) {
         val entries = config.repos.map { it to state.run(it) }
         val worst = worstState(entries.mapNotNull { it.second?.run?.state })
         val size = LocalSize.current
-        val title = config.style.title.ifEmpty { context.getString(R.string.widget_ci_title) }
+        val names = ciNames(config.repos)
+        val title = state.title(context.getString(R.string.widget_ci_title))
         val icon = worst?.let(::ciIcon) ?: R.drawable.widget_ic_checks
         // with nothing to show, say why
         val short = if (worst != null) null else problemText(context, entries.firstNotNullOfOrNull { it.second?.problem }, short = true)
@@ -95,9 +102,9 @@ internal fun CiContent(state: WidgetState) {
                 RowList(
                     shown, state.interactive, { it.first.hashCode().toLong() }, GlanceModifier.defaultWeight().fillMaxWidth(), config.showRefresh,
                     footer = updatedText(context, oldest?.fetchedAt, stale) != null,
-                    parts = { Triple(it.first.substringAfter('/'), true, false) },
+                    parts = { Triple(names.getValue(it.first), true, false) },
                 ) { (repo, entry) ->
-                    RunRow(repo, entry, config, state.interactive)
+                    RunRow(repo, names.getValue(repo), entry, config, state.interactive)
                 }
                 UpdatedLine(oldest?.fetchedAt, stale, GlanceModifier.padding(start = 4.dp, top = 6.dp))
             }
@@ -123,11 +130,10 @@ private fun CiBadge(worst: CiState?, label: String?, onClick: androidx.glance.ac
 }
 
 @Composable
-private fun RunRow(repo: String, entry: RunsEntry?, config: WidgetConfig, interactive: Boolean) {
+private fun RunRow(repo: String, name: String, entry: RunsEntry?, config: WidgetConfig, interactive: Boolean) {
     val context = LocalContext.current
     val run = entry?.run
     val fields = config.fields
-    val name = repo.substringAfter('/')
     if (run == null) {
         val text = when {
             entry == null -> context.getString(R.string.widget_loading)

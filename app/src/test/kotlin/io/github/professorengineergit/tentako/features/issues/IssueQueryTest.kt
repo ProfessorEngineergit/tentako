@@ -124,4 +124,15 @@ class IssueQueryTest {
         assertEquals(IssueFilter(createdByMe = true), IssueFilter().typed("author:@me"))
         assertEquals("assignee:*", IssueFilter().typed("assignee:*").text)
     }
+
+    @Test
+    fun staleSortAndSortsNobodyKnows() {
+        assertEquals(IssueSort.STALE, IssueFilter.parse("is:open sort:updated-asc").sort)
+        assertEquals(IssueSort.UPDATED, IssueFilter.parse("is:open sort:updated").sort)
+        val own = IssueFilter.parse("is:open sort:interactions-desc crash")
+        assertTrue(own.ownSort)
+        assertTrue("sort:interactions-desc" in own.query("o/r"))
+        assertEquals(own, IssueFilter.parse(own.visibleQuery()))
+        assertFalse(IssueFilter.parse("is:open sort:updated-asc").ownSort)
+    }
 }

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import kotlinx.serialization.json.Json
 import io.github.professorengineergit.tentako.core.GitHubApi
 import io.github.professorengineergit.tentako.core.GitHubException
 import io.github.professorengineergit.tentako.core.Loaded
@@ -94,6 +95,17 @@ object ReposSource {
         if (demo) return now(ReposDemo.contents(path) ?: throw GitHubException(404, "Not Found"))
         val at = if (path.isEmpty()) "" else "/${p(path)}"
         return api.read("/repos/$repo/contents$at?ref=${q(ref)}", refresh, parse = ReposJson::contents)
+    }
+
+    /** a copy on the device has all names too, for when there is no connection */
+    suspend fun tree(repo: String, ref: String, refresh: Boolean): Loaded<FileTree> {
+        if (demo) return now(FileTree(ReposDemo.paths(), false))
+        return try {
+            api.read("/repos/$repo/git/trees/${q(ref)}?recursive=1", refresh, parse = ReposJson::tree)
+        } catch (e: java.io.IOException) {
+            val copy = AppGraph.offline.find(repo)?.takeIf { it.ref == ref } ?: throw e
+            Loaded(FileTree(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AppGraph.offline.paths(repo) }, false), copy.savedAt, null)
+        }
     }
 
     // contents API leaves out files > 1 MB
@@ -250,6 +262,9 @@ object ReposSource {
         if (demo) now(if (page == 1) ReposDemo.releases() else emptyList())
         else api.read("/repos/$repo/releases?per_page=$PAGE&page=$page", refresh, parse = ReposJson::releases)
 
+    suspend fun licensePath(repo: String): String =
+        api.read("/repos/$repo/license", false) { Json.parseToJsonElement(it).jsonObject["path"]!!.jsonPrimitive.content }.value
+
     /** null tag = latest */
     suspend fun release(repo: String, tag: String?, refresh: Boolean): Loaded<Release> {
         if (demo) return now(ReposDemo.releases().firstOrNull { it.tag == tag } ?: ReposDemo.releases().first())
@@ -281,15 +296,26 @@ object ReposSource {
     }
 
     suspend fun myRepos(refresh: Boolean): Loaded<List<RepoSummary>> =
-        if (demo) now(ReposDemo.repos.take(4)) else if (AppGraph.session.guest) now(emptyList()) else api.read("/user/repos?sort=pushed&per_page=10", refresh, parse = ReposJson::repos)
+        if (demo) now(ReposDemo.repos.take(4)) else if (AppGraph.session.guest) now(emptyList()) else api.read("/user/repos?sort=pushed&per_page=$EXPLORE_ROWS", refresh, parse = ReposJson::repos)
 
     suspend fun starredRepos(refresh: Boolean): Loaded<List<RepoSummary>> {
         if (demo) return now(ReposDemo.repos.filter { it.fullName in ReposDemo.starred })
         if (AppGraph.session.guest) return now(emptyList())
         val account = Starred.account()
-        val loaded = api.read("/user/starred?per_page=10", refresh, parse = ReposJson::repos)
+        val loaded = api.read("/user/starred?per_page=$EXPLORE_ROWS", refresh, parse = ReposJson::repos)
         Starred.learn(account, loaded.value.map { it.fullName }, true, loaded.fetchedAt)
         return loaded
+    }
+
+    /** rows of a section on Explore */
+    const val EXPLORE_ROWS = 10
+
+    /** how many (starred, own) there are in all, the lists on Explore show only the first few */
+    suspend fun totals(): Loaded<Pair<Int, Int>?> {
+        if (demo) return now(ReposDemo.repos.count { it.fullName in ReposDemo.starred } to 4)
+        if (AppGraph.session.guest) return now(null)
+        val answer = api.query("{ viewer { starredRepositories { totalCount } repositories(ownerAffiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER]) { totalCount } } }", key = "repos:totals")
+        return Loaded(ReposJson.totals(answer.value), answer.fetchedAt, answer.stale)
     }
 
     suspend fun orgs(refresh: Boolean): Loaded<List<Person>> =

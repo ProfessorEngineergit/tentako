@@ -112,10 +112,10 @@
     <string name="draft_saved">草稿已保存</string>
     <string name="comment">评论</string>
     <string name="attach_title">添加文件</string>
-    <string name="attach_text">GitHub 不允许应用上传文件。你可以添加指向其他位置文件的链接，或在支持上传的网页上完成此评论。你的文字已复制，可以直接粘贴过去。</string>
+    <string name="attach_text">GitHub 不允许应用上传文件。你可以添加指向其他位置文件的链接，或在支持上传的网页上继续撰写。你的文字会被复制，可以直接粘贴过去。</string>
     <string name="attach_on_web">在网页上继续</string>
     <string name="attach_link">插入链接</string>
-    <string name="copied_for_web">文字已复制，请粘贴到评论框中。</string>
+    <string name="copied_for_web">文字已复制，请在网页上粘贴。</string>
     <string name="settings_appearance">外观</string>
     <string name="settings_appearance_summary">主题、颜色、密度、日期</string>
     <string name="settings_inbox">收件箱</string>
@@ -127,7 +127,7 @@
     <string name="settings_data">数据与存储</string>
     <string name="settings_data_summary">已保存的副本、待发送的更改、GitHub 限制</string>
     <string name="settings_account">账号</string>
-    <string name="settings_account_summary">当前登录的账号</string>
+    <string name="settings_account_summary">当前登录的账号、退出登录</string>
     <string name="settings_about">关于</string>
     <string name="settings_about_summary">版本、源代码、许可证</string>
     <string name="set_theme">主题</string>
@@ -164,7 +164,7 @@
     <string name="set_images_note">Issue 中的图片经由 GitHub 的图片代理加载，其他网站无法看到你的地址。</string>
     <string name="header_links">链接</string>
     <string name="set_links_in_app">在 Tentako 中打开 GitHub 链接</string>
-    <string name="set_links_in_app_summary">Issue 和拉取请求在此打开，其他内容在网页中打开</string>
+    <string name="set_links_in_app_summary">Issue、仓库和个人主页在此打开，而不是在浏览器中</string>
     <string name="set_web">网页打开方式</string>
     <string name="web_in_app">Tentako 内的标签页</string>
     <string name="web_browser">你的浏览器</string>
@@ -202,8 +202,6 @@
     <string name="rate_line">剩余 %1$d / %2$d，%3$s 重置</string>
     <string name="rate_note">Tentako 仅在需要时向 GitHub 发起请求，并复用未变化的响应，这些不计入限额。</string>
     <string name="account_demo">演示模式。不会向 GitHub 发送任何内容。</string>
-    <string name="account_signed_in">已登录为 %1$s</string>
-    <string name="account_signed_in_unknown">已登录</string>
     <string name="leave_demo">退出演示</string>
     <string name="sign_out">退出登录</string>
     <string name="account_note">退出登录会从本设备移除令牌、已保存的副本、草稿和未发送的更改。</string>
@@ -228,6 +226,9 @@
     <string name="action_mute">静音此会话</string>
     <plurals name="snack_done_many">
         <item quantity="other">已将 %1$d 项标记为完成</item>
+    </plurals>
+    <plurals name="snack_woken">
+        <item quantity="other">%1$d 条已回到收件箱</item>
     </plurals>
     <plurals name="snack_read_many">
         <item quantity="other">已将 %1$d 项标记为已读</item>
@@ -355,4 +356,22 @@
     <plurals name="pending_refused">
         <item quantity="other">%1$d 项被拒绝</item>
     </plurals>
+    <string name="signin_copy_code">复制代码</string>
+    <string name="signin_waiting">等待你在 GitHub 上确认</string>
+    <string name="signin_waiting_offline">当前没有网络连接，恢复后会继续登录。</string>
+    <string name="signin_confirmed">已登录，正在加载你的账号…</string>
+    <string name="demo_title">演示账号</string>
+    <string name="demo_text">数据均为虚构，不会发送到 GitHub</string>
+    <string name="layout_all_settings">所有设置</string>
+    <string name="reason_comment">你参与过</string>
+    <string name="snooze_back">%1$s 返回</string>
+    <string name="inbox_cut">仅加载了最新的 %1$d 条通知。</string>
+    <string name="inbox_cut_open">在网页上查看更早的通知</string>
+    <string name="comment_and_close">评论并关闭</string>
+    <string name="comment_and_close_not_planned">评论并以不予计划关闭</string>
+    <string name="comment_and_reopen">评论并重新打开</string>
+    <string name="snack_sending_close">正在发送评论并关闭…</string>
+    <string name="snack_sending_reopen">正在发送评论并重新打开…</string>
+    <string name="selected_of">%1$d / %2$d</string>
+    <string name="live_run_result_channel">运行结束</string>
 </resources>

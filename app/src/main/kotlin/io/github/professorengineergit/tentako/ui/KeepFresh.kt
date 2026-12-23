@@ -25,8 +25,8 @@ object Background {
         return true
     }
 
-    // also unmetered only
-    fun prefetch(): Boolean = allowed() && !AppGraph.session.guest && AppGraph.connectivity.state.value.unmetered
+    // also unmetered only, and not when loading ahead is switched off
+    fun prefetch(): Boolean = allowed() && AppGraph.settings.value.preload != io.github.professorengineergit.tentako.data.PreloadMode.OFF && !AppGraph.session.guest && AppGraph.connectivity.state.value.unmetered
 
     fun staleMs(): Long = if (AppGraph.session.guest) Freshness.GUEST_STALE_MS else Freshness.STALE_MS
 }

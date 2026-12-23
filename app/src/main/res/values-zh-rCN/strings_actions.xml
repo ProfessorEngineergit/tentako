@@ -123,8 +123,6 @@
     <string name="actions_font_smaller">减小字号</string>
     <string name="actions_share_log">分享日志</string>
     <string name="actions_share_cut">日志较长，因此只分享末尾部分。</string>
-    <string name="actions_copy_line">复制此行</string>
-    <string name="actions_line_copied">已复制第 %1$d 行</string>
     <string name="actions_run_workflow">运行工作流</string>
     <string name="actions_show_runs">显示运行</string>
     <string name="actions_enable_workflow">启用工作流</string>
@@ -183,4 +181,6 @@
     <string name="actions_duration_m">%1$d 分</string>
     <string name="actions_duration_h">%1$d 小时</string>
     <string name="actions_pull">拉取请求 #%1$s</string>
+    <string name="actions_hub_involved">来自收件箱和我的工作</string>
+    <string name="actions_select_hint">点按另一行以扩展选择</string>
 </resources>

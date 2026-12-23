@@ -77,17 +77,6 @@ internal object ContributionGraph {
     // cap, otherwise a short period on a wide widget turns into tiles
     const val MAX_PITCH = 24f
 
-    /** Tap regions, ~a month each, max six so they stay finger-sized. */
-    fun segments(weeks: List<List<StoredDay>>): List<Pair<LocalDate, LocalDate>> {
-        if (weeks.isEmpty()) return emptyList()
-        val count = ((weeks.size + 3) / 4).coerceIn(1, 6)
-        val size = (weeks.size + count - 1) / count
-        return weeks.chunked(size).mapNotNull { chunk ->
-            val days = chunk.flatten().mapNotNull { runCatching { LocalDate.parse(it.date) }.getOrNull() }
-            if (days.isEmpty()) null else days.min() to days.max()
-        }
-    }
-
     // ~1000px wide, sharp on any widget
     fun pitchPx(columns: Int): Int = (1000 / columns.coerceAtLeast(1)).coerceIn(16, 64)
 

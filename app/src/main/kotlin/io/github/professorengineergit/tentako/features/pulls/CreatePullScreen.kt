@@ -6,6 +6,7 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.features.issues.MarkdownField
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -161,9 +162,8 @@ fun CreatePullScreen(repository: String, base: String?, head: String?, main: Mai
                 enabled = !state.locked, maxLines = 4, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
             )
             WritePreview(preview) { preview = it }
-            if (preview) MarkdownPreview(form.body) else OutlinedTextField(
-                form.body, { v -> model.edit { it.copy(body = v) } }, label = { Text(stringResource(R.string.pulls_new_pr_body)) }, enabled = !state.locked,
-                minLines = 6, maxLines = 20, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+            if (preview) MarkdownPreview(form.body) else MarkdownField(
+                form.body, { v -> model.edit { it.copy(body = v) } }, stringResource(R.string.pulls_new_pr_body), into, enabled = !state.locked, minLines = 6, known = state.people,
             )
             if (state.template != null && form.body.isBlank()) {
                 TextButton(onClick = { model.edit { it.copy(body = state.template!!) } }) { Text(stringResource(R.string.pulls_use_template)) }

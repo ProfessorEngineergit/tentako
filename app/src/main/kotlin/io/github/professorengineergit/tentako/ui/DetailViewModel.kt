@@ -171,7 +171,10 @@ class DetailViewModel(val repository: String, val number: Int, val title: String
 
     private suspend fun fetch(refresh: Boolean): Loaded<Thread> =
         if (graph.session.demo) local.value.loaded ?: Loaded(Demo.thread(repository, number, title), System.currentTimeMillis(), null)
-        else graph.api.thread(repository, number, refresh, whole)
+        else {
+            if (!refresh) Preloader.join("$repository#$number")
+            graph.api.thread(repository, number, refresh, whole)
+        }
 
     // the middle of a very long thread was asked for
     private var whole = false
@@ -221,22 +224,36 @@ class DetailViewModel(val repository: String, val number: Int, val title: String
 
     private val undoMillis get() = graph.settings.value.undoSeconds * 1000L
 
-    fun send(text: String) {
+    /** [then] closes or reopens right after the comment, undone together */
+    fun send(text: String, then: Outbox.Kind? = null) {
         val body = text.trim()
         if (body.isEmpty()) return
+        val isPullRequest = local.value.loaded?.value?.isPullRequest == true
         if (graph.session.demo) {
             local.update { l ->
                 l.copy(loaded = l.loaded?.let { it.copy(value = it.value.copy(comments = it.value.comments + Comment("you", body, System.currentTimeMillis()))) })
             }
             type("")
             keepDraft()
+            then?.let(::change)
             return
         }
         // in the outbox first, then out of the draft
-        val pending = graph.outbox.add(Outbox.Kind.COMMENT, undoMillis, repository = repository, number = number, body = body)
+        val pending = graph.outbox.together {
+            listOfNotNull(
+                graph.outbox.add(Outbox.Kind.COMMENT, undoMillis, repository = repository, number = number, body = body),
+                then?.let { graph.outbox.add(it, undoMillis, repository = repository, number = number, isPullRequest = isPullRequest) },
+            )
+        }
         type("")
         keepDraft()
-        if (undoMillis > 0) Snacks.show(Snack(R.string.snack_sending, action = R.string.undo) { discard(pending) })
+        val message = when (then) {
+            null -> R.string.snack_sending
+            Outbox.Kind.REOPEN -> R.string.snack_sending_reopen
+            else -> R.string.snack_sending_close
+        }
+        // the comment last: without it the thread would close in silence
+        if (undoMillis > 0) Snacks.show(Snack(message, action = R.string.undo) { discard(pending.reversed()) })
     }
 
     fun change(kind: Outbox.Kind) {
@@ -258,8 +275,10 @@ class DetailViewModel(val repository: String, val number: Int, val title: String
     fun retry(id: String) = graph.outbox.retry(id)
 
     /** a comment goes back into the composer, below nothing and above what was typed since */
-    fun discard(item: Outbox.Pending) {
+    fun discard(item: Outbox.Pending) = discard(listOf(item))
+
+    private fun discard(items: List<Outbox.Pending>) {
         keepDraft()
-        if (!IssuesStore.cancel(item.id)) Snacks.show(Snack(R.string.too_late_to_undo))
+        if (items.count { IssuesStore.cancel(it.id) } < items.size) Snacks.show(Snack(R.string.too_late_to_undo))
     }
 }

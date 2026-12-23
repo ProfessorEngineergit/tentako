@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.features.people
 
+import androidx.compose.runtime.LaunchedEffect
+import io.github.professorengineergit.tentako.ui.Snacks
+import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.ui.RoleBadge
 import io.github.professorengineergit.tentako.ui.LabelChip
@@ -80,7 +83,7 @@ import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.timeText
 import io.github.professorengineergit.tentako.ui.timeWithin
 
-/** what is being written: a comment, a reply under [comment], or a new text for it. Everything null = nothing */
+/** what is being written: a comment, a reply under [comment], or a new text for it or for the discussion itself. Everything null = nothing */
 private data class Writing(val comment: String? = null, val author: String? = null, val edit: Boolean = false)
 
 private val writingSaver = listSaver<Writing?, String>(
@@ -89,7 +92,7 @@ private val writingSaver = listSaver<Writing?, String>(
 )
 
 @Composable
-fun DiscussionScreen(repository: String, number: Int, main: MainViewModel) {
+fun DiscussionScreen(repository: String, number: Int, main: MainViewModel, comment: String? = null) {
     val loader = rememberLoader("discussion:$repository#$number") { PeopleApi.discussion(repository, number, it) }
     val state by loader.state.collectAsStateWithLifecycle()
     val tag = "discussion:$repository#$number"
@@ -101,6 +104,7 @@ fun DiscussionScreen(repository: String, number: Int, main: MainViewModel) {
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
     OnSent(tag) { loader.load(true) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
 
     fun send(body: String, snack: Int, idempotent: Boolean = true, onUndo: () -> Unit = {}) {
         PeopleWrites.graphql(body, tag, snack, idempotent, onUndo = onUndo)
@@ -117,24 +121,46 @@ fun DiscussionScreen(repository: String, number: Int, main: MainViewModel) {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.copy_link)) }, onClick = { menu = false; copyText(context, "link", webUrl) })
+                    if (discussion != null) OwnEntries(discussion, close = { menu = false }, ::send, edit = { writing = Writing(discussion.id, edit = true) }) { deleting = true }
                 }
             }
         },
         bottomBar = { if (discussion != null) CommentBar(discussion, PeopleDrafts.comment(tag, null)) { writing = Writing() } },
     ) { padding ->
-        LoadedBody(loader, main, webUrl, Modifier.padding(padding)) { d -> DiscussionBody(discussion ?: d, own, tag, main, ::send) { writing = it } }
+        LoadedBody(loader, main, webUrl, Modifier.padding(padding)) { d -> DiscussionBody(discussion ?: d, own, tag, main, comment, state.loaded?.fetchedAt, ::send) { writing = it } }
     }
+    if (deleting && discussion != null) AlertDialog(
+        onDismissRequest = { deleting = false },
+        title = { Text(stringResource(R.string.people_delete_discussion_title)) },
+        text = { Text(stringResource(R.string.people_delete_discussion_text, discussion.title)) },
+        confirmButton = {
+            TextButton(onClick = {
+                deleting = false
+                PeopleWrites.graphql(
+                    PeopleBodies.subject(PeopleBodies.DELETE_DISCUSSION, "id", discussion.id), "discussion-delete:$repository#$number",
+                    R.string.people_snack_discussion_deleted, idempotent = true,
+                )
+                main.back()
+            }) { Text(stringResource(R.string.people_delete), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } },
+    )
     val target = writing ?: return
     val d = discussion ?: return
     val key = if (target.edit) PeopleDrafts.edit(tag, target.comment.orEmpty()) else PeopleDrafts.comment(tag, target.comment)
+    val whole = target.edit && target.comment == d.id
     CommentSheet(
         key, stringResource(if (target.edit) R.string.people_save else if (target.comment == null) R.string.comment else R.string.people_reply),
-        title = if (target.edit) stringResource(R.string.issues_edit_comment) else target.author?.let { stringResource(R.string.people_replying_to, it) },
-        start = if (target.edit) d.all().firstOrNull { it.id == target.comment }?.body.orEmpty() else "",
-        repository = d.repository, onDismiss = { writing = null },
-    ) { text ->
-        val undo = { AppGraph.drafts.put(key, text) }
-        if (target.edit) send(PeopleBodies.editComment(target.comment.orEmpty(), text), R.string.issues_snack_comment_saved, onUndo = undo)
+        title = if (whole) stringResource(R.string.people_edit_discussion) else if (target.edit) stringResource(R.string.issues_edit_comment) else target.author?.let { stringResource(R.string.people_replying_to, it) },
+        start = if (whole) d.body else if (target.edit) d.all().firstOrNull { it.id == target.comment }?.body.orEmpty() else "",
+        repository = d.repository, subject = d.title.takeIf { whole }, onDismiss = { writing = null },
+    ) { text, title ->
+        val undo = {
+            AppGraph.drafts.put(key, text)
+            if (whole) AppGraph.drafts.put(PeopleDrafts.subject(key), title)
+        }
+        if (whole) send(PeopleBodies.editDiscussion(d.id, title, text), R.string.people_snack_discussion_saved, onUndo = undo)
+        else if (target.edit) send(PeopleBodies.editComment(target.comment.orEmpty(), text), R.string.issues_snack_comment_saved, onUndo = undo)
         // never sent again by itself, GitHub would post it twice
         else send(PeopleBodies.discussionComment(d.id, text, target.comment), R.string.snack_sending, idempotent = false, onUndo = undo)
         if (PeopleApi.demo && !target.edit) loader.edit { x ->
@@ -145,16 +171,35 @@ fun DiscussionScreen(repository: String, number: Int, main: MainViewModel) {
     }
 }
 
+private val closeReasons = listOf("RESOLVED" to R.string.people_close_resolved, "OUTDATED" to R.string.people_close_outdated, "DUPLICATE" to R.string.issues_close_duplicate)
+
+/** what GitHub lets this person do with the whole discussion */
+@Composable
+private fun OwnEntries(d: Discussion, close: () -> Unit, send: Send, edit: () -> Unit, delete: () -> Unit) {
+    @Composable
+    fun entry(text: Int, color: Color = Color.Unspecified, action: () -> Unit) =
+        DropdownMenuItem(text = { Text(stringResource(text), color = color) }, onClick = { close(); action() })
+    if (d.viewerCanUpdate) entry(R.string.people_edit, action = edit)
+    if (d.closed) {
+        if (d.viewerCanReopen) entry(R.string.issues_reopen_short) {
+            send(PeopleBodies.subject(PeopleBodies.REOPEN_DISCUSSION, "discussionId", d.id), R.string.people_snack_discussion_reopened, true) {}
+        }
+    } else if (d.viewerCanClose) closeReasons.forEach { (reason, text) ->
+        entry(text) { send(PeopleBodies.closeDiscussion(d.id, reason), R.string.people_snack_discussion_closed, true) {} }
+    }
+    if (d.viewerCanDelete) entry(R.string.people_delete, MaterialTheme.colorScheme.error, delete)
+}
+
 private fun Discussion.all() = comments.flatMap { listOf(it) + it.replies }
 
-private val Discussion.closed get() = locked && !canWrite
+private val Discussion.readOnly get() = locked && !canWrite
 
 @Composable
 private fun CommentBar(d: Discussion, draftKey: String, write: () -> Unit) {
     val changes by AppGraph.drafts.changes.collectAsStateWithLifecycle()
     val draft = remember(changes, draftKey) { AppGraph.drafts.get(draftKey).isNotBlank() }
     Surface(tonalElevation = 3.dp, modifier = Modifier.navigationBarsPadding()) {
-        if (d.closed) Text(
+        if (d.readOnly) Text(
             stringResource(R.string.issues_locked_notice), Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -180,11 +225,26 @@ private fun react(id: String, reaction: Reaction, add: Boolean, send: Send) =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DiscussionBody(d: Discussion, own: List<Outbox.Pending>, tag: String, main: MainViewModel, send: Send, write: (Writing) -> Unit) {
+private fun DiscussionBody(d: Discussion, own: List<Outbox.Pending>, tag: String, main: MainViewModel, comment: String?, fetchedAt: Long?, send: Send, write: (Writing) -> Unit) {
     val list = rememberLazyListState()
     // body and the comment it answers
     val waiting = remember(own) { own.mapNotNull { p -> OwnMutation.of(p.body)?.takeIf { it.query == PeopleBodies.ADD_COMMENT }?.let { p to it } } }
     val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
+    // the link leads to one comment, once
+    val opened = remember { System.currentTimeMillis() }
+    var there by rememberSaveable { mutableStateOf(comment == null) }
+    LaunchedEffect(d, there) {
+        if (there || comment == null) return@LaunchedEffect
+        val row = d.rowOf(comment) { id -> waiting.count { it.second["replyToId"] == id } }
+        if (row != null) {
+            list.scrollToItem(row)
+            there = true
+        } else if ((fetchedAt ?: 0) > opened - 60_000) {
+            // a saved copy may just be older than the comment, GitHub's answer is not
+            there = true
+            Snacks.show(Snack(R.string.people_comment_not_loaded, action = R.string.open_in_web) { main.webLink = "${d.url}#discussioncomment-$comment" })
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "head", contentType = "head") {
@@ -201,7 +261,7 @@ private fun DiscussionBody(d: Discussion, own: List<Outbox.Pending>, tag: String
                 item(key = "end:${c.id}", contentType = "end") {
                     Column(readable) {
                         if (c.moreReplies > 0) MoreOnWeb(R.plurals.people_more_replies, c.moreReplies, Modifier.padding(start = 32.dp)) { main.webLink = c.url ?: d.url }
-                        if (!d.closed) TextButton(onClick = { write(Writing(c.id, c.author)) }, modifier = Modifier.padding(start = 44.dp)) { Text(stringResource(R.string.people_reply)) }
+                        if (!d.readOnly) TextButton(onClick = { write(Writing(c.id, c.author)) }, modifier = Modifier.padding(start = 44.dp)) { Text(stringResource(R.string.people_reply)) }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
@@ -243,6 +303,13 @@ private fun Head(d: Discussion, tag: String, main: MainViewModel, send: Send) {
                 Text(stringResource(R.string.people_answered), color = LocalStateColors.current.open, modifier = Modifier.padding(start = 6.dp))
             }
         }
+        if (d.closed) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp), tint = muted)
+                Text(stringResource(closedText(d.closeReason)), color = muted, modifier = Modifier.padding(start = 6.dp))
+            }
+        }
         if (d.body.isNotBlank()) MarkdownText(d.body, repository = d.repository)
         d.poll?.let { Poll(it, main, d.url) }
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -251,6 +318,13 @@ private fun Head(d: Discussion, tag: String, main: MainViewModel, send: Send) {
         }
         FailedChanges(tag)
     }
+}
+
+private fun closedText(reason: String?) = when (reason) {
+    "RESOLVED" -> R.string.people_closed_resolved
+    "OUTDATED" -> R.string.people_closed_outdated
+    "DUPLICATE" -> R.string.people_closed_duplicate
+    else -> R.string.people_closed
 }
 
 @Composable
@@ -333,7 +407,7 @@ private fun CommentMenu(c: DiscussionComment, d: Discussion, parent: DiscussionC
             @Composable
             fun entry(text: Int, color: Color = Color.Unspecified, action: () -> Unit) =
                 DropdownMenuItem(text = { Text(stringResource(text), color = color) }, onClick = { menu = false; action() })
-            if (!d.closed) entry(R.string.issues_quote_reply) {
+            if (!d.readOnly) entry(R.string.issues_quote_reply) {
                 val key = PeopleDrafts.comment(tag, parent.id)
                 val before = AppGraph.drafts.get(key)
                 AppGraph.drafts.put(key, (if (before.isBlank()) "" else before.trimEnd() + "\n\n") + IssueActions.quoted(c.body))

@@ -40,7 +40,7 @@
     <string name="actions_hub_failing">Fehlgeschlagene Checks</string>
     <string name="actions_hub_repos">Deine Repositorys</string>
     <string name="actions_hub_empty">Noch keine Repositorys</string>
-    <string name="actions_hub_empty_text">Repositorys aus deinem Posteingang und deiner Arbeit erscheinen hier, jeweils mit ihren Workflow-Läufen.</string>
+    <string name="actions_hub_empty_text">Hier stehen Repositorys aus deinem Posteingang, aus „Meine Arbeit“ und „Entdecken“, jedes mit seinen Workflow-Läufen.</string>
     <string name="actions_hub_note">GitHub hat keine Liste aller Läufe über alle Repositorys, also wähle eins.</string>
     <string name="tab_feed">Feed</string>
     <string name="arrange_title">Tabs anordnen</string>

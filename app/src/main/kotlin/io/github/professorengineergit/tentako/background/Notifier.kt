@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.background
 
+import io.github.professorengineergit.tentako.data.plainText
 import androidx.core.content.edit
 import java.util.UUID
 import io.github.professorengineergit.tentako.data.AppGraph
@@ -55,6 +56,7 @@ internal class Notifier(private val context: Context) {
                 .setPackage(context.packageName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .forAccount(context, account)
+                .ours(context)
             val text = context.getString(if (r.pre) R.string.rel_text_pre else R.string.rel_text)
             val n = releaseBuilder(silent)
                 .setContentTitle(ReleaseRules.title(r))
@@ -215,8 +217,9 @@ internal class Notifier(private val context: Context) {
             .setPackage(context.packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .forAccount(context, owner)
+            .ours(context, item.id)
         val tap = PendingIntent.getActivity(context, item.id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val said = preview?.let { NotificationRules.plain(it.body) }?.takeIf { it.isNotEmpty() }
+        val said = preview?.let { plainText(it.body) }?.takeIf { it.isNotEmpty() }
         val builder = NotificationCompat.Builder(context, channelId(group))
             .setSmallIcon(R.drawable.ic_stat_tentako)
             .setColor(BRAND)
@@ -285,6 +288,7 @@ internal class Notifier(private val context: Context) {
             .setPackage(context.packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .forAccount(context, account)
+            .ours(context)
         return PendingIntent.getActivity(context, "$account $link".hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
@@ -331,6 +335,7 @@ internal class Notifier(private val context: Context) {
         Reason.MENTION -> R.string.reason_mention
         Reason.ASSIGN -> R.string.reason_assign
         Reason.AUTHOR -> R.string.reason_author
+        Reason.COMMENT -> R.string.reason_comment
         Reason.CI -> R.string.reason_ci
         Reason.SUBSCRIBED -> R.string.reason_subscribed
         Reason.OTHER -> R.string.reason_other
@@ -362,6 +367,7 @@ internal class Notifier(private val context: Context) {
 const val EXTRA_ACCOUNT = "io.github.professorengineergit.tentako.extra.ACCOUNT"
 
 private const val EXTRA_OWN = "io.github.professorengineergit.tentako.extra.OWN"
+private const val EXTRA_THREAD = "io.github.professorengineergit.tentako.extra.THREAD"
 
 /** any app can start us with an extra, so ours carry a word only we know */
 private fun ownWord(context: Context): String {
@@ -373,5 +379,15 @@ private fun ownWord(context: Context): String {
 fun Intent.forAccount(context: Context, account: String?): Intent =
     if (account == null) this else putExtra(EXTRA_ACCOUNT, account).putExtra(EXTRA_OWN, ownWord(context))
 
+/** opens here whatever the setting for links says. [thread]: the notification behind it, opening it counts as reading */
+fun Intent.ours(context: Context, thread: String? = null): Intent =
+    putExtra(EXTRA_OWN, ownWord(context)).apply { thread?.let { putExtra(EXTRA_THREAD, it) } }
+
+fun Intent.isOurs(context: Context): Boolean = getStringExtra(EXTRA_OWN) == ownWord(context)
+
 /** null when it is not from us */
-fun Intent.ownAccount(context: Context): String? = getStringExtra(EXTRA_ACCOUNT)?.takeIf { getStringExtra(EXTRA_OWN) == ownWord(context) }
+fun Intent.ownThread(context: Context): String? =
+    getStringExtra(EXTRA_THREAD)?.takeIf { id -> isOurs(context) && id.isNotEmpty() && id.all(Char::isDigit) }
+
+/** null when it is not from us */
+fun Intent.ownAccount(context: Context): String? = getStringExtra(EXTRA_ACCOUNT)?.takeIf { isOurs(context) }

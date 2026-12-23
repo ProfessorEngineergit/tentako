@@ -1,5 +1,10 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.Initial
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material3.LocalContentColor
+import io.github.professorengineergit.tentako.ui.rememberFeel
+import io.github.professorengineergit.tentako.ui.Moments
 import io.github.professorengineergit.tentako.ui.timeText
 import io.github.professorengineergit.tentako.features.people.ownName
 import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
@@ -49,7 +54,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.Search
@@ -128,6 +132,10 @@ fun KeepFresh(model: LoadModel<*>, scopes: Set<String> = setOf(Freshness.ANY)) {
     KeepFresh(state.loaded?.fetchedAt, failed = state.loaded == null && state.problem != null, busy = state.loading, scopes = scopes) { model.revalidate(it) }
 }
 
+/** another [content] starts at the top, the same one is where it was when one comes back to it */
+@Composable
+fun rememberListStateOf(vararg content: Any?): LazyListState = rememberSaveable(*content, saver = LazyListState.Saver) { LazyListState() }
+
 /** [header] scrolls with the list; next page loads when the end comes into view */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -136,7 +144,7 @@ fun <T> PagedList(
     empty: String,
     modifier: Modifier = Modifier,
     key: ((T) -> Any)? = null,
-    listState: LazyListState = rememberLazyListState(),
+    listState: LazyListState = rememberListStateOf(model),
     onWeb: (() -> Unit)? = null,
     header: LazyListScope.() -> Unit = {},
     scopes: Set<String> = setOf(Freshness.ANY),
@@ -146,13 +154,15 @@ fun <T> PagedList(
     icon: ImageVector = RepoIcons.Repo,
     /** room under the last row, more where a button floats */
     bottom: Dp = 24.dp,
+    /** false for what is on its way out */
+    visible: (T) -> Boolean = { true },
     row: @Composable (T) -> Unit,
 ) {
     // before the first answer arrives
     remember(model) { model.also { if (key != null) it.key = key } }
     val state by model.state.collectAsStateWithLifecycle()
     // loaded ahead by someone who had no key
-    val shown = remember(state.items) { if (key == null) state.items else state.items.distinctBy(key) }
+    val shown = remember(state.items) { if (key == null) state.items else state.items.distinctBy(key) }.filter(visible)
     KeepFresh(state.fetchedAt, failed = !state.loadedOnce && state.problem != null, busy = state.loading, scopes = scopes) { model.revalidate(it) }
     val nearEnd by remember(listState) {
         derivedStateOf {
@@ -174,7 +184,7 @@ fun <T> PagedList(
                 item { StaleBanner(state.stale, state.fetchedAt, Modifier.widthIn(max = ReadableWidth).padding(horizontal = 16.dp, vertical = 4.dp)) }
                 if (state.problem != null && state.refreshFailed) item { ProblemLine(state.problem!!) { model.retry() } }
                 header()
-                if (state.items.isEmpty() && state.end) {
+                if (shown.isEmpty() && state.end) {
                     item { Box(Modifier.fillMaxWidth().padding(top = 32.dp)) { EmptyState(icon, empty) } }
                 }
                 items(shown.size, key = key?.let { k -> { i: Int -> k(shown[i]) } }) { index ->
@@ -234,7 +244,7 @@ fun Avatar(login: String, url: String?, size: Dp = 32.dp, square: Boolean = fals
     val pixels = with(LocalDensity.current) { size.roundToPx() }
     val source = remember(login, url, pixels) { avatarUrl(login, url, pixels) }
     Box(Modifier.size(size).clip(shape).profileTap(login, profile).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-        Text(login.take(1).uppercase(Locale.ROOT), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Initial(login, size)
         if (imagesAllowed() && !AppGraph.session.demo) AsyncImage(model = source, contentDescription = null, modifier = Modifier.size(size))
     }
 }
@@ -267,38 +277,50 @@ fun LanguageDot(language: String, size: Dp = 10.dp) {
 
 /** touch and hold offers the same in every list. on the page of [owner] name and picture are not said again */
 @Composable
-fun RepoRow(repo: RepoSummary, pinned: Boolean = false, owner: String? = null, onClick: () -> Unit) {
+fun RepoRow(
+    repo: RepoSummary, pinned: Boolean = false, owner: String? = null, onForget: (() -> Unit)? = null,
+    /** one place up (-1) or down (1), only what is possible here */
+    moves: Map<Int, () -> Unit> = emptyMap(), onClick: () -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
     var lists by rememberSaveable(repo.fullName) { mutableStateOf(false) }
     Box {
         RepoRowContent(repo, pinned, owner, Modifier.combinedClickable(onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.repos_row_menu), onClick = onClick))
         // under the name, not under the picture
         Box(Modifier.align(Alignment.BottomStart).padding(start = if (owner == null) 48.dp else 8.dp)) {
-            RepoMenu(repo.fullName, menu, onLists = { lists = true }) { menu = false }
+            RepoMenu(repo.fullName, menu, onLists = { lists = true }, onForget = onForget, moves = moves) { menu = false }
         }
     }
     if (lists) ListsSheet(repo.fullName) { lists = false }
 }
 
 @Composable
-private fun RepoMenu(repo: String, open: Boolean, onLists: () -> Unit, onDismiss: () -> Unit) {
+private fun RepoMenu(repo: String, open: Boolean, onLists: () -> Unit, onForget: (() -> Unit)?, moves: Map<Int, () -> Unit>, onDismiss: () -> Unit) {
     val context = LocalContext.current
     DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
         val pinned = repo in ReposHistory.state.collectAsStateWithLifecycle().value.pinned
         MenuEntry(if (pinned) RepoIcons.PinFilled else RepoIcons.Pin, if (pinned) R.string.repos_unpin else R.string.repos_pin) { onDismiss(); togglePin(repo) }
+        moves[-1]?.let { up -> MenuEntry(RepoIcons.Up, R.string.repos_pin_up) { onDismiss(); up() } }
+        moves[1]?.let { down -> MenuEntry(RepoIcons.Down, R.string.repos_pin_down) { onDismiss(); down() } }
         // guests have neither stars nor lists
         if (!AppGraph.session.guest) {
             val starred = rememberStarred(repo) == true
-            MenuEntry(if (starred) RepoIcons.StarFilled else RepoIcons.Star, if (starred) R.string.repos_unstar else R.string.repos_star) { onDismiss(); ReposActions.star(repo, !starred) }
+            val feel = rememberFeel()
+            MenuEntry(if (starred) RepoIcons.StarFilled else RepoIcons.Star, if (starred) R.string.repos_unstar else R.string.repos_star, if (starred) StarColor else null) {
+                onDismiss()
+                feel.play(if (starred) Moments.unstar else Moments.star)
+                ReposActions.star(repo, !starred)
+            }
             MenuEntry(RepoIcons.Bookmark, R.string.repos_lists_choose) { onDismiss(); onLists() }
         }
         MenuEntry(Icons.Outlined.Share, R.string.share) { onDismiss(); shareText(context, "${Hosts.web}/$repo") }
+        if (onForget != null) MenuEntry(Icons.Outlined.Clear, R.string.repos_recent_remove) { onDismiss(); onForget() }
     }
 }
 
 @Composable
-private fun MenuEntry(icon: ImageVector, @StringRes text: Int, onClick: () -> Unit) =
-    DropdownMenuItem(text = { Text(stringResource(text)) }, leadingIcon = { Icon(icon, null, Modifier.size(20.dp)) }, onClick = onClick)
+private fun MenuEntry(icon: ImageVector, @StringRes text: Int, tint: Color? = null, onClick: () -> Unit) =
+    DropdownMenuItem(text = { Text(stringResource(text)) }, leadingIcon = { Icon(icon, null, Modifier.size(20.dp), tint = tint ?: LocalContentColor.current) }, onClick = onClick)
 
 @Composable
 private fun RepoRowContent(repo: RepoSummary, pinned: Boolean, owner: String?, modifier: Modifier) {
@@ -403,23 +425,42 @@ fun PillField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    leading: (@Composable () -> Unit)? = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Search, null) },
+    leading: (@Composable () -> Unit)? = { SearchSign() },
     trailing: (@Composable () -> Unit)? = null,
     imeAction: androidx.compose.ui.text.input.ImeAction = androidx.compose.ui.text.input.ImeAction.Search,
     onAction: () -> Unit = {},
-) {
-    val container = MaterialTheme.colorScheme.surfaceContainerHigh
-    androidx.compose.material3.TextField(
-        value, onValueChange, singleLine = true, modifier = modifier,
-        shape = androidx.compose.foundation.shape.CircleShape,
-        placeholder = { androidx.compose.material3.Text(placeholder, maxLines = 1) },
-        leadingIcon = leading, trailingIcon = trailing,
-        colors = androidx.compose.material3.TextFieldDefaults.colors(
-            focusedContainerColor = container, unfocusedContainerColor = container, disabledContainerColor = container,
-            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-            disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-        ),
-        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = imeAction),
-        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onAny = { onAction() }),
+) = androidx.compose.material3.TextField(
+    value, onValueChange, singleLine = true, modifier = modifier, shape = CircleShape, placeholder = { Text(placeholder, maxLines = 1) },
+    leadingIcon = leading, trailingIcon = trailing, colors = pillColors(),
+    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = imeAction),
+    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onAny = { onAction() }),
+)
+
+/** the same where the cursor has to be somewhere */
+@Composable
+fun PillField(
+    value: androidx.compose.ui.text.input.TextFieldValue,
+    onValueChange: (androidx.compose.ui.text.input.TextFieldValue) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = { SearchSign() },
+    trailing: (@Composable () -> Unit)? = null,
+    onAction: () -> Unit = {},
+) = androidx.compose.material3.TextField(
+    value, onValueChange, singleLine = true, modifier = modifier, shape = CircleShape, placeholder = { Text(placeholder, maxLines = 1) },
+    leadingIcon = leading, trailingIcon = trailing, colors = pillColors(),
+    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onAny = { onAction() }),
+)
+
+@Composable
+private fun SearchSign() = Icon(androidx.compose.material.icons.Icons.Outlined.Search, null)
+
+@Composable
+private fun pillColors() = MaterialTheme.colorScheme.surfaceContainerHigh.let { container ->
+    androidx.compose.material3.TextFieldDefaults.colors(
+        focusedContainerColor = container, unfocusedContainerColor = container, disabledContainerColor = container,
+        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+        disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
     )
 }

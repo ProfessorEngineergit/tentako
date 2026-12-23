@@ -11,7 +11,6 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.lazy.items
-import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
@@ -99,7 +98,7 @@ internal fun SearchListContent(state: WidgetState, key: String, icon: Int, defau
         }
         val size = LocalSize.current
         val count = entry?.takeIf { it.problem == null }?.let { NumberFormat.getIntegerInstance().format(it.total) }
-        val title = config.style.title.ifEmpty { defaultTitle }
+        val title = state.title(defaultTitle)
         val short = problemText(context, entry?.problem, short = true)
         when (WidgetLayout.listLayout(size.width.value, size.height.value)) {
             ListLayout.BADGE -> BadgeContent(icon, count, null, headerTap)

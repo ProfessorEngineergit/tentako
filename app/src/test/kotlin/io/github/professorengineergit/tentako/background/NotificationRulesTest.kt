@@ -117,6 +117,10 @@ class NotificationRulesTest {
     fun links() {
         assertEquals("https://github.com/octo/repo/pull/7", NotificationRules.link(item("1")))
         assertEquals("https://github.com/octo/repo/issues/7", NotificationRules.link(item("1", kind = SubjectKind.ISSUE)))
+        val answered = item("1", kind = SubjectKind.ISSUE).copy(latestCommentUrl = "https://api.github.com/repos/octo/repo/issues/comments/99")
+        assertEquals("https://github.com/octo/repo/issues/7#issuecomment-99", NotificationRules.link(answered))
+        // without an answer GitHub names the issue itself
+        assertEquals("https://github.com/octo/repo/issues/7", NotificationRules.link(answered.copy(latestCommentUrl = "https://api.github.com/repos/octo/repo/issues/7")))
         assertEquals("https://github.com/octo/repo", NotificationRules.link(item("1", kind = SubjectKind.RELEASE, number = null)))
     }
 
@@ -132,20 +136,6 @@ class NotificationRulesTest {
         assertEquals(ReasonGroup.WATCHING, NotificationRules.group(Reason.OTHER))
         assertEquals(ReasonGroup.YOURS, NotificationRules.group(Reason.AUTHOR))
         assertEquals(ReasonGroup.CHECKS, NotificationRules.group(Reason.CI))
-    }
-
-    @Test fun commentsBecomePlainShortText() {
-        val md = """
-            > quoted reply
-            <!-- template -->
-            **Thanks!** See [the docs](https://example.com) and ![shot](https://x/y.png)
-
-            ```kotlin
-            val x = 1
-            ```
-        """.trimIndent()
-        assertEquals("Thanks! See the docs and val x = 1", NotificationRules.plain(md))
-        assertEquals(10, NotificationRules.plain("a".repeat(50), max = 10).length)
     }
 
     @Test

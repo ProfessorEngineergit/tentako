@@ -1,12 +1,12 @@
-Schneller, aufgeräumter, fast überall überarbeitet.
+Schneller, fast überall überarbeitet.
 • Gesehenes ist sofort da, auch ohne Netz
-• Meldungen über neue Releases: alle Sterne, Listen oder einzelne Repos
-• Labels, Meilensteine und Projekte verwalten
-• Lesezeichen, Entwürfe, „Nach oben“, Pfad zum Antippen
-• Besserer Feed mit Karten
-• Widgets: eigene Seite in den Einstellungen
-• Sternlisten umbenennen und löschen
-• Mehr GitHub-Links öffnen in der App
+• Meldungen über neue Releases: Sterne, Listen oder einzelne Repos
+• Labels, Meilensteine, Projekte und Releases verwalten
+• Lesezeichen, Entwürfe, Suche im Repo, Datei öffnen
+• Kommentieren und schließen in einem
+• Entdecken: Abschnitte bleiben sichtbar, einklappbar
+• Feed mit Karten und Filter
+• Neue Animationen und Vibration
 • Erledigtes bleibt erledigt
 • Querformat, große Schrift
 

@@ -115,10 +115,29 @@ object ReposDemo {
         "src/main/kotlin/ink/Parser.kt" to "package ink\n\nclass Parser(private val tabWidth: Int) {\n\tfun parse(text: String): List<Block> {\n\t\treturn text.split(\"\\n\\n\").map { Block.Paragraph(it) }\n\t}\n}\n",
         "docs/guide.md" to "# Guide\n\nInk turns Markdown into Compose.\n\n![Logo](logo.svg)\n\nBack to the [README](../README.md).\n",
         "docs/logo.svg" to LOGO,
+        "src/test/kotlin/ink/SvgTest.kt" to """
+            package ink
+
+            import org.junit.Assert.assertEquals
+            import org.junit.Test
+
+            class SvgTest {
+                private val icon = "<svg viewBox='0 0 24 24'/>"
+
+                @Test
+                fun rendersViewBox() {
+                    val image = Svg.decode(icon)
+
+                    assertEquals(24, image.width)
+                }
+            }
+        """.trimIndent() + "\n",
         "docs/logo-dark.svg" to LOGO,
         "CHANGELOG.md" to "# Changelog\n\n## 2.1.0\n\n- SVG images\n- Task lists\n",
         ".github/workflows/ci.yml" to "name: CI\non:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: ./gradlew test # all tests\n",
     )
+
+    fun paths(): List<String> = sources.keys.toList()
 
     fun contents(path: String): Contents? {
         sources[path]?.let { text ->

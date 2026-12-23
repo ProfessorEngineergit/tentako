@@ -175,6 +175,9 @@ fun paletteScheme(palette: Palette, dark: Boolean): ColorScheme {
     return remember(context, LocalConfiguration.current, palette, dark) { schemeOf(context, palette, dark) }
 }
 
+/** before android 12 there are no wallpaper colours, GitHub's stand in */
+internal val Settings.shownPalette: Palette get() = palette.takeIf { it != Palette.WALLPAPER || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S } ?: Palette.GITHUB
+
 internal fun schemeOf(context: Context?, palette: Palette, dark: Boolean): ColorScheme = when {
     palette == Palette.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
         requireNotNull(context).let { if (dark) dynamicDarkColorScheme(it) else dynamicLightColorScheme(it) }
@@ -210,9 +213,10 @@ fun shapesFor(style: CornerStyle): Shapes = when (style) {
         extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(4.dp), medium = RoundedCornerShape(6.dp),
         large = RoundedCornerShape(8.dp), extraLarge = RoundedCornerShape(12.dp),
     )
-    CornerStyle.MEDIUM -> Shapes()
+    // text fields and menus use the smallest, 4 dp looks odd next to round buttons
+    CornerStyle.MEDIUM -> Shapes(extraSmall = RoundedCornerShape(12.dp))
     CornerStyle.ROUND -> Shapes(
-        extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(20.dp),
+        extraSmall = RoundedCornerShape(16.dp), small = RoundedCornerShape(16.dp), medium = RoundedCornerShape(20.dp),
         large = RoundedCornerShape(28.dp), extraLarge = RoundedCornerShape(36.dp),
     )
 }
@@ -329,5 +333,8 @@ private fun editorScheme(p: Palette, dark: Boolean): ColorScheme? = when (p) {
         else editor(false, 0xFFFAF4ED, 0xFF575279, 0xFF797593, 0xFF907AA9, 0xFFD7827E, 0xFF56949F, 0xFFB4637A)
     Palette.ONE -> if (dark) editor(true, 0xFF282C34, 0xFFABB2BF, 0xFF8B93A3, 0xFF61AFEF, 0xFFC678DD, 0xFF98C379, 0xFFE06C75)
         else editor(false, 0xFFFAFAFA, 0xFF383A42, 0xFF696C77, 0xFF4078F2, 0xFFA626A4, 0xFF50A14F, 0xFFE45649)
+    // the classic one has no light side, that is the one of its successor
+    Palette.MONOKAI -> if (dark) editor(true, 0xFF272822, 0xFFF8F8F2, 0xFFB0AC98, 0xFFA6E22E, 0xFF66D9EF, 0xFFAE81FF, 0xFFF92672)
+        else editor(false, 0xFFFAF4F2, 0xFF29242A, 0xFF706B6E, 0xFF269D69, 0xFF1C8CA8, 0xFF7058BE, 0xFFE14775)
     else -> null
 }

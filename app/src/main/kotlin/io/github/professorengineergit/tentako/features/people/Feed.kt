@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.data.shortened
+import io.github.professorengineergit.tentako.data.plainText
 import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.core.GitHubApi
 import kotlinx.serialization.json.JsonArray
@@ -67,16 +69,14 @@ object FeedParse {
         return array.mapNotNull { event(it.o() ?: return@mapNotNull null) }
     }
 
-    fun excerpt(text: String?): String? {
-        val line = text?.lineSequence()?.map { it.trim() }
-            ?.firstOrNull { it.isNotEmpty() && !it.startsWith(">") && !it.startsWith("<!--") } ?: return null
-        return if (line.length > 140) line.take(139).trimEnd() + "…" else line
-    }
+    private const val EXCERPT = 140
+
+    fun excerpt(text: String?): String? = text?.let { plainText(it, EXCERPT) }?.ifEmpty { null }
 
     /** release notes begin with headings and "What's changed", the first real line says more */
     fun notes(text: String?): String? {
         val lines = text?.lineSequence()?.map { it.trim() }?.filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("<") && !it.startsWith("![") } ?: return null
-        return excerpt(lines.firstOrNull()?.removePrefix("- ")?.removePrefix("* "))
+        return excerpt(lines.firstOrNull())
     }
 
     private fun branch(ref: String?) = ref?.removePrefix("refs/heads/")?.removePrefix("refs/tags/")
@@ -123,7 +123,7 @@ object FeedParse {
                     ref != null -> "$web/commits/$ref"
                     else -> web
                 }
-                make(FeedKind.PUSHED, url, target = ref, excerpt = excerpt(message), count = count)
+                make(FeedKind.PUSHED, url, target = ref, excerpt = message?.substringBefore('\n')?.trim()?.ifEmpty { null }?.let { shortened(it, EXCERPT) }, count = count)
             }
             "IssuesEvent" -> {
                 val issue = p.at("issue").o()
@@ -236,6 +236,7 @@ data class FeedGroup(val events: List<FeedEvent>) {
     val commits get() = if (events.all { it.count > 0 }) events.sumOf { it.count } else 0
     val repos get() = events.map { it.repo }.distinct()
     val people get() = events.map { it.actor }.distinct()
+    val accounts get() = events.distinctBy { it.actor }.map { AccountRef(it.actor, it.actorAvatar) }
 
     /** one person, several repositories */
     val isMany get() = repos.size > 1

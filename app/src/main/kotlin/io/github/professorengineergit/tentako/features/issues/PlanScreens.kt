@@ -168,7 +168,7 @@ fun LabelsScreen(repository: String, main: MainViewModel) {
                             }
                             if (writable) RowMenu(label.name) { close ->
                                 DropdownMenuItem(text = { Text(stringResource(R.string.issues_edit)) }, onClick = { close(); editing = label.name })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.issues_delete)) }, onClick = { close(); deleting = label.name })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.issues_delete), color = MaterialTheme.colorScheme.error) }, onClick = { close(); deleting = label.name })
                             }
                         }
                     }
@@ -335,7 +335,7 @@ private fun MilestoneRow(m: MilestoneInfo, writable: Boolean, modifier: Modifier
         if (writable) RowMenu(m.title) { close ->
             DropdownMenuItem(text = { Text(stringResource(R.string.issues_edit)) }, onClick = { close(); onEdit() })
             DropdownMenuItem(text = { Text(stringResource(if (m.open) R.string.issues_close_short else R.string.issues_reopen_short)) }, onClick = { close(); onToggle() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.issues_delete)) }, onClick = { close(); onDelete() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.issues_delete), color = MaterialTheme.colorScheme.error) }, onClick = { close(); onDelete() })
         }
     }
 }

@@ -43,6 +43,11 @@ object ActionsSettingsStore {
         }
     }
 
+    /** after an import replaced them */
+    fun reload() {
+        current.value = read()
+    }
+
     private fun read(): ActionsSettings {
         val d = ActionsSettings()
         return ActionsSettings(

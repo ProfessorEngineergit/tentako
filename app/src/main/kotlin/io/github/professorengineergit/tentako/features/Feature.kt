@@ -25,6 +25,12 @@ interface Feature {
     /** null = leave it to other features or the web. [parts] already split and decoded. */
     fun route(parts: List<String>, query: Map<String, String>): List<String>? = null
 
+    /** brings what [path] shows first onto the phone, somebody is about to open it. [all]: also what comes after, data is free */
+    suspend fun preload(path: List<String>, all: Boolean) {}
+
+    /** whether [preload] knows this page */
+    fun preloads(path: List<String>): Boolean = false
+
     /** below the description */
     @Composable
     fun ThreadSection(thread: Thread, main: MainViewModel) {}
@@ -55,6 +61,8 @@ class Entry(val time: Long, val key: String, val content: @Composable () -> Unit
 class Action(
     @StringRes val label: Int,
     val sheet: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
+    /** takes something away for good */
+    val danger: Boolean = false,
     val run: (MainViewModel) -> Unit = {},
 )
 

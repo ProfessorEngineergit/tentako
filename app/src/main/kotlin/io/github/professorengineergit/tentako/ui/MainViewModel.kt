@@ -13,6 +13,11 @@ import io.github.professorengineergit.tentako.BuildConfig
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.Destination
 import io.github.professorengineergit.tentako.core.DeviceFlow
+import io.github.professorengineergit.tentako.core.GitHubException
+import java.io.IOException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
 import io.github.professorengineergit.tentako.core.GitHubLinks
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.LayoutMode
@@ -139,6 +144,10 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
         private set
     var signInError by mutableStateOf<Problem?>(null)
 
+    /** confirmed on GitHub, the account is being loaded */
+    var signInConfirmed by mutableStateOf(false)
+        private set
+
     var addingAccount by mutableStateOf(false)
 
     /** survives turning the device, but never goes into saved state */
@@ -236,8 +245,12 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
     /** one level up in what is shown, not back in history */
     fun up(target: Route) = replaceStack(upRoute(stack, target))
 
-    /** native screen if some feature has one, otherwise web */
-    fun openLink(url: String, fromOutside: Boolean = false) {
+    /** the same place shown differently, another branch for example: back must not go through both */
+    fun replaceTop(route: Route) = replaceStack(stack.dropLast(1).let { if (it.lastOrNull() == route) it else it + route })
+
+    /** native screen if some feature has one, otherwise web. [here]: our own notification or widget, not somebody's link */
+    fun openLink(url: String, fromOutside: Boolean = false, here: Boolean = false) {
+        val native = here || graph.settings.value.linksInApp
         if (fromOutside) {
             // would open unseen below them
             closeOverlays()
@@ -245,7 +258,7 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
         }
         // in-page anchor, nothing to open
         if (url.startsWith("#")) return
-        tabOf(url)?.let { tab -> return selectTab(tab) }
+        tabOf(url, native)?.let { tab -> return selectTab(tab) }
         // release assets and archives: download directly
         downloadName(url)?.let { name ->
             if (fromOutside) {
@@ -257,19 +270,19 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
                 return
             }
         }
-        val target = if (graph.settings.value.linksInApp) GitHubLinks.route(url) else Destination.Web(url)
+        val target = if (native) GitHubLinks.route(url) else Destination.Web(url)
         when (target) {
             is Destination.Thread -> navigate(Route.Thread(target.repository, target.number, comment = target.comment))
-            is Destination.Web -> featureRoute(url)?.let(::navigate) ?: run { webLink = target.url }
+            is Destination.Web -> featureRoute(url, native)?.let(::navigate) ?: run { webLink = target.url }
         }
     }
 
     /** github.com pages that are tabs here. with a search in the link it is not the plain page */
-    private fun tabOf(url: String): Route? {
+    private fun tabOf(url: String, native: Boolean): Route? {
         val path = listOf(Hosts.web, "https://www.github.com", "https://github.com").firstOrNull { url.startsWith("$it/") }?.let { url.removePrefix("$it/").trimEnd('/') }
         return when {
             path == "notifications" -> Route.Inbox
-            !graph.settings.value.linksInApp || graph.session.guest -> null
+            !native || graph.session.guest -> null
             path == "issues" || path == "issues/assigned" -> Route.Work
             // not everybody has that tab, the other one has pull requests too
             path == "pulls" -> if (TabId.PULLS in graph.settings.value.let { Tabs.visible(it.layout, it.tabs) }) Route.Pulls else Route.Work
@@ -300,8 +313,8 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
         }
     }
 
-    private fun featureRoute(url: String): Route? {
-        if (!graph.settings.value.linksInApp) return null
+    internal fun featureRoute(url: String, native: Boolean = graph.settings.value.linksInApp): Route? {
+        if (!native) return null
         val uri = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return null
         val host = uri.host?.lowercase()
         // ghes host too
@@ -328,12 +341,32 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
         handle[DEVICE] = json.encodeToString(code)
         handle[DEVICE_AT] = System.currentTimeMillis()
         deviceCode = code
-        finishSignIn(flow.await(code))
+        confirmed(flow, code)
     }
 
     private fun resumeDeviceFlow(code: DeviceFlow.Code) = authenticate {
         deviceCode = code
-        finishSignIn(DeviceFlow(BuildConfig.GITHUB_CLIENT_ID).await(code))
+        confirmed(DeviceFlow(BuildConfig.GITHUB_CLIENT_ID), code)
+    }
+
+    /** set by the activity */
+    val inFront = MutableStateFlow(true)
+
+    private suspend fun confirmed(flow: DeviceFlow, code: DeviceFlow.Code) {
+        val token = flow.await(code) { inFront.first { it } }
+        signInConfirmed = true
+        // the code is used up now, a short gap in the network must not cost the whole sign-in
+        repeat(4) { attempt ->
+            try {
+                return finishSignIn(token)
+            } catch (e: GitHubException) {
+                throw e
+            } catch (e: IOException) {
+                delay(1_000L shl attempt)
+                inFront.first { it }
+            }
+        }
+        finishSignIn(token)
     }
 
     /** [server]: a GitHub Enterprise Server address, null for github.com */
@@ -349,20 +382,25 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
     private suspend fun finishSignIn(token: String, server: String? = null) {
         require(server == null || Hosts.normalize(server) != null) { "no server address" }
         val adding = graph.session.state.value == Session.Kind.ACCOUNT
+        val fromDemo = graph.session.demo
         // on its own, nothing else may use the new token before it is known to work
         val login = graph.apiWith(token, server).viewer()
         if (adding && !graph.outbox.canSwitch()) throw IllegalStateException(graph.context.getString(R.string.accounts_wait_for_outbox))
         graph.outbox.resume(graph.session.signIn(token, login, server))
         addingAccount = false
         tokenDraft = ""
-        // something may be open on top already, a link or what a guest was looking at
-        if (!adding) replaceRoot(startRoute())
-        if (adding) graph.clearForSwitch()
+        if (fromDemo) {
+            // nothing made up may stay behind
+            Onboarding.resetSetup()
+            replaceStack(listOf(startRoute()))
+        } else if (!adding) replaceRoot(startRoute()) // something may be open on top already, a link or what a guest was looking at
+        if (adding || fromDemo) graph.clearForSwitch()
     }
 
     private fun authenticate(block: suspend () -> Unit) {
         auth?.cancel()
         signingIn = true
+        signInConfirmed = false
         signInError = null
         auth = viewModelScope.launch {
             val self = coroutineContext[Job]
@@ -378,6 +416,7 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
                     deviceCode = null
                     handle.remove<String>(DEVICE)
                     signingIn = false
+                    signInConfirmed = false
                 }
             }
         }

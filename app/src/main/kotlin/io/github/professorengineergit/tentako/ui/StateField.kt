@@ -39,7 +39,7 @@ import kotlin.math.sin
 /**
  * A rigid lattice of small state icons behind a status, e.g. merge marks once a pull request is merged.
  * Where the finger is, the lattice comes loose: icons lift, turn and glow; everywhere else it stays locked.
- * Let go and they snap back. [celebrate] plays a wave out of [origin] with ticks you can feel, once.
+ * Let go and they snap back. [celebrate] plays a wave out of [origin] that you can feel, once.
  */
 @Composable
 fun StateField(
@@ -58,23 +58,19 @@ fun StateField(
     var frame by remember { mutableLongStateOf(0L) }
     var finger by remember { mutableStateOf<Offset?>(null) }
 
+    // with the wave, and also when nothing moves
+    val feel = rememberFeel()
+    LaunchedEffect(celebrate) { if (celebrate) feel.play(Moments.merged) }
     LaunchedEffect(field, celebrate) {
         val f = field ?: return@LaunchedEffect
         if (motion == MotionLevel.OFF) return@LaunchedEffect
         var last = 0L
         var lastTick = 0L
-        var ticks = 0
         while (true) {
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0f else min(0.033f, (now - last) / 1e9f)
                 last = now
                 f.step(dt, finger)
-                // the wave: a tick per ring as it passes, then one firm knock when it's all there
-                if (f.waveRing > ticks && now - lastTick > 45_000_000L) {
-                    ticks = f.waveRing
-                    lastTick = now
-                    haptics.performHapticFeedback(if (f.waveDone) HapticFeedbackType.Confirm else HapticFeedbackType.SegmentFrequentTick)
-                }
                 if (f.loosened > 0 && now - lastTick > 38_000_000L) {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                     lastTick = now

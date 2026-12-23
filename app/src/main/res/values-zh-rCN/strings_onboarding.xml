@@ -6,8 +6,8 @@
     <string name="onb_next">下一步</string>
     <string name="onb_start">开始使用</string>
     <string name="onb_setup_title">快速设置</string>
-    <string name="onb_setup_text">几个简单的选择，之后都可以在设置中更改。</string>
-    <string name="onb_layout_hint">随时长按标签栏即可切换。</string>
+    <string name="onb_setup_text">几个简单的选择，之后都可以在“我”页面的齿轮里更改。</string>
+    <string name="onb_layout_hint">随时可以切换：点按右上角的布局图标。</string>
     <string name="onb_look">外观</string>
     <string name="onb_theme_system">跟随系统</string>
     <string name="onb_theme_light">浅色</string>
@@ -57,4 +57,7 @@
     <string name="onb_4_title">更棒的是：小部件。</string>
     <string name="onb_4_text">八种小部件，随你放在主屏幕上。颜色、圆角、密度、内容：全都由你决定。</string>
     <string name="news_widgets_button">查看小部件</string>
+    <string name="onb_load">从文件加载设置</string>
+    <string name="signin_browser_why">GitHub 页面请求的权限较多，因为私有仓库和通知没有更小的权限可选。Tentako 只执行你点按的操作。</string>
+    <string name="signin_other_account">浏览器中必须以另一个账户登录 GitHub，否则添加的仍是当前账户。</string>
 </resources>

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,7 +109,7 @@ fun EditThreadScreen(repository: String, number: Int, main: MainViewModel) {
                             value = edit.title, onValueChange = { edit.title = it.replace("\n", " ") }, label = { Text(stringResource(R.string.issues_title)) },
                             maxLines = 4, modifier = Modifier.fillMaxWidth(),
                         )
-                        MarkdownEditor(edit.body, { edit.body = it }, stringResource(R.string.issues_body_placeholder), repository, minLines = 10)
+                        MarkdownEditor(edit.body, { edit.body = it }, stringResource(R.string.issues_body_placeholder), repository, minLines = 10, onWeb = { edit.keep(); main.webLink = "${Hosts.web}/$repository/issues/$number" })
                     }
                 }
                 state.problem != null -> EmptyState(TentakoIcons.CloudOff, state.problem!!.message(), action = stringResource(R.string.retry)) { model.load(refresh = true) }

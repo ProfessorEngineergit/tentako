@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,7 +108,7 @@ fun CommentScreen(repository: String, number: Int, ref: String, mode: String?, m
             when {
                 c == null && problem != null -> EmptyState(TentakoIcons.CloudOff, problem.message(), action = stringResource(R.string.retry)) { model.load(refresh = true) }
                 c == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
-                editing -> CommentEditor(repository, number, c) { saved -> if (saved) main.back() else editing = false }
+                editing -> CommentEditor(repository, number, c, onWeb = { main.webLink = it }) { saved -> if (saved) main.back() else editing = false }
                 else -> {
                     val meta = metaState.loaded?.value
                     val extra = meta?.comments?.get(c.id)
@@ -147,7 +149,7 @@ fun CommentScreen(repository: String, number: Int, ref: String, mode: String?, m
                         ActionRow(RepoIcons.Link, stringResource(R.string.copy_link)) { copyText(c.url, "link") }
                         if (own) {
                             ActionRow(Icons.Outlined.Edit, stringResource(R.string.issues_edit)) { editing = true }
-                            ActionRow(Icons.Outlined.Delete, stringResource(R.string.issues_delete)) { deleting = true }
+                            ActionRow(Icons.Outlined.Delete, stringResource(R.string.issues_delete), danger = true) { deleting = true }
                         }
                         if (canHide && extra != null) {
                             if (extra.minimized) ActionRow(RepoIcons.Eye, stringResource(R.string.issues_unhide)) {
@@ -186,10 +188,10 @@ fun hideReasonText(reason: String?): String {
 }
 
 @Composable
-private fun ActionRow(icon: ImageVector, text: String, onClick: () -> Unit) {
+private fun ActionRow(icon: ImageVector, text: String, danger: Boolean = false, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(text) },
-        leadingContent = { Icon(icon, null) },
+        headlineContent = { Text(text, color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified) },
+        leadingContent = { Icon(icon, null, tint = if (danger) MaterialTheme.colorScheme.error else LocalContentColor.current) },
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     )
 }
@@ -236,7 +238,7 @@ private class CommentEdit(val comment: IssuesParsing.RawComment) {
 }
 
 @Composable
-private fun CommentEditor(repository: String, number: Int, comment: IssuesParsing.RawComment, onDone: (saved: Boolean) -> Unit) {
+private fun CommentEditor(repository: String, number: Int, comment: IssuesParsing.RawComment, onWeb: (String) -> Unit, onDone: (saved: Boolean) -> Unit) {
     val edit = remember(comment) { CommentEdit(comment) }
     KeepDraft(edit.text) { edit.keep() }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).readable().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -246,7 +248,7 @@ private fun CommentEditor(repository: String, number: Int, comment: IssuesParsin
             edit.restored = false
             draftDiscarded { edit.text = text; edit.restore(text) }
         })
-        MarkdownEditor(edit.text, { edit.text = it }, stringResource(R.string.comment_placeholder), repository)
+        MarkdownEditor(edit.text, { edit.text = it }, stringResource(R.string.comment_placeholder), repository, onWeb = { edit.keep(); onWeb(comment.url) })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = {
                 val text = edit.text

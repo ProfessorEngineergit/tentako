@@ -1,5 +1,17 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -92,14 +104,35 @@ fun Modifier.selectableRow(selection: Selection, key: String, onOpen: () -> Unit
     )
 }
 
-/** back closes it */
+/** at the bottom while lines of a diff or a log are picked, within thumb reach */
+@Composable
+internal fun LinesBar(title: String, hint: String, onCancel: () -> Unit, actions: @Composable RowScope.() -> Unit) {
+    Surface(tonalElevation = 3.dp, color = MaterialTheme.colorScheme.primaryContainer) {
+        Row(
+            // the colour goes on under the gesture area, the buttons don't
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, stringResource(R.string.select_close)) }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(hint, style = MaterialTheme.typography.bodySmall)
+            }
+            actions()
+        }
+    }
+}
+
+/** Back closes it. [total]: how many the list has, for one that only loaded the first pages */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SelectionBar(selection: Selection, all: () -> Collection<String>, actions: @Composable RowScope.() -> Unit) {
+fun SelectionBar(selection: Selection, all: () -> Collection<String>, total: Int = 0, actions: @Composable RowScope.() -> Unit) {
     BackHandler(enabled = selection.active) { selection.clear() }
     TopAppBar(
         title = {
-            val full = pluralStringResource(R.plurals.selected_count, selection.size, selection.size)
+            // everything on the phone is picked, but there is more
+            val part = selection.size < total && selection.keys.containsAll(all())
+            val full = if (part) stringResource(R.string.selected_of, selection.size, total) else pluralStringResource(R.plurals.selected_count, selection.size, selection.size)
             BoxWithConstraints(Modifier.semantics { contentDescription = full }) {
                 val style = LocalTextStyle.current
                 val measured = rememberTextMeasurer().measure(full, style, maxLines = 1, softWrap = false).size.width

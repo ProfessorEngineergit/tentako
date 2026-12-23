@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.ui.Initial
+import io.github.professorengineergit.tentako.core.SavedFirst
 import io.github.professorengineergit.tentako.data.Freshness
 import io.github.professorengineergit.tentako.ui.CodeFont
 import io.github.professorengineergit.tentako.features.people.markdown.Emoji
@@ -39,13 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.toColorInt
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -102,8 +102,7 @@ class Loader<T>(private val fetch: suspend (Boolean) -> Loaded<T>) : ViewModel()
         current.update { it.copy(loading = true, problem = null) }
         job = viewModelScope.launch {
             try {
-                val value = fetch(refresh)
-                current.update { it.copy(loaded = value, loading = false, forbidden = false) }
+                SavedFirst.run(refresh, load = fetch) { value -> current.update { it.copy(loaded = value, loading = false, forbidden = false) } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -186,11 +185,7 @@ fun Avatar(login: String, url: String?, size: Dp, modifier: Modifier = Modifier,
         modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            login.take(1).uppercase(), color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = if (size > 48.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Initial(login, size)
         if (load && src != null) AsyncImage(src, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
@@ -243,6 +238,12 @@ object PeopleWrites {
     fun graphql(body: String, tag: String, @StringRes snack: Int, idempotent: Boolean, undo: Boolean = true, onUndo: () -> Unit = {}) =
         send("POST", "/graphql", body, tag, snack, idempotent, undo, onUndo)
 }
+
+/** the same from a profile and from a list */
+internal fun sendFollow(login: String, follow: Boolean) = PeopleWrites.send(
+    if (follow) "PUT" else "DELETE", "/user/following/$login", null, "follow:$login",
+    if (follow) R.string.people_snack_following else R.string.people_snack_unfollowed,
+)
 
 /** a whole tag, or a family of them when it ends in ':' or '-'. "follow:ann" must not match "follow:anna" */
 internal fun tagMatches(tag: String?, wanted: String): Boolean =

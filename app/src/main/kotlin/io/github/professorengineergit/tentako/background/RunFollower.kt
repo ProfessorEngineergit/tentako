@@ -173,7 +173,7 @@ class RunFollower(context: Context, params: WorkerParameters) : CoroutineWorker(
             run.state.isFailure && failed > 0 -> context.resources.getQuantityString(R.plurals.bg_run_failed, failed, failed)
             else -> context.getString(run.state.label())
         }
-        val n = NotificationCompat.Builder(context, CHANNEL)
+        val n = NotificationCompat.Builder(context, RESULT_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_tentako)
             .setColor(color(run.state))
             .setContentTitle(context.getString(R.string.live_run_title, run.name, run.number))
@@ -210,6 +210,7 @@ class RunFollower(context: Context, params: WorkerParameters) : CoroutineWorker(
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(run.webUrl)).setClass(context, MainActivity::class.java).setPackage(context.packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .forAccount(context, inputData.getString(ACCOUNT))
+            .ours(context)
         return PendingIntent.getActivity(context, notificationId(run.id), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
@@ -226,7 +227,12 @@ class RunFollower(context: Context, params: WorkerParameters) : CoroutineWorker(
         private const val ACCOUNT = "account"
         private const val STARTED = "started"
         private const val TAG = "follow-run"
+
+        /** progress, never a sound */
         private const val CHANNEL = "live_runs"
+
+        /** how it went, the moment somebody follows a run for */
+        private const val RESULT_CHANNEL = "run_results"
         const val ACTION_STOP = "io.github.professorengineergit.tentako.action.STOP_FOLLOWING"
         private const val MAX_MILLIS = 2 * 60 * 60 * 1000L
 
@@ -280,6 +286,11 @@ class RunFollower(context: Context, params: WorkerParameters) : CoroutineWorker(
                     .setName(context.getString(R.string.live_run_channel))
                     .setSound(null, null)
                     .setVibrationEnabled(false)
+                    .build(),
+            )
+            NotificationManagerCompat.from(context).createNotificationChannel(
+                NotificationChannelCompat.Builder(RESULT_CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                    .setName(context.getString(R.string.live_run_result_channel))
                     .build(),
             )
         }

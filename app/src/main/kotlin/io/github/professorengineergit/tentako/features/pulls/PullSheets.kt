@@ -6,6 +6,7 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.features.issues.MarkdownField
 import io.github.professorengineergit.tentako.ui.rememberConfirm
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.platform.LocalConfiguration
@@ -24,20 +25,16 @@ import androidx.compose.material3.Surface
 import io.github.professorengineergit.tentako.data.AppGraph
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -70,7 +67,6 @@ import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.GitHubLinks
 import io.github.professorengineergit.tentako.ui.MarkdownText
-import io.github.professorengineergit.tentako.ui.TentakoIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -92,10 +88,19 @@ fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
     val prefs = PullsSettings.value
     val methods = state.repo?.methods?.ifEmpty { null } ?: MergeMethod.entries
     var method by rememberSaveable { mutableStateOf(prefs.mergeMethod?.takeIf { it in methods } ?: methods.first()) }
-    var titles by rememberSaveable { mutableStateOf(mapOf<String, String>()) }
-    // edits stick per method, switching back keeps them. Empty = the repository's own setting decides
-    val title = titles[method.name].orEmpty()
-    var message by rememberSaveable { mutableStateOf("") }
+    // what GitHub would write, to start from
+    val defaults by produceState(emptyMap<MergeMethod, MergeText>()) { value = PullsData.mergeTexts(model.repository, pull) }
+    // edits stick per method and outlive the sheet, until it is merged. Untouched = the repository's own setting decides
+    var titles by rememberSaveable { mutableStateOf(model.mergeDrafts(PullModel.TITLE)) }
+    var messages by rememberSaveable { mutableStateOf(model.mergeDrafts(PullModel.MESSAGE)) }
+    val usual = defaults[method]
+    val title = MergeText.sent(titles[method.name], usual?.title)?.ifBlank { null }
+    val message = MergeText.sent(messages[method.name], usual?.message)
+    fun type(part: String, text: String) {
+        if (part == PullModel.TITLE) titles = titles + (method.name to text) else messages = messages + (method.name to text)
+        val same = text == (if (part == PullModel.TITLE) usual?.title else usual?.message)
+        model.keepMergeDraft(method, part, if (same) "" else text)
+    }
     val autoDelete = state.repo?.deleteBranchOnMerge == true
     var deleteBranch by rememberSaveable { mutableStateOf(prefs.deleteBranch && !autoDelete && state.canDeleteBranch) }
     var confirm by rememberSaveable { mutableStateOf(false) }
@@ -149,10 +154,10 @@ fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
             }))
             AnimatedVisibility(method != MergeMethod.REBASE) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(title, { titles = titles + (method.name to it) }, label = { Text(stringResource(R.string.pulls_commit_title)) }, placeholder = { Text(stringResource(R.string.pulls_commit_message_default)) }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(titles[method.name] ?: usual?.title.orEmpty(), { type(PullModel.TITLE, it) }, label = { Text(stringResource(R.string.pulls_commit_title)) }, placeholder = { Text(stringResource(R.string.pulls_commit_message_default)) }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(
-                        message, { message = it }, label = { Text(stringResource(R.string.pulls_commit_message)) },
-                        placeholder = { Text(stringResource(R.string.pulls_commit_message_default)) }, minLines = 3, maxLines = 8, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+                        messages[method.name] ?: usual?.message.orEmpty(), { type(PullModel.MESSAGE, it) }, label = { Text(stringResource(R.string.pulls_commit_message)) },
+                        placeholder = if (usual?.message.isNullOrBlank()) ({ Text(stringResource(R.string.pulls_commit_message_default)) }) else null, minLines = 3, maxLines = 8, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -184,7 +189,7 @@ fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
                 }
                 val scope = rememberCoroutineScope()
                 HoldButton(
-                    label = stringResource(R.string.pulls_hold_to, stringResource(methodText(method))),
+                    label = stringResource(R.string.pulls_hold_to),
                     holdingLabel = stringResource(R.string.pulls_hold_keep),
                     doneLabel = stringResource(R.string.pulls_snack_merging),
                     color = mergedColor(),
@@ -305,9 +310,9 @@ fun SubmitReviewSheet(model: PullModel, state: PullState, onDismiss: () -> Unit,
             }
             if (started != null) Notice(stringResource(if (apart) R.string.pulls_review_started_apart else R.string.pulls_review_started), stringResource(R.string.pulls_review_started_discard)) { discardStarted = true }
             WritePreview(preview) { preview = it }
-            if (preview) MarkdownPreview(summary) else OutlinedTextField(
-                summary, { summary = it }, placeholder = { Text(stringResource(R.string.pulls_review_summary)) },
-                minLines = 4, maxLines = 10, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+            if (preview) MarkdownPreview(summary) else MarkdownField(
+                summary, { summary = it }, stringResource(R.string.pulls_review_summary), model.repository, minLines = 4,
+                known = (listOf(pull.author) + state.reviewers.filter { !it.isTeam }.map { it.name }).distinct(),
             )
             Column {
                 ReviewEvent.entries.forEach { e ->

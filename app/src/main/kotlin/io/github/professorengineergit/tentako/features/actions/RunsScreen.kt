@@ -260,7 +260,7 @@ private fun RunFilters(state: RunsState, model: RunsViewModel) {
             MenuChip(
                 label = f.branch ?: stringResource(R.string.actions_filter_branch), selected = f.branch != null,
                 options = listOf<Pair<String, () -> Unit>>(stringResource(R.string.actions_filter_any) to { model.setFilter(f.copy(branch = null)) }) +
-                    model.knownBranches().map { b -> b to { model.setFilter(f.copy(branch = b)) } } +
+                    state.branches.map { b -> b to { model.setFilter(f.copy(branch = b)) } } +
                     (stringResource(R.string.actions_filter_branch_other) to { branchDialog = true }),
             )
         }

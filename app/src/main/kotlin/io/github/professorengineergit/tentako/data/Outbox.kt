@@ -145,6 +145,16 @@ class Outbox(
         }
     }
 
+    /** they wait this long from now on. @return the ones that had not left yet */
+    fun hold(ids: Set<String>, delayMillis: Long): Set<String> {
+        val kept = mutableSetOf<String>()
+        change { items ->
+            items.map { if (it.id in ids && it.id != inFlight && it.error == null) it.copy(notBefore = clock() + delayMillis).also { held -> kept += held.id } else it }
+        }
+        schedule()
+        return kept
+    }
+
     /** null once it is on its way */
     fun cancel(id: String): Pending? {
         var item: Pending? = null

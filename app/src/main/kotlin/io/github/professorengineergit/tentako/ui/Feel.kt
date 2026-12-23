@@ -13,18 +13,95 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 
+/** what a beat feels like. [curve] is the same as strengths over [ms], for motors without the primitives */
+enum class Touch(val primitive: Int, val since: Int, val ms: Int, val curve: List<Float>) {
+    LOW_TICK(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 31, 12, listOf(0.25f)),
+    TICK(VibrationEffect.Composition.PRIMITIVE_TICK, 30, 10, listOf(0.45f)),
+    CLICK(VibrationEffect.Composition.PRIMITIVE_CLICK, 30, 14, listOf(0.9f)),
+    THUD(VibrationEffect.Composition.PRIMITIVE_THUD, 31, 60, listOf(1f, 0.55f, 0.2f)),
+    SPIN(VibrationEffect.Composition.PRIMITIVE_SPIN, 31, 120, listOf(0.2f, 0.5f, 0.25f, 0.55f, 0.2f)),
+    QUICK_RISE(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 30, 90, listOf(0.15f, 0.4f, 0.75f)),
+    SLOW_RISE(VibrationEffect.Composition.PRIMITIVE_SLOW_RISE, 30, 400, listOf(0.06f, 0.12f, 0.2f, 0.3f, 0.42f, 0.55f)),
+    QUICK_FALL(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, 30, 80, listOf(0.6f, 0.3f, 0.1f)),
+}
+
+/** [touch] at [strength] 0..1, [after] ms of quiet since the one before ended */
+data class Beat(val touch: Touch, val strength: Float, val after: Int = 0)
+
+/** the moments worth a feeling of their own. What each should feel like is in the comment */
+object Moments {
+    /** a bright pop, then it glitters away */
+    val star = listOf(
+        Beat(Touch.CLICK, 0.85f), Beat(Touch.TICK, 0.6f, 55), Beat(Touch.TICK, 0.42f, 60), Beat(Touch.LOW_TICK, 0.5f, 70), Beat(Touch.LOW_TICK, 0.25f, 85),
+    )
+
+    /** the same with the button's sweep: a bright pop, then glitter runs across and fades */
+    val starSweep = listOf(
+        Beat(Touch.CLICK, 0.85f), Beat(Touch.LOW_TICK, 0.35f, 90), Beat(Touch.LOW_TICK, 0.45f, 95), Beat(Touch.LOW_TICK, 0.55f, 95),
+        Beat(Touch.LOW_TICK, 0.65f, 95), Beat(Touch.TICK, 0.5f, 95), Beat(Touch.TICK, 0.38f, 95),
+        Beat(Touch.LOW_TICK, 0.35f, 95), Beat(Touch.LOW_TICK, 0.2f, 105),
+    )
+
+    /** lets go, no reproach */
+    val unstar = listOf(Beat(Touch.QUICK_FALL, 0.3f))
+
+    /** on tiptoe while the copy is made */
+    val sneak = listOf(Beat(Touch.LOW_TICK, 0.45f), Beat(Touch.LOW_TICK, 0.3f, 110))
+
+    /** snatched: a quick grab and it is ours, with a little chuckle after it */
+    val forked = listOf(
+        Beat(Touch.QUICK_RISE, 0.6f), Beat(Touch.CLICK, 0.9f), Beat(Touch.TICK, 0.5f, 110), Beat(Touch.TICK, 0.35f, 60), Beat(Touch.TICK, 0.5f, 60),
+    )
+
+    /** something new comes to life: it gathers, is there, and the heart starts to beat */
+    val born = listOf(
+        Beat(Touch.SLOW_RISE, 0.55f), Beat(Touch.THUD, 0.9f), Beat(Touch.LOW_TICK, 0.7f, 190), Beat(Touch.TICK, 0.6f, 90), Beat(Touch.LOW_TICK, 0.45f, 320), Beat(Touch.TICK, 0.35f, 90),
+    )
+
+    /** two lines run towards each other, faster and faster, and lock together */
+    val merged = listOf(
+        Beat(Touch.LOW_TICK, 0.4f), Beat(Touch.TICK, 0.35f, 130), Beat(Touch.LOW_TICK, 0.5f, 100), Beat(Touch.TICK, 0.5f, 75), Beat(Touch.LOW_TICK, 0.65f, 52),
+        Beat(Touch.TICK, 0.65f, 36), Beat(Touch.THUD, 1f, 24), Beat(Touch.CLICK, 0.55f, 60), Beat(Touch.LOW_TICK, 0.3f, 120),
+    )
+
+    /** as pauses and strengths for a plain motor: timings in ms, amplitudes 0..255 */
+    internal fun wave(beats: List<Beat>): Pair<LongArray, IntArray> {
+        val times = ArrayList<Long>()
+        val strengths = ArrayList<Int>()
+        beats.forEach { beat ->
+            if (beat.after > 0) { times += beat.after.toLong(); strengths += 0 }
+            val part = (beat.touch.ms / beat.touch.curve.size).coerceAtLeast(1).toLong()
+            beat.touch.curve.forEach { times += part; strengths += (it * beat.strength * 255).toInt().coerceIn(1, 255) }
+        }
+        return times.toLongArray() to strengths.toIntArray()
+    }
+}
+
 // vibration primitives where the phone has them (11+), view haptics otherwise
 class Feel(private val vibrator: Vibrator?, private val fallback: HapticFeedback, private val on: Boolean) {
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
     @android.annotation.SuppressLint("WrongConstant")
     private fun supports(vararg ids: Int): Boolean = vibrator != null && vibrator.areAllPrimitivesSupported(*ids)
 
-    @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
     private fun play(effect: VibrationEffect) {
         val v = vibrator ?: return
         runCatching {
             if (Build.VERSION.SDK_INT >= 33) v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
-            else v.vibrate(effect)
+            else @Suppress("DEPRECATION") v.vibrate(effect, TOUCH)
+        }
+    }
+
+    /** one of [Moments]. A motor that can only be on or off gets a single firm tap instead of a rattle */
+    @android.annotation.SuppressLint("WrongConstant")
+    fun play(beats: List<Beat>, plain: HapticFeedbackType = HapticFeedbackType.Confirm) {
+        if (!on) return
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && beats.all { it.touch.since <= Build.VERSION.SDK_INT } && supports(*beats.map { it.touch.primitive }.distinct().toIntArray()) ->
+                play(VibrationEffect.startComposition().apply { beats.forEach { addPrimitive(it.touch.primitive, it.strength, it.after) } }.compose())
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator?.hasAmplitudeControl() == true ->
+                Moments.wave(beats).let { (times, strengths) -> play(VibrationEffect.createWaveform(times, strengths, -1)) }
+            else -> fallback.performHapticFeedback(plain)
         }
     }
 
@@ -84,6 +161,10 @@ class Feel(private val vibrator: Vibrator?, private val fallback: HapticFeedback
         } else fallback.performHapticFeedback(HapticFeedbackType.Reject)
     }
 }
+
+/** follows the phone's own switch for touch vibration */
+private val TOUCH = android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 
 @Composable
 fun rememberFeel(): Feel {

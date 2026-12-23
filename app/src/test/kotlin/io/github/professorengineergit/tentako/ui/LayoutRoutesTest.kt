@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.SwipeAction
 import io.github.professorengineergit.tentako.core.Notification
 import io.github.professorengineergit.tentako.core.Reason
 import io.github.professorengineergit.tentako.core.SubjectKind
@@ -72,8 +73,33 @@ class LayoutRoutesTest {
     @Test
     fun actionsTabPutsFailingRepositoriesFirst() {
         val items = listOf(n("1", Reason.MENTION), n("2", Reason.CI).copy(repository = "o/ci"), n("3", Reason.SUBSCRIBED).copy(repository = "o/x"))
-        val (failing, others) = actionRepositories(InboxState(active = items))
-        assertEquals(listOf("o/ci"), failing)
-        assertEquals(listOf("o/r", "o/x"), others)
+        val places = actionRepositories(InboxState(active = items))
+        assertEquals(listOf("o/ci"), places.failing)
+        assertEquals(listOf("o/r", "o/x"), places.involved)
+    }
+
+    @Test
+    fun actionsTabListsNoRepositoryTwice() {
+        val items = listOf(n("1", Reason.MENTION), n("2", Reason.CI).copy(repository = "o/ci"))
+        val places = actionRepositories(InboxState(active = items), work = listOf("O/R", "w/w", "w/w"), own = listOf("me/app", "o/ci"), visited = listOf("me/app", "x/y"))
+        assertEquals(RunPlaces(listOf("o/ci"), listOf("o/r", "w/w"), listOf("me/app"), listOf("x/y")), places)
+        assertTrue(actionRepositories(InboxState()).none)
+    }
+
+    @Test
+    fun theEntryOfAThread() {
+        val mine = n("1", Reason.MENTION).copy(repository = "o/r", number = 7)
+        val state = InboxState(listed = listOf(mine.copy(id = "2", account = "bob"), mine), snoozed = setOf("1"))
+        assertEquals("1", state.entryOf("O/R", 7)?.id)
+        assertEquals(null, state.entryOf("o/r", 8))
+        assertTrue(state.isSnoozed(mine))
+    }
+
+    @Test
+    fun aSnoozedOneCanAlwaysBeWoken() {
+        assertEquals(SwipeAction.DONE to SwipeAction.READ, swipesFor(SwipeAction.DONE, SwipeAction.READ, snoozed = false))
+        assertEquals(SwipeAction.DONE to SwipeAction.SNOOZE, swipesFor(SwipeAction.DONE, SwipeAction.READ, snoozed = true))
+        assertEquals(SwipeAction.SNOOZE to SwipeAction.DONE, swipesFor(SwipeAction.READ, SwipeAction.DONE, snoozed = true))
+        assertEquals(SwipeAction.SNOOZE to SwipeAction.READ, swipesFor(SwipeAction.SNOOZE, SwipeAction.READ, snoozed = true))
     }
 }

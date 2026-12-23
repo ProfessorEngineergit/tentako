@@ -15,13 +15,11 @@ object SavedFirst {
     suspend fun <T> run(
         refresh: Boolean,
         clock: () -> Long = System::currentTimeMillis,
-        writtenAt: () -> Long = { Writes.lastAt },
+        writtenAt: (() -> Long)? = null,
         load: suspend (refresh: Boolean) -> Loaded<T>,
         show: (Loaded<T>) -> Unit,
     ) {
-        val saved = if (refresh) null else saved(load)
-        // something was sent since: it would flash the old state
-        val usable = saved?.takeIf { it.second == null || it.second!! > writtenAt() }
+        val usable = if (refresh) null else copy(writtenAt, load)
         if (usable != null) {
             show(usable.first)
             val at = usable.second ?: return
@@ -43,8 +41,32 @@ object SavedFirst {
         show(answer)
     }
 
-    /** the whole saved result and its age (null: it needs nothing from GitHub), or null if any part is missing */
-    private suspend fun <T> saved(load: suspend (Boolean) -> Loaded<T>): Pair<Loaded<T>, Long?>? {
+    /**
+     * For screens put together from many answers: runs [fill] once with only what is saved on the phone, so it is on
+     * screen before GitHub is asked. [main] is the answer that decides: without a saved copy of it, or with something
+     * written since, nothing is shown. Parts that are missing have to be taken as such by [fill].
+     */
+    suspend fun fill(main: suspend () -> Loaded<*>, writtenAt: (() -> Long)? = null, fill: suspend () -> Unit): Boolean {
+        copy(writtenAt) { main() } ?: return false
+        return try {
+            withContext(SavedOnly()) { fill() }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** the saved copy, or null if there is none, it is incomplete, or something was written since */
+    suspend fun <T> saved(writtenAt: (() -> Long)? = null, load: suspend (Boolean) -> Loaded<T>): Loaded<T>? =
+        copy(writtenAt, load)?.first
+
+    /**
+     * The whole saved result and its age (null: it needs nothing from GitHub). Null if any part is missing, or if we
+     * changed something in it since: it would flash the old state.
+     */
+    private suspend fun <T> copy(writtenAt: (() -> Long)?, load: suspend (Boolean) -> Loaded<T>): Pair<Loaded<T>, Long?>? {
         val only = SavedOnly()
         val result = try {
             withContext(only) { load(false) }
@@ -55,6 +77,7 @@ object SavedFirst {
         }
         if (only.missed) return null
         val oldest = only.oldest
+        if (oldest != null && (if (writtenAt != null) oldest <= writtenAt() else only.outdated)) return null
         return (if (oldest == null) result else result.copy(fetchedAt = minOf(oldest, result.fetchedAt))) to oldest
     }
 }

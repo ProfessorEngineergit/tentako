@@ -2,15 +2,15 @@
 
 package io.github.professorengineergit.tentako.ui
 
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.compose.foundation.layout.Column
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.Alignment
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
@@ -166,7 +166,7 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
         val first: (@Composable () -> Unit)? = when {
             session == Session.Kind.SIGNED_OUT && !welcomed -> ({ WelcomeScreen(Onboarding::finishWelcome) })
             session == Session.Kind.SIGNED_OUT -> ({ SignInScreen(main) })
-            !setupDone && session != Session.Kind.GUEST -> ({ SetupScreen(Onboarding::finishSetup) })
+            !setupDone && session != Session.Kind.GUEST -> ({ SetupScreen(main, Onboarding::finishSetup) })
             !newsSeen -> ({ NewsScreen(Onboarding::finishNews, { main.navigate(Route.SettingsPage(it)) }) })
             else -> null
         }
@@ -239,6 +239,17 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
             models.pulls.revalidate(false)
         }
     }
+    // the badge and the inbox keep up on every screen
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(kind, lifecycle) {
+        if (kind != Session.Kind.ACCOUNT) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                if (Background.allowed()) models.inbox.poll()
+                delay(models.inbox.pollMs / 4)
+            }
+        }
+    }
     // the other lists of a hub only once somebody is there
     LaunchedEffect(kind, top) {
         if (kind != Session.Kind.ACCOUNT || (top != Route.Work && top != Route.Pulls)) return@LaunchedEffect
@@ -271,13 +282,20 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
         Scaffold(
             contentWindowInsets = WindowInsets(0),
             topBar = {
-                if (guest) GuestBar(main)
-                BarVisibility(!guest && nav == NavKind.TOP_TABS && onTab, fromTop = true) {
-                    TopTabs(tabs, selected, settings.tabLabels, select, openSheet)
+                val demo = kind == Session.Kind.DEMO
+                Column {
+                    if (guest) GuestBar(main)
+                    if (demo) DemoBar(main)
+                    // the bar above already keeps clear of the status bar
+                    Box(if (demo) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)) else Modifier) {
+                        BarVisibility(!guest && nav == NavKind.TOP_TABS && onTab) {
+                            TopTabs(tabs, selected, settings.tabLabels, select, openSheet)
+                        }
+                    }
                 }
             },
             bottomBar = {
-                BarVisibility(!guest && nav == NavKind.BAR && onTab, fromTop = false) {
+                BarVisibility(!guest && nav == NavKind.BAR && onTab) {
                     TabBar(tabs, selected, settings.tabLabels, select, openSheet)
                 }
             },
@@ -312,7 +330,7 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
             gesturesEnabled = drawer.isOpen || onTab,
             drawerContent = {
                 ModalDrawerSheet {
-                    DrawerTabs(tabs, selected, onSelect = select, onLayout = { main.drawerOpen = false; main.layoutSheet = true })
+                    DrawerTabs(tabs, selected, onSelect = select, onSettings = { main.drawerOpen = false; main.navigate(Route.Settings) }, onLayout = { main.drawerOpen = false; main.layoutSheet = true })
                 }
             },
         ) { frame() }
@@ -323,18 +341,14 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
 
 /** hides while a screen is on top, comes back with the tab */
 @Composable
-private fun BarVisibility(visible: Boolean, fromTop: Boolean, content: @Composable () -> Unit) {
+private fun BarVisibility(visible: Boolean, content: @Composable () -> Unit) {
     val level = LocalSettings.current.motion
     if (level == MotionLevel.OFF) {
         if (visible) content()
         return
     }
-    val full = level == MotionLevel.FULL
-    AnimatedVisibility(
-        visible = visible,
-        enter = (if (full) expandVertically(Motion.sizeSpring, expandFrom = if (fromTop) Alignment.Top else Alignment.Bottom) else EnterTransition.None) + fadeIn(),
-        exit = (if (full) shrinkVertically(Motion.sizeSpring, shrinkTowards = if (fromTop) Alignment.Top else Alignment.Bottom) else ExitTransition.None) + fadeOut(),
-    ) { content() }
+    // only fades: growing would push the page below it around
+    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) { content() }
 }
 
 /** Shared axis between tabs, container transform from row into thread, side by side when there's [room], in dp. */

@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.pulls
 
+import kotlinx.coroutines.coroutineScope
+import io.github.professorengineergit.tentako.core.SavedFirst
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.professorengineergit.tentako.R
@@ -59,6 +61,9 @@ data class PullState(
     /** sent or about to be; its button waits too */
     fun waiting(change: Change): Boolean = pending.any { PullsOutbox.change(it) == change && it.error == null }
 
+    fun dismissing(review: ReviewInfo): Boolean =
+        pending.any { it.error == null && PullsOutbox.change(it) == Change.DISMISS_REVIEW && it.path?.contains("/reviews/${review.id}/") == true }
+
     val merging: Boolean get() = waiting(Change.MERGE)
     val canPush: Boolean get() = repo?.canPush == true
     val canEdit: Boolean get() = canPush || isAuthor
@@ -101,40 +106,50 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
         local.update { it.copy(loading = true, failure = null) }
         job = viewModelScope.launch {
             try {
-                val repo = async { PullsData.quietly { PullsData.repository(repository, refresh).value } }
-                val reviews = async { PullsData.quietly { PullsData.reviews(repository, number, refresh).value } }
-                val viewer = async { PullsData.viewer() }
-                val access = async { PullsData.access(repository, number) }
-                // the slowest doesn't hold back the others
-                launch { repo.await()?.let { r -> local.update { it.copy(repo = r) } } }
-                launch { reviews.await()?.let { v -> local.update { it.copy(reviews = v) } } }
-                val pull = PullsData.pull(repository, number, refresh)
-                local.update { it.copy(pull = pull) }
-                val checks = async { PullsData.quietly { PullsData.checks(repository, pull.value.headSha, refresh).value } }
-                launch { checks.await()?.let { c -> local.update { it.copy(checks = c) } } }
-                val a = access.await()
-                val queued = a?.base != null && (a.inQueue || (pull.value.open && PullsData.hasQueue(repository, a.base)))
-                val r = repo.await()
-                val v = reviews.await()
-                val c = checks.await()
-                local.update {
-                    it.copy(
-                        repo = r ?: it.repo, reviews = v ?: it.reviews, viewer = viewer.await() ?: it.viewer, access = a ?: it.access, loading = false,
-                        // another commit's checks say nothing about this one
-                        checks = c ?: it.checks.takeIf { _ -> checkedSha == pull.value.headSha },
-                        queue = if (queued) MergeQueueInfo(a!!.inQueue, a.position) else null,
-                        partial = r == null || v == null || c == null,
-                    )
+                if (!refresh && !demo && local.value.pull == null) {
+                    SavedFirst.fill({ PullsData.pull(repository, number, false) }) { fetch(false, saved = true) }
                 }
-                if (c != null) checkedSha = pull.value.headSha
-                afterLoad(pull.value)
-                askAgain(pull.value)
+                val pull = fetch(refresh)
+                afterLoad(pull)
+                askAgain(pull)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 local.update { it.copy(loading = false, failure = e.failure()) }
             }
         }
+    }
+
+    /** [saved]: only from the phone, what is missing there is still on its way */
+    private suspend fun fetch(refresh: Boolean, saved: Boolean = false): PullInfo = coroutineScope {
+        val repo = async { PullsData.quietly { PullsData.repository(repository, refresh).value } }
+        val reviews = async { PullsData.quietly { PullsData.reviews(repository, number, refresh).value } }
+        val viewer = async { PullsData.viewer() }
+        val access = async { PullsData.access(repository, number) }
+        // the slowest doesn't hold back the others
+        launch { repo.await()?.let { r -> local.update { it.copy(repo = r) } } }
+        launch { reviews.await()?.let { v -> local.update { it.copy(reviews = v) } } }
+        val pull = PullsData.pull(repository, number, refresh)
+        local.update { it.copy(pull = pull) }
+        val checks = async { PullsData.quietly { PullsData.checks(repository, pull.value.headSha, refresh).value } }
+        launch { checks.await()?.let { c -> local.update { it.copy(checks = c) } } }
+        val a = access.await()
+        val queued = a?.base != null && (a.inQueue || (pull.value.open && PullsData.hasQueue(repository, a.base)))
+        val r = repo.await()
+        val v = reviews.await()
+        val c = checks.await()
+        local.update {
+            it.copy(
+                repo = r ?: it.repo, reviews = v ?: it.reviews, viewer = viewer.await() ?: it.viewer, access = a ?: it.access,
+                loading = saved && (r == null || v == null || c == null),
+                // another commit's checks say nothing about this one
+                checks = c ?: it.checks.takeIf { _ -> checkedSha == pull.value.headSha },
+                queue = if (queued) MergeQueueInfo(a!!.inQueue, a.position) else null,
+                partial = !saved && (r == null || v == null || c == null),
+            )
+        }
+        if (c != null) checkedSha = pull.value.headSha
+        pull.value
     }
 
     private var checkedSha: String? = null
@@ -153,6 +168,8 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
 
     /** after a merge that asked for it */
     private fun afterLoad(pull: PullInfo) {
+        // until then a refusal or an undo finds them where they were
+        if (pull.merged) dropMergeDrafts()
         val branch = PullsStore.deleteAfterMerge(repository, number) ?: return
         when {
             pull.merged -> {
@@ -172,17 +189,31 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
     private fun demoChange(change: (PullInfo) -> PullInfo) =
         local.update { s -> s.copy(pull = s.pull?.let { it.copy(value = change(it.value)) }) }
 
-    fun merge(method: MergeMethod, title: String, message: String, deleteBranch: Boolean) {
+    private fun mergeKey(method: String, part: String) = "pulls:merge:$target:$method:$part"
+
+    /** by name of the method, only those with one */
+    fun mergeDrafts(part: String): Map<String, String> =
+        MergeMethod.entries.associate { it.name to AppGraph.drafts.get(mergeKey(it.name, part)) }.filterValues { it.isNotBlank() }
+
+    fun keepMergeDraft(method: MergeMethod, part: String, text: String) = AppGraph.drafts.put(mergeKey(method.name, part), text)
+
+    private fun dropMergeDrafts() {
+        for (part in listOf(TITLE, MESSAGE)) mergeDrafts(part).keys.forEach { AppGraph.drafts.put(mergeKey(it, part), "") }
+    }
+
+    /** null [title] or [message]: GitHub writes it */
+    fun merge(method: MergeMethod, title: String?, message: String?, deleteBranch: Boolean) {
         val p = pull ?: return
         if (demo) {
             demoChange { it.copy(merged = true, open = false) }
+            dropMergeDrafts()
             return
         }
         val body = buildJsonObject {
             put("merge_method", method.api)
             put("sha", p.headSha) // GitHub refuses if someone pushed meanwhile
-            if (method != MergeMethod.REBASE && title.isNotBlank()) put("commit_title", title)
-            if (method != MergeMethod.REBASE && message.isNotBlank()) put("commit_message", message)
+            if (method != MergeMethod.REBASE && !title.isNullOrBlank()) put("commit_title", title)
+            if (method != MergeMethod.REBASE && message != null) put("commit_message", message)
         }.toString()
         if (PullsOutbox.waiting(Change.MERGE, target)) return
         if (deleteBranch && p.headRepo != null) PullsStore.setDeleteAfterMerge(repository, number, "${p.headRepo}:${p.headRef}")
@@ -192,7 +223,7 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
         ) { PullsStore.setDeleteAfterMerge(repository, number, null) }
     }
 
-    fun autoMerge(method: MergeMethod?, title: String = "", message: String = "") {
+    fun autoMerge(method: MergeMethod?, title: String? = null, message: String? = null) {
         val p = pull ?: return
         if (demo) {
             demoChange { it.copy(autoMerge = method != null) }
@@ -315,6 +346,18 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
         ) { removed -> PullsOutbox.putBack(removed, repository, number) }
     }
 
+    /** takes somebody's approval or request for changes out of the count. GitHub wants a reason */
+    fun dismissReview(review: ReviewInfo, message: String) {
+        if (demo) {
+            local.update { s -> s.copy(reviews = s.reviews.map { if (it.id == review.id) it.copy(state = ReviewState.DISMISSED) else it }) }
+            return
+        }
+        PullsOutbox.send(
+            Change.DISMISS_REVIEW, target, "PUT", "/repos/$repository/pulls/$number/reviews/${review.id}/dismissals", ReviewPayload.dismissal(message),
+            idempotent = true, snack = R.string.pulls_snack_review_dismissed,
+        ) { removed -> PullsOutbox.putBack(removed, repository, number) }
+    }
+
     /** the one started on GitHub, with its comments */
     fun discardStarted(review: ReviewInfo) {
         PullsOutbox.send(Change.DISCARD_REVIEW, target, "DELETE", "/repos/$repository/pulls/$number/reviews/${review.id}", null, idempotent = true, snack = R.string.pulls_snack_review_discarded)
@@ -339,9 +382,12 @@ class PullModel(val repository: String, val number: Int) : ViewModel() {
         ReviewEvent.COMMENT -> ReviewState.COMMENTED
     }
 
-    private companion object {
+    companion object {
+        const val TITLE = "title"
+        const val MESSAGE = "message"
+
         /** nothing on the card changes with these */
-        val QUIET = setOf(Change.VIEWED, Change.RESOLVE, Change.COMMENT, Change.REPLY)
-        val PINNED = setOf(Change.MERGE, Change.AUTO_MERGE, Change.QUEUE, Change.UPDATE_BRANCH)
+        private val QUIET = setOf(Change.VIEWED, Change.RESOLVE, Change.COMMENT, Change.REPLY)
+        private val PINNED = setOf(Change.MERGE, Change.AUTO_MERGE, Change.QUEUE, Change.UPDATE_BRANCH)
     }
 }

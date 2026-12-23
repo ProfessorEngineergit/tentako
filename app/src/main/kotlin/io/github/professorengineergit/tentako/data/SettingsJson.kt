@@ -31,6 +31,8 @@ object SettingsJson {
         "actions_settings" to emptySet(),
         "repos_settings" to emptySet(),
         "people_settings" to emptySet(),
+        "saved_replies" to emptySet(),
+        "release_watch" to emptySet(),
     )
 
     /** what a setting may hold. A value of another type would crash the screen, or the start, that reads it */
@@ -49,7 +51,7 @@ object SettingsJson {
     /** every setting the app writes. A test fails when one is missing here */
     private val SHAPES: Map<String, Map<String, Shape>> = mapOf(
         "settings" to switches(
-            "pureBlack", "showRead", "openMarksRead", "combinedInbox", "linksInApp", "toTop", "copilot", "reasonsV2",
+            "pureBlack", "showRead", "openMarksRead", "combinedInbox", "linksInApp", "toTop", "copilot", "reasonsV2", "reasonsV3",
             "notifyOwnRepos", "quietBots", "onlyUnmetered", "haptics", "confirmBulk", "confirmSend", "appLock",
         ) + words(
             "theme", "palette", "density", "dates", "startTab", "layout", "tabs", "tabLabels", "grouping", "swipeRight", "swipeLeft",
@@ -59,6 +61,7 @@ object SettingsJson {
             "backgroundMinutes" to Shape.Whole(0..24 * 60),
             "quietFrom" to Shape.Whole(0..23),
             "quietUntil" to Shape.Whole(0..23),
+            "quietLength" to Shape.Whole(1..23),
             "notifyReasons" to Shape.Several,
             "textScale" to Shape.Part(TEXT_SCALES),
             "swipeCrumble" to Shape.Part(0f..1f),
@@ -68,13 +71,17 @@ object SettingsJson {
         ),
         "issues" to switches("triageUnlabeled", "triageUnassigned", "recentEvents", "minorEvents", "hideBots") +
             words("defaultList", "triageLabel", "swipeRight", "swipeLeft", "snippets"),
-        "pulls_settings" to switches("wrap", "deleteBranch", "showWhitespace", "syncViewed") + words("diffMode", "mergeMethod") +
+        "pulls_settings" to switches("wrap", "deleteBranch", "showWhitespace", "syncViewed", "hideViewed") + words("diffMode", "mergeMethod") +
             mapOf("fontSize" to Shape.Whole(6..40), "tabWidth" to Shape.Whole(1..16)),
         "actions_settings" to switches("wrapLines", "timestamps", "confirmRerun") +
             mapOf("logFontSize" to Shape.Whole(6..40), "autoRefreshSeconds" to Shape.Whole(0..3600), "maxLogMegabytes" to Shape.Whole(1..64)),
-        "repos_settings" to switches("wrap", "lineNumbers", "highlight", "keepHistory", "sectionBar", "doubleTapUp") + words("theme", "defaultScope") +
-            mapOf("fontSize" to Shape.Whole(8..28), "tabWidth" to Shape.Whole(1..8)),
+        "repos_settings" to switches("wrap", "lineNumbers", "highlight", "keepHistory", "sectionBar", "doubleTapUp", "arrowLeavesCode", "starHideForks", "starHideArchived", "ownHideForks", "ownHideArchived") +
+            words("theme", "defaultScope", "starSort", "ownSort", "ownAffiliation") +
+            mapOf("fontSize" to Shape.Whole(8..28), "tabWidth" to Shape.Whole(1..8), "folded" to Shape.Several),
         "people_settings" to switches("mermaid", "math", "diagramsOnTap", "smartText", "showContributions", "showProfileReadme", "wrapCode"),
+        "saved_replies" to words("own"),
+        "release_watch" to switches("preReleases") + words("starred") +
+            mapOf("lists" to Shape.Several, "repos" to Shape.Several, "hours" to Shape.Whole(1..168)),
     )
 
     /** safe to write for this setting */

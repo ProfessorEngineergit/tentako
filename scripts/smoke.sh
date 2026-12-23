@@ -63,9 +63,9 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null
 adb shell am start -W -n $PKG/.MainActivity >/dev/null
 sleep 5
 shot 01-welcome
-tap "Next" && tap "Next" && tap "Get started"
+tap "Next" && tap "Next" && tap "Next" && tap "Get started"
 shot 02-sign-in
-tap "Try with demo data"
+tap "Try the demo"
 shot 03-setup
 tap "Open Tentako"
 sleep 3

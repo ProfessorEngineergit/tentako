@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import androidx.compose.material.icons.filled.Search
+import io.github.professorengineergit.tentako.ui.PillField
 import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.material3.FilledTonalButton
@@ -275,7 +277,7 @@ private fun RefPicker(branches: List<Branch>, ref: String?, onPick: (String) -> 
             )
             DropdownMenu(expanded = open, onDismissRequest = { open = false; filter = "" }) {
                 if (branches.size > 8) {
-                    OutlinedTextField(filter, { filter = it }, singleLine = true, placeholder = { Text(stringResource(R.string.actions_find_branch)) }, modifier = Modifier.padding(horizontal = 12.dp))
+                    PillField(filter, { filter = it }, stringResource(R.string.actions_find_branch), Modifier.padding(horizontal = 12.dp), leadingIcon = { Icon(Icons.Filled.Search, null) })
                 }
                 branches.filter { filter.isBlank() || it.name.contains(filter, ignoreCase = true) }.take(50).forEach { b ->
                     DropdownMenuItem(text = { Text(b.name) }, onClick = { open = false; filter = ""; onPick(b.name) })

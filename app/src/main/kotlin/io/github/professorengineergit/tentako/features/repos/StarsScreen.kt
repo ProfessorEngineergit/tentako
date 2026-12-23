@@ -1,5 +1,15 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
+import io.github.professorengineergit.tentako.ui.RefreshBox
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.annotation.StringRes
+import androidx.compose.foundation.lazy.LazyListState
 import kotlinx.coroutines.flow.update
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
@@ -89,14 +99,18 @@ data class StarList(
     val next: String? = null,
 )
 
+enum class StarSort(@StringRes val label: Int) {
+    STARRED(R.string.repos_sort_starred), UPDATED(R.string.repos_sort_updated), STARS(R.string.repos_sort_stars), NAME(R.string.people_sort_name)
+}
+
 object StarsSource {
     private val json = Json { ignoreUnknownKeys = true }
 
     private const val LISTS = "query { viewer { lists(first: 50) { nodes { id name items(first: 100) { pageInfo { hasNextPage endCursor } nodes { " +
-        "... on Repository { nameWithOwner description primaryLanguage { name } stargazerCount forkCount isPrivate isArchived } } } } } } }"
+        "... on Repository { nameWithOwner description primaryLanguage { name } stargazerCount forkCount isPrivate isArchived isFork pushedAt } } } } } } }"
 
     private const val LIST_PAGE = "query(\$id: ID!, \$after: String) { node(id: \$id) { ... on UserList { id name items(first: 100, after: \$after) { pageInfo { hasNextPage endCursor } nodes { " +
-        "... on Repository { nameWithOwner description primaryLanguage { name } stargazerCount forkCount isPrivate isArchived } } } } } }"
+        "... on Repository { nameWithOwner description primaryLanguage { name } stargazerCount forkCount isPrivate isArchived isFork pushedAt } } } } } }"
 
     private fun obj(e: Any?) = e as? JsonObject
 
@@ -117,8 +131,9 @@ object StarsSource {
                 full, (ro["description"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
                 (obj(ro["primaryLanguage"])?.get("name") as? JsonPrimitive)?.content,
                 (ro["stargazerCount"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0,
-                (ro["forkCount"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0, 0,
+                (ro["forkCount"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0, ReposJson.time((ro["pushedAt"] as? JsonPrimitive)?.content) ?: 0,
                 isPrivate = (ro["isPrivate"] as? JsonPrimitive)?.content == "true",
+                isFork = (ro["isFork"] as? JsonPrimitive)?.content == "true",
                 archived = (ro["isArchived"] as? JsonPrimitive)?.content == "true",
             )
         }
@@ -188,6 +203,17 @@ object StarsSource {
         return words.all { it in text }
     }
 
+    /** GitHub lists the newest star first and can sort by update itself, the rest is done here */
+    fun arranged(repos: List<RepoSummary>, sort: StarSort, forks: Boolean = true, archived: Boolean = true): List<RepoSummary> {
+        val shown = repos.filter { (forks || !it.isFork) && (archived || !it.archived) }
+        return when (sort) {
+            StarSort.STARRED -> shown
+            StarSort.UPDATED -> shown.sortedByDescending { it.updatedAt }
+            StarSort.STARS -> shown.sortedByDescending { it.stars }
+            StarSort.NAME -> shown.sortedBy { it.fullName.lowercase() }
+        }
+    }
+
     private suspend fun mutate(query: String, variables: JsonObject) {
         val answer = AppGraph.api.write("POST", "/graphql", buildJsonObject { put("query", query); put("variables", variables) }.toString())
         val error = (obj(json.parseToJsonElement(answer))?.get("errors") as? JsonArray)?.firstOrNull() ?: return
@@ -247,7 +273,7 @@ object StarsSource {
                 "mutation(\$i: ID!, \$l: [ID!]!) { updateUserListsForItem(input: {itemId: \$i, listIds: \$l}) { clientMutationId } }",
                 buildJsonObject { put("i", id); put("l", JsonArray(ids.map { JsonPrimitive(it) })) },
             )
-            io.github.professorengineergit.tentako.core.Writes.note()
+            io.github.professorengineergit.tentako.core.Writes.note("/user/starred/$repo")
         }
         changes.value++
     }
@@ -266,10 +292,10 @@ object StarsSource {
         }
     }
 
-    suspend fun starred(page: Int, refresh: Boolean): Loaded<Chunk<RepoSummary>> {
-        if (AppGraph.session.demo) return Loaded(Chunk(if (page == 1) demoStarred() else emptyList(), more = false), System.currentTimeMillis(), null)
+    suspend fun starred(page: Int, sort: StarSort, refresh: Boolean): Loaded<Chunk<RepoSummary>> {
+        if (AppGraph.session.demo) return Loaded(Chunk(if (page == 1) arranged(demoStarred(), sort) else emptyList(), more = false), System.currentTimeMillis(), null)
         val account = Starred.account()
-        val loaded = AppGraph.api.read("/user/starred?per_page=${ReposSource.PAGE}&page=$page", refresh, parse = ReposJson::repos)
+        val loaded = AppGraph.api.read("/user/starred?per_page=${ReposSource.PAGE}&page=$page${if (sort == StarSort.UPDATED) "&sort=updated" else ""}", refresh, parse = ReposJson::repos)
         Starred.learn(account, loaded.value.map { it.fullName }, true, loaded.fetchedAt)
         return loaded.chunk()
     }
@@ -308,11 +334,15 @@ fun StarsScreen(main: MainViewModel) {
     val listsState by listsModel.state.collectAsStateWithLifecycle()
     val lists = listsState.loaded?.value.orEmpty()
     ReloadWithLists(listsModel)
-    val model: PagedModel<RepoSummary> = viewModel(key = "repos:stars") { PagedModel { p, r -> StarsSource.starred(p, r) } }
-    // loaded on first search
+    val settings by ReposSettings.state.collectAsStateWithLifecycle()
+    val sort = settings.starSort
+    val paged = sort == StarSort.STARRED || sort == StarSort.UPDATED
+    // the other two orders need all of them, like a search
     val everything: LoadModel<List<RepoSummary>> = viewModel(key = "repos:stars:all") { LoadModel(autoLoad = false) { StarsSource.allStarred(it) } }
     val everythingState by everything.state.collectAsStateWithLifecycle()
-    LaunchedEffect(query.isNotBlank()) { if (query.isNotBlank() && everythingState.loaded == null && !everythingState.loading) everything.load(false) }
+    val needAll = chosen == null && (query.isNotBlank() || !paged)
+    LaunchedEffect(needAll) { if (needAll && everythingState.loaded == null && !everythingState.loading) everything.load(false) }
+    if (needAll && everythingState.loaded != null) KeepFresh(everything, remember { setOf(Freshness.STARRED) })
 
     val open = lists.firstOrNull { it.id == chosen }
     val row: @Composable (RepoSummary) -> Unit = { repo ->
@@ -323,6 +353,7 @@ fun StarsScreen(main: MainViewModel) {
         stringResource(R.string.repos_your_stars), main,
         actions = {
             IconButton(onClick = { main.webLink = "${Hosts.web}/stars" }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) }
+            StarsMenu(settings)
             // for the list that is open
             if (canEdit && open != null) {
                 var menu by remember { mutableStateOf(false) }
@@ -330,7 +361,7 @@ fun StarsScreen(main: MainViewModel) {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.repos_list_rename)) }, onClick = { menu = false; renaming = true })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.repos_list_delete)) }, onClick = { menu = false; deleting = true })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.repos_list_delete), color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; deleting = true })
                     }
                 }
             }
@@ -360,18 +391,28 @@ fun StarsScreen(main: MainViewModel) {
                 listsState.problem?.let { ProblemLine(it) { listsModel.load(true) } }
             }
             val list = open
-            when {
-                query.isNotBlank() -> {
-                    val pool = list?.repos ?: everythingState.loaded?.value
-                    val hits = pool?.filter { StarsSource.matches(it, query) }
-                    when {
-                        hits == null && everythingState.problem != null -> ProblemState(everythingState.problem!!) { everything.load(true) }
-                        hits == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(32.dp)) }
-                        else -> RepoCards(hits, stringResource(R.string.repos_stars_none_match), row)
+            val state = rememberListStateOf(chosen, query.trim(), sort)
+            if (list == null && !needAll) {
+                val model: PagedModel<RepoSummary> = viewModel(key = "repos:stars:$sort") { PagedModel { p, r -> StarsSource.starred(p, sort, r) } }
+                PagedList(
+                    model, stringResource(if (settings.starHideForks || settings.starHideArchived) R.string.repos_stars_none_match else R.string.repos_none_yet), Modifier.fillMaxWidth(), key = { it.fullName }, scopes = remember { setOf(Freshness.STARRED) }, listState = state,
+                    visible = { (!settings.starHideForks || !it.isFork) && (!settings.starHideArchived || !it.archived) }, row = row,
+                )
+            } else {
+                val pool = list?.repos ?: everythingState.loaded?.value
+                val shown = remember(pool, query, settings) { pool?.filter { StarsSource.matches(it, query) }?.let { StarsSource.arranged(it, sort, !settings.starHideForks, !settings.starHideArchived) } }
+                when {
+                    shown == null && everythingState.problem != null -> ProblemState(everythingState.problem!!) { everything.load(true) }
+                    shown == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(32.dp)) }
+                    else -> RefreshBox(
+                        isRefreshing = if (list == null) everythingState.loading else listsState.loading,
+                        onRefresh = { if (list == null) everything.load(true) else listsModel.load(true) }, modifier = Modifier.fillMaxSize(),
+                    ) {
+                        // an empty list and one where nothing fits are not the same
+                        RepoCards(shown, stringResource(if (pool.isNullOrEmpty()) R.string.repos_none_yet else R.string.repos_stars_none_match), state, row)
+                        ToTop(state, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
                     }
                 }
-                list == null -> PagedList(model, stringResource(R.string.repos_none_yet), Modifier.fillMaxWidth(), key = { it.fullName }, scopes = remember { setOf(Freshness.STARRED) }, row = row)
-                else -> RepoCards(list.repos, stringResource(R.string.repos_none_yet), row)
             }
         }
     }
@@ -390,6 +431,30 @@ fun StarsScreen(main: MainViewModel) {
         },
         dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/** the order and what is left out, kept for next time */
+@Composable
+private fun StarsMenu(settings: CodeSettings) {
+    var open by remember { mutableStateOf(false) }
+    val hidden = listOf(settings.starHideForks, settings.starHideArchived).count { it }
+    Box {
+        IconButton(onClick = { open = true }) {
+            BadgedBox(badge = { if (hidden > 0) Badge { Text("$hidden") } }) { Icon(RepoIcons.Sort, stringResource(R.string.repos_sort_and_filter)) }
+        }
+        DropdownMenu(open, { open = false }) {
+            StarSort.entries.forEach { s ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(s.label)) }, modifier = Modifier.semantics { selected = s == settings.starSort },
+                    trailingIcon = if (s == settings.starSort) ({ Icon(TentakoIcons.Done, null) }) else null,
+                    onClick = { open = false; ReposSettings.update { it.copy(starSort = s) } },
+                )
+            }
+            HorizontalDivider()
+            ReposMenuItem(R.string.people_hide_forks, settings.starHideForks) { ReposSettings.update { it.copy(starHideForks = !it.starHideForks) } }
+            ReposMenuItem(R.string.people_hide_archived, settings.starHideArchived) { ReposSettings.update { it.copy(starHideArchived = !it.starHideArchived) } }
+        }
+    }
 }
 
 /** [renamed]: null makes a new one */
@@ -419,9 +484,9 @@ private fun ListNameDialog(lists: List<StarList>, renamed: StarList? = null, onD
 }
 
 @Composable
-private fun RepoCards(repos: List<RepoSummary>, empty: String, row: @Composable (RepoSummary) -> Unit) {
+private fun RepoCards(repos: List<RepoSummary>, empty: String, list: LazyListState, row: @Composable (RepoSummary) -> Unit) {
     val shown = remember(repos) { repos.distinctBy { it.fullName } }
-    LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, contentPadding = listEnd()) {
+    LazyColumn(Modifier.fillMaxSize(), list, horizontalAlignment = Alignment.CenterHorizontally, contentPadding = listEnd()) {
         if (shown.isEmpty()) item { Text(empty, Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         itemsIndexed(shown, key = { _, it -> it.fullName }) { index, repo -> Listed(index, shown.size) { row(repo) } }
     }

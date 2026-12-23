@@ -60,7 +60,7 @@
         <item quantity="other">%1$d weeks</item>
     </plurals>
     <string name="widget_config_period_note">A narrow widget shows the most recent weeks that fit.</string>
-    <string name="widget_config_colors">Colours</string>
+    <string name="widget_config_colors">Colors</string>
     <string name="widget_colors_github">GitHub green</string>
     <string name="widget_colors_dynamic">Wallpaper</string>
     <string name="widget_colors_mono">Monochrome</string>
@@ -73,7 +73,7 @@
     <string name="widget_pulls_name">Pull requests</string>
     <string name="widget_pulls_picker">Your pull requests, or the ones waiting for your review</string>
     <string name="widget_ci_name">CI status</string>
-    <string name="widget_ci_picker">The latest workflow run of the repositories you choose</string>
+    <string name="widget_ci_picker">How the workflows on the default branch of your repositories are doing</string>
     <string name="widget_search_name">Saved search</string>
     <string name="widget_search_picker">Issues, pull requests or repositories for a search you keep</string>
     <string name="widget_actions_name">Quick actions</string>
@@ -165,7 +165,7 @@
     <string name="widget_builder_density">Density</string>
     <string name="widget_builder_look">Look</string>
     <string name="widget_builder_theme">Theme</string>
-    <string name="widget_builder_accent">Accent colour</string>
+    <string name="widget_builder_accent">Accent color</string>
     <string name="widget_builder_background">Background</string>
     <string name="widget_builder_opacity">Opacity</string>
     <string name="widget_builder_corners_system">Corners like the home screen</string>
@@ -182,7 +182,6 @@
     <string name="widget_builder_tap_body">Tap on the background</string>
     <string name="widget_builder_tap_badge">Tap on the widget</string>
     <string name="widget_builder_taps_note">Rows and buttons always open what they show.</string>
-    <string name="widget_builder_graph_taps">Tap a part of the graph to see those weeks on the profile.</string>
     <string name="widget_builder_refresh">Updates</string>
     <string name="widget_builder_refresh_note">Widgets that show the same thing share one request. Unchanged answers don\'t count against GitHub\'s limit.</string>
     <string name="widget_builder_refresh_graph">Contribution graphs are asked for at most once an hour.</string>
@@ -248,4 +247,5 @@
     <string name="widgets_add">Add a widget</string>
     <string name="widgets_add_note">Android asks where it should go, then the builder opens. You can place a kind more than once, each with its own look.</string>
     <string name="widgets_add_by_hand">Your home screen app does not let other apps add widgets. Touch and hold an empty spot there, choose Widgets, then Tentako.</string>
+    <string name="widget_reason_comment">Taking part</string>
 </resources>

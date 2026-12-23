@@ -118,6 +118,7 @@ fun IssueListScreen(repository: String, query: String?, main: MainViewModel) {
 
     val me by IssuesStore.viewer.collectAsState()
     val rows = rememberRows(state) { _, now -> filter.keeps(now, me) }
+    val total = (state.total - (state.rows.size - rows.size)).coerceAtLeast(rows.size)
     val open = (main.stack.last() as? Route.Thread)?.takeIf { main.twoPane && it.repository == repository }?.number
     var sheet by rememberSaveable { mutableStateOf(false) }
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
@@ -157,7 +158,7 @@ fun IssueListScreen(repository: String, query: String?, main: MainViewModel) {
     ScreenScaffold(
         stringResource(if (filter.pulls) R.string.issues_pulls_title else R.string.issues_title_list), main, subtitle = repository,
         selectionBar = if (!selection.active) null else ({
-            SelectionBar(selection, all = { rows.map { it.key } }) {
+            SelectionBar(selection, all = { rows.map { it.key } }, total = total) {
                 if (permission.canTriage) {
                     IconButton(onClick = { bulkPicker = Picker.LABELS }) { Icon(IssueIcons.Label, stringResource(R.string.issues_add_labels)) }
                     IconButton(onClick = { bulkPicker = Picker.ASSIGNEES }) { Icon(IssueIcons.People, stringResource(R.string.issues_assign)) }
@@ -220,13 +221,12 @@ fun IssueListScreen(repository: String, query: String?, main: MainViewModel) {
                     ) { filter = IssueFilter(pulls = filter.pulls) }
                     else -> LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = listEnd(88.dp)) {
                         item {
-                            val total = (state.total - (state.rows.size - rows.size)).coerceAtLeast(rows.size)
                             ListCount(pluralStringResource(if (filter.pulls) R.plurals.issues_pull_results else R.plurals.issues_results, total, total))
                         }
                         itemsIndexed(rows, key = { _, it -> it.key }) { index, row ->
                             IssueRowItem(
                                 row, showRepository = false, selection = selection, modifier = Modifier.grouped(index, rows.size),
-                                highlighted = row.number == open, pinned = row.number in pinned, updated = filter.sort == IssueSort.UPDATED,
+                                highlighted = row.number == open, pinned = row.number in pinned, updated = filter.sort.byUpdate,
                                 onOpen = { main.navigate(Route.Thread(row.repository, row.number, row.title)) },
                             )
                         }
@@ -416,6 +416,7 @@ fun sortText(sort: IssueSort): Int = when (sort) {
     IssueSort.NEWEST -> R.string.issues_sort_newest
     IssueSort.OLDEST -> R.string.issues_sort_oldest
     IssueSort.UPDATED -> R.string.issues_sort_updated
+    IssueSort.STALE -> R.string.issues_sort_stale
     IssueSort.COMMENTS -> R.string.issues_sort_comments
     IssueSort.REACTIONS -> R.string.issues_sort_reactions
 }

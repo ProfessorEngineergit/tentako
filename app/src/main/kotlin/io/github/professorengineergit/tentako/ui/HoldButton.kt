@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.animation.core.FastOutSlowInEasing
 
@@ -37,9 +40,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -89,7 +90,7 @@ fun HoldButton(
     val shape = RoundedCornerShape(28.dp)
 
     Box(
-        modifier.fillMaxWidth().height(56.dp)
+        modifier.fillMaxWidth().heightIn(min = 56.dp)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 onClick { if (enabled && !done) onAccessibleClick(); true }
@@ -186,6 +187,7 @@ fun HoldButton(
             when { done -> doneLabel; holding -> holdingLabel; else -> label },
             color = if (progress.value > 0.5f || done) onColor else MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
     }
 }

@@ -88,4 +88,8 @@
         <item quantity="one">%d Datei</item>
         <item quantity="other">%d Dateien</item>
     </plurals>
+    <string name="more_offline_kept">Offline-Kopie · %1$s</string>
+    <string name="more_offline_update_all">Alle aktualisieren</string>
+    <string name="more_offline_updating_all">Alle Offline-Kopien werden aktualisiert</string>
+    <string name="more_offline_moved">Seitdem auf GitHub geändert</string>
 </resources>

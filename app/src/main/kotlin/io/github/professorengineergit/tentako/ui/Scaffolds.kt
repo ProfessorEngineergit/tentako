@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -252,7 +251,7 @@ fun Crumb(text: String, main: MainViewModel, style: TextStyle = LocalTextStyle.c
     val name: @Composable (String, Modifier) -> Unit = { part, modifier ->
         Text(part, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
     }
-    // the repository and what follows say where you are, so the owner is the first to give way
+    // the repository says where you are, then what follows. The owner is the first to give way
     Layout({
         name(owner, Modifier.clickable { main.openLink("${Hosts.web}/$owner") })
         name("/", Modifier)
@@ -262,8 +261,9 @@ fun Crumb(text: String, main: MainViewModel, style: TextStyle = LocalTextStyle.c
         val open = limits.copy(minWidth = 0, minHeight = 0)
         val slash = parts[1].measure(open)
         fun left(vararg taken: Int) = open.copy(maxWidth = if (open.hasBoundedWidth) (open.maxWidth - taken.sum()).coerceAtLeast(0) else open.maxWidth)
-        val tail = parts[3].measure(left(slash.width))
-        val middle = parts[2].measure(left(slash.width, tail.width))
+        // a long branch may take what is left, but not the repository's name
+        val middle = parts[2].measure(left(slash.width))
+        val tail = parts[3].measure(left(slash.width, middle.width))
         val first = parts[0].measure(left(slash.width, tail.width, middle.width))
         val placed = listOf(first, slash, middle, tail)
         layout(placed.sumOf { it.width }.coerceIn(limits.minWidth, limits.maxWidth), placed.maxOf { it.height }) {

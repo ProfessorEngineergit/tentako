@@ -1,9 +1,12 @@
 package io.github.professorengineergit.tentako
 
+import io.github.professorengineergit.tentako.background.ours
+import io.github.professorengineergit.tentako.background.Notifier
+import io.github.professorengineergit.tentako.background.ownThread
+import io.github.professorengineergit.tentako.background.isOurs
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -41,7 +44,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         lifecycleScope.launch {
             AppGraph.accountSwitched.collect {
                 val restart = Intent(this@MainActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                AppGraph.linkAfterSwitch?.let { restart.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse(it)) }
+                AppGraph.linkAfterSwitch?.let { restart.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse(it)).ours(this@MainActivity) }
                 AppGraph.linkAfterSwitch = null
                 startActivity(restart)
                 finish()
@@ -71,6 +74,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        model.inFront.value = true
         if (io.github.professorengineergit.tentako.ui.AppLock.needed(AppGraph.settings.value.appLock, this)) {
             locked = true
             unlock()
@@ -79,6 +83,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
+        model.inFront.value = false
         if (!isChangingConfigurations) io.github.professorengineergit.tentako.ui.AppLock.left()
     }
 
@@ -106,11 +111,20 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 Snacks.show(Snack(R.string.accounts_wait_for_outbox))
                 return
             }
-            if (!cold) return
+            if (!cold) return seen(intent)
             AppGraph.linkAfterSwitch = null
         }
-        if (safe != null) model.openLink(safe, fromOutside = true)
+        seen(intent)
+        if (safe != null) model.openLink(safe, fromOutside = true, here = intent.isOurs(this))
         else if (shared != null) Snacks.show(Snack(R.string.share_no_link))
+    }
+
+    /** opened from the shade or a widget: the same as a tap in the inbox */
+    private fun seen(intent: Intent) {
+        val thread = intent.ownThread(this) ?: return
+        if (AppGraph.session.demo || !AppGraph.settings.value.openMarksRead) return
+        AppGraph.outbox.add(io.github.professorengineergit.tentako.data.Outbox.Kind.READ, 0, threadId = thread, account = intent.ownAccount(this) ?: AppGraph.session.active.value)
+        Notifier(this).let { it.cancel(thread); it.updateSummary(silent = true, removed = listOf(thread)) }
     }
 }
 

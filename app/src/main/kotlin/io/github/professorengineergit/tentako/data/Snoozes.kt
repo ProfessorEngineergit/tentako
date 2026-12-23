@@ -5,7 +5,6 @@ import androidx.core.content.edit
 import io.github.professorengineergit.tentako.core.Notification
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /** GitHub has no snooze, so it's local. Back at the chosen time, or earlier on new activity. */
 class Snoozes(context: Context, private val clock: () -> Long = System::currentTimeMillis) {

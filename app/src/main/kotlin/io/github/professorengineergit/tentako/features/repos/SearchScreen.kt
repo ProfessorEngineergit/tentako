@@ -1,5 +1,9 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import io.github.professorengineergit.tentako.ui.DiscussionRow
 import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -90,11 +94,12 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
     var type by rememberSaveable { mutableStateOf<String?>(null) }
     var sheet by rememberSaveable { mutableStateOf(false) }
     var text by rememberSaveable { mutableStateOf(page.query) }
-    var typed by rememberSaveable { mutableStateOf(page.query) }
+    var typed by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(page.query, TextRange(page.query.length))) }
+    val waiting = SearchQuery.lacksWords(text, scope)
     val filters = SearchFilters(sort?.takeIf { it in SearchFilters.sorts(scope) }, language, state, type)
     val query = SearchQuery.build(text, scope, filters)
     val notes: SearchNotes = viewModel(key = "repos:search-notes:${scope.key}:$query:${filters.sort}") { SearchNotes() }
-    val model: PagedModel<SearchHit> = viewModel(key = "repos:search:${scope.key}:$query:${filters.sort}") {
+    val model: PagedModel<SearchHit>? = if (waiting) null else viewModel(key = "repos:search:${scope.key}:$query:${filters.sort}") {
         PagedModel { p, refresh ->
             val loaded = ReposSource.search(scope, query, filters.sort, p, refresh)
             if (p == 1) notes.cut.value = false
@@ -104,22 +109,23 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
             io.github.professorengineergit.tentako.core.Loaded(Chunk(loaded.value.items, loaded.value.total, more), loaded.fetchedAt, loaded.stale)
         }
     }
-    val listState by model.state.collectAsStateWithLifecycle()
     val cut by notes.cut.collectAsStateWithLifecycle()
     val limits by AppGraph.limits.state.collectAsStateWithLifecycle()
     val searchLimit = limits["search"]
     val context = LocalContext.current
 
     val focus = LocalFocusManager.current
-    fun search() {
-        val next = typed.trim()
+    val field = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (waiting) runCatching { field.requestFocus() } }
+    fun type(next: String) { typed = TextFieldValue(next, TextRange(next.length)) }
+    fun search(kind: SearchScope = scope) {
+        val next = typed.text.trim()
+        if (next.isNotEmpty()) text = next
+        scope = kind
+        if (SearchQuery.lacksWords(text, kind)) return
         focus.clearFocus()
-        if (next.isEmpty()) typed = text
-        else {
-            text = next
-            typed = next
-            ReposHistory.addSearch(scope, next)
-        }
+        type(text)
+        ReposHistory.addSearch(kind, text)
     }
 
     Scaffold(
@@ -132,12 +138,12 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
                 if (main.stack.size > 1) IconButton(onClick = { main.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 else DrawerButton(main)
                 PillField(
-                    typed, { typed = it }, stringResource(R.string.repos_search_hint), Modifier.weight(1f), leading = null,
-                    trailing = if (typed.isEmpty()) null else { { IconButton(onClick = { typed = "" }) { Icon(Icons.Outlined.Clear, stringResource(R.string.repos_clear_query)) } } },
-                    onAction = ::search,
+                    typed, { typed = it }, stringResource(R.string.repos_search_hint), Modifier.weight(1f).focusRequester(field), leading = null,
+                    trailing = if (typed.text.isEmpty()) null else { { IconButton(onClick = { type("") }) { Icon(Icons.Outlined.Clear, stringResource(R.string.repos_clear_query)) } } },
+                    onAction = { search() },
                 )
                 IconButton(onClick = { sheet = true }) {
-                    BadgedBox(badge = { if (filters.count > 0) androidx.compose.material3.Badge { Text("${filters.count}") } }) {
+                    BadgedBox(badge = { filters.countFor(scope).let { if (it > 0) androidx.compose.material3.Badge { Text("$it") } } }) {
                         Icon(RepoIcons.Sliders, stringResource(R.string.repos_filters))
                     }
                 }
@@ -151,9 +157,17 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
             LaunchedEffect(scope) { chips.animateScrollToItem((SearchScope.entries.indexOf(scope) - 1).coerceAtLeast(0)) }
             LazyRow(Modifier.readable(), state = chips, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(SearchScope.entries) { s ->
-                    FilterChip(selected = scope == s, onClick = { scope = s; ReposHistory.addSearch(s, text) }, label = { Text(stringResource(scopeLabel(s))) })
+                    FilterChip(selected = scope == s, onClick = { search(s) }, label = { Text(stringResource(scopeLabel(s))) })
                 }
             }
+            if (model == null) {
+                Text(
+                    stringResource(if (scope == SearchScope.CODE) R.string.repos_search_words else R.string.repos_search_hint), Modifier.readable().padding(horizontal = 20.dp, vertical = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                return@Column
+            }
+            val listState by model.state.collectAsStateWithLifecycle()
             PagedList(
                 model, stringResource(R.string.repos_no_results), key = { hitKey(it) }, icon = Icons.Outlined.Search,
                 header = {
@@ -312,7 +326,8 @@ private fun FiltersSheet(scope: SearchScope, current: SearchFilters, onDismiss: 
                         FilterChip(selected = draft.type == v, onClick = { draft = draft.copy(type = v) }, label = { Text(stringResource(label)) })
                     }
                 }
-            } else {
+            }
+            if (scope in LANGUAGE_SCOPES) {
                 Text(stringResource(R.string.repos_language), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 OutlinedTextField(
                     draft.language, { draft = draft.copy(language = it) }, singleLine = true, modifier = Modifier.fillMaxWidth(),

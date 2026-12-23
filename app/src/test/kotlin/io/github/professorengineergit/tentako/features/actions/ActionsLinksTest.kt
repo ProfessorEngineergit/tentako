@@ -109,4 +109,8 @@ class ActionsLinksTest {
         assertEquals(Triple(1L, 0L, 0L), durationParts(3_612_000))
         assertEquals(Triple(1L, 4L, 0L), durationParts(3_841_000))
     }
+
+    @Test fun aLogCanNameItsStep() {
+        assertEquals(listOf("o/r", "jobs", "7", "logs", "4"), ActionsLinks.log("o/r", 7, 4))
+    }
 }

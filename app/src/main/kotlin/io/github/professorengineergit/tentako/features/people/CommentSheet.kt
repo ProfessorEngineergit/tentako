@@ -41,17 +41,24 @@ import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.MarkdownText
 import kotlinx.coroutines.delay
 
-/** the text scrolls and the button stays below it, also in landscape with the keyboard open. [start] = text of an existing comment */
+/** the text scrolls and the button stays below it, also in landscape with the keyboard open. [start] = text of an existing comment, [subject] = its title if it has one */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CommentSheet(key: String, action: String, title: String? = null, start: String = "", repository: String? = null, onDismiss: () -> Unit, onSend: (String) -> Unit) {
+internal fun CommentSheet(key: String, action: String, title: String? = null, start: String = "", repository: String? = null, subject: String? = null, onDismiss: () -> Unit, onSend: (text: String, subject: String) -> Unit) {
     val drafts = AppGraph.drafts
     var text by rememberSaveable(key) { mutableStateOf(drafts.get(key).ifEmpty { start }) }
+    val subjectKey = PeopleDrafts.subject(key)
+    var name by rememberSaveable(key) { mutableStateOf(if (subject == null) "" else drafts.get(subjectKey).ifEmpty { subject }) }
+    val unchanged = text == start && name == subject.orEmpty()
     var preview by rememberSaveable(key) { mutableStateOf(false) }
     val sent = remember(key) { booleanArrayOf(false) }
     val confirm = rememberConfirm()
-    fun save() { if (!sent[0]) drafts.put(key, if (text == start) "" else text) }
-    LaunchedEffect(text) {
+    fun save() {
+        if (sent[0]) return
+        drafts.put(key, if (text == start) "" else text)
+        if (subject != null) drafts.put(subjectKey, if (name == subject) "" else name)
+    }
+    LaunchedEffect(text, name) {
         delay(300)
         save()
     }
@@ -59,6 +66,7 @@ internal fun CommentSheet(key: String, action: String, title: String? = null, st
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 title?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
+                if (subject != null) OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.people_title)) }, modifier = Modifier.fillMaxWidth())
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     SegmentedButton(selected = !preview, onClick = { preview = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.write)) }
                     SegmentedButton(selected = preview, onClick = { preview = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.preview)) }
@@ -77,7 +85,7 @@ internal fun CommentSheet(key: String, action: String, title: String? = null, st
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (text.isBlank() || text == start) "" else stringResource(R.string.draft_saved), style = MaterialTheme.typography.labelSmall,
+                    if (text.isBlank() || unchanged) "" else stringResource(R.string.draft_saved), style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                 )
                 Button(onClick = { confirm.send {
@@ -85,10 +93,11 @@ internal fun CommentSheet(key: String, action: String, title: String? = null, st
                     if (!sent[0]) {
                         sent[0] = true
                         drafts.put(key, "")
-                        onSend(text.trim())
+                        if (subject != null) drafts.put(subjectKey, "")
+                        onSend(text.trim(), name.trim())
                         onDismiss()
                     }
-                } }, enabled = text.isNotBlank() && text != start) {
+                } }, enabled = text.isNotBlank() && !unchanged && (subject == null || name.isNotBlank())) {
                     Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(action)

@@ -99,4 +99,27 @@ class OfflineReposTest {
         repos.remove("o/r")
         assertTrue(repos.search("o/r", "tide").isEmpty())
     }
+
+    @Test fun aRemovedCopyCanComeBack() = runTest {
+        save("a" to "1")
+        val removal = repos.hide("O/R")
+        assertNull(repos.find("o/r"))
+        repos.reload()
+        assertNull(repos.find("o/r"))
+        assertTrue(removal.undo())
+        assertNotNull(repos.find("o/r"))
+        removal.finish()
+        assertNotNull(repos.contents("o/r", "feature/x", "a"))
+    }
+
+    @Test fun removingLateSparesACopySavedSince() = runTest {
+        save("a" to "1")
+        val removal = repos.hide("o/r")
+        save("a" to "2")
+        removal.finish()
+        assertEquals("2", repos.text("o/r", "feature/x", "a"))
+        repos.hide("o/r").finish()
+        repos.reload()
+        assertNull(repos.find("o/r"))
+    }
 }

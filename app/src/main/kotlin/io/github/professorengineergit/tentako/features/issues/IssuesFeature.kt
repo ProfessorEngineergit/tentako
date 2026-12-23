@@ -117,10 +117,9 @@ object IssuesFeature : Feature {
         val n = thread.number.toString()
         val meta = IssuesStore.currentMeta(repo, thread.number)
         val permission = meta?.permission ?: IssuesStore.knownPermission(repo)
-        val viewer = IssuesStore.viewer.value
         val issue = !thread.isPullRequest
         return buildList {
-            if (permission.canWrite || thread.author == viewer) add(Action(R.string.issues_edit_thread) { it.navigate(screen(repo, n, "edit")) })
+            if (mayEdit(thread)) add(Action(R.string.issues_edit_thread) { it.navigate(screen(repo, n, "edit")) })
             // otherwise it is the last row of the recent events
             if (!IssuesSettings.value.recentEvents || AppGraph.session.guest) add(Action(R.string.issues_timeline) { it.navigate(screen(repo, n, "timeline")) })
             if (permission.canTriage && meta != null) {
@@ -137,8 +136,14 @@ object IssuesFeature : Feature {
                 if (thread.state == ItemState.OPEN) add(Action(R.string.issues_close_duplicate) { it.navigate(screen(repo, n, "manage", "duplicate")) })
                 if (thread.state == ItemState.NOT_PLANNED) add(Action(R.string.issues_unmark_duplicate) { it.navigate(screen(repo, n, "manage", "unduplicate")) })
             }
-            if (issue && permission == Permission.ADMIN) add(Action(R.string.issues_delete_issue) { it.navigate(screen(repo, n, "manage", "delete")) })
+            if (issue && permission == Permission.ADMIN) add(Action(R.string.issues_delete_issue, danger = true) { it.navigate(screen(repo, n, "manage", "delete")) })
         }
+    }
+
+    private fun mayEdit(thread: Thread): Boolean {
+        if (AppGraph.session.guest) return false
+        val permission = IssuesStore.currentMeta(thread.repository, thread.number)?.permission ?: IssuesStore.knownPermission(thread.repository)
+        return permission.canWrite || thread.author == IssuesStore.viewer.value
     }
 
     override fun commentActions(thread: Thread, comment: Comment): List<Action> {
@@ -154,11 +159,13 @@ object IssuesFeature : Feature {
             Action(R.string.issues_copy_text) { copyText(comment.written) },
             Action(R.string.copy_link) { copyText(link, "link") },
         )
-        if (comment.id == 0L && comment.url == thread.webUrl) return listOf(
-            Action(R.string.issues_quote_reply) { IssueActions.quote(repo, thread.number, comment.written) },
-            Action(R.string.issues_copy_text) { copyText(comment.written) },
-            Action(R.string.copy_link) { copyText(link, "link") },
-        )
+        if (comment.id == 0L && comment.url == thread.webUrl) return buildList {
+            if (mayEdit(thread)) add(Action(R.string.issues_edit_thread) { it.navigate(screen(repo, n, "edit")) })
+            if (comment.body.isBlank()) return@buildList
+            add(Action(R.string.issues_quote_reply) { IssueActions.quote(repo, thread.number, comment.written) })
+            add(Action(R.string.issues_copy_text) { copyText(comment.written) })
+            add(Action(R.string.copy_link) { copyText(link, "link") })
+        }
         return buildList {
             add(Action(R.string.issues_react) { it.navigate(screen(repo, n, "comment", ref)) })
             add(Action(R.string.issues_quote_reply) { IssueActions.quote(repo, thread.number, comment.written) })
@@ -166,7 +173,7 @@ object IssuesFeature : Feature {
             add(Action(R.string.copy_link) { copyText(link, "link") })
             if (own) {
                 add(Action(R.string.issues_edit) { it.navigate(screen(repo, n, "comment", ref, "edit")) })
-                add(Action(R.string.issues_delete) { it.navigate(screen(repo, n, "comment", ref, "delete")) })
+                add(Action(R.string.issues_delete, danger = true) { it.navigate(screen(repo, n, "comment", ref, "delete")) })
             }
             if (canHide && comment.id != 0L) {
                 val hidden = meta?.comments?.get(comment.id)?.minimized == true

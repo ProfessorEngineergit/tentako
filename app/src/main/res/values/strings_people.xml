@@ -13,13 +13,12 @@
     <string name="md_expand">Expand</string>
     <string name="md_collapse">Collapse</string>
     <!-- People -->
-    <string name="people_forbidden_hint">Your organisation may need single sign-on, or the token lacks a permission. The web page may still work.</string>
+    <string name="people_forbidden_hint">Your organization may need single sign-on, or the token lacks a permission. The web page may still work.</string>
     <string name="people_discard">Discard</string>
     <string name="people_achievements">Achievements</string>
     <string name="people_add_file">Add file</string>
     <string name="people_answer">Answer</string>
     <string name="people_answered">Answered</string>
-    <string name="people_archived">Archived</string>
     <string name="people_body">Text</string>
     <string name="people_busy">Busy</string>
     <string name="people_busy_hint">Others see that you may answer late.</string>
@@ -45,7 +44,7 @@
     <string name="people_expiry_week">This week</string>
     <string name="people_field_bio">Bio</string>
     <string name="people_field_company">Company</string>
-    <string name="people_field_company_hint">\@organisation links to it</string>
+    <string name="people_field_company_hint">\@organization links to it</string>
     <string name="people_field_emoji">Emoji</string>
     <string name="people_field_hireable">Available for hire</string>
     <string name="people_field_hireable_hint">Shown on your profile</string>
@@ -61,7 +60,7 @@
     <string name="people_filename_hint">notes.md</string>
     <string name="people_filter_all">All</string>
     <string name="people_filter_collaborator">Collaborating</string>
-    <string name="people_filter_org">Organisations</string>
+    <string name="people_filter_org">Organizations</string>
     <string name="people_filter_owner">Own</string>
     <string name="people_follow">Follow</string>
     <string name="people_followers_title">Followers</string>
@@ -86,7 +85,7 @@
     <string name="people_no_gists">No gists yet</string>
     <string name="people_no_repositories">No repositories</string>
     <string name="people_no_stars">No stars yet</string>
-    <string name="people_organisations">Organisations</string>
+    <string name="people_organisations">Organizations</string>
     <string name="people_paste">Paste from clipboard</string>
     <string name="people_people">People</string>
     <string name="people_pinned">Pinned</string>
@@ -95,7 +94,6 @@
     <string name="people_preset_focus">Focusing</string>
     <string name="people_preset_holiday">On holiday</string>
     <string name="people_preset_sick">Out sick</string>
-    <string name="people_private">Private</string>
     <string name="people_profile">Profile</string>
     <string name="people_projects">Projects</string>
     <string name="people_public">Public</string>
@@ -246,16 +244,16 @@
     <string name="people_snack_comment_deleted">Comment deleted</string>
     <string name="feed_source_repos">On your repos</string>
     <string name="people_file_locked">Too large to edit here. Its content stays as it is; only the name can change.</string>
-    <string name="people_org_missing">An organisation is missing?</string>
-    <string name="people_org_missing_app">GitHub hides organisations that have not approved this app. On GitHub you can ask for approval or grant it yourself.</string>
-    <string name="people_org_missing_token">Your token decides which organisations appear: it needs the read:org permission and, with single sign-on, an approval for that organisation.</string>
+    <string name="people_org_missing">An organization is missing?</string>
+    <string name="people_org_missing_app">GitHub hides organizations that have not approved this app. On GitHub you can ask for approval or grant it yourself.</string>
+    <string name="people_org_missing_token">Your token decides which organizations appear: it needs the read:org permission and, with single sign-on, an approval for that organization.</string>
     <string name="people_show_all">Show all (%1$d)</string>
     <string name="people_nothing_matches">Nothing matches the filters</string>
     <string name="people_sort">Sort</string>
     <string name="people_hide_forks">Hide forks</string>
     <string name="people_hide_archived">Hide archived</string>
-    <string name="people_no_organisations_own">No organisations to show</string>
-    <string name="people_no_organisations">No public organisations</string>
+    <string name="people_no_organisations_own">No organizations to show</string>
+    <string name="people_no_organisations">No public organizations</string>
     <string name="people_no_followers">No followers yet</string>
     <string name="people_no_following">Not following anyone yet</string>
     <string name="people_no_members">No members to show</string>
@@ -285,5 +283,31 @@
     <plurals name="people_upvotes">
         <item quantity="one">%d upvote</item>
         <item quantity="other">%d upvotes</item>
+    </plurals>
+    <string name="people_edit_discussion">Edit discussion</string>
+    <string name="people_delete_discussion_title">Delete discussion?</string>
+    <string name="people_delete_discussion_text">“%1$s” and all its comments will be deleted. GitHub cannot bring it back.</string>
+    <string name="people_close_resolved">Close as resolved</string>
+    <string name="people_close_outdated">Close as outdated</string>
+    <string name="people_closed">Closed</string>
+    <string name="people_closed_resolved">Closed as resolved</string>
+    <string name="people_closed_outdated">Closed as outdated</string>
+    <string name="people_closed_duplicate">Closed as duplicate</string>
+    <string name="people_snack_discussion_saved">Discussion saved</string>
+    <string name="people_snack_discussion_closed">Discussion closed</string>
+    <string name="people_snack_discussion_reopened">Discussion reopened</string>
+    <string name="people_snack_discussion_deleted">Discussion deleted</string>
+    <string name="people_comment_not_loaded">Comment not loaded</string>
+    <string name="people_set_status">Set status</string>
+    <string name="people_no_mail_app">No mail app found</string>
+    <string name="feed_filter">Filter</string>
+    <string name="feed_show_all">Show all %1$d</string>
+    <string name="feed_show_people">Show who</string>
+    <string name="people_copy_file">Copy %1$s</string>
+    <string name="people_find">Find somebody</string>
+    <string name="people_clear">Clear</string>
+    <plurals name="people_searched_first">
+        <item quantity="one">Only the first person was searched.</item>
+        <item quantity="other">Only the first %1$d people were searched.</item>
     </plurals>
 </resources>

@@ -16,6 +16,11 @@ enum class CodeKind(val key: String) {
     }
 }
 
+private val fullSha = Regex("[0-9a-f]{40}")
+
+/** a branch or tag as it is, a commit as short as GitHub shows it */
+internal fun shownRef(ref: String): String = if (fullSha.matches(ref)) ref.take(7) else ref
+
 /** keys = github.com's `type=` values */
 enum class SearchScope(val key: String) {
     REPOSITORIES("repositories"), ISSUES("issues"), CODE("code"), COMMITS("commits"), DISCUSSIONS("discussions"), USERS("users");
@@ -153,6 +158,7 @@ object RepoPaths {
 
     fun repo(repo: String) = listOf(repo)
     fun section(repo: String, section: RepoSection) = listOf(repo, section.key)
+    /** by its id: drafts have no tag yet, and notifications name none */
     fun draft(repo: String, id: Long) = listOf(repo, "releases", "draft", id.toString())
 
     fun release(repo: String, tag: String?) = if (tag == null) listOf(repo, "releases", LATEST) else listOf(repo, "releases", "tag", tag)
@@ -217,7 +223,7 @@ object RepoPaths {
             rest.size == 1 && rest[0] == "pulls" -> section(repo, RepoSection.PULLS)
             rest.size == 1 && rest[0] == "settings" -> listOf(repo, "settings")
             rest[0] == "releases" -> when {
-                rest.size == 1 -> section(repo, RepoSection.RELEASES)
+                rest.size == 1 -> query["release"]?.toLongOrNull()?.let { draft(repo, it) } ?: section(repo, RepoSection.RELEASES)
                 rest.size == 2 && rest[1] == LATEST -> release(repo, null)
                 rest.size >= 3 && rest[1] == "tag" -> release(repo, rest.drop(2).joinToString("/"))
                 else -> null

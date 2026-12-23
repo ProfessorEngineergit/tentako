@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.core.SavedFirst
 import androidx.annotation.StringRes
 import androidx.core.content.edit
 import io.github.professorengineergit.tentako.R
@@ -70,6 +71,12 @@ object IssuesStore {
         if (viewerLogin.value != null || viewerLoading) return
         if (demo) {
             viewerLogin.value = IssuesDemo.VIEWER
+            return
+        }
+        // known since signing in, only an account from an old version has to be asked for
+        graph.session.login?.let { login ->
+            viewerLogin.value = login
+            prefs.edit { putString("viewer", login) }
             return
         }
         viewerLoading = true
@@ -167,6 +174,7 @@ object IssuesStore {
         val mine = epoch
         graph.scope.launch {
             try {
+                if (!refresh && metas.value[k]?.loaded == null) SavedFirst.fill({ metaAnswer(repository, number, k) }) { fetchMeta(repository, number, k, mine) }
                 fetchMeta(repository, number, k, mine)
             } catch (e: CancellationException) {
                 throw e
@@ -177,6 +185,17 @@ object IssuesStore {
             }
             if (mine == epoch && again.remove(k)) loadMeta(repository, number, refresh = true)
         }
+    }
+
+    /** for a thread that is about to be opened */
+    suspend fun warm(repository: String, number: Int) {
+        metaAnswer(repository, number, key(repository, number))
+    }
+
+    private suspend fun metaAnswer(repository: String, number: Int, k: String): Loaded<String> {
+        val (owner, name) = repository.split('/')
+        val vars = buildJsonObject { put("owner", owner); put("name", name); put("number", number) }
+        return graph.api.query(IssuesParsing.META_QUERY, vars, "issues:meta:$k")
     }
 
     // labels, people and reactions show as soon as they are here. Newer and scope-dependent bits come beside them, a failure there hides nothing
@@ -193,7 +212,7 @@ object IssuesStore {
         val relations = async { extra(IssuesParsing.RELATIONS_QUERY, "relations", vars, IssuesParsing::parseRelations) }
         val types = async { extra(IssuesParsing.TYPES_QUERY, "types", vars, IssuesParsing::parseTypes) }
         val projects = async { extra(IssuesParsing.PROJECTS_QUERY, "projects", vars, IssuesParsing::parseProjects) }
-        val loaded = graph.api.query(IssuesParsing.META_QUERY, vars, "issues:meta:$k")
+        val loaded = metaAnswer(repository, number, k)
         val base = IssuesParsing.parseMeta(loaded.value, repository)
         if (mine != epoch) return@coroutineScope
         permissions[repository] = base.permission
@@ -278,7 +297,8 @@ object IssuesStore {
         }
         suspend fun ask(scope: List<String>): Loaded<SearchPage> {
             val q = URLEncoder.encode(filter.queryIn(scope), "UTF-8")
-            val path = "/search/issues?q=$q&sort=${filter.sort.field}&order=${filter.sort.order}&per_page=$PAGE&page=$page"
+            val order = if (filter.ownSort) "" else "&sort=${filter.sort.field}&order=${filter.sort.order}"
+            val path = "/search/issues?q=$q$order&per_page=$PAGE&page=$page"
             return graph.api.read(path, refresh) { IssuesParsing.parseSearch(it) }
         }
         return try {
@@ -298,13 +318,13 @@ object IssuesStore {
     }
 
     /** newest activity first, a number finds itself */
-    suspend fun references(repository: String, query: String): List<Reference> {
-        fun List<IssueRow>.short() = map { Reference(it.number, it.title, it.state, it.isPullRequest) }
+    suspend fun references(repository: String, query: String, issuesOnly: Boolean = false): List<Reference> {
+        fun List<IssueRow>.short() = filter { !issuesOnly || !it.isPullRequest }.map { Reference(it.number, it.title, it.state, it.isPullRequest) }
         if (demo) return IssuesDemo.search(IssueFilter(state = StateFilter.ALL, text = query), repository, 1).items.short()
         if (query.isNotEmpty() && query.all { it.isDigit() }) {
             return graph.api.read("/repos/$repository/issues/$query", false) { listOf(IssuesParsing.parseRow(it)) }.value.short()
         }
-        val q = URLEncoder.encode("repo:$repository $query in:title".replace("  ", " "), "UTF-8")
+        val q = URLEncoder.encode("repo:$repository $query in:title".replace("  ", " ") + if (issuesOnly) " is:issue" else "", "UTF-8")
         return graph.api.read("/search/issues?q=$q&sort=updated&order=desc&per_page=8", false) { IssuesParsing.parseSearch(it) }.value.items.short()
     }
 
@@ -396,8 +416,13 @@ object IssuesStore {
         }
     }
 
-    /** undone together */
-    fun changeAll(changes: List<Change>, @StringRes message: Int, args: List<Any> = emptyList()) {
+    /** what the message on show takes back, and the text it counts with */
+    private class Round(val snack: Snack, @StringRes val many: Int, val ids: Set<String>)
+
+    private var round: Round? = null
+
+    /** Undone together. With [many], a text with a number, also those just before while their message still shows: rows swiped one after the other */
+    fun changeAll(changes: List<Change>, @StringRes message: Int, args: List<Any> = emptyList(), @StringRes many: Int? = null) {
         if (changes.isEmpty()) return
         if (demo) {
             changes.forEach(::applyDemo)
@@ -413,9 +438,16 @@ object IssuesStore {
                 ).id
             }
         }
-        Snacks.show(Snack(message, args, action = if (undoMillis > 0) R.string.undo else null) {
-            if (ids.count(::cancel) < ids.size) Snacks.show(Snack(R.string.too_late_to_undo))
-        })
+        if (undoMillis == 0L) return Snacks.show(Snack(message, args))
+        val before = round?.takeIf { many != null && it.many == many && it.snack === Snacks.current.value?.snack }?.ids.orEmpty()
+        // the earlier ones wait as long as the message that takes them back
+        val all = (if (before.isEmpty()) before else graph.outbox.hold(before, undoMillis)) + ids
+        val snack = Snack(if (many != null && all.size > ids.size) many else message, if (all.size > ids.size) listOf(all.size) else args, R.string.undo) {
+            round = null
+            if (all.count(::cancel) < all.size) Snacks.show(Snack(R.string.too_late_to_undo))
+        }
+        round = many?.let { Round(snack, it, all) }
+        Snacks.show(snack)
     }
 
     /** the comment is what links the two on GitHub. With [close] both are undone together */

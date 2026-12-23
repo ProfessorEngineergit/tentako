@@ -56,6 +56,11 @@ object IssuesSettings {
         write(next)
     }
 
+    /** after an import replaced them */
+    fun reload() {
+        current.value = read()
+    }
+
     fun remember(repository: String) = update { it.copy(recent = (listOf(repository) + it.recent.filter { r -> r != repository }).take(8)) }
 
     private inline fun <reified E : Enum<E>> enum(key: String, default: E): E =

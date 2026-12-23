@@ -1,5 +1,12 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.ui.Snacks
+import io.github.professorengineergit.tentako.ui.Snack
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
+import android.content.Intent
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +67,7 @@ import io.github.professorengineergit.tentako.ui.timeText
 
 /** [showLogin]: off where the bar already says it. [extraFollowers]: a follow or unfollow still on its way */
 @Composable
-fun ProfileHeader(p: Profile, main: MainViewModel, modifier: Modifier = Modifier, showLogin: Boolean = true, extraFollowers: Int = 0) {
+fun ProfileHeader(p: Profile, main: MainViewModel, modifier: Modifier = Modifier, showLogin: Boolean = true, extraFollowers: Int = 0, status: @Composable () -> Unit = { p.status?.let { StatusPill(it) } }) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // tap = big picture
@@ -79,7 +86,7 @@ fun ProfileHeader(p: Profile, main: MainViewModel, modifier: Modifier = Modifier
                 if (second.isNotEmpty()) Text(second, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        p.status?.let { StatusPill(it) }
+        status()
         p.bio?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         Facts(p, main)
         if (!p.isOrganization) {
@@ -126,14 +133,20 @@ private fun CountLink(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun StatusPill(status: UserStatus) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(18.dp)) {
+fun StatusPill(status: UserStatus, onClick: (() -> Unit)? = null) {
+    val shape = RoundedCornerShape(18.dp)
+    val tap = if (onClick == null) Modifier else Modifier.minimumInteractiveComponentSize().clip(shape).clickable(onClickLabel = stringResource(R.string.people_set_status), role = Role.Button, onClick = onClick)
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = shape, modifier = tap) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(status.emoji?.let { Emoji.replace(it) } ?: "💭")
             val text = listOfNotNull(status.message?.takeIf { it.isNotBlank() }, if (status.busy) stringResource(R.string.people_busy) else null).joinToString(" · ")
             if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp))
         }
     }
+}
+
+private fun writeMail(context: Context, link: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, link.toUri())) }.onFailure { Snacks.show(Snack(R.string.people_no_mail_app)) }
 }
 
 internal data class Fact(val icon: ImageVector, val text: String, val link: String?)
@@ -162,6 +175,7 @@ private val plainNames = setOf("MASTODON", "BLUESKY")
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Facts(p: Profile, main: MainViewModel) {
+    val context = LocalContext.current
     val facts = remember(p) {
         buildList {
             p.company?.let { c ->
@@ -169,7 +183,7 @@ private fun Facts(p: Profile, main: MainViewModel) {
                 add(Fact(PeopleIcons.Company, c.trim(), org?.let { "${Hosts.web}/$it" }))
             }
             p.location?.let { add(Fact(Icons.Outlined.LocationOn, it, null)) }
-            p.email?.let { add(Fact(Icons.Outlined.Email, it, null)) }
+            p.email?.let { add(Fact(Icons.Outlined.Email, it, "mailto:$it")) }
             addAll(webFacts(p))
         }
     }
@@ -178,7 +192,7 @@ private fun Facts(p: Profile, main: MainViewModel) {
         facts.forEach { (icon, text, link) ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = (if (link != null) Modifier.clickable(role = Role.Button) { main.openLink(link) } else Modifier).heightIn(min = 32.dp),
+                modifier = (if (link != null) Modifier.clickable(role = Role.Button) { if (link.startsWith("mailto:")) writeMail(context, link) else main.openLink(link) } else Modifier).heightIn(min = 32.dp),
             ) {
                 Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
@@ -226,7 +240,7 @@ private fun PinnedCard(item: PinnedItem, owner: String, main: MainViewModel, mod
                 )
             }
             Spacer(Modifier.weight(1f))
-            RepoMeta(item.language, item.languageColor, item.stars, null)
+            RepoMeta(item.language, item.languageColor, item.stars, null, repo = item.title.takeUnless { item.isGist })
         }
     }
 }
@@ -237,10 +251,16 @@ internal fun ownName(fullName: String, owner: String?): String =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RepoMeta(language: String?, color: String?, stars: Int, forks: Int?, updatedAt: Long? = null) {
+fun RepoMeta(language: String?, color: String?, stars: Int, forks: Int?, updatedAt: Long? = null, repo: String? = null) {
     if (language == null && stars <= 0 && (forks ?: 0) <= 0 && updatedAt == null) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        if (stars > 0) Stat(RepoIcons.Star, compactCount(stars), stringResource(R.string.people_stars))
+        if (stars > 0) {
+            val mine = repo != null && io.github.professorengineergit.tentako.features.repos.rememberStarred(repo) == true
+            Stat(
+                if (mine) RepoIcons.StarFilled else RepoIcons.Star, compactCount(stars), stringResource(if (mine) R.string.repos_starred_button else R.string.people_stars),
+                if (mine) io.github.professorengineergit.tentako.features.repos.StarColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (forks != null && forks > 0) Stat(RepoIcons.Fork, compactCount(forks), stringResource(R.string.people_fork))
         if (language != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -275,7 +295,9 @@ fun Badge(text: String) {
 
 /** [square]: organizations, as everywhere on GitHub */
 @Composable
-fun AccountRow(account: AccountRef, square: Boolean = account.isOrganization, onClick: () -> Unit) {
+fun AccountRow(account: AccountRef, square: Boolean = account.isOrganization, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+    // with large letters a button next to it leaves no room for the name
+    val below = LocalDensity.current.fontScale > 1.3f
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).rowPadding(), verticalAlignment = Alignment.CenterVertically) {
         Avatar(account.login, account.avatarUrl, 40.dp, square = square)
         Column(Modifier.padding(start = 14.dp).weight(1f)) {
@@ -284,7 +306,9 @@ fun AccountRow(account: AccountRef, square: Boolean = account.isOrganization, on
                 Text(account.login, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             account.description?.let { Text(Emoji.replace(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            if (below) trailing?.invoke()
         }
+        if (!below) trailing?.invoke()
     }
 }
 

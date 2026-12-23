@@ -1,5 +1,19 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.clickable
+import io.github.professorengineergit.tentako.ui.CodeFont
+import io.github.professorengineergit.tentako.ui.ImageViewer
+import io.github.professorengineergit.tentako.ui.depthOf
+import io.github.professorengineergit.tentako.ui.PageButtons
 import io.github.professorengineergit.tentako.ui.LocalWindowShape
 import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
 import io.github.professorengineergit.tentako.ui.underBars
@@ -49,6 +63,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -59,7 +74,6 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import io.github.professorengineergit.tentako.features.people.markdown.SvgPictures
 import io.github.professorengineergit.tentako.R
-import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.EmptyState
 import io.github.professorengineergit.tentako.ui.LocalSettings
 import io.github.professorengineergit.tentako.ui.MainViewModel
@@ -78,9 +92,9 @@ import io.github.professorengineergit.tentako.ui.Problem
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 
 @Composable
-fun ReposMenuItem(@StringRes text: Int, checked: Boolean? = null, onClick: () -> Unit) {
+fun ReposMenuItem(@StringRes text: Int, checked: Boolean? = null, danger: Boolean = false, onClick: () -> Unit) {
     DropdownMenuItem(
-        text = { Text(stringResource(text)) },
+        text = { Text(stringResource(text), color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified) },
         trailingIcon = checked?.let { { Checkbox(checked = it, onCheckedChange = null) } },
         onClick = onClick,
     )
@@ -93,6 +107,8 @@ fun CodeActions(
     onBranches: () -> Unit,
     /** false until it is clear whether this is a file or a folder */
     known: Boolean = true,
+    /** at the very end, for what takes something away */
+    last: @Composable (close: () -> Unit) -> Unit = {},
     extra: @Composable (close: () -> Unit) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -133,6 +149,7 @@ fun CodeActions(
         }
         ReposMenuItem(R.string.open_in_web) { menu = false; main.webLink = RepoPaths.webUrl(repo, kind, ref, path) }
         ReposMenuItem(R.string.repos_settings) { menu = false; main.repos(listOf("settings")) }
+        last { menu = false }
     }
 }
 
@@ -153,7 +170,7 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
     val modelState by model.state.collectAsStateWithLifecycle()
     val repoModel: LoadModel<Repo> = viewModel(key = "repos:repo:$repo") { LoadModel { ReposSource.repo(repo, it) } }
     val repoState by repoModel.state.collectAsStateWithLifecycle()
-    val canPush = repoState.loaded?.value?.let { it.canPush && !it.archived } == true || AppGraph.session.demo
+    val canPush = repoState.loaded?.value.takesChanges()
     val branchModel: LoadModel<Boolean> = viewModel(key = RepoModels.branchKey(repo, ref)) { RepoModels.isBranch(repo, ref) }
     val isBranch = branchModel.state.collectAsStateWithLifecycle().value.loaded?.value == true
     // follows own commits
@@ -170,6 +187,10 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
     var blame by rememberSaveable { mutableStateOf(startWithBlame) }
     var loadLarge by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    // kept here: it goes away while a commit opened from it is on screen
+    val blameList = rememberLazyListState()
+    var blameFrom by rememberSaveable { mutableIntStateOf(if (startWithBlame) lines?.first ?: 0 else 0) }
+    var selecting by rememberSaveable { mutableStateOf(false) }
 
     // files over 1 MB only load on request
     val large: LoadModel<String>? = if (blob.bytes == null && loadLarge) viewModel(key = "repos:raw:$repo:$ref:$path") { LoadModel { ReposSource.rawText(repo, ref, path) } } else null
@@ -201,14 +222,29 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
 
     val download = { downloadFile(context, repo, ref, path, main) }
 
-    if (blame && text != null) BlameView(repo, ref, path, remember(text) { text.lines() }, main) { blame = false }
+    // over this page only, not over the one that was opened from it
+    if (blame && text != null && depthOf(main) == main.stack.size) {
+        BlameView(repo, ref, path, remember(text) { text.lines() }, blameList, blameFrom, onPlaced = { blameFrom = 0 }, main) { blame = false }
+    }
+    val editable = canPush && !special && (kind == CodeText.Kind.TEXT || kind == CodeText.Kind.MARKDOWN || kind == CodeText.Kind.SVG) && blob.bytes != null
+    // the name keeps its room when the letters are large
+    val pencil = editable && !largeText()
+    val edit = { main.repos(RepoPaths.code(repo, CodeKind.EDIT, ref, path)) }
+    val closeFind = { finding = false; query = "" }
 
     ScreenScaffold(
-        blob.name, main, subtitle = "$repo · $ref",
-        onUp = { main.reposUp(RepoPaths.parent(repo, ref, path)) },
+        blob.name, main, subtitle = "$repo · ${shownRef(ref)}",
+        onUp = { main.reposUp(codeUp(repo, ref, path, ReposSettings.value.arrowLeavesCode)) },
         actions = {
-            if (showCode) IconButton(onClick = { finding = !finding }) { Icon(Icons.Outlined.Search, stringResource(R.string.repos_find)) }
-            CodeActions(repo, ref, path, isFile = true, main, onBranches = { refSheet = true }) { close ->
+            if (pencil) IconButton(onClick = edit) { Icon(Icons.Outlined.Edit, stringResource(R.string.repos_edit)) }
+            // the source can be searched, the page made of it can't
+            if (showCode || (kind == CodeText.Kind.MARKDOWN && text != null && !special)) IconButton(onClick = {
+                if (finding && showCode) closeFind() else { rendered = false; finding = true }
+            }) { Icon(Icons.Outlined.Search, stringResource(R.string.repos_find)) }
+            CodeActions(
+                repo, ref, path, isFile = true, main, onBranches = { refSheet = true },
+                last = { close -> if (canPush && isBranch && blob.type != EntryType.SUBMODULE) ReposMenuItem(R.string.repos_delete_file, danger = true) { close(); deleteDialog = true } },
+            ) { close ->
                 if (kind == CodeText.Kind.MARKDOWN || kind == CodeText.Kind.SVG) {
                     ReposMenuItem(if (rendered) R.string.repos_show_source else R.string.repos_show_rendered) { close(); rendered = !rendered }
                 }
@@ -218,18 +254,19 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
                     ReposMenuItem(R.string.repos_font_bigger) { ReposSettings.update { it.copy(fontSize = it.fontSize + 1) } }
                     ReposMenuItem(R.string.repos_font_smaller) { ReposSettings.update { it.copy(fontSize = it.fontSize - 1) } }
                 }
-                if (text != null && !special && (kind == CodeText.Kind.TEXT || kind == CodeText.Kind.MARKDOWN || kind == CodeText.Kind.SVG)) ReposMenuItem(R.string.repos_blame) { close(); blame = true }
+                if (text != null && !special && (kind == CodeText.Kind.TEXT || kind == CodeText.Kind.MARKDOWN || kind == CodeText.Kind.SVG)) ReposMenuItem(R.string.repos_blame) {
+                    close()
+                    blameFrom = selection?.first ?: if (showCode) listState.firstVisibleItemIndex + 1 else 1
+                    blame = true
+                }
                 ReposMenuItem(R.string.repos_copy_permalink) {
                     close()
                     scope.launch { copyText(context, "link", link(ReposSource.commitSha(repo, ref) ?: ref)) }
                 }
-                if (canPush && !special && (kind == CodeText.Kind.TEXT || kind == CodeText.Kind.MARKDOWN || kind == CodeText.Kind.SVG) && blob.bytes != null) {
-                    ReposMenuItem(R.string.repos_edit) { close(); main.repos(RepoPaths.code(repo, CodeKind.EDIT, ref, path)) }
-                }
+                if (editable && !pencil) ReposMenuItem(R.string.repos_edit) { close(); edit() }
                 if (canPush && isBranch && blob.type != EntryType.SUBMODULE) {
                     if (blob.bytes != null && blob.type == EntryType.FILE) ReposMenuItem(R.string.repos_rename_file) { close(); renameDialog = true }
                     else ReposMenuItem(R.string.repos_rename_web) { close(); main.webLink = RepoPaths.webUrl(repo, CodeKind.EDIT, ref, path) }
-                    ReposMenuItem(R.string.repos_delete_file) { close(); deleteDialog = true }
                 } else if (!canPush && repoState.loaded?.value?.archived != true && !special) {
                     ReposMenuItem(R.string.repos_propose_web) { close(); main.webLink = RepoPaths.webUrl(repo, CodeKind.EDIT, ref, path) }
                 }
@@ -238,7 +275,7 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
         bottomBar = {
             val range = selection
             if (range != null) {
-                val tight = narrowBar()
+                val tight = narrowBar() || LocalWindowShape.current.width < 640
                 BottomAppBar {
                     Text(
                         if (range.first == range.last) stringResource(R.string.repos_line, range.first) else stringResource(R.string.repos_lines, range.first, range.last),
@@ -247,14 +284,26 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
                     // tabs as they are in the file
                     val copy = { text?.let { copyText(context, "code", CodeText.slice(it, range)) }; Unit }
                     val copyLink = { copyText(context, "link", link()) }
+                    val share = { shareText(context, link()) }
+                    // all of a huge file would not fit into one piece of text
+                    val selectable = text != null && range.last - range.first < MAX_SELECTABLE
                     if (tight) {
                         IconButton(onClick = copy) { Icon(TentakoIcons.Copy, stringResource(R.string.repos_copy)) }
-                        IconButton(onClick = copyLink) { Icon(RepoIcons.Link, stringResource(R.string.copy_link)) }
+                        if (selectable) IconButton(onClick = { selecting = true }) { Icon(RepoIcons.SelectText, stringResource(R.string.repos_select_text)) }
+                        var more by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { more = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
+                            DropdownMenu(more, { more = false }) {
+                                ReposMenuItem(R.string.copy_link) { more = false; copyLink() }
+                                ReposMenuItem(R.string.share) { more = false; share() }
+                            }
+                        }
                     } else {
                         TextButton(onClick = copy) { Text(stringResource(R.string.repos_copy)) }
+                        if (selectable) TextButton(onClick = { selecting = true }) { Text(stringResource(R.string.repos_select_text)) }
                         TextButton(onClick = copyLink) { Text(stringResource(R.string.copy_link)) }
+                        IconButton(onClick = share) { Icon(Icons.Outlined.Share, stringResource(R.string.share)) }
                     }
-                    IconButton(onClick = { shareText(context, link()) }) { Icon(Icons.Outlined.Share, stringResource(R.string.share)) }
                     IconButton(onClick = { selection = null }) { Icon(Icons.Outlined.Clear, stringResource(R.string.repos_clear_selection)) }
                 }
             }
@@ -268,7 +317,7 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
             if (finding && showCode) {
                 FindBar(query, { query = it; current = 0 }, matches.size, current, onMove = { step ->
                     if (matches.isNotEmpty()) current = (current + step + matches.size) % matches.size
-                }) { finding = false; query = "" }
+                }, onClose = closeFind)
             }
             Box(Modifier.fillMaxSize()) { when {
                 blob.type == EntryType.SUBMODULE -> EmptyState(RepoIcons.Submodule, stringResource(R.string.repos_submodule), stringResource(R.string.repos_submodule_text), stringResource(R.string.open_in_web)) {
@@ -286,7 +335,7 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
                 }
                 kind == CodeText.Kind.IMAGE || (kind == CodeText.Kind.SVG && rendered) -> {
                     if (blob.bytes == null) TooLarge(blob, null, main, onDownload = download, onLoad = null)
-                    else ImageView(blob.bytes, kind == CodeText.Kind.SVG)
+                    else ImageView(blob.bytes, kind == CodeText.Kind.SVG, blob.name)
                 }
                 kind == CodeText.Kind.PDF || kind == CodeText.Kind.BINARY -> EmptyState(
                     RepoIcons.File, stringResource(R.string.repos_binary), stringResource(R.string.repos_binary_text, fileSize(context, blob.size)),
@@ -303,8 +352,8 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
                     val scroll = rememberScrollState()
                     io.github.professorengineergit.tentako.ui.ProvideAnchors(scroll) {
                         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp).padding(bottom = LocalCoveredEnd.current)) { MarkdownText(markdown, repository = null) }
+                        PageButtons(scroll)
                     }
-                    ToTop(scroll, Modifier.align(Alignment.BottomEnd))
                 }
                 prepared == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
                 else -> CodeView(
@@ -314,14 +363,16 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
                     onZoom = { size -> ReposSettings.update { it.copy(fontSize = size) } },
                 )
             }
-            if (showCode && prepared != null) ToTop(listState, Modifier.align(Alignment.BottomEnd)) }
+            if (showCode && prepared != null) ToTop(listState, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current)) }
         }
     }
 
     if (refSheet) RefSheet(repo, ref, onDismiss = { refSheet = false }) { next ->
         refSheet = false
-        main.repos(RepoPaths.code(repo, CodeKind.BLOB, next, path))
+        main.reposInstead(RepoPaths.code(repo, CodeKind.BLOB, next, path))
     }
+    val picked = selection
+    if (selecting && picked != null && text != null) SelectSheet(remember(text, picked) { CodeText.slice(text, picked) }) { selecting = false }
     if (deleteDialog) DeleteFileDialog(repo, ref, blob, main) { deleteDialog = false }
     if (renameDialog) RenameSheet(repo, ref, path, onDismiss = { renameDialog = false }) { renameDialog = false; main.back() }
 }
@@ -330,7 +381,9 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
 private fun FindBar(query: String, onQuery: (String) -> Unit, count: Int, current: Int, onMove: (Int) -> Unit, onClose: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            PillField(query, onQuery, stringResource(R.string.repos_find_hint), Modifier.weight(1f).padding(vertical = 6.dp), onAction = { onMove(1) })
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { if (query.isEmpty()) runCatching { focus.requestFocus() } }
+            PillField(query, onQuery, stringResource(R.string.repos_find_hint), Modifier.weight(1f).padding(vertical = 6.dp).focusRequester(focus), onAction = { onMove(1) })
             Text(
                 if (query.isEmpty()) "" else if (count == 0) stringResource(R.string.repos_no_matches) else "${current + 1}/$count",
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -343,15 +396,38 @@ private fun FindBar(query: String, onQuery: (String) -> Unit, count: Int, curren
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
+private const val MAX_SELECTABLE = 3_000
+
+/** the lines as one text, for picking a part of them */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectSheet(code: String, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.repos_select_text), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.repos_select_text_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SelectionContainer { Text(code, fontFamily = CodeFont, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth()) }
+        }
+    }
+}
+
 // SVG via Coil's SVG decoder, otherwise it just fails
 @Composable
-private fun ImageView(bytes: ByteArray, svg: Boolean) {
+private fun ImageView(bytes: ByteArray, svg: Boolean, name: String) {
     val context = LocalContext.current
     val request = remember(bytes, svg) {
         ImageRequest.Builder(context).data(bytes).apply { if (svg) decoderFactory(SvgPictures()) }.build()
     }
     // whole picture at once, small icons aren't blown up
-    AsyncImage(model = request, contentDescription = null, contentScale = if (svg) ContentScale.Fit else ContentScale.Inside, modifier = Modifier.fillMaxSize().padding(16.dp))
+    val window = LocalWindowInfo.current.containerSize
+    AsyncImage(
+        model = request, contentDescription = name, contentScale = if (svg) ContentScale.Fit else ContentScale.Inside,
+        modifier = Modifier.fillMaxSize().clickable(onClickLabel = stringResource(R.string.md_diagram_large), role = Role.Button) {
+            // twice the screen, so zooming in shows more than the page did
+            val large = request.newBuilder().size((window.width * 2).coerceIn(1, 4096), (window.height * 2).coerceIn(1, 4096)).build()
+            ImageViewer.show(name) { AsyncImage(large, name) }
+        }.padding(16.dp),
+    )
 }
 
 @Composable

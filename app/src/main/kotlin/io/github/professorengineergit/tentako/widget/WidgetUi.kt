@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.widget
 
+import io.github.professorengineergit.tentako.background.ours
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -415,6 +416,7 @@ internal fun openIntent(context: Context, target: WidgetTarget): Intent =
             is WidgetTarget.Url -> {
                 action = Intent.ACTION_VIEW
                 data = target.url.toUri()
+                ours(context, target.thread)
             }
             is WidgetTarget.Section -> {
                 action = Intent.ACTION_MAIN

@@ -79,6 +79,14 @@ object ReleaseWatch {
 
     fun clear() = update { ReleaseSettings() }
 
+    /** after an import replaced them. Newly on, only releases from now on count */
+    fun reload() {
+        val before = current.value
+        val next = read()
+        if (!before.active && next.active) ReleaseState(AppGraph.context).start(System.currentTimeMillis())
+        current.value = next
+    }
+
     private fun read(): ReleaseSettings {
         val d = ReleaseSettings()
         return ReleaseSettings(

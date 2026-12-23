@@ -32,7 +32,7 @@ object Starred {
         }
     }
 
-    private const val PAGES = 5
+    private const val PAGES = 20
     private const val AGAIN_MS = 30 * 60_000L
 
     private val current = MutableStateFlow(State())

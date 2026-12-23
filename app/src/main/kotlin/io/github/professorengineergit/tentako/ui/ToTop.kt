@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,7 +38,7 @@ fun ToTop(state: ScrollState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ToTop(state: LazyListState, modifier: Modifier = Modifier) {
+fun ToTop(state: LazyListState, modifier: Modifier = Modifier, hidden: Boolean = false) {
     val far by remember(state) {
         derivedStateOf {
             val info = state.layoutInfo
@@ -47,7 +48,7 @@ fun ToTop(state: LazyListState, modifier: Modifier = Modifier) {
             state.firstVisibleItemIndex * average + state.firstVisibleItemScrollOffset > info.viewportSize.height * SHOW_AFTER
         }
     }
-    ToTop(far, state, modifier) { state.scrollToItem(0) }
+    ToTop(far && !hidden, state, modifier) { state.scrollToItem(0) }
 }
 
 /** appears after scrolling down a long page. Touching the page on the way up stops it right there */
@@ -58,7 +59,9 @@ private fun ToTop(far: Boolean, state: ScrollableState, modifier: Modifier, jump
     val scope = rememberCoroutineScope()
     val page = LocalWindowInfo.current.containerSize.height.toFloat()
     val leap by rememberUpdatedState(jump)
-    AnimatedVisibility(far, modifier.padding(16.dp), enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
+    // a message would lie under it
+    val message by Snacks.current.collectAsState()
+    AnimatedVisibility(far && message == null, modifier.padding(16.dp), enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
         SmallFloatingActionButton(
             onClick = { scope.launch { if (settings.motion == MotionLevel.FULL) state.glideToTop(page) else leap() } },
             containerColor = MaterialTheme.colorScheme.secondaryContainer,

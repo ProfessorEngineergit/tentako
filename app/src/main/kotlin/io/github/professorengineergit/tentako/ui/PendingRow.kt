@@ -1,5 +1,10 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.features.pulls.PullsOutbox
+import io.github.professorengineergit.tentako.features.pulls.WRITTEN
+import io.github.professorengineergit.tentako.features.issues.changeText
+import io.github.professorengineergit.tentako.features.issues.IssuesStore
+import io.github.professorengineergit.tentako.features.issues.Change
 import io.github.professorengineergit.tentako.data.Session
 import android.content.Context
 import androidx.compose.foundation.layout.Column
@@ -28,15 +33,17 @@ fun Outbox.Pending.describe(context: Context): String {
     val repo = repository ?: if (parts.size >= 3 && parts[0] == "repos") parts[1] + "/" + parts[2] else null
     val where = when {
         repo != null && number != null -> "$repo #$number"
-        else -> repo
+        else -> repo ?: PullsOutbox.target(this)?.replace("#", " #")
     }
+    // "Labels · owner/repo #12" says more than "Change in owner/repo #12"
+    val name = Change.fromTag(tag)?.let(::changeText) ?: PullsOutbox.change(this)?.label
     return when (kind) {
         Outbox.Kind.READ -> context.getString(R.string.outbox_read)
         Outbox.Kind.DONE -> context.getString(R.string.outbox_done)
         Outbox.Kind.COMMENT -> context.getString(R.string.outbox_comment, where)
         Outbox.Kind.CLOSE, Outbox.Kind.CLOSE_NOT_PLANNED -> context.getString(R.string.outbox_close, where)
         Outbox.Kind.REOPEN -> context.getString(R.string.outbox_reopen, where)
-        Outbox.Kind.REQUEST -> if (where == null) context.getString(R.string.outbox_change) else context.getString(R.string.outbox_change_in, where)
+        Outbox.Kind.REQUEST -> if (name != null) listOfNotNull(context.getString(name), where).joinToString(" · ") else if (where == null) context.getString(R.string.outbox_change) else context.getString(R.string.outbox_change_in, where)
     }
 }
 
@@ -64,15 +71,26 @@ internal fun PendingRow(item: Outbox.Pending) {
         Row {
             if (item.error != null) TextButton(onClick = { AppGraph.outbox.retry(item.id) }) { Text(stringResource(R.string.retry)) }
             TextButton(onClick = { discard(item) }) {
-                Text(stringResource(if (item.kind == Outbox.Kind.COMMENT) R.string.back_to_draft else R.string.discard))
+                Text(stringResource(if (item.holdsText()) R.string.back_to_draft else R.string.discard))
             }
         }
     }
 }
 
-/** a comment goes back to its draft, behind what was written there since */
+private fun Outbox.Pending.mine() = account == null || account == AppGraph.account
+
+/** something typed is in it that finds its way back into a draft */
+private fun Outbox.Pending.holdsText(): Boolean = kind == Outbox.Kind.COMMENT || mine() && (
+    Change.fromTag(tag).let { it is Change.EditThread || it is Change.EditComment || it is Change.Create } ||
+        PullsOutbox.change(this) in WRITTEN
+    )
+
+/** what was typed goes back to its draft, behind what was written there since */
 private fun discard(item: Outbox.Pending) {
+    if (item.mine() && Change.fromTag(item.tag) != null) return IssuesStore.discard(item.id)
     if (AppGraph.outbox.cancel(item.id) == null) return Unit.also { Snacks.show(Snack(R.string.too_late_to_undo)) }
+    val target = PullsOutbox.target(item)?.takeIf { item.mine() && '#' in it }
+    if (target != null) return PullsOutbox.putBack(item, target.substringBefore('#'), target.substringAfter('#').toIntOrNull() ?: return)
     if (item.kind != Outbox.Kind.COMMENT || item.repository == null || item.number == null) return
     val key = Drafts.comment(item.repository, item.number)
     val since = if (item.account == null || item.account == AppGraph.account) AppGraph.drafts.get(key) else ""

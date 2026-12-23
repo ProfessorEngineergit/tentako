@@ -2,9 +2,7 @@ package io.github.professorengineergit.tentako.widget
 
 import io.github.professorengineergit.tentako.core.Reason
 import io.github.professorengineergit.tentako.core.SubjectKind
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -130,18 +128,6 @@ class WidgetLayoutTest {
         assertEquals(60L, WidgetLayout.refreshMinutes(emptyList()))
         assertEquals(30L, WidgetLayout.refreshMinutes(listOf(WidgetConfig(refreshMinutes = 180), WidgetConfig(refreshMinutes = 30))))
         assertEquals(15L, WidgetLayout.refreshMinutes(listOf(WidgetConfig(refreshMinutes = 5))))
-    }
-
-    @Test fun graphTapTargetsCoverStretchesOfWeeks() {
-        val start = LocalDate.of(2026, 1, 4)
-        val weeks = List(26) { w -> List(7) { d -> StoredDay(start.plusDays(w * 7L + d).toString(), 0, 0) } }
-        val segments = ContributionGraph.segments(weeks)
-        assertEquals(6, segments.size)
-        assertEquals(start, segments.first().first)
-        assertEquals(start.plusDays(26 * 7L - 1), segments.last().second)
-        segments.zipWithNext().forEach { (a, b) -> assertEquals(a.second.plusDays(1), b.first) }
-        assertEquals(1, ContributionGraph.segments(weeks.take(3)).size)
-        assertTrue(ContributionGraph.segments(emptyList()).isEmpty())
     }
 
     @Test fun theWorstRunStateWins() {

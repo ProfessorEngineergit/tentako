@@ -112,10 +112,10 @@
     <string name="draft_saved">Entwurf gespeichert</string>
     <string name="comment">Kommentieren</string>
     <string name="attach_title">Dateien hinzufügen</string>
-    <string name="attach_text">GitHub erlaubt Apps keine Datei-Uploads. Du kannst einen Link zu einer Datei einfügen, die woanders liegt, oder den Kommentar auf der Website fertig schreiben, wo Hochladen geht. Dein Text wird kopiert, damit du ihn dort einfügen kannst.</string>
+    <string name="attach_text">GitHub erlaubt Apps keine Datei-Uploads. Du kannst einen Link zu einer Datei einfügen, die woanders liegt, oder auf der Website weiterschreiben, wo Hochladen geht. Dein Text wird kopiert, damit du ihn dort einfügen kannst.</string>
     <string name="attach_on_web">Im Web weiter</string>
     <string name="attach_link">Link einfügen</string>
-    <string name="copied_for_web">Text kopiert. Füge ihn ins Kommentarfeld ein.</string>
+    <string name="copied_for_web">Text kopiert. Füge ihn auf der Website ein.</string>
     <string name="settings_appearance">Darstellung</string>
     <string name="settings_appearance_summary">Design, Farben, Dichte, Datum</string>
     <string name="settings_inbox">Posteingang</string>
@@ -127,7 +127,7 @@
     <string name="settings_data">Daten und Speicher</string>
     <string name="settings_data_summary">Gespeicherte Kopien, offene Änderungen, GitHub-Limits</string>
     <string name="settings_account">Konto</string>
-    <string name="settings_account_summary">Wer angemeldet ist</string>
+    <string name="settings_account_summary">Wer angemeldet ist, abmelden</string>
     <string name="settings_about">Über</string>
     <string name="settings_about_summary">Version, Quellcode, Lizenz</string>
     <string name="set_theme">Design</string>
@@ -164,7 +164,7 @@
     <string name="set_images_note">Bilder in Issues kommen über GitHubs Bild-Proxy, andere Seiten sehen deine Adresse also nicht.</string>
     <string name="header_links">Links</string>
     <string name="set_links_in_app">GitHub-Links in Tentako öffnen</string>
-    <string name="set_links_in_app_summary">Issues und Pull Requests öffnen hier, alles andere im Web</string>
+    <string name="set_links_in_app_summary">Issues, Repositorys und Profile öffnen hier statt im Browser</string>
     <string name="set_web">Webseiten öffnen in</string>
     <string name="web_in_app">Einem Tab in Tentako</string>
     <string name="web_browser">Deinem Browser</string>
@@ -202,8 +202,6 @@
     <string name="rate_line">%1$d von %2$d übrig, zurückgesetzt %3$s</string>
     <string name="rate_note">Tentako fragt GitHub nur wenn nötig und nutzt unveränderte Antworten weiter, die nicht aufs Limit zählen.</string>
     <string name="account_demo">Demo-Modus. Nichts wird an GitHub gesendet.</string>
-    <string name="account_signed_in">Angemeldet als %1$s</string>
-    <string name="account_signed_in_unknown">Angemeldet</string>
     <string name="leave_demo">Demo beenden</string>
     <string name="sign_out">Abmelden</string>
     <string name="account_note">Abmelden entfernt Token, gespeicherte Kopien, Entwürfe und ungesendete Änderungen von diesem Gerät.</string>
@@ -231,6 +229,10 @@
     <plurals name="snack_done_many">
         <item quantity="one">%1$d als erledigt markiert</item>
         <item quantity="other">%1$d als erledigt markiert</item>
+    </plurals>
+    <plurals name="snack_woken">
+        <item quantity="one">Wieder im Posteingang</item>
+        <item quantity="other">%1$d wieder im Posteingang</item>
     </plurals>
     <plurals name="snack_read_many">
         <item quantity="one">%1$d als gelesen markiert</item>
@@ -363,4 +365,22 @@
         <item quantity="one">%1$d abgelehnt</item>
         <item quantity="other">%1$d abgelehnt</item>
     </plurals>
+    <string name="signin_copy_code">Code kopieren</string>
+    <string name="signin_waiting">Wartet auf deine Bestätigung auf GitHub</string>
+    <string name="signin_waiting_offline">Gerade keine Verbindung. Es geht weiter, sobald du wieder online bist.</string>
+    <string name="signin_confirmed">Angemeldet. Dein Konto wird geladen …</string>
+    <string name="demo_title">Demo-Konto</string>
+    <string name="demo_text">Erfundene Daten, nichts geht an GitHub</string>
+    <string name="layout_all_settings">Alle Einstellungen</string>
+    <string name="reason_comment">Du machst mit</string>
+    <string name="snooze_back">Zurück %1$s</string>
+    <string name="inbox_cut">Nur die neuesten %1$d Benachrichtigungen sind geladen.</string>
+    <string name="inbox_cut_open">Ältere im Web</string>
+    <string name="comment_and_close">Kommentieren und schließen</string>
+    <string name="comment_and_close_not_planned">Kommentieren und als nicht geplant schließen</string>
+    <string name="comment_and_reopen">Kommentieren und wieder öffnen</string>
+    <string name="snack_sending_close">Kommentar wird gesendet, danach geschlossen…</string>
+    <string name="snack_sending_reopen">Kommentar wird gesendet, danach wieder geöffnet…</string>
+    <string name="selected_of">%1$d von %2$d</string>
+    <string name="live_run_result_channel">Run beendet</string>
 </resources>

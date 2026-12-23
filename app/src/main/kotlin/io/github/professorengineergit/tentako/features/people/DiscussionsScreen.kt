@@ -47,6 +47,8 @@ fun DiscussionsScreen(repository: String?, main: MainViewModel) {
         PagedModel { page, _ -> if (repository == null) PeopleApi.myDiscussions(page) else PeopleApi.discussions(repository, category, page) }
     }
     OnSent("discussion-create:${repository.orEmpty()}") { model.refresh() }
+    OnSent("discussion-delete:") { model.refresh() }
+    val deleted = pendingWith("discussion-delete:").filter { it.error == null }.map { it.tag!!.removePrefix("discussion-delete:") }.toSet()
     val webUrl = if (repository == null) "${Hosts.web}/search?q=involves%3A%40me&type=discussions" else "${Hosts.web}/$repository/discussions"
     ScreenScaffold(
         stringResource(R.string.people_discussions), main, subtitle = repository,
@@ -74,9 +76,10 @@ fun DiscussionsScreen(repository: String?, main: MainViewModel) {
                 }
             }
             FailedChanges("discussion-create:", Modifier.padding(horizontal = 16.dp))
+            FailedChanges("discussion-delete:", Modifier.padding(horizontal = 16.dp))
             PagedList(
                 model, stringResource(R.string.people_no_discussions), key = { "${it.repository}#${it.number}" }, onWeb = { main.webLink = webUrl },
-                icon = TentakoIcons.Discussion, listState = key(category) { rememberLazyListState() }, bottom = 88.dp,
+                icon = TentakoIcons.Discussion, visible = { "${it.repository}#${it.number}" !in deleted }, listState = key(category) { rememberLazyListState() }, bottom = 88.dp,
             ) { d ->
                 DiscussionRow(d, d.repository.takeIf { repository == null }) { main.navigate(PeopleFeature.screen(d.repository, "discussions", d.number.toString())) }
             }

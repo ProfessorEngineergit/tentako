@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.quietHours
 import io.github.professorengineergit.tentako.data.Updates
 import io.github.professorengineergit.tentako.data.Session
 import io.github.professorengineergit.tentako.data.AppGraph
@@ -74,6 +75,7 @@ internal fun spots(page: Page): List<Spot> = when (page) {
         Spot("status_test", R.string.set_status_test, R.string.settings_header_status),
         Spot("interval", R.string.set_interval, R.string.set_interval_note),
         Spot("unmetered", R.string.set_unmetered, R.string.set_unmetered_summary),
+        Spot("quietHours", R.string.settings_header_quiet, R.string.set_quiet_hours_summary),
         Spot("quietFrom", R.string.set_quiet_from, R.string.settings_header_quiet),
         Spot("quietUntil", R.string.set_quiet_until, R.string.settings_header_quiet),
         Spot("systemNotifications", R.string.set_system_notifications, R.string.set_system_notifications_summary),
@@ -96,6 +98,8 @@ internal fun spots(page: Page): List<Spot> = when (page) {
         Spot("limits", R.string.header_rate_limits, R.string.rate_note),
     )
     Page.ACCOUNT -> listOf(
+        Spot("accounts", R.string.accounts_title, R.string.search_terms_account),
+        Spot("addAccount", R.string.accounts_add, R.string.sign_in),
         Spot("signOut", R.string.sign_out, R.string.leave_demo),
     )
     Page.ABOUT -> listOf(
@@ -112,6 +116,7 @@ internal fun spots(page: Page): List<Spot> = when (page) {
 private fun areaSpots(area: AreaSettings): List<Int> = when (area) {
     AreaSettings.ISSUES -> listOf(
         R.string.issues_settings_default_list, R.string.issues_settings_triage_label, R.string.issues_settings_recent_events,
+        R.string.issues_settings_triage_unlabeled, R.string.issues_settings_triage_unassigned, R.string.issues_show_minor,
         R.string.issues_snippets, R.string.issues_settings_swipe_left, R.string.issues_settings_swipe_right,
     )
     AreaSettings.PULLS -> listOf(
@@ -125,6 +130,7 @@ private fun areaSpots(area: AreaSettings): List<Int> = when (area) {
     AreaSettings.REPOS -> listOf(
         R.string.repos_set_font, R.string.repos_set_tab, R.string.repos_wrap, R.string.repos_line_numbers, R.string.repos_set_highlight,
         R.string.repos_set_theme, R.string.repos_set_default_scope, R.string.repos_set_history, R.string.repos_set_double_tap,
+        R.string.repos_set_arrow, R.string.repos_set_section_bar, R.string.repos_clear_history, R.string.repos_clear_pins,
     )
     AreaSettings.PEOPLE -> listOf(
         R.string.people_set_mermaid, R.string.people_set_math, R.string.people_set_readme, R.string.people_set_contributions,
@@ -137,6 +143,9 @@ private fun present(context: Context, key: String): Boolean = when (key) {
     "openByDefault" -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     "updates" -> Updates.supported(context)
     "releases_pre", "releases_hours" -> ReleaseWatch.state.value.active
+    "accounts" -> AppGraph.session.state.value == Session.Kind.ACCOUNT
+    "signOut" -> AppGraph.session.state.value.let { it == Session.Kind.ACCOUNT || it == Session.Kind.DEMO }
+    "quietFrom", "quietUntil" -> AppGraph.settings.value.quietHours
     "status_battery" -> !Battery.free(context) && AppGraph.settings.value.backgroundMinutes > 0 && AppGraph.session.state.value == Session.Kind.ACCOUNT
     else -> true
 }

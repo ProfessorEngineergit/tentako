@@ -19,6 +19,8 @@ data class PullsPrefs(
     val deleteBranch: Boolean = false,
     val showWhitespace: Boolean = true,
     val syncViewed: Boolean = true,
+    /** in the list of changed files */
+    val hideViewed: Boolean = false,
 ) {
     companion object {
         val FONT_SIZES = listOf(10, 11, 12, 13, 14, 16, 18)
@@ -45,7 +47,13 @@ object PullsSettings {
             putBoolean("deleteBranch", next.deleteBranch)
             putBoolean("showWhitespace", next.showWhitespace)
             putBoolean("syncViewed", next.syncViewed)
+            putBoolean("hideViewed", next.hideViewed)
         }
+    }
+
+    /** after an import replaced them */
+    fun reload() {
+        current.value = read()
     }
 
     private fun read(): PullsPrefs {
@@ -59,6 +67,7 @@ object PullsSettings {
             deleteBranch = prefs.getBoolean("deleteBranch", d.deleteBranch),
             showWhitespace = prefs.getBoolean("showWhitespace", d.showWhitespace),
             syncViewed = prefs.getBoolean("syncViewed", d.syncViewed),
+            hideViewed = prefs.getBoolean("hideViewed", d.hideViewed),
         )
     }
 }

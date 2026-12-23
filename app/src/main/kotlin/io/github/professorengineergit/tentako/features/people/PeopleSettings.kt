@@ -65,4 +65,7 @@ object PeopleSettings {
         s.state.value = next
         s.write(next)
     }
+
+    /** after an import replaced them */
+    fun reload() = store().run { state.value = read() }
 }

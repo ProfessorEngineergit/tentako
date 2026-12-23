@@ -248,7 +248,7 @@
     <string name="issues_blocking">正在阻塞</string>
     <string name="issues_add_sub_issue">添加子 Issue</string>
     <string name="issues_add_blocker">添加阻塞 Issue</string>
-    <string name="issues_relation_hint">Issue 编号或链接</string>
+    <string name="issues_relation_hint">编号、链接或关键词</string>
     <string name="issues_relation_not_found">未找到 Issue</string>
     <string name="issues_relation_add">添加</string>
     <string name="issues_remove_relation">移除</string>
@@ -331,4 +331,7 @@
     <plurals name="issues_milestone_progress">
         <item quantity="other">已完成 %1$d/%2$d</item>
     </plurals>
+    <string name="issues_sort_stale">最久未更新</string>
+    <string name="issues_snack_assigned_many">负责人已保存（%1$d）</string>
+    <string name="issues_find_hint">编号或标题中的词</string>
 </resources>

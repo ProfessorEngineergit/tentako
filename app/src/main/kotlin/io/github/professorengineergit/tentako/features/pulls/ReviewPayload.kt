@@ -120,6 +120,10 @@ object ReviewPayload {
         return ReviewDraft(repository, number, commit, comments, root.text("body").orEmpty())
     }
 
+    fun dismissal(reason: String): String = buildJsonObject { put("message", reason) }.toString()
+
+    fun dismissalOf(body: String?): String? = root(body)?.text("message")
+
     /** POST or DELETE /requested_reviewers */
     fun reviewers(users: Collection<String>, teams: Collection<String>): String = buildJsonObject {
         put("reviewers", buildJsonArray { users.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })

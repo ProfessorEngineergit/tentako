@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.withQuietHours
+import io.github.professorengineergit.tentako.data.quietHours
 import io.github.professorengineergit.tentako.data.Tabs
 import io.github.professorengineergit.tentako.data.Session
 import io.github.professorengineergit.tentako.data.LayoutMode
@@ -20,7 +22,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -46,7 +47,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
@@ -138,7 +138,7 @@ private fun PalettePicker(s: Settings, onSelect: (Palette) -> Unit) {
                     Row {
                         palettes.filterIndexed { i, _ -> i % 2 == row }.forEach { palette ->
                             val scheme = paletteScheme(palette, dark)
-                            Swatch(listOf(scheme.primary, scheme.secondaryContainer, scheme.tertiary), stringResource(paletteText(palette)), palette == s.palette, width = 84.dp) { onSelect(palette) }
+                            Swatch(listOf(scheme.primary, scheme.secondaryContainer, scheme.tertiary), stringResource(paletteText(palette)), palette == s.shownPalette, width = 84.dp) { onSelect(palette) }
                         }
                     }
                 }
@@ -388,7 +388,7 @@ internal fun NotificationsPage() {
     val lastCheck = remember(resumed, accounts) { accounts.maxOfOrNull { BackgroundState(context, it).lastCheck } ?: 0 }
     SettingsGroup(title = stringResource(R.string.settings_header_status)) {
         row("status_permission") {
-            if (canPost) InfoRow(stringResource(R.string.set_status_allowed), stringResource(R.string.set_status_allowed_text))
+            if (canPost) NavRow(stringResource(R.string.set_status_allowed), stringResource(R.string.set_status_allowed_text)) { context.startActivity(appNotificationSettings(context)) }
             else NavRow(stringResource(R.string.set_status_blocked), stringResource(R.string.set_status_blocked_text)) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ask(true)
                 else context.startActivity(appNotificationSettings(context))
@@ -452,9 +452,15 @@ internal fun NotificationsPage() {
     }
     ReleaseGroup { if (!canPost) ask(false) }
     SettingsGroup(title = stringResource(R.string.settings_header_quiet)) {
-        val hours = (0..23).toList()
-        row("quietFrom") { ChoiceRow(stringResource(R.string.set_quiet_from), s.quietFrom, hours, { "%02d:00".format(it) }) { v -> set { it.copy(quietFrom = v) } } }
-        row("quietUntil") { ChoiceRow(stringResource(R.string.set_quiet_until), s.quietUntil, hours, { "%02d:00".format(it) }) { v -> set { it.copy(quietUntil = v) } } }
+        row("quietHours") {
+            ToggleRow(stringResource(R.string.settings_header_quiet), stringResource(R.string.set_quiet_hours_summary), s.quietHours) { v -> set { it.withQuietHours(v) } }
+        }
+        if (s.quietHours) {
+            // the same hour twice would switch them off
+            val hours = (0..23).toList()
+            row("quietFrom") { ChoiceRow(stringResource(R.string.set_quiet_from), s.quietFrom, hours - s.quietUntil, { "%02d:00".format(it) }) { v -> set { it.copy(quietFrom = v) } } }
+            row("quietUntil") { ChoiceRow(stringResource(R.string.set_quiet_until), s.quietUntil, hours - s.quietFrom, { "%02d:00".format(it) }) { v -> set { it.copy(quietUntil = v) } } }
+        }
     }
     SettingsGroup(title = stringResource(R.string.settings_header_channels)) {
         ReasonGroup.entries.forEach { group ->

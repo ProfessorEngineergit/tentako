@@ -1,5 +1,9 @@
 package io.github.professorengineergit.tentako.ui
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -333,10 +337,14 @@ fun <T> ChoiceRow(title: String, value: T, options: List<T>, label: @Composable 
             onDismissRequest = { open = false },
             title = { Text(title) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+                val scroll = rememberScrollState()
+                // a long list opens where the choice is
+                var chosen by remember { mutableIntStateOf(-1) }
+                LaunchedEffect(chosen >= 0) { if (chosen >= 0) scroll.scrollTo(chosen - scroll.viewportSize / 3) }
+                Column(Modifier.verticalScroll(scroll)) {
                     options.forEach { option ->
                         Row(
-                            Modifier.fillMaxWidth().clip(CircleShape).selectable(selected = option == value, role = Role.RadioButton) {
+                            (if (option == value) Modifier.onPlaced { chosen = it.positionInParent().y.roundToInt() } else Modifier).fillMaxWidth().clip(CircleShape).selectable(selected = option == value, role = Role.RadioButton) {
                                 onSelect(option)
                                 open = false
                             }.padding(vertical = 10.dp, horizontal = 4.dp),

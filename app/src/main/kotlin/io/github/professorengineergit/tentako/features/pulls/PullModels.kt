@@ -79,6 +79,14 @@ enum class ReviewState { APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED, PEND
 
 data class ReviewInfo(val id: Long, val author: String, val state: ReviewState, val submittedAt: Long?, val body: String, val nodeId: String = "", val commitId: String? = null)
 
+/** a commit's headline and the text below it */
+data class MergeText(val title: String, val message: String) {
+    companion object {
+        /** what goes out: null leaves it to GitHub, "" is a text somebody emptied */
+        fun sent(typed: String?, usual: String?): String? = typed?.takeIf { it != usual && (it.isNotBlank() || !usual.isNullOrBlank()) }
+    }
+}
+
 data class ReviewerStatus(val name: String, val state: ReviewState, val isTeam: Boolean = false, val requested: Boolean = false)
 
 /** check run or commit status */
@@ -297,6 +305,13 @@ object PullParse {
             canAutoMerge = flag("viewerCanEnableAutoMerge"), inQueue = flag("isInMergeQueue") == true,
             position = (pull["mergeQueueEntry"] as? JsonObject)?.string("position")?.toIntOrNull(), base = (pull["baseRef"] as? JsonObject)?.string("name"),
         )
+    }
+
+    /** [PullsQueries.MERGE_TEXTS] */
+    fun mergeTexts(body: String): Map<MergeMethod, MergeText> {
+        val pull = pullNode(body) ?: return emptyMap()
+        fun of(name: String) = pull.string("${name}Title")?.let { MergeText(it, pull.string("${name}Text").orEmpty()) }
+        return listOf(MergeMethod.MERGE to of("merge"), MergeMethod.SQUASH to of("squash")).mapNotNull { (method, text) -> text?.let { method to it } }.toMap()
     }
 
     /** [PullsQueries.TEMPLATES], the default one first */

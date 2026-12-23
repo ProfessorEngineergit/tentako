@@ -1,0 +1,67 @@
+package io.github.professorengineergit.tentako.features.repos
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FindingTest {
+    @Test fun aNameCountsMoreThanItsFolder() {
+        val paths = listOf("app/main/Other.kt", "MainScreen.kt", "app/Main.kt", "docs/remain.md", "x/y/Main.kt")
+        assertEquals(listOf("app/Main.kt", "x/y/Main.kt", "MainScreen.kt", "docs/remain.md", "app/main/Other.kt"), filesFor(paths, "main"))
+        assertEquals(listOf("app/Main.kt"), filesFor(paths, " main  APP kt ").take(1))
+        assertEquals(paths, filesFor(paths, " "))
+        assertEquals(emptyList<String>(), filesFor(paths, "nope"))
+    }
+
+    @Test fun treeWithoutFolders() {
+        val tree = ReposJson.tree("""{"sha":"x","truncated":true,"tree":[{"path":"a","type":"tree"},{"path":"a/b.kt","type":"blob","size":3},{"path":"lib","type":"commit"}]}""")
+        assertEquals(listOf("a/b.kt"), tree.paths)
+        assertTrue(tree.cut)
+    }
+
+    @Test fun codeNeedsWords() {
+        assertTrue(SearchQuery.lacksWords("repo:o/r ", SearchScope.CODE))
+        assertTrue(SearchQuery.lacksWords("repo:o/r path:\"a b\" language:Kotlin", SearchScope.CODE))
+        assertFalse(SearchQuery.lacksWords("repo:o/r word", SearchScope.CODE))
+        assertFalse(SearchQuery.lacksWords("std::move", SearchScope.CODE))
+        assertFalse(SearchQuery.lacksWords("repo:o/r", SearchScope.ISSUES))
+        assertTrue(SearchQuery.lacksWords(" ", SearchScope.ISSUES))
+    }
+
+    @Test fun onlyFiltersThatCount() {
+        val all = SearchFilters("stars:desc", "Kotlin", "open", "pr")
+        assertEquals(2, all.countFor(SearchScope.REPOSITORIES))
+        assertEquals(1, all.countFor(SearchScope.CODE))
+        assertEquals(2, all.countFor(SearchScope.ISSUES))
+        assertEquals(0, all.countFor(SearchScope.COMMITS))
+    }
+
+    @Test fun matchesInTheEditor() {
+        val at = CodeText.offsets("Ab ab aab", "ab")
+        assertEquals(listOf(0, 3, 7), at)
+        assertEquals(listOf(0, 2), CodeText.offsets("aaaaa", "aa"))
+        assertEquals(emptyList<Int>(), CodeText.offsets("a", ""))
+        assertEquals(1, CodeText.nextOffset(at, 0, 2, forward = true))
+        assertEquals(0, CodeText.nextOffset(at, 7, 9, forward = true))
+        assertEquals(2, CodeText.nextOffset(at, 0, 2, forward = false))
+        assertEquals(1, CodeText.nextOffset(at, 7, 9, forward = false))
+        assertEquals(-1, CodeText.nextOffset(emptyList(), 0, 0, forward = true))
+    }
+
+    @Test fun scrollsSidewaysOnlyWhenNeeded() {
+        assertNull(CodeText.sideways(0, 400, 50, 60, 120))
+        assertEquals(0, CodeText.sideways(500, 400, 50, 60, 120))
+        val to = CodeText.sideways(0, 400, 50, 900, 950)!!
+        assertNull(CodeText.sideways(to, 400, 50, 900, 950))
+    }
+
+    @Test fun blameBeginsAtTheLine() {
+        val ranges = listOf(1, 7, 15).map { BlameRange(it, it + 5, 1, "", "", "", 0) }
+        assertEquals(0, blockOf(ranges, 1))
+        assertEquals(1, blockOf(ranges, 14))
+        assertEquals(2, blockOf(ranges, 900))
+        assertEquals(0, blockOf(emptyList(), 3))
+    }
+}

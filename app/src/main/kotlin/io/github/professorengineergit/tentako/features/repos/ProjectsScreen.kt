@@ -11,7 +11,6 @@ import androidx.compose.foundation.clickable
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize

@@ -1,5 +1,11 @@
 package io.github.professorengineergit.tentako.widget
 
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
+import io.github.professorengineergit.tentako.features.repos.ReposSource
+import io.github.professorengineergit.tentako.features.repos.ReposHistory
 import io.github.professorengineergit.tentako.core.Hosts
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
@@ -88,12 +94,15 @@ internal fun BuilderSections(
     graph: GraphConfig,
     onConfig: (WidgetConfig) -> Unit,
     onGraph: (GraphConfig) -> Unit,
+    /** in the field to add a repository or a person */
+    typed: String,
+    onTyped: (String) -> Unit,
 ) {
     val style = config.style
     fun setStyle(change: WidgetStyle) = onConfig(config.copy(style = change))
 
     when (kind) {
-        WidgetKind.GRAPH -> GraphSections(graph, onGraph)
+        WidgetKind.GRAPH -> GraphSections(graph, onGraph, typed, onTyped)
         WidgetKind.INBOX, WidgetKind.BADGE -> Card(R.string.widget_builder_content) {
             if (kind == WidgetKind.INBOX) {
                 SwitchLine(R.string.widget_builder_unread_only, config.unreadOnly) { onConfig(config.copy(unreadOnly = it)) }
@@ -109,7 +118,7 @@ internal fun BuilderSections(
         }
         WidgetKind.SEARCH -> Card(R.string.widget_builder_content) { SearchOptions(config, onConfig) }
         WidgetKind.CI -> Card(R.string.widget_builder_repos) {
-            RepoList(config.repos, WidgetConfig.MAX_REPOS) { onConfig(config.copy(repos = it)) }
+            RepoList(config.repos, WidgetConfig.MAX_REPOS, typed, onTyped) { onConfig(config.copy(repos = it)) }
         }
         WidgetKind.ACTIONS -> Card(R.string.widget_builder_actions) {
             Chips(QuickAction.entries, { it in config.actions }, { actionName(LocalContext.current, it) }) { a ->
@@ -391,7 +400,7 @@ private fun SearchOptions(config: WidgetConfig, onConfig: (WidgetConfig) -> Unit
 }
 
 @Composable
-private fun RepoList(repos: List<String>, max: Int, onChange: (List<String>) -> Unit) {
+private fun RepoList(repos: List<String>, max: Int, text: String, onText: (String) -> Unit, onChange: (List<String>) -> Unit) {
     repos.forEach { repo ->
         ListItem(
             headlineContent = { Text(repo) },
@@ -404,19 +413,18 @@ private fun RepoList(repos: List<String>, max: Int, onChange: (List<String>) -> 
         )
     }
     if (repos.size < max) {
-        var text by rememberSaveable { mutableStateOf("") }
         val repo = text.trim().removePrefix("${Hosts.web}/").trimEnd('/')
         val valid = GitHubLinks.isRepository(repo)
         val duplicate = repos.any { it.equals(repo, ignoreCase = true) }
         fun add() {
             if (valid && !duplicate) {
                 onChange(repos + repo)
-                text = ""
+                onText("")
             }
         }
         Box(Modifier.padding(horizontal = 16.dp)) {
             FieldWithButton({ modifier -> OutlinedTextField(
-                value = text, onValueChange = { text = it },
+                value = text, onValueChange = onText,
                 label = { Text(stringResource(R.string.widget_builder_add_repo)) },
                 placeholder = { Text("octocat/hello-world") },
                 singleLine = true,
@@ -434,12 +442,35 @@ private fun RepoList(repos: List<String>, max: Int, onChange: (List<String>) -> 
                 IconButton(onClick = ::add, enabled = valid && !duplicate) { Icon(Icons.Default.Add, stringResource(R.string.widget_builder_add_repo)) }
             }
         }
-    }
-    val session by AppGraph.session.state.collectAsStateWithLifecycle()
-    if (session == Session.Kind.DEMO) {
-        Chips(WidgetDemo.repos.filter { it !in repos }, { false }, { it }) { onChange(repos + it) }
+        RepoChips(repos, repo) {
+            onChange(repos + it)
+            onText("")
+        }
     }
 }
+
+/** pinned, recent and own repositories, narrowed down by what is written */
+@Composable
+private fun RepoChips(without: List<String>, typed: String, onPick: (String) -> Unit) {
+    val session by AppGraph.session.state.collectAsStateWithLifecycle()
+    val history by ReposHistory.state.collectAsStateWithLifecycle()
+    val mine by produceState(emptyList<String>(), session) {
+        value = if (session != Session.Kind.ACCOUNT) emptyList() else try {
+            withContext(Dispatchers.IO) { ReposSource.myRepos(false) }.value.map { it.fullName }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    val known = if (session == Session.Kind.DEMO) WidgetDemo.repos else history.pinned + history.visited.map { it.fullName } + mine
+    val offered = suggestedRepos(known, without, typed)
+    if (offered.isNotEmpty()) Chips(offered, { false }, { it }, onPick)
+}
+
+/** in the order given, one hit each */
+internal fun suggestedRepos(known: List<String>, without: List<String>, typed: String): List<String> =
+    known.distinctBy { it.lowercase() }.filter { repo -> without.none { it.equals(repo, ignoreCase = true) } && repo.contains(typed, ignoreCase = true) && !repo.equals(typed, ignoreCase = true) }.take(8)
 
 @Composable
 private fun RepoField(label: Int, value: String, onChange: (String) -> Unit) {
@@ -459,10 +490,14 @@ private fun RepoField(label: Int, value: String, onChange: (String) -> Unit) {
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     )
+    RepoChips(emptyList(), text.trim()) {
+        text = it
+        onChange(it)
+    }
 }
 
 @Composable
-private fun GraphSections(graph: GraphConfig, onGraph: (GraphConfig) -> Unit) {
+private fun GraphSections(graph: GraphConfig, onGraph: (GraphConfig) -> Unit, typed: String, onTyped: (String) -> Unit) {
     val context = LocalContext.current
     val kind by AppGraph.session.state.collectAsStateWithLifecycle()
     val entries = remember(kind) { mutableStateMapOf<String, CalendarEntry>() }
@@ -474,7 +509,7 @@ private fun GraphSections(graph: GraphConfig, onGraph: (GraphConfig) -> Unit) {
         graph.logins.forEach { login ->
             LoginRow(login, entries[login], canRemove = graph.logins.size > 1, onRemove = { onGraph(graph.copy(logins = graph.logins - login)) })
         }
-        if (graph.logins.size < GraphConfig.MAX_LOGINS) AddLogin(graph.logins, onAdd = { onGraph(graph.copy(logins = graph.logins + it)) })
+        if (graph.logins.size < GraphConfig.MAX_LOGINS) AddLogin(graph.logins, typed, onTyped, onAdd = { onGraph(graph.copy(logins = graph.logins + it)) })
     }
     Card(R.string.widget_config_period) {
         Choice(GraphConfig.PERIODS, graph.weeks, {
@@ -502,7 +537,6 @@ private fun GraphSections(graph: GraphConfig, onGraph: (GraphConfig) -> Unit) {
     Card(R.string.widget_config_show) {
         SwitchLine(R.string.widget_config_show_total, graph.showTotal) { onGraph(graph.copy(showTotal = it)) }
         SwitchLine(R.string.widget_config_show_login, graph.showLogin) { onGraph(graph.copy(showLogin = it)) }
-        Note(R.string.widget_builder_graph_taps)
     }
 }
 

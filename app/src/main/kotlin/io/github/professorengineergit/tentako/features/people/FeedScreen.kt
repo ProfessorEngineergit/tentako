@@ -1,12 +1,18 @@
 package io.github.professorengineergit.tentako.features.people
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import io.github.professorengineergit.tentako.ui.PopIcon
 import io.github.professorengineergit.tentako.features.repos.compactCount
 import androidx.compose.foundation.layout.size
 import io.github.professorengineergit.tentako.features.repos.rememberStarred
 import io.github.professorengineergit.tentako.features.repos.ReposActions
 import io.github.professorengineergit.tentako.features.people.markdown.Emoji
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import io.github.professorengineergit.tentako.ui.listEnd
@@ -44,7 +50,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -110,15 +115,20 @@ fun FeedScreen(main: MainViewModel) {
     }
     var source by rememberSaveable { mutableStateOf(FeedSource.FOLLOWING) }
     var filter by rememberSaveable { mutableStateOf(FeedFilter.ALL) }
+    var filterMenu by remember { mutableStateOf(false) }
+    // rows that show all their repositories
+    var unfolded by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var people by remember { mutableStateOf<List<AccountRef>?>(null) }
     val pager = rememberPager("feed", FeedParse::events, PeopleDemo::feed, whole = FeedOwn::load)
     LaunchedEffect(me, source) { me?.let { pager.show(source.path(it)) } }
     val state by pager.state.collectAsStateWithLifecycle()
     val groups = remember(state.items, filter) { FeedParse.group(state.items.distinctBy { it.id }.filter(filter::shows)) }
     val titles by rememberTitles(state.items)
-    val cards by rememberCards(groups)
+    val cards by rememberCards(groups, unfolded)
     val list = rememberLazyListState()
     LoadMoreWhenNearEnd(list, state.copy(end = state.end || state.pages >= MAX_PAGES)) { pager.more() }
 
+    people?.let { PeopleSheet(it, main) { people = null } }
     ScreenScaffold(stringResource(R.string.feed_title), main) { padding ->
         RefreshBox(
             isRefreshing = state.loading && state.items.isNotEmpty(), onRefresh = { if (me == null) meTry++ else pager.refresh() },
@@ -131,12 +141,24 @@ fun FeedScreen(main: MainViewModel) {
                         readable.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        // a menu like the sorting of other lists, two rows of chips in one looked like a single choice. First, or it stands off screen
+                        Box {
+                            FilterChip(
+                                filter != FeedFilter.ALL, onClick = { filterMenu = true }, label = { Text(stringResource(filterLabel(filter))) },
+                                leadingIcon = { Icon(RepoIcons.Filter, null, Modifier.size(18.dp)) },
+                                trailingIcon = { Icon(RepoIcons.Down, stringResource(R.string.feed_filter), Modifier.size(18.dp)) },
+                            )
+                            DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+                                FeedFilter.entries.forEach { f ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(filterLabel(f))) }, onClick = { filter = f; filterMenu = false },
+                                        trailingIcon = if (filter == f) ({ Icon(TentakoIcons.Done, null, Modifier.size(18.dp)) }) else null,
+                                    )
+                                }
+                            }
+                        }
                         FeedSource.entries.forEach { s ->
                             FilterChip(source == s, onClick = { source = s }, label = { Text(stringResource(s.label)) })
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        FeedFilter.entries.forEach { f ->
-                            FilterChip(filter == f, onClick = { filter = f }, label = { Text(stringResource(filterLabel(f))) })
                         }
                     }
                 }
@@ -158,7 +180,7 @@ fun FeedScreen(main: MainViewModel) {
                     }
                     else -> {
                         itemsIndexed(groups, key = { _, it -> it.key }) { index, group ->
-                            Box(readable.grouped(index, groups.size)) { FeedRow(group, titles, cards, main) }
+                            Box(readable.grouped(index, groups.size)) { FeedRow(group, titles, cards, main, all = group.key in unfolded, unfold = { unfolded = unfolded + group.key }) { people = group.accounts } }
                         }
                         if (state.problem != null) item(key = "retry") {
                             TextButton(onClick = { pager.more() }, modifier = Modifier.padding(16.dp)) { Text(stringResource(R.string.retry)) }
@@ -172,6 +194,17 @@ fun FeedScreen(main: MainViewModel) {
     }
 }
 
+/** who is behind "and 4 others" */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PeopleSheet(people: List<AccountRef>, main: MainViewModel, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            items(people, key = { it.login }) { account -> AccountRow(account) { onDismiss(); main.openLink(profileUrl(account.login)) } }
+        }
+    }
+}
+
 @StringRes
 private fun filterLabel(filter: FeedFilter) = when (filter) {
     FeedFilter.ALL -> R.string.feed_filter_all
@@ -181,7 +214,7 @@ private fun filterLabel(filter: FeedFilter) = when (filter) {
 }
 
 @Composable
-private fun FeedRow(group: FeedGroup, titles: Map<String, String>, cards: Map<String, RepoSummary>, main: MainViewModel) {
+private fun FeedRow(group: FeedGroup, titles: Map<String, String>, cards: Map<String, RepoSummary>, main: MainViewModel, all: Boolean, unfold: () -> Unit, who: () -> Unit) {
     val event = group.lead
     val colors = MaterialTheme.colorScheme
     Row(
@@ -203,9 +236,13 @@ private fun FeedRow(group: FeedGroup, titles: Map<String, String>, cards: Map<St
                 )
             }
             if (group.showsRepos) {
-                group.repos.take(CARDS).forEach { RepoCard(it, cards[it], main) }
+                if (group.accounts.size > 1) Faces(group.accounts, who)
+                group.repos.take(if (all) Int.MAX_VALUE else CARDS).forEach { RepoCard(it, cards[it], main) }
                 val more = group.repos.drop(CARDS)
-                if (more.isNotEmpty()) Text(more.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (more.isNotEmpty() && !all) {
+                    Text(more.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    TextButton(onClick = unfold) { Text(stringResource(R.string.feed_show_all, group.repos.size)) }
+                }
             }
             // of a new repository that is its description, the card has it
             event.excerpt?.takeIf { !group.showsRepos || cards[event.repo]?.description == null }?.let { text ->
@@ -223,12 +260,24 @@ private fun FeedRow(group: FeedGroup, titles: Map<String, String>, cards: Map<St
 }
 
 private const val CARDS = 3
+private const val FACES = 6
+
+/** everybody the sentence only counts. A tap names them */
+@Composable
+private fun Faces(people: List<AccountRef>, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.feed_show_people), role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(end = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        people.take(FACES).forEach { Avatar(it.login, it.avatarUrl, 24.dp) }
+        Icon(RepoIcons.Down, stringResource(R.string.feed_show_people), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
 
 /** the repository an entry is about: what it is, and our star right there */
 @Composable
 private fun RepoCard(repo: String, card: RepoSummary?, main: MainViewModel) {
     val colors = MaterialTheme.colorScheme
-    val haptics = LocalHapticFeedback.current
     val starred = rememberStarred(repo, load = false)
     Surface(
         onClick = { main.openLink("${Hosts.web}/$repo") }, color = colors.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -244,13 +293,9 @@ private fun RepoCard(repo: String, card: RepoSummary?, main: MainViewModel) {
             // unknown for guests, or before the answer is here
             if (starred != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 IconButton(onClick = {
-                    haptics.performHapticFeedback(if (starred) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
                     ReposActions.star(repo, !starred)
                 }) {
-                    Icon(
-                        if (starred) RepoIcons.StarFilled else RepoIcons.Star, stringResource(if (starred) R.string.repos_unstar else R.string.repos_star),
-                        Modifier.size(20.dp), tint = if (starred) StarColor else colors.onSurfaceVariant,
-                    )
+                    PopIcon(starred, RepoIcons.StarFilled, RepoIcons.Star, StarColor, colors.onSurfaceVariant, stringResource(if (starred) R.string.repos_unstar else R.string.repos_star), 20.dp)
                 }
                 // under the star it counts, not a second star next to it
                 if (card != null) Text(compactCount(card.stars), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
@@ -261,11 +306,11 @@ private fun RepoCard(repo: String, card: RepoSummary?, main: MainViewModel) {
 
 /** the repositories of the entries on this page, asked for in one go */
 @Composable
-private fun rememberCards(groups: List<FeedGroup>): State<Map<String, RepoSummary>> {
+private fun rememberCards(groups: List<FeedGroup>, unfolded: List<String>): State<Map<String, RepoSummary>> {
     val cards = remember { mutableStateOf(emptyMap<String, RepoSummary>()) }
     val asked = remember { mutableSetOf<String>() }
-    LaunchedEffect(groups) {
-        groups.filter { it.showsRepos }.flatMap { it.repos.take(CARDS) }.distinct().filter { it !in asked }.chunked(20).forEach { repos ->
+    LaunchedEffect(groups, unfolded) {
+        groups.filter { it.showsRepos }.flatMap { if (it.key in unfolded) it.repos else it.repos.take(CARDS) }.distinct().filter { it !in asked }.chunked(20).forEach { repos ->
             runCatching { PeopleApi.repoCards(repos) }.onSuccess { cards.value += it; asked += repos }.onFailure { if (it is CancellationException) throw it }
         }
     }

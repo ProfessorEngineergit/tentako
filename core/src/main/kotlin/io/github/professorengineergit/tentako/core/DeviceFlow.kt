@@ -48,14 +48,19 @@ class DeviceFlow(private val clientId: String, private val client: OkHttpClient 
         )
     }
 
-    /** until the user confirms the code in the browser */
-    suspend fun await(code: Code): String {
+    /**
+     * until the user confirms the code in the browser, however long that takes while the code is valid.
+     * [inFront] returns once the app is on screen: phones cut the network of apps in the background
+     */
+    suspend fun await(code: Code, inFront: suspend () -> Unit = {}): String {
         var interval = code.interval
         val deadline = System.currentTimeMillis() + code.expiresIn * 1000L
         var misses = 0
+        var unheard = false
         while (System.currentTimeMillis() < deadline) {
-            delay(interval * 1000L)
-            // a dropped connection while the user is in the browser is normal, try again
+            delay((if (unheard) interval.coerceAtMost(1) else interval) * 1000L)
+            unheard = false
+            inFront()
             val answer = try {
                 ask(
                     ACCESS_TOKEN,
@@ -65,8 +70,12 @@ class DeviceFlow(private val clientId: String, private val client: OkHttpClient 
                 )
             } catch (e: Failure) {
                 throw e
-            } catch (e: java.io.IOException) {
+            } catch (e: GitHubException) {
                 if (++misses > 5) throw e
+                continue
+            } catch (e: java.io.IOException) {
+                // no connection says nothing about the code, it stays valid
+                unheard = true
                 continue
             }
             misses = 0

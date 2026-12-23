@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.runtime.saveable.listSaver
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,15 +44,12 @@ import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.features.issues.ConfirmDialog
 import io.github.professorengineergit.tentako.features.repos.Listed
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -111,6 +109,15 @@ object SavedReplies {
         save()
     }
 
+    /** from a settings file. Added to the ones here, nobody loses what they wrote */
+    fun bring(saved: String?) {
+        // the old issue settings may just have come with the same file
+        loaded = false
+        ensure()
+        own.value = withSnippets(own.value, saved ?: return)?.take(MAX) ?: return
+        save()
+    }
+
     private const val MAX = 200
 
     fun remove(reply: SavedReply) {
@@ -159,12 +166,15 @@ fun SavedRepliesButton(text: String, onInsert: (String) -> Unit) {
     if (open) SavedRepliesSheet(text, { onInsert(it); open = false }) { open = false }
 }
 
+private val replySaver = listSaver<SavedReply?, String>(save = { r -> if (r == null) emptyList() else listOf(r.title, r.body) }, restore = { l -> if (l.isEmpty()) null else SavedReply(l[0], l[1]) })
+
 /** without [onInsert] a tap edits */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SavedRepliesSheet(text: String?, onInsert: ((String) -> Unit)?, onDismiss: () -> Unit) {
     val haptics = LocalHapticFeedback.current
-    var editing by remember { mutableStateOf<SavedReply?>(null) }
+    // a rotation must not throw away what is being typed
+    var editing by rememberSaveable(stateSaver = replySaver) { mutableStateOf(null) }
     var removing by remember { mutableStateOf<SavedReply?>(null) }
     val mine by SavedReplies.mine.collectAsState()
     val github by SavedReplies.github.collectAsState()
@@ -193,7 +203,7 @@ fun SavedRepliesSheet(text: String?, onInsert: ((String) -> Unit)?, onDismiss: (
                 )
             }
             LazyColumn(Modifier.weight(1f, fill = false).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items(all, key = { (if (it.fromGitHub) "g:" else "m:") + it.body.hashCode() }) { reply ->
+                items(all, key = { it.rowKey }) { reply ->
                     Listed(all.indexOf(reply), all.size) {
                         Row(
                             Modifier.fillMaxWidth().clickable(enabled = onInsert != null || !reply.fromGitHub) {

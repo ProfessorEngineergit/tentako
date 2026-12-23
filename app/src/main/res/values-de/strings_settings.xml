@@ -94,10 +94,10 @@
     <string name="set_cache_measuring">Wird gemessen…</string>
     <string name="settings_header_backup">Einstellungen sichern</string>
     <string name="backup_export">In einer Datei speichern</string>
-    <string name="backup_export_summary">Alle Einstellungen, auch die der Bereiche</string>
+    <string name="backup_export_summary">Alle Einstellungen, gespeicherte Antworten und Release-Benachrichtigungen</string>
     <string name="backup_import">Aus einer Datei laden</string>
     <string name="backup_import_summary">Ersetzt die Einstellungen aus der Datei</string>
-    <string name="backup_note">Die Datei enthält kein Token, keine Entwürfe und keinen Verlauf. Du kannst sie also ruhig aufheben oder teilen.</string>
+    <string name="backup_note">In der Datei stehen deine Einstellungen, deine gespeicherten Antworten und die Repositorys, deren Releases du verfolgst. Token, Entwürfe, Verlauf und Widgets sind nicht dabei.</string>
     <string name="backup_exported">Einstellungen gespeichert: %1$d</string>
     <string name="backup_export_failed">Die Datei konnte nicht geschrieben werden.</string>
     <string name="backup_import_failed">Die Datei konnte nicht gelesen werden.</string>
@@ -105,8 +105,8 @@
     <string name="backup_empty">In der Datei stehen keine Einstellungen.</string>
     <string name="backup_import_title">Einstellungen laden?</string>
     <plurals name="backup_import_text">
-        <item quantity="one">%1$d Einstellung ersetzt deine. Einstellungen der Bereiche gelten nach einem Neustart von Tentako.</item>
-        <item quantity="other">%1$d Einstellungen ersetzen deine. Einstellungen der Bereiche gelten nach einem Neustart von Tentako.</item>
+        <item quantity="one">%1$d Einstellung ersetzt deine.</item>
+        <item quantity="other">%1$d Einstellungen ersetzen deine.</item>
     </plurals>
     <string name="backup_import_confirm">Laden</string>
     <string name="backup_imported">Einstellungen geladen</string>
@@ -177,4 +177,8 @@
     <string name="set_start_fixed">Das Maintainer-Layout beginnt immer mit der Übersicht</string>
     <string name="set_layout_now">%1$s: %2$s</string>
     <string name="set_layout_comma">,\u0020</string>
+    <string name="set_quiet_hours_summary">Benachrichtigungen kommen ohne Ton</string>
+    <string name="palette_monokai">Monokai</string>
+    <string name="update_allow">Nach dem Laden öffnet Android eine Seite, auf der du Tentako erlaubst, Apps zu installieren. Ohne das kann es sein eigenes Update nicht installieren.</string>
+    <string name="search_terms_account">wechseln anmelden Login Benutzer mehrere</string>
 </resources>

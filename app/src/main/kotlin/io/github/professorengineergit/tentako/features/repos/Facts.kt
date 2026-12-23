@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.CodeFont
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.border
@@ -35,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.ui.MainViewModel
-import io.github.professorengineergit.tentako.ui.timeText
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
@@ -87,16 +87,21 @@ fun FactRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) { content() }
 }
 
+/** may change things here. an archive takes nothing any more */
+internal fun Repo?.takesChanges() = this != null && canPush && !archived || AppGraph.session.demo
+
 /** lists, their headers and filters share both edges on wide screens */
 fun Modifier.readable(): Modifier = widthIn(max = ReadableWidth).fillMaxWidth()
 
 /** the way to the website sits in the same place on every screen */
 @Composable
-fun WebMenu(main: MainViewModel, url: String) {
+fun WebMenu(main: MainViewModel, url: String, extra: @Composable (close: () -> Unit) -> Unit = {}, last: @Composable (close: () -> Unit) -> Unit = {}) {
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        extra { open = false }
         ReposMenuItem(R.string.open_in_web) { open = false; main.webLink = url }
+        last { open = false }
     }
 }
 

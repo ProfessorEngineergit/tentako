@@ -1,8 +1,5 @@
 package io.github.professorengineergit.tentako.features.repos
 
-import io.github.professorengineergit.tentako.data.Freshness
-import io.github.professorengineergit.tentako.data.Outbox
-import io.github.professorengineergit.tentako.core.ItemState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

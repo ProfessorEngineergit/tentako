@@ -9,6 +9,8 @@
         <intent
             android:action="android.intent.action.MAIN"
             android:targetPackage="io.github.professorengineergit.tentako"
-            android:targetClass="io.github.professorengineergit.tentako.MainActivity" />
+            android:targetClass="io.github.professorengineergit.tentako.MainActivity">
+            <extra android:name="io.github.professorengineergit.tentako.extra.SECTION" android:value="inbox" />
+        </intent>
     </shortcut>
 </shortcuts>

@@ -73,7 +73,6 @@ internal fun BoxScope.ResumeDiff(key: String?, pane: DiffPaneState, quiet: Boole
     if (key == null) return
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    var resumedAt by remember(key) { mutableStateOf<String?>(null) }
     var restored by remember(key) { mutableStateOf(false) }
     val ready = pane.content.rows.isNotEmpty()
     LaunchedEffect(key, ready) {
@@ -88,10 +87,10 @@ internal fun BoxScope.ResumeDiff(key: String?, pane: DiffPaneState, quiet: Boole
         if (header + spot.row <= 1) return@LaunchedEffect
         pane.list.scrollToItem(header + spot.row, spot.offset)
         // on a low screen the pill would cover half the code
-        if (!quiet) resumedAt = spot.path.substringAfterLast('/')
+        if (!quiet) pane.resumedAt = spot.path.substringAfterLast('/')
         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        delay(5000)
-        resumedAt = null
+        // also when the page goes away meanwhile
+        try { delay(5000) } finally { pane.resumedAt = null }
     }
     LaunchedEffect(key) {
         @OptIn(kotlinx.coroutines.FlowPreview::class)
@@ -105,17 +104,17 @@ internal fun BoxScope.ResumeDiff(key: String?, pane: DiffPaneState, quiet: Boole
             }
     }
     AnimatedVisibility(
-        resumedAt != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp),
+        pane.resumedAt != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp),
         enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
     ) {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 6.dp) {
             Row(Modifier.padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(R.string.pulls_resumed_at, resumedAt.orEmpty()), style = MaterialTheme.typography.labelLarge,
+                    stringResource(R.string.pulls_resumed_at, pane.resumedAt.orEmpty()), style = MaterialTheme.typography.labelLarge,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                 )
                 TextButton(onClick = {
-                    resumedAt = null
+                    pane.resumedAt = null
                     scope.launch { pane.list.animateScrollToItem(0) }
                 }) { Text(stringResource(R.string.pulls_resumed_top), color = MaterialTheme.colorScheme.inversePrimary) }
             }

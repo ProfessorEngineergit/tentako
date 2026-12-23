@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.features.repos.shareText
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.platform.LocalContext
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.layout.Box
@@ -7,12 +10,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Email
@@ -31,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.Hosts
-import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.features.copilot.CopilotFeature
 import io.github.professorengineergit.tentako.features.more.MoreFeature
 import io.github.professorengineergit.tentako.features.repos.RepoIcons
@@ -52,22 +52,22 @@ fun YouScreen(main: MainViewModel) {
     if (options.showContributions) rememberContributions(null)
     val me = state.loaded?.value
     OnSent("profile:") { loader.load(true) }
+    val context = LocalContext.current
     ScreenScaffold(
         stringResource(R.string.tab_you), main,
         actions = {
             if (me != null) {
+                IconButton(onClick = { shareText(context, me.url) }) { Icon(Icons.Filled.Share, stringResource(R.string.share)) }
                 IconButton(onClick = { main.navigate(PeopleFeature.screen("edit")) }) { Icon(Icons.Outlined.Edit, stringResource(R.string.people_edit_profile)) }
             }
-            if (!AppGraph.session.demo) {
-                IconButton(onClick = { main.accountSheet = true }) { Icon(TentakoIcons.Accounts, stringResource(R.string.accounts_title)) }
-            }
+            IconButton(onClick = { main.accountSheet = true }) { Icon(TentakoIcons.Accounts, stringResource(R.string.accounts_title)) }
             IconButton(onClick = { main.navigate(Route.Settings) }) { Icon(Icons.Outlined.Settings, stringResource(R.string.tab_settings)) }
         },
     ) { padding ->
         LoadedBody(loader, main, "${Hosts.web}/settings/profile", Modifier.underBars(padding)) { profile ->
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val head: @Composable () -> Unit = {
-                    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { ProfileHeader(profile, main) }
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { ProfileHeader(profile, main) { StatusButton(profile, loader) } }
                     FailedChanges("profile:", Modifier.padding(horizontal = 16.dp))
                 }
                 val graph: @Composable () -> Unit = {

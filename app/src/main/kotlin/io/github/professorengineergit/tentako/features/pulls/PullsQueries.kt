@@ -19,6 +19,14 @@ object PullsQueries {
   } }
 }"""
 
+    /** what GitHub would write for a merge and for a squash */
+    val MERGE_TEXTS = """query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}number: Int!) {
+  repository(owner: ${'$'}owner, name: ${'$'}name) { pullRequest(number: ${'$'}number) {
+    mergeTitle: viewerMergeHeadlineText(mergeType: MERGE) mergeText: viewerMergeBodyText(mergeType: MERGE)
+    squashTitle: viewerMergeHeadlineText(mergeType: SQUASH) squashText: viewerMergeBodyText(mergeType: SQUASH)
+  } }
+}"""
+
     val QUEUE = """query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}branch: String!) {
   repository(owner: ${'$'}owner, name: ${'$'}name) { mergeQueue(branch: ${'$'}branch) { id } }
 }"""
@@ -73,7 +81,7 @@ object PullsQueries {
                 put("mergeMethod", method.graphql)
                 if (headSha != null) put("expectedHeadOid", headSha)
                 if (!title.isNullOrBlank() && method != MergeMethod.REBASE) put("commitHeadline", title)
-                if (!message.isNullOrBlank() && method != MergeMethod.REBASE) put("commitBody", message)
+                if (message != null && method != MergeMethod.REBASE) put("commitBody", message)
             },
         )
     }

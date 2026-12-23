@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -49,6 +51,18 @@ fun ForkScene(step: ForkStep, modifier: Modifier = Modifier) {
     val landed = remember { Animatable(if (step == ForkStep.DONE) 1f else 0f) }
     val ring = remember { Animatable(1f) }
     var time by remember { mutableFloatStateOf(0f) }
+    val feel = rememberFeel()
+    val felt = remember { arrayOf(step) }
+    LaunchedEffect(step) {
+        if (felt[0] == step) return@LaunchedEffect
+        felt[0] = step
+        when (step) {
+            // a few steps, not for as long as a slow connection takes
+            ForkStep.COPYING -> repeat(6) { feel.play(Moments.sneak, HapticFeedbackType.SegmentTick); delay(620) }
+            ForkStep.DONE -> feel.play(Moments.forked)
+            ForkStep.READY -> Unit
+        }
+    }
     LaunchedEffect(step, still) {
         val branch = if (step == ForkStep.READY) 0f else 1f
         val end = if (step == ForkStep.DONE) 1f else 0f
@@ -56,7 +70,8 @@ fun ForkScene(step: ForkStep, modifier: Modifier = Modifier) {
             grown.snapTo(branch); landed.snapTo(end); ring.snapTo(1f)
             return@LaunchedEffect
         }
-        grown.animateTo(branch, tween(620, easing = FastOutSlowInEasing))
+        // already there when the copy is done: it lights up at once
+        if (grown.value != branch) grown.animateTo(branch, tween(620, easing = FastOutSlowInEasing))
         if (step == ForkStep.DONE && landed.value < 1f) {
             launch { ring.snapTo(0f); ring.animateTo(1f, tween(720)) }
             landed.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow))

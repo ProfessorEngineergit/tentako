@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.Icons
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.layout.imePadding
@@ -94,6 +97,9 @@ fun ResolveScreen(page: RepoPage.Code, main: MainViewModel) {
     }
 }
 
+/** where the arrow leads. Back goes through what was open, the path jumps to one of its folders */
+internal fun codeUp(repo: String, ref: String, path: String, leaves: Boolean): List<String> = if (leaves) RepoPaths.repo(repo) else RepoPaths.parent(repo, ref, path)
+
 /** GitHub answers both on the same URL */
 @Composable
 fun CodeScreen(repo: String, ref: String, path: String, lines: LineRange?, main: MainViewModel, blame: Boolean = false) {
@@ -111,6 +117,7 @@ fun CodeScreen(repo: String, ref: String, path: String, lines: LineRange?, main:
 private fun FolderScreen(repo: String, ref: String, path: String, model: LoadModel<Contents>, main: MainViewModel) {
     var refSheet by rememberSaveable { mutableStateOf(false) }
     var upload by rememberSaveable { mutableStateOf(false) }
+    var goTo by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val repoModel: LoadModel<Repo> = viewModel(key = "repos:repo:$repo") { LoadModel { ReposSource.repo(repo, it) } }
     val info = repoModel.state.collectAsStateWithLifecycle().value.loaded?.value
@@ -125,22 +132,24 @@ private fun FolderScreen(repo: String, ref: String, path: String, model: LoadMod
             upload = true
         }
     }
-    val up = { main.reposUp(RepoPaths.parent(repo, ref, path)) }
-    val doubleTapUp = ReposSettings.state.collectAsStateWithLifecycle().value.doubleTapUp
+    val codeSettings by ReposSettings.state.collectAsStateWithLifecycle()
+    val doubleTapUp = codeSettings.doubleTapUp
     val haptics = LocalHapticFeedback.current
     val bookmarks by CodeBookmarks.state.collectAsStateWithLifecycle()
     ScreenScaffold(
-        path.substringAfterLast('/').ifEmpty { repo.substringAfter('/') }, main, subtitle = "$repo · $ref",
-        onUp = up,
+        path.substringAfterLast('/').ifEmpty { repo.substringAfter('/') }, main, subtitle = "$repo · ${shownRef(ref)}",
+        onUp = { main.reposUp(codeUp(repo, ref, path, codeSettings.arrowLeavesCode)) },
         actions = {
+            IconButton(onClick = { goTo = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.repos_go_to_file)) }
             CodeActions(
                 repo, ref, path, isFile = false, main,
                 onBranches = { refSheet = true },
                 known = model.state.collectAsStateWithLifecycle().value.loaded != null,
                 extra = { close ->
+                    if (!AppGraph.session.guest) ReposMenuItem(R.string.repos_search_code) { close(); main.repos(RepoPaths.search(SearchScope.CODE, "repo:$repo ${if (path.isEmpty() || path.any { it.isWhitespace() }) "" else "path:$path "}")) }
                     if (canWrite) {
                         ReposMenuItem(R.string.repos_new_file) { close(); main.repos(RepoPaths.code(repo, CodeKind.NEW, ref, path)) }
-                        ReposMenuItem(R.string.repos_upload_files) { close(); picker.launch("*/*") }
+                        ReposMenuItem(R.string.repos_upload_files) { close(); upload = true }
                     }
                 },
             )
@@ -155,7 +164,7 @@ private fun FolderScreen(repo: String, ref: String, path: String, model: LoadMod
                     // rows take their own taps, so this only sees the empty space
                     Modifier.fillMaxSize().then(
                         if (!doubleTapUp) Modifier else Modifier.pointerInput(repo, ref, path) {
-                            detectTapGestures(onDoubleTap = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); up() })
+                            detectTapGestures(onDoubleTap = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); main.reposUp(RepoPaths.parent(repo, ref, path)) })
                         },
                     ),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -210,16 +219,14 @@ private fun FolderScreen(repo: String, ref: String, path: String, model: LoadMod
             }
         }
     }
+    if (goTo) GoToFileSheet(repo, ref, main) { goTo = false }
     if (refSheet) RefSheet(repo, ref, onDismiss = { refSheet = false }) { next ->
         refSheet = false
-        main.repos(RepoPaths.code(repo, CodeKind.TREE, next, path))
+        main.reposInstead(RepoPaths.code(repo, CodeKind.TREE, next, path))
     }
     if (upload) {
         val entries = (model.state.collectAsStateWithLifecycle().value.loaded?.value as? Contents.Folder)?.entries.orEmpty()
-        UploadSheet(uploads, ref, path, entries.mapTo(mutableSetOf()) { it.name }, onPick = { picker.launch("*/*") }) {
-            upload = false
-            uploads.clear()
-        }
+        UploadSheet(uploads, ref, path, entries.mapTo(mutableSetOf()) { it.name }, onPick = { picker.launch("*/*") }) { upload = false }
     }
 }
 
@@ -262,8 +269,8 @@ fun RefSheet(repo: String, current: String, onDismiss: () -> Unit, onPick: (Stri
             if (!low) Text(stringResource(R.string.repos_switch_ref), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             val tabs: @Composable (Modifier) -> Unit = { modifier ->
                 PrimaryTabRow(selectedTabIndex = tab, modifier = modifier, containerColor = androidx.compose.ui.graphics.Color.Transparent) {
-                    Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.repos_branches)) })
-                    Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.repos_tags)) })
+                    Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.repos_branches)) }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.repos_tags)) }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -297,7 +304,6 @@ fun RefSheet(repo: String, current: String, onDismiss: () -> Unit, onPick: (Stri
 private class FoundRefs(val names: List<String>? = null, val problem: Problem? = null)
 
 /** GitHub looks through all of them, the list may be hundreds of pages long */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun <T> FilteredRefs(repo: String, tags: Boolean, model: PagedModel<T>, filter: String, name: (T) -> String, row: @Composable (String) -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
@@ -306,11 +312,18 @@ private fun <T> FilteredRefs(repo: String, tags: Boolean, model: PagedModel<T>, 
         PagedList(model, stringResource(R.string.repos_none_yet), key = { name(it) }, icon = if (tags) RepoIcons.Tag else RepoIcons.Branch) { row(name(it)) }
         return
     }
+    RefMatches(repo, tags, state.items.map(name), state.end, text, row)
+}
+
+/** [known] are the names already here, [all] when there are no others */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun RefMatches(repo: String, tags: Boolean, known: List<String>, all: Boolean, text: String, row: @Composable (String) -> Unit) {
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
-    val found by androidx.compose.runtime.produceState(FoundRefs(), repo, tags, text, state.end, attempt) {
+    val found by androidx.compose.runtime.produceState(FoundRefs(), repo, tags, text, all, attempt) {
         value = FoundRefs()
-        if (state.end) { value = FoundRefs(emptyList()); return@produceState }
+        if (all) { value = FoundRefs(emptyList()); return@produceState }
         kotlinx.coroutines.delay(300)
         value = try {
             FoundRefs(ReposSource.findRefs(repo, tags, text))
@@ -320,8 +333,8 @@ private fun <T> FilteredRefs(repo: String, tags: Boolean, model: PagedModel<T>, 
             FoundRefs(emptyList(), e.problem(context))
         }
     }
-    val shown = (state.items.map(name).filter { it.contains(text, ignoreCase = true) } + found.names.orEmpty()).distinct()
-    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val shown = (known.filter { it.contains(text, ignoreCase = true) } + found.names.orEmpty()).distinct()
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().imePadding(), rememberListStateOf(tags, text), horizontalAlignment = Alignment.CenterHorizontally, contentPadding = listEnd()) {
         items(shown.size, key = { shown[it] }) { i -> Listed(i, shown.size) { row(shown[i]) } }
         item {
             val problem = found.problem
@@ -330,7 +343,7 @@ private fun <T> FilteredRefs(repo: String, tags: Boolean, model: PagedModel<T>, 
                 found.names == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(32.dp)) }
                 shown.isEmpty() -> Text(stringResource(R.string.repos_no_refs), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
             }
-            if (!state.end && AppGraph.session.guest) Text(
+            if (!all && AppGraph.session.guest) Text(
                 stringResource(R.string.repos_filter_loaded_only), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )

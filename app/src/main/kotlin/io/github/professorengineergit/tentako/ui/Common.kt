@@ -235,6 +235,7 @@ fun runOutcome(title: String): Boolean? = when (Regex("\\bworkflow run\\b.*?\\b(
     Reason.MENTION -> R.string.reason_mention
     Reason.ASSIGN -> R.string.reason_assign
     Reason.AUTHOR -> R.string.reason_author
+    Reason.COMMENT -> R.string.reason_comment
     Reason.CI -> R.string.reason_ci
     Reason.SUBSCRIBED -> R.string.reason_subscribed
     Reason.OTHER -> R.string.reason_other

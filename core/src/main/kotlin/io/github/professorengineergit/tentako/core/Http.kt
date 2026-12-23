@@ -48,7 +48,13 @@ class SavedOnly : kotlin.coroutines.AbstractCoroutineContextElement(SavedOnly) {
         return NothingSaved()
     }
 
-    fun used(at: Long) {
+    /** something in it was changed by us after it was saved */
+    @Volatile var outdated: Boolean = false
+        private set
+
+    /** [written]: our last change that may show in it */
+    fun used(at: Long, written: Long = 0) {
+        if (at <= written) outdated = true
         age.accumulateAndGet(at, ::minOf)
     }
 
@@ -116,6 +122,20 @@ class RateLimits(
     }
 }
 
+/**
+ * GitHub marks searches as not to be kept, so every list made of one came up empty until it answered, and stayed empty
+ * offline. Kept like the rest, but always asked again before it counts as current.
+ */
+internal class KeepSearches(private val limits: RateLimits) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val response = chain.proceed(chain.request())
+        if (!response.isSuccessful || chain.request().method != "GET" || limits.resourceOf(chain.request().url) != "search") return response
+        val control = response.cacheControl
+        if (!control.noCache || control.noStore) return response
+        return response.newBuilder().removeHeader("Pragma").header("Cache-Control", "private, max-age=0").build()
+    }
+}
+
 /** Offline or rate limited: serve GETs from the HTTP cache, marked with [Http.STALE_HEADER]. */
 internal class CacheFallback(private val limits: RateLimits) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -170,6 +190,7 @@ object Http {
         OkHttpClient.Builder()
             .apply { if (cacheDir != null) cache(Cache(cacheDir, cacheBytes)) }
             .addInterceptor(CacheFallback(limits))
+            .addNetworkInterceptor(KeepSearches(limits))
             .addNetworkInterceptor(limits)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)

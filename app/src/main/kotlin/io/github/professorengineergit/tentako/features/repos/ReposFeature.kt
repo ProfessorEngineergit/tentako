@@ -11,6 +11,13 @@ import io.github.professorengineergit.tentako.ui.Route
 object ReposFeature : Feature {
     override val id = "repos"
 
+    override fun preloads(path: List<String>): Boolean = RepoPaths.decode(path) is RepoPage.Release
+
+    override suspend fun preload(path: List<String>, all: Boolean) {
+        val page = RepoPaths.decode(path) as? RepoPage.Release ?: return
+        if (page.draft != null) ReposSource.release(page.repo, page.draft, false) else ReposSource.release(page.repo, page.tag, false)
+    }
+
     @Composable
     override fun Screen(path: List<String>, main: MainViewModel) {
         when (val page = RepoPaths.decode(path)) {
@@ -51,6 +58,9 @@ object ReposFeature : Feature {
 }
 
 fun MainViewModel.repos(path: List<String>) = navigate(Route.Screen(ReposFeature.id, path))
+
+/** see [MainViewModel.replaceTop] */
+fun MainViewModel.reposInstead(path: List<String>) = replaceTop(Route.Screen(ReposFeature.id, path))
 
 /** see [MainViewModel.up] */
 fun MainViewModel.reposUp(path: List<String>) = up(Route.Screen(ReposFeature.id, path))

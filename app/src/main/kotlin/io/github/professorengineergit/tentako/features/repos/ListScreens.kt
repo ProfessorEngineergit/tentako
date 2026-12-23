@@ -1,5 +1,11 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import kotlinx.serialization.json.JsonObject
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import io.github.professorengineergit.tentako.features.people.OnSent
+import io.github.professorengineergit.tentako.data.Freshness
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.layout.FlowRow
@@ -15,7 +21,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -39,7 +43,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +72,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
-import io.github.professorengineergit.tentako.core.WorkItem
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Outbox
 import io.github.professorengineergit.tentako.ui.LocalStateColors
@@ -94,7 +96,7 @@ fun CommitsScreen(repo: String, ref: String, path: String, main: MainViewModel) 
     val model: PagedModel<CommitItem> = viewModel(key = "repos:commits:$repo:$ref:$path") { PagedModel { p, r -> ReposSource.commits(repo, ref, path, p, r).chunk() } }
     var refSheet by rememberSaveable { mutableStateOf(false) }
     ScreenScaffold(
-        stringResource(R.string.repos_commits), main, subtitle = listOf(repo, ref, path).filter { it.isNotEmpty() }.joinToString(" · "),
+        stringResource(R.string.repos_commits), main, subtitle = listOf(repo, shownRef(ref), path).filter { it.isNotEmpty() }.joinToString(" · "),
         actions = {
             IconButton(onClick = { refSheet = true }) { Icon(RepoIcons.Branch, stringResource(R.string.repos_switch_ref)) }
             WebMenu(main, RepoPaths.webUrl(repo, CodeKind.COMMITS, ref, path))
@@ -118,7 +120,7 @@ fun CommitsScreen(repo: String, ref: String, path: String, main: MainViewModel) 
     }
     if (refSheet) RefSheet(repo, ref, onDismiss = { refSheet = false }) { next ->
         refSheet = false
-        main.repos(RepoPaths.code(repo, CodeKind.COMMITS, next, path))
+        main.reposInstead(RepoPaths.code(repo, CodeKind.COMMITS, next, path))
     }
 }
 
@@ -129,11 +131,14 @@ fun ReleasesScreen(repo: String, main: MainViewModel) {
     val latestModel = latestModel(repo)
     val latest = latestModel.state.collectAsStateWithLifecycle().value.loaded?.value
     val info = repoModel(repo).state.collectAsStateWithLifecycle().value.loaded?.value
-    val canPush = info?.canPush == true || AppGraph.session.demo
+    val canPush = info.takesChanges()
     var creating by rememberSaveable { mutableStateOf(false) }
     // outlives the sheet, so Undo can bring it back
     var form by rememberSaveable(stateSaver = ReleaseForm.Saver) { mutableStateOf(ReleaseForm()) }
-    io.github.professorengineergit.tentako.features.people.OnSent("repos:release-new:$repo") { model.refresh(); latestModel.load(true) }
+    listOf(releaseKey(repo), ReposActions.releaseTag(repo, null)).forEach { tag -> OnSent(tag) { model.refresh(); latestModel.load(true) } }
+    val pending by AppGraph.outbox.state.collectAsStateWithLifecycle()
+    val sent by Freshness.recent.collectAsStateWithLifecycle()
+    fun shown(release: Release) = ReposActions.shownRelease(release, pending, sent, repo, state.fetchedAt)
     ScreenScaffold(
         stringResource(R.string.repos_releases), main, subtitle = repo,
         actions = { WebMenu(main, "${Hosts.web}/$repo/releases") },
@@ -150,7 +155,8 @@ fun ReleasesScreen(repo: String, main: MainViewModel) {
             }
         },
     ) { padding ->
-        PagedList(model, stringResource(R.string.repos_no_releases), Modifier.underBars(padding), key = { "${it.id}:${it.tag}" }, icon = TentakoIcons.Release, onWeb = { main.webLink = "${Hosts.web}/$repo/releases" }) { release ->
+        PagedList(model, stringResource(R.string.repos_no_releases), Modifier.underBars(padding), key = { "${it.id}:${it.tag}" }, icon = TentakoIcons.Release, visible = { shown(it) != null }, onWeb = { main.webLink = "${Hosts.web}/$repo/releases" }) { loaded ->
+            val release = shown(loaded) ?: loaded
             Row(Modifier.fillMaxWidth().clickable { main.repos(if (release.draft) RepoPaths.draft(repo, release.id) else RepoPaths.release(repo, release.tag)) }.rowPadding()) {
                 Icon(TentakoIcons.Release, null, Modifier.padding(top = 2.dp).size(20.dp), tint = if (release.tag == latest) LocalStateColors.current.open else MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(14.dp))
@@ -201,38 +207,59 @@ fun ReleaseScreen(repo: String, tag: String?, draft: Long?, main: MainViewModel)
     val zipName = stringResource(R.string.repos_source_zip)
     val tarName = stringResource(R.string.repos_source_tar)
     var download by remember { mutableStateOf<Asset?>(null) }
-    val release = state.loaded?.value
-    val latest = latestModel(repo).state.collectAsStateWithLifecycle().value.loaded?.value
+    val pending by AppGraph.outbox.state.collectAsStateWithLifecycle()
+    val sent by Freshness.recent.collectAsStateWithLifecycle()
+    fun shown(release: Release) = ReposActions.shownRelease(release, pending, sent, repo, state.loaded?.fetchedAt) ?: release
+    val release = state.loaded?.value?.let(::shown)
+    val latestModel = latestModel(repo)
+    val latest = latestModel.state.collectAsStateWithLifecycle().value.loaded?.value
+    val canPush = repoModel(repo).state.collectAsStateWithLifecycle().value.loaded?.value.takesChanges()
+    var edit by rememberSaveable(stateSaver = ReleaseEdit.Saver) { mutableStateOf<ReleaseEdit?>(null) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    if (release != null) OnSent(ReposActions.releaseTag(repo, release.id)) { model.load(true); latestModel.load(true) }
+    fun fetch(asset: Asset) {
+        if (Downloads.enqueue(context, asset.apiUrl.takeIf { release?.draft == true } ?: asset.url, asset.name)) Snacks.show(Snack(R.string.repos_snack_downloading, listOf(asset.name)))
+        else main.webLink = asset.url
+    }
     ScreenScaffold(
         release?.title ?: tag ?: stringResource(R.string.repos_latest), main, subtitle = repo,
         actions = {
             release?.let { r ->
                 IconButton(onClick = { shareText(context, r.webUrl) }) { Icon(Icons.Outlined.Share, stringResource(R.string.share)) }
-                WebMenu(main, r.webUrl)
+                WebMenu(main, r.webUrl, extra = { close ->
+                    if (canPush) {
+                        if (r.draft) ReposMenuItem(R.string.repos_release_publish) { close(); ReposActions.publishRelease(repo, r) }
+                        ReposMenuItem(R.string.repos_release_edit) { close(); edit = edit ?: ReleaseEdit.of(r, latest); editing = true }
+                    }
+                }, last = { close ->
+                    if (canPush) ReposMenuItem(R.string.repos_release_delete, danger = true) {
+                        close()
+                        // with time to take it back there is no need to ask
+                        if (AppGraph.settings.value.undoSeconds > 0 || AppGraph.session.demo) { if (ReposActions.deleteRelease(repo, r)) main.back() } else deleting = true
+                    }
+                })
             }
         },
     ) { padding ->
-        Loadable(model, Modifier.underBars(padding), onWeb = { main.webLink = "${Hosts.web}/$repo/releases" }) { r ->
+        Loadable(model, Modifier.underBars(padding), onWeb = { main.webLink = "${Hosts.web}/$repo/releases" }) { loaded ->
+            val r = shown(loaded)
+            val abis = android.os.Build.SUPPORTED_ABIS.toList()
             androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
                 item {
                     Column(Modifier.readable().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(RepoIcons.Tag, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(r.tag, fontFamily = CodeFont, style = MaterialTheme.typography.labelLarge)
+                            // a draft has no tag to look at yet
+                            Text(
+                                r.tag, Modifier.weight(1f, fill = false).then(if (r.draft) Modifier else Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.repos_code)) { main.repos(RepoPaths.code(repo, CodeKind.TREE, r.tag)) }).padding(vertical = 8.dp),
+                                fontFamily = CodeFont, style = MaterialTheme.typography.labelLarge, color = if (r.draft) Color.Unspecified else MaterialTheme.colorScheme.primary,
+                            )
                             ReleaseBadges(r, if (tag == null && draft == null) r.tag else latest)
                         }
                         NameAndDate(r.author, r.publishedAt?.let { timeText(it) }.orEmpty())
-                        if (r.body.isNotBlank()) MarkdownText(ReadmeLinks.rewrite(r.body, repo, r.tag, "", false), Modifier.padding(top = 8.dp), repository = repo)
                     }
                 }
-                item { Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) { io.github.professorengineergit.tentako.ui.SectionHeader(stringResource(R.string.repos_assets)) } }
-                // no tag yet, so no source to pack
-                val sources = if (r.draft) emptyList() else listOf(
-                    Asset(zipName, -1, -1, "${Hosts.web}/$repo/archive/refs/tags/${RepoPaths.encodePath(r.tag)}.zip"),
-                    Asset(tarName, -1, -1, "${Hosts.web}/$repo/archive/refs/tags/${RepoPaths.encodePath(r.tag)}.tar.gz"),
-                )
-                val all = r.assets + sources
-                val abis = android.os.Build.SUPPORTED_ABIS.toList()
                 ApkPicker.best(r.assets, { it.name }, abis)?.let { pick ->
                     item(key = "apk-pick") {
                         Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
@@ -246,7 +273,7 @@ fun ReleaseScreen(repo: String, tag: String?, draft: Long?, main: MainViewModel)
                                         Text(pick.name, style = MaterialTheme.typography.titleSmall)
                                         if (pick.size >= 0) Text(fileSize(context, pick.size), style = MaterialTheme.typography.labelMedium)
                                     }
-                                    androidx.compose.material3.Button(onClick = { download = pick }) {
+                                    androidx.compose.material3.Button(onClick = { fetch(pick) }) {
                                         Icon(RepoIcons.Download, null, Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(stringResource(R.string.repos_apk_get))
@@ -256,6 +283,16 @@ fun ReleaseScreen(repo: String, tag: String?, draft: Long?, main: MainViewModel)
                         }
                     }
                 }
+                if (r.body.isNotBlank()) item(key = "notes") {
+                    MarkdownText(ReadmeLinks.rewrite(r.body, repo, r.tag, "", false), Modifier.readable().padding(horizontal = 20.dp, vertical = 8.dp), repository = repo)
+                }
+                item { Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) { io.github.professorengineergit.tentako.ui.SectionHeader(stringResource(R.string.repos_assets)) } }
+                // no tag yet, so no source to pack
+                val sources = if (r.draft) emptyList() else listOf(
+                    Asset(zipName, -1, -1, "${Hosts.web}/$repo/archive/refs/tags/${RepoPaths.encodePath(r.tag)}.zip"),
+                    Asset(tarName, -1, -1, "${Hosts.web}/$repo/archive/refs/tags/${RepoPaths.encodePath(r.tag)}.tar.gz"),
+                )
+                val all = r.assets + sources
                 itemsIndexed(all, key = { _, it -> it.url }) { index, asset ->
                     Listed(index, all.size) {
                         Row(Modifier.fillMaxWidth().clickable { download = asset }.rowPadding(), verticalAlignment = Alignment.CenterVertically) {
@@ -289,14 +326,27 @@ fun ReleaseScreen(repo: String, tag: String?, draft: Long?, main: MainViewModel)
             confirmButton = {
                 TextButton(onClick = {
                     download = null
-                    if (Downloads.enqueue(context, asset.apiUrl.takeIf { release?.draft == true } ?: asset.url, asset.name)) {
-                        io.github.professorengineergit.tentako.ui.Snacks.show(io.github.professorengineergit.tentako.ui.Snack(R.string.repos_snack_downloading, listOf(asset.name)))
-                    } else main.webLink = asset.url
+                    fetch(asset)
                 }) { Text(stringResource(R.string.repos_download)) }
             },
             dismissButton = { TextButton(onClick = { download = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    val change = edit
+    if (editing && change != null && release != null) EditReleaseSheet(change, release, { edit = it }, onDismiss = { editing = false }, onCancel = { editing = false; edit = null }) {
+        editing = false
+        edit = null
+        ReposActions.editRelease(repo, release, change.body(release)) { edit = change; editing = true }
+    }
+    if (deleting && release != null) AlertDialog(
+        onDismissRequest = { deleting = false },
+        title = { Text(stringResource(R.string.repos_release_delete_title, release.title)) },
+        text = { Text(stringResource(R.string.repos_release_delete_text)) },
+        confirmButton = {
+            TextButton(onClick = { deleting = false; if (ReposActions.deleteRelease(repo, release)) main.back() }) { Text(stringResource(R.string.repos_delete), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** create/compare/delete only for maintainers */
@@ -304,22 +354,31 @@ fun ReleaseScreen(repo: String, tag: String?, draft: Long?, main: MainViewModel)
 fun BranchesScreen(repo: String, tags: Boolean, main: MainViewModel) {
     val repoState by repoModel(repo).state.collectAsStateWithLifecycle()
     val info = repoState.loaded?.value
-    val canPush = info?.canPush == true || AppGraph.session.demo
+    val canPush = info.takesChanges()
     val pending by AppGraph.outbox.state.collectAsStateWithLifecycle()
     var create by rememberSaveable { mutableStateOf(false) }
     var delete by rememberSaveable { mutableStateOf<String?>(null) }
+    var filter by rememberSaveable { mutableStateOf("") }
+    val text = filter.trim()
     if (tags) {
         val model: PagedModel<Tag> = viewModel(key = "repos:tags:$repo") { PagedModel { p, r -> ReposSource.tagList(repo, p, r).chunk() } }
         ScreenScaffold(stringResource(R.string.repos_tags), main, subtitle = repo, actions = { WebMenu(main, "${Hosts.web}/$repo/tags") }) { padding ->
-            PagedList(model, stringResource(R.string.repos_none_yet), Modifier.underBars(padding), key = { it.name }, icon = RepoIcons.Tag, onWeb = { main.webLink = "${Hosts.web}/$repo/tags" }) { t ->
+            val row: @Composable (Tag) -> Unit = { t ->
                 Row(Modifier.fillMaxWidth().clickable { main.repos(RepoPaths.code(repo, CodeKind.TREE, t.name)) }.rowPadding(), verticalAlignment = Alignment.CenterVertically) {
                     Icon(RepoIcons.Tag, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Column(Modifier.padding(start = 14.dp).weight(1f)) {
                         Text(t.name, style = MaterialTheme.typography.bodyLarge)
-                        if (largeText()) ShortSha(t.sha)
+                        if (largeText() && t.sha.isNotEmpty()) ShortSha(t.sha)
                         t.detail?.let { NameAndDate(it.author, timeText(it.date)) }
                     }
-                    if (!largeText()) ShortSha(t.sha, Modifier.padding(start = 8.dp))
+                    if (!largeText() && t.sha.isNotEmpty()) ShortSha(t.sha, Modifier.padding(start = 8.dp))
+                }
+            }
+            Filtered(model.isLong(), filter, { filter = it }, R.string.repos_filter_tags, Modifier.underBars(padding)) {
+                if (text.isEmpty()) PagedList(model, stringResource(R.string.repos_none_yet), key = { it.name }, icon = RepoIcons.Tag, onWeb = { main.webLink = "${Hosts.web}/$repo/tags" }, row = row)
+                else {
+                    val state by model.state.collectAsStateWithLifecycle()
+                    RefMatches(repo, true, state.items.map { it.name }, state.end, text) { name -> row(state.items.firstOrNull { it.name == name } ?: Tag(name, "")) }
                 }
             }
         }
@@ -337,26 +396,32 @@ fun BranchesScreen(repo: String, tags: Boolean, main: MainViewModel) {
             if (canPush) ExtendedFloatingActionButton(onClick = { create = true }, icon = { Icon(RepoIcons.Plus, stringResource(R.string.repos_new_branch)) }, text = { Text(stringResource(R.string.repos_new_branch)) })
         },
     ) { padding ->
-        PagedList(
-            model, stringResource(R.string.repos_none_yet), Modifier.underBars(padding), key = { it.name },
-            icon = RepoIcons.Branch, onWeb = { main.webLink = "${Hosts.web}/$repo/branches" },
-            header = {
-                items(creating, key = { "new:$it" }) { name ->
-                    Listed { BranchRow(name, isDefault = false, protected = false, note = stringResource(R.string.pending_soon), menu = null) {} }
+        val row: @Composable (Branch, known: Boolean) -> Unit = { b, known ->
+            val isDefault = b.name == info?.defaultBranch
+            BranchRow(b.name, isDefault, b.protected, note = null, detail = b.detail, menu = { close ->
+                ReposMenuItem(R.string.repos_compare) {
+                    close()
+                    main.openLink("${Hosts.web}/$repo/compare/${RepoPaths.encodePath(info?.defaultBranch ?: "main")}...${RepoPaths.encodePath(b.name)}")
                 }
-            },
-        ) { b ->
-            if (b.name !in deleting) {
-                val isDefault = b.name == info?.defaultBranch
-                BranchRow(b.name, isDefault, b.protected, note = null, detail = b.detail, menu = { close ->
-                    ReposMenuItem(R.string.repos_compare) {
-                        close()
-                        main.openLink("${Hosts.web}/$repo/compare/${RepoPaths.encodePath(info?.defaultBranch ?: "main")}...${RepoPaths.encodePath(b.name)}")
+                b.detail?.pull?.let { n -> ReposMenuItem(R.string.repos_open_pull) { close(); main.navigate(Route.Thread(repo, n, "")) } }
+                ReposMenuItem(R.string.repos_commits) { close(); main.repos(RepoPaths.code(repo, CodeKind.COMMITS, b.name)) }
+                // only a name was found: it may be protected
+                if (canPush && known && !isDefault && !b.protected) ReposMenuItem(R.string.repos_delete_branch, danger = true) { close(); delete = b.name }
+            }) { main.repos(RepoPaths.code(repo, CodeKind.TREE, b.name)) }
+        }
+        Filtered(model.isLong(), filter, { filter = it }, R.string.repos_filter_branches, Modifier.underBars(padding)) {
+            if (text.isEmpty()) PagedList(
+                model, stringResource(R.string.repos_none_yet), key = { it.name },
+                icon = RepoIcons.Branch, onWeb = { main.webLink = "${Hosts.web}/$repo/branches" }, visible = { it.name !in deleting },
+                header = {
+                    items(creating, key = { "new:$it" }) { name ->
+                        Listed { BranchRow(name, isDefault = false, protected = false, note = stringResource(R.string.pending_soon), menu = null) {} }
                     }
-                    b.detail?.pull?.let { n -> ReposMenuItem(R.string.repos_open_pull) { close(); main.navigate(Route.Thread(repo, n, "")) } }
-                    ReposMenuItem(R.string.repos_commits) { close(); main.repos(RepoPaths.code(repo, CodeKind.COMMITS, b.name)) }
-                    if (canPush && !isDefault && !b.protected) ReposMenuItem(R.string.repos_delete_branch) { close(); delete = b.name }
-                }) { main.repos(RepoPaths.code(repo, CodeKind.TREE, b.name)) }
+                },
+            ) { row(it, true) }
+            else RefMatches(repo, false, state.items.map { it.name }.filter { it !in deleting }, state.end, text) { name ->
+                val known = state.items.firstOrNull { it.name == name }
+                row(known ?: Branch(name, "", false), known != null)
             }
         }
     }
@@ -381,6 +446,22 @@ fun BranchesScreen(repo: String, tags: Boolean, main: MainViewModel) {
             },
             dismissButton = { TextButton(onClick = { delete = null }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+@Composable
+private fun PagedModel<*>.isLong(): Boolean = state.collectAsStateWithLifecycle().value.let { it.items.size >= 10 }
+
+/** the field stays above the list, a short list needs none */
+@Composable
+private fun Filtered(show: Boolean, filter: String, onFilter: (String) -> Unit, placeholder: Int, modifier: Modifier, list: @Composable () -> Unit) {
+    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (show || filter.isNotEmpty()) PillField(
+            filter, onFilter, stringResource(placeholder), Modifier.readable().padding(horizontal = 16.dp, vertical = 6.dp),
+            trailing = if (filter.isEmpty()) null else ({ IconButton(onClick = { onFilter("") }) { Icon(Icons.Outlined.Clear, stringResource(R.string.repos_clear_query)) } }),
+            imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+        )
+        Box(Modifier.weight(1f)) { list() }
     }
 }
 
@@ -457,6 +538,7 @@ fun PeopleScreen(repo: String, section: RepoSection, main: MainViewModel) {
     val title = when (section) {
         RepoSection.FORKS -> R.string.repos_forks
         RepoSection.STARGAZERS -> R.string.repos_stargazers
+        RepoSection.WATCHERS -> R.string.repos_watchers
         else -> R.string.repos_contributors
     }
     val web = "${Hosts.web}/$repo/" + if (section == RepoSection.CONTRIBUTORS) "graphs/contributors" else section.key
@@ -477,6 +559,46 @@ fun PeopleScreen(repo: String, section: RepoSection, main: MainViewModel) {
                 if (section == RepoSection.FORKS) main.repos(RepoPaths.repo(person.login)) else main.openLink(profileUrl(person.login))
             }
         }
+    }
+}
+
+/** what the sheet holds, only the differences are sent */
+internal data class ReleaseEdit(
+    val title: String, val notes: String, val prerelease: Boolean, val latest: Boolean,
+    /** as the sheet opened: which one is the latest may only be known later */
+    val wasLatest: Boolean = latest,
+) {
+    /** GitHub allows neither a draft nor a pre-release as the latest one */
+    fun body(before: Release): JsonObject = buildJsonObject {
+        if (title.trim() != before.title) put("name", title.trim().ifEmpty { before.tag })
+        if (notes.trim() != before.body.trim()) put("body", notes.trim())
+        if (prerelease != before.prerelease) put("prerelease", prerelease)
+        if (!before.draft && !prerelease && latest != wasLatest) put("make_latest", latest.toString())
+    }
+
+    companion object {
+        fun of(release: Release, latestTag: String?) = ReleaseEdit(release.title, release.body, release.prerelease, release.tag == latestTag)
+
+        val Saver = androidx.compose.runtime.saveable.listSaver<ReleaseEdit?, Any>(
+            save = { if (it == null) emptyList() else listOf(it.title, it.notes, it.prerelease, it.latest, it.wasLatest) },
+            restore = { ReleaseEdit(it[0] as String, it[1] as String, it[2] as Boolean, it[3] as Boolean, it[4] as Boolean) },
+        )
+    }
+}
+
+@Composable
+private fun EditReleaseSheet(form: ReleaseEdit, release: Release, onChange: (ReleaseEdit) -> Unit, onDismiss: () -> Unit, onCancel: () -> Unit, onSave: () -> Unit) {
+    FormSheet(
+        stringResource(R.string.repos_release_edit), onDismiss,
+        buttons = {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+            Button(onClick = onSave) { Text(stringResource(R.string.repos_lists_save)) }
+        },
+    ) {
+        OutlinedTextField(form.title, { onChange(form.copy(title = it)) }, label = { Text(stringResource(R.string.repos_release_title)) }, placeholder = { Text(release.tag) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(form.notes, { onChange(form.copy(notes = it)) }, label = { Text(stringResource(R.string.repos_release_notes)) }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth())
+        ReleaseToggle(stringResource(R.string.repos_prerelease), null, form.prerelease) { onChange(form.copy(prerelease = it)) }
+        if (!release.draft && !form.prerelease) ReleaseToggle(stringResource(R.string.repos_release_latest), null, form.latest) { onChange(form.copy(latest = it)) }
     }
 }
 

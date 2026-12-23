@@ -16,6 +16,8 @@ internal object PeopleDrafts {
     fun sentGist(id: String) = "gist:sent:$id"
     fun comment(tag: String, replyTo: String?) = "$tag:${replyTo ?: "top"}"
     fun edit(tag: String, comment: String) = "$tag:edit:$comment"
+    fun subject(key: String) = "$key:title"
+    const val STATUS = "profile:status"
     const val PROFILE = "profile:edit"
 
     /** draft key -> text */
@@ -26,11 +28,15 @@ internal object PeopleDrafts {
         return when {
             mutation?.query == PeopleBodies.ADD_COMMENT -> mapOf(comment(tag, mutation["replyToId"]) to mutation["body"].orEmpty())
             mutation?.query == PeopleBodies.EDIT_COMMENT -> mapOf(edit(tag, mutation["commentId"].orEmpty()) to mutation["body"].orEmpty())
+            mutation?.query == PeopleBodies.EDIT_DISCUSSION -> edit(tag, mutation["discussionId"].orEmpty()).let {
+                mapOf(it to mutation["body"].orEmpty(), subject(it) to mutation["title"].orEmpty())
+            }
             mutation?.query == PeopleBodies.CREATE_DISCUSSION -> {
                 val prefix = "discussion:new:" + tag.removePrefix("discussion-create:")
                 mapOf("$prefix:category" to mutation["categoryId"].orEmpty(), "$prefix:title" to mutation["title"].orEmpty(), "$prefix:body" to mutation["body"].orEmpty())
             }
             tag.startsWith("gist-comment:") && item.method == "POST" -> mapOf(tag to (plain()?.get("body") as? JsonPrimitive)?.content.orEmpty())
+            tag.startsWith("gist-comment:") && item.method == "PATCH" -> mapOf(edit(tag, item.path.orEmpty().substringAfterLast('/')) to item.sentText().orEmpty())
             tag == "gist-create" -> plain()?.let { mapOf(gist(null) to json.encodeToString(newGist(it))) }.orEmpty()
             else -> emptyMap()
         }.filterValues { it.isNotBlank() }

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.core.SavedFirst
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.professorengineergit.tentako.core.Staleness
@@ -43,6 +44,8 @@ data class RunsState(
     val active: Set<String> = emptySet(),
     val failed: List<Outbox.Pending> = emptyList(),
     val autoRefresh: Boolean = false,
+    /** for the branch filter */
+    val branches: List<String> = emptyList(),
 ) {
     val canLoadMore: Boolean get() = runs.size < total && !loading && !loadingMore && moreProblem == null
     val anyRunning: Boolean get() = runs.any { it.state.isActive }
@@ -66,6 +69,9 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
         val problem: Problem? = null,
         val moreProblem: Problem? = null,
         val autoRefresh: Boolean = false,
+        /** of every run seen here, a filter must not take away the way to the others */
+        val seen: List<String> = emptyList(),
+        val branches: List<String> = emptyList(),
     )
 
     private val local = MutableStateFlow(Local())
@@ -79,6 +85,7 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
             total = l.total, filter = l.filter, workflows = l.workflows, me = l.me,
             fetchedAt = l.fetchedAt, stale = l.stale, loading = l.loading, loadingMore = l.loadingMore,
             loadedOnce = l.loadedOnce, problem = l.problem, moreProblem = l.moreProblem, active = active, failed = failed, autoRefresh = l.autoRefresh,
+            branches = (l.seen + l.branches).distinct().take(MENU_BRANCHES),
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RunsState())
 
@@ -91,6 +98,8 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
             // names and me are only for the chips, the runs need not wait
             if (filter.needsWorkflows) loadWorkflows() else launch { loadWorkflows() }
             load(refresh = false)
+            // opened for one branch: its runs name no other
+            if (filter.branch != null) launch { loadBranches() }
             local.update { it.copy(me = viewer.await()) }
         }
         // our change reached GitHub, show their version
@@ -130,6 +139,18 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
         }
     }
 
+    private suspend fun loadBranches() {
+        val names = try {
+            ActionsData.branches(repository).first.map { it.name }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // typing a name always works
+            return
+        }
+        local.update { it.copy(branches = names) }
+    }
+
     /** [quiet] keeps what's shown and merges the new first page in (auto-refresh) */
     fun load(refresh: Boolean, quiet: Boolean = false) {
         if (quiet && job?.isActive == true) return
@@ -141,15 +162,14 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
         job = viewModelScope.launch {
             try {
                 val filter = local.value.filter
-                val page = ActionsData.runs(repository, filter, 1, refresh)
-                local.update { l ->
+                SavedFirst.run(refresh, load = { ActionsData.runs(repository, filter, 1, it) }) { page -> local.update { l ->
                     val fresh = page.value.runs
                     val runs = if (quiet) mergeRuns(l.runs, fresh, l.filter) else fresh
                     l.copy(
-                        runs = runs, total = page.value.total, page = if (runs.size > fresh.size) maxOf(1, l.page) else 1,
+                        runs = runs, seen = seenBranches(l.seen, fresh), total = page.value.total, page = if (runs.size > fresh.size) maxOf(1, l.page) else 1,
                         fetchedAt = page.fetchedAt, stale = page.stale, loading = false, loadedOnce = true, problem = null,
                     )
-                }
+                } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -160,14 +180,15 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
 
     fun loadMore() {
         val l = local.value
-        if (l.loadingMore || l.loading || l.runs.size >= l.total) return
+        // the saved first page is still being checked
+        if (l.loadingMore || l.loading || job?.isActive == true || l.runs.size >= l.total) return
         local.update { it.copy(loadingMore = true, moreProblem = null) }
         more = viewModelScope.launch {
             try {
                 val next = ActionsData.runs(repository, l.filter, l.page + 1, refresh = false)
                 local.update { cur ->
                     val ids = cur.runs.map { it.id }.toSet()
-                    cur.copy(runs = cur.runs + next.value.runs.filter { it.id !in ids }, page = cur.page + 1, loadingMore = false,
+                    cur.copy(seen = seenBranches(cur.seen, next.value.runs), runs = cur.runs + next.value.runs.filter { it.id !in ids }, page = cur.page + 1, loadingMore = false,
                         total = if (next.value.runs.isEmpty()) cur.runs.size else next.value.total)
                 }
             } catch (e: CancellationException) {
@@ -186,9 +207,13 @@ class RunsViewModel(val repository: String, initialFilter: String?, workflowFile
 
     fun setAutoRefresh(on: Boolean) = local.update { it.copy(autoRefresh = on) }
 
-    /** for the branch filter */
-    fun knownBranches(): List<String> = local.value.runs.mapNotNull { it.branch }.distinct().take(20)
+    private companion object {
+        /** as many as a menu is still quick to read, "another one" takes the rest */
+        const val MENU_BRANCHES = 20
+    }
 }
+
+internal fun seenBranches(seen: List<String>, runs: List<WorkflowRun>): List<String> = (seen + runs.mapNotNull { it.branch }).distinct()
 
 /** a new first page over what is shown. older rows stay, unless the filter is about a state they may have left by now */
 internal fun mergeRuns(shown: List<WorkflowRun>, fresh: List<WorkflowRun>, filter: RunFilter, perPage: Int = ActionsData.PER_PAGE): List<WorkflowRun> {

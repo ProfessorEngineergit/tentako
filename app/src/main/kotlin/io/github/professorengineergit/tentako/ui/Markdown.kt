@@ -1,12 +1,23 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Checkbox
+import com.mikepenz.markdown.compose.elements.MarkdownCheckBox
+import com.mikepenz.markdown.compose.components.markdownComponents
+import io.github.professorengineergit.tentako.features.repos.RepoIcons
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +25,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -51,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -61,7 +70,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -73,7 +81,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -96,7 +103,6 @@ import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownDimens
 import com.mikepenz.markdown.model.rememberMarkdownState
 import io.github.professorengineergit.tentako.R
-import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.MotionLevel
 import io.github.professorengineergit.tentako.features.people.PeopleSettings
 import io.github.professorengineergit.tentako.features.people.markdown.AlertKind
@@ -117,7 +123,6 @@ import io.github.professorengineergit.tentako.features.people.markdown.pictureSi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import org.intellij.markdown.MarkdownElementTypes
 
 // for #123 links
@@ -165,6 +170,11 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier, repository: St
         return
     }
     val anchors = LocalAnchors.current
+    if (anchors != null) DisposableEffect(anchors, blocks) {
+        val here = headings(blocks)
+        anchors.headings = here
+        onDispose { if (anchors.headings === here) anchors.headings = emptyList() }
+    }
     val outer = androidx.compose.ui.platform.LocalUriHandler.current
     val handler = remember(anchors, outer) {
         object : androidx.compose.ui.platform.UriHandler {
@@ -180,6 +190,14 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier, repository: St
         else Blocks(blocks, options.diagramsOnTap, modifier, gradually = true)
     } }
 }
+
+/** as high as a line, so a box is level with its text at any font size */
+private val boxesOnTheLine = markdownComponents(checkbox = { model ->
+    MarkdownCheckBox(model.content, model.node, model.typography.text) { checked, modifier ->
+        val line = with(LocalDensity.current) { model.typography.text.lineHeight.toDp() }
+        Box(modifier.heightIn(min = line), contentAlignment = Alignment.Center) { Checkbox(checked, onCheckedChange = null) }
+    }
+})
 
 @Composable
 internal fun PlainMarkdown(content: String, modifier: Modifier = Modifier, align: TextAlign? = null) {
@@ -212,6 +230,7 @@ internal fun PlainMarkdown(content: String, modifier: Modifier = Modifier, align
             text = type.bodyLarge.placed(), paragraph = type.bodyLarge.placed(), code = code, inlineCode = code,
             textLink = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)),
         ),
+        components = boxesOnTheLine,
         // narrower than the library default so 3-4 columns fit a phone; wider tables scroll
         dimens = markdownDimens(tableCellWidth = 104.dp, tableCellPadding = 12.dp),
         modifier = modifier.fillMaxWidth(),
@@ -223,12 +242,37 @@ internal fun PlainMarkdown(content: String, modifier: Modifier = Modifier, align
     ) }
 }
 
+data class Heading(val title: String, val level: Int, val id: String)
+
+private val headingLink = Regex("""!?\[([^\]]{0,500}+)]\([^)]{0,2000}+\)""")
+private val headingTag = Regex("<[^<>]+>")
+
+/** what a table of contents lists, without what is folded away or quoted */
+internal fun headings(blocks: List<MdBlock>): List<Heading> = blocks.mapNotNull { block ->
+    val id = (block as? MdBlock.Text)?.anchor ?: return@mapNotNull null
+    val line = block.markdown.lineSequence().first().trim()
+    val title = line.trimStart('#').trim().trimEnd('#').replace(headingLink) { it.groupValues[1] }.replace(headingTag, "").replace("`", "").replace("*", "").trim()
+    if (title.isEmpty()) null else Heading(title, line.takeWhile { it == '#' }.length, id)
+}
+
 // heading positions for #anchor links
 class Anchors(private val scroll: androidx.compose.foundation.ScrollState, private val scope: kotlinx.coroutines.CoroutineScope) {
     private val tops = HashMap<String, Float>()
     var viewportTop = 0f
+    var headings by mutableStateOf(emptyList<Heading>())
+        internal set
+    private var known by mutableIntStateOf(0)
 
-    fun place(id: String, rootY: Float) { tops[id] = rootY }
+    fun place(id: String, rootY: Float) { if (tops.put(id, rootY) == null) known++ }
+
+    /** the text has come into view, on some pages other things stand above it */
+    fun reached(): Boolean {
+        val top = headings.firstOrNull()?.takeIf { known > 0 && scroll.value >= 0 }?.let { tops[it.id] } ?: return false
+        return top < viewportTop + scroll.viewportSize * 0.7f
+    }
+
+    /** the heading of what is at the top of the page now */
+    fun current(): String? = headings.lastOrNull { h -> tops[h.id]?.let { it <= viewportTop + 24f } == true }?.id
 
     fun jump(fragment: String): Boolean {
         val id = RichMarkdown.fragment(fragment)
@@ -247,6 +291,48 @@ fun ProvideAnchors(scroll: androidx.compose.foundation.ScrollState, modifier: Mo
     val anchors = remember(scroll) { Anchors(scroll, scope) }
     androidx.compose.runtime.CompositionLocalProvider(LocalAnchors provides anchors) {
         Box(modifier.onGloballyPositioned { anchors.viewportTop = it.positionInRoot().y }) { content() }
+    }
+}
+
+/** fewer are found by scrolling */
+private const val MIN_HEADINGS = 4
+
+/** the contents of the text and the way back up, over the end of a page inside [ProvideAnchors] */
+@Composable
+fun androidx.compose.foundation.layout.BoxScope.PageButtons(scroll: androidx.compose.foundation.ScrollState) {
+    val anchors = LocalAnchors.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    val shown by remember(anchors) { derivedStateOf { anchors != null && anchors.headings.size >= MIN_HEADINGS && anchors.reached() } }
+    Column(Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current), horizontalAlignment = Alignment.End) {
+        // comes and goes above, so the other one keeps its place
+        ToTop(scroll)
+        androidx.compose.animation.AnimatedVisibility(shown, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), enter = fadeIn(), exit = fadeOut()) {
+            SmallFloatingActionButton(onClick = { open = true }, containerColor = MaterialTheme.colorScheme.secondaryContainer) {
+                Icon(RepoIcons.Contents, stringResource(R.string.repos_on_this_page))
+            }
+        }
+    }
+    if (open && anchors != null) ContentsSheet(anchors) { open = false }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ContentsSheet(anchors: Anchors, onDismiss: () -> Unit) {
+    val here = remember { anchors.current() }
+    val top = anchors.headings.minOfOrNull { it.level } ?: 1
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            item { Text(stringResource(R.string.repos_on_this_page), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) }
+            items(anchors.headings, key = { it.id }) { h ->
+                Text(
+                    h.title, style = if (h.level == top) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (h.id == here) FontWeight.Bold else null, color = if (h.id == here) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().clickable { onDismiss(); anchors.jump("#${h.id}") }
+                        .padding(start = 24.dp + 16.dp * (h.level - top).coerceAtMost(3), end = 24.dp, top = 12.dp, bottom = 12.dp),
+                )
+            }
+        }
     }
 }
 

@@ -1,5 +1,17 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import androidx.compose.runtime.remember
+import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.ui.Snacks
+import io.github.professorengineergit.tentako.ui.Snack
+import io.github.professorengineergit.tentako.data.AppGraph
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import android.content.ClipboardManager
+import android.content.ClipData
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -168,6 +180,11 @@ internal fun matching(people: List<String>, query: String, me: String?): List<St
 internal fun MarkdownField(
     text: String, onText: (String) -> Unit, placeholder: String, repository: String, modifier: Modifier = Modifier,
     minLines: Int = 1, marks: Boolean = true, soft: Boolean = false, known: List<String> = emptyList(),
+    /** the cursor waits at the end of the text */
+    focus: Boolean = false,
+    enabled: Boolean = true,
+    /** offers to add files, which only the website can: opens the page for it */
+    onWeb: (() -> Unit)? = null,
 ) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     // written from outside: a saved reply, an undo
@@ -178,13 +195,16 @@ internal fun MarkdownField(
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // in a sheet the text scrolls by itself so that the buttons stay, a page scrolls as a whole
-        val field = if (soft) Modifier.weight(1f, fill = false).fillMaxWidth() else Modifier.fillMaxWidth()
+        val asked = remember { FocusRequester() }
+        if (focus) LaunchedEffect(Unit) { asked.requestFocus() }
+        val field = (if (soft) Modifier.weight(1f, fill = false).fillMaxWidth() else Modifier.fillMaxWidth()).focusRequester(asked)
         val hint: @Composable () -> Unit = { Text(placeholder) }
-        if (soft) TextField(value, { set(continued(value, it)) }, field, placeholder = hint, minLines = minLines, shape = MaterialTheme.shapes.extraLarge, colors = softFieldColors())
-        else OutlinedTextField(value, { set(continued(value, it)) }, field, placeholder = hint, minLines = minLines)
+        if (soft) TextField(value, { set(continued(value, it)) }, field, enabled = enabled, placeholder = hint, minLines = minLines, shape = MaterialTheme.shapes.extraLarge, colors = softFieldColors())
+        else OutlinedTextField(value, { set(continued(value, it)) }, field, enabled = enabled, placeholder = hint, minLines = minLines, shape = MaterialTheme.shapes.large)
         value.ask()?.let { ask -> Suggestions(ask, repository, known) { set(value.answered(ask, it)) } }
         // the first sign lines up with the edge of the field
-        if (marks) Row(Modifier.offset(x = if (soft) 0.dp else (-14).dp).fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        if (marks && enabled) Row(Modifier.offset(x = if (soft) 0.dp else (-14).dp).fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            if (onWeb != null) AttachButton(text, onText, onWeb)
             Mark.entries.forEach { mark ->
                 IconButton(onClick = { set(value.marked(mark)) }) {
                     Icon(mark.icon, stringResource(mark.label), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -192,6 +212,32 @@ internal fun MarkdownField(
             }
         }
     }
+}
+
+/** no upload API for apps, so this explains and offers the two workarounds: a link in the [text], or on with it on the website */
+@Composable
+internal fun AttachButton(text: String, onText: (String) -> Unit, onWeb: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) { Icon(TentakoIcons.Attach, stringResource(R.string.attach), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(stringResource(R.string.attach_title)) },
+        text = { Text(stringResource(R.string.attach_text)) },
+        confirmButton = {
+            TextButton(onClick = {
+                open = false
+                AppGraph.context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("text", text))
+                Snacks.show(Snack(R.string.copied_for_web))
+                onWeb()
+            }) { Text(stringResource(R.string.attach_on_web)) }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                open = false
+                onText(text + (if (text.isEmpty() || text.endsWith("\n")) "" else "\n") + "[](https://)")
+            }) { Text(stringResource(R.string.attach_link)) }
+        },
+    )
 }
 
 @Composable

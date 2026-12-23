@@ -2,7 +2,6 @@ package io.github.professorengineergit.tentako.background
 
 import android.app.NotificationManager
 import android.content.Context
-import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import io.github.professorengineergit.tentako.core.Notification
 import io.github.professorengineergit.tentako.core.Reason

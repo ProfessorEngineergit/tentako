@@ -254,7 +254,7 @@
     <string name="issues_blocking">Blocking</string>
     <string name="issues_add_sub_issue">Add sub-issue</string>
     <string name="issues_add_blocker">Add blocking issue</string>
-    <string name="issues_relation_hint">Issue number or link</string>
+    <string name="issues_relation_hint">Number, link or words</string>
     <string name="issues_relation_not_found">No issue found</string>
     <string name="issues_relation_add">Add</string>
     <string name="issues_remove_relation">Remove</string>
@@ -340,4 +340,7 @@
         <item quantity="one">%1$d of %2$d done</item>
         <item quantity="other">%1$d of %2$d done</item>
     </plurals>
+    <string name="issues_sort_stale">Least recently updated</string>
+    <string name="issues_snack_assigned_many">Assignees saved (%1$d)</string>
+    <string name="issues_find_hint">Number or words from the title</string>
 </resources>

@@ -154,6 +154,17 @@ object PullsData {
         PullParse.access(api.query(PullsQueries.ACCESS, PullsQueries.variables(repo(repository), number), "pulls:access:$repository#$number").value)
     }
 
+    /** by method, empty when GitHub doesn't say */
+    suspend fun mergeTexts(repository: String, pull: PullInfo): Map<MergeMethod, MergeText> {
+        if (demo) return mapOf(
+            MergeMethod.MERGE to MergeText("Merge pull request #${pull.number} from ${pull.headLabel.replace(':', '/')}", pull.title),
+            MergeMethod.SQUASH to MergeText("${pull.title} (#${pull.number})", ""),
+        )
+        return quietly {
+            PullParse.mergeTexts(api.query(PullsQueries.MERGE_TEXTS, PullsQueries.variables(repo(repository), pull.number), "pulls:mergeTexts:$repository#${pull.number}").value)
+        }.orEmpty()
+    }
+
     /** asked separately, older servers don't know the field */
     suspend fun hasQueue(repository: String, branch: String): Boolean = !demo && quietly {
         val variables = JsonObject(PullsQueries.variables(repo(repository), null) + ("branch" to JsonPrimitive(branch)))

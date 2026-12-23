@@ -276,8 +276,11 @@ object Updates {
     private fun visible(): Boolean = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance <=
         ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 
+    /** Android shows its page for unknown apps first */
+    fun mustBeAllowed(context: Context): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()
+
     fun openInstaller(context: Context, file: File) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+        if (mustBeAllowed(context)) {
             val ask = Intent(AndroidSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
             runCatching { context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             pending = file
@@ -299,6 +302,6 @@ object Updates {
 
     fun resume(context: Context) {
         val file = pending ?: return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || asked != file || context.packageManager.canRequestPackageInstalls()) openInstaller(context, file)
+        if (asked != file || !mustBeAllowed(context)) openInstaller(context, file)
     }
 }

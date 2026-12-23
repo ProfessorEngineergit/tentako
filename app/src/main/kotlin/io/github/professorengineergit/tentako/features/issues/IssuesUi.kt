@@ -97,7 +97,7 @@ fun copyText(text: String, label: String = "text") {
 }
 
 @Composable
-fun MarkdownEditor(text: String, onText: (String) -> Unit, placeholder: String, repository: String, modifier: Modifier = Modifier, minLines: Int = 8) {
+fun MarkdownEditor(text: String, onText: (String) -> Unit, placeholder: String, repository: String, modifier: Modifier = Modifier, minLines: Int = 8, onWeb: (() -> Unit)? = null) {
     var preview by rememberSaveable { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -114,7 +114,7 @@ fun MarkdownEditor(text: String, onText: (String) -> Unit, placeholder: String, 
                 else MarkdownText(text)
             }
         } else {
-            MarkdownField(text, onText, placeholder, repository, minLines = minLines)
+            MarkdownField(text, onText, placeholder, repository, minLines = minLines, onWeb = onWeb)
         }
     }
 }
@@ -145,7 +145,7 @@ fun PendingCard(items: List<Pair<Outbox.Pending, Change>>, modifier: Modifier = 
 }
 
 @StringRes
-private fun changeText(change: Change): Int = when (change) {
+internal fun changeText(change: Change): Int = when (change) {
     is Change.SetLabels, is Change.AddLabels, is Change.RemoveLabel -> R.string.issues_labels
     is Change.SetAssignees, is Change.AddAssignees, is Change.RemoveAssignees -> R.string.issues_assignees
     is Change.SetMilestone -> R.string.issues_milestone

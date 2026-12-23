@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.core.Hosts
+import androidx.compose.runtime.MutableState
+import androidx.activity.compose.BackHandler
 import io.github.professorengineergit.tentako.ui.rememberConfirm
 import android.net.Uri
 import androidx.annotation.StringRes
@@ -259,7 +262,12 @@ fun NewIssueScreen(repository: String, params: Map<String, String>, main: MainVi
     val state by model.state.collectAsStateWithLifecycle()
     // "" = blank issue, null = not chosen yet
     var chosen by rememberSaveable { mutableStateOf(params["template"]) }
-    ScreenScaffold(stringResource(R.string.issues_new), main, subtitle = repository) { padding ->
+    // id in the outbox while it is being created
+    val sending = rememberSaveable { mutableStateOf<String?>(null) }
+    // back to the choice this came from. The editor keeps its draft when it goes
+    val back = { chosen = null }.takeIf { chosen != null && params["template"] == null && sending.value == null }
+    BackHandler(enabled = back != null) { back?.invoke() }
+    ScreenScaffold(stringResource(R.string.issues_new), main, subtitle = repository, onUp = back) { padding ->
         val t = state.loaded?.value
         val problem = state.problem
         Box(Modifier.fillMaxSize().padding(padding).imePadding()) {
@@ -272,7 +280,7 @@ fun NewIssueScreen(repository: String, params: Map<String, String>, main: MainVi
                     // a link to a template that could not be read must not end in an empty form
                     if (file == null || (template == null && t.failed.any { it.equals(file, ignoreCase = true) })) {
                         Chooser(repository, t, main, onRetry = { model.load(refresh = true) }) { chosen = it }
-                    } else IssueEditor(repository, template, params, main)
+                    } else IssueEditor(repository, template, params, main, sending)
                 }
             }
         }
@@ -283,7 +291,9 @@ fun NewIssueScreen(repository: String, params: Map<String, String>, main: MainVi
 private fun Chooser(repository: String, t: Templates, main: MainViewModel, onRetry: () -> Unit, onPick: (String) -> Unit) {
     @Composable
     fun Supporting(template: IssueTemplate?, about: String) {
-        val draft = remember(template) { savedDraft(draftKey(repository, template)) }
+        // the editor stores it on its way out, after this is drawn
+        val stored by AppGraph.drafts.changes.collectAsState()
+        val draft = remember(template, stored) { savedDraft(draftKey(repository, template)) }
         Column {
             if (about.isNotBlank()) Text(about)
             if (draft != null) Text(
@@ -328,7 +338,7 @@ private fun Chooser(repository: String, t: Templates, main: MainViewModel, onRet
 }
 
 @Composable
-private fun IssueEditor(repository: String, template: IssueTemplate?, params: Map<String, String>, main: MainViewModel) {
+private fun IssueEditor(repository: String, template: IssueTemplate?, params: Map<String, String>, main: MainViewModel, sent: MutableState<String?>) {
     val key = draftKey(repository, template)
     val fresh = remember(key) {
         NewDraft(
@@ -349,7 +359,7 @@ private fun IssueEditor(repository: String, template: IssueTemplate?, params: Ma
     var finished by remember { mutableStateOf(false) }
     var preview by rememberSaveable { mutableStateOf(false) }
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
-    var sending by rememberSaveable { mutableStateOf<String?>(null) }
+    var sending by sent
     // null until known. GitHub itself ignores labels and people from somebody who may not set them
     val permission by produceState(IssuesStore.knownPermission(repository).takeIf { it != Permission.NONE }) {
         value = try { IssuesStore.permission(repository) } catch (e: CancellationException) { throw e } catch (_: Exception) { value }
@@ -417,7 +427,10 @@ private fun IssueEditor(repository: String, template: IssueTemplate?, params: Ma
                 )
             }
         } else {
-            MarkdownEditor(draft.body, { draft = draft.copy(body = it) }, stringResource(R.string.issues_body_placeholder), repository, minLines = 10)
+            MarkdownEditor(draft.body, { draft = draft.copy(body = it) }, stringResource(R.string.issues_body_placeholder), repository, minLines = 10, onWeb = {
+                save()
+                main.webLink = "${Hosts.web}/$repository/issues/new" + template?.let { "?template=" + Uri.encode(it.file) }.orEmpty()
+            })
         }
 
         if (permission?.canTriage == true) {

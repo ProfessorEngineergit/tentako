@@ -1,5 +1,10 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.core.RunState
+import io.github.professorengineergit.tentako.core.SavedOnly
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import io.github.professorengineergit.tentako.core.ActionsApi
 import io.github.professorengineergit.tentako.core.ActionsJson
 import io.github.professorengineergit.tentako.core.Annotation
@@ -79,6 +84,44 @@ object ActionsData {
         val workflow = filter.workflowId?.toString() ?: filter.workflowFile?.let { URLEncoder.encode(it, "UTF-8") }
         val base = workflow?.let { "/repos/$repo/actions/workflows/$it/runs" } ?: "/repos/$repo/actions/runs"
         return api.read("$base?${filter.query(page, PER_PAGE)}", refresh) { RunsPage(ActionsJson.runs(it, repo), ActionsJson.runsTotal(it)) }
+    }
+
+    /** GitHub names no run in its notifications, only the workflow, the branch, how it ended and when. [about]: those, as in the link */
+    suspend fun ended(repo: String, about: List<String>, refresh: Boolean): Loaded<Long?> {
+        val at = about.getOrNull(2)?.toLongOrNull() ?: 0
+        val filter = RunFilter.parse(about[0], null)
+        var page = runs(repo, filter, 1, refresh)
+        // from before it ended: an older run would look like the right one
+        if (page.fetchedAt < at) {
+            currentCoroutineContext()[SavedOnly]?.let { throw it.miss() }
+            page = runs(repo, filter, 1, true)
+        }
+        return Loaded(endedRun(page.value.runs, about[1], at, about.getOrNull(3)), page.fetchedAt, page.stale)
+    }
+
+    internal fun endedRun(runs: List<WorkflowRun>, workflow: String, at: Long, outcome: String?): Long? {
+        val mine = runs.filter { it.name == workflow && it.createdAt <= at }
+        val ended = mine.filter { !it.state.isActive && it.updatedAt <= at + 60_000 && ended(it.state, outcome) }.maxByOrNull { it.updatedAt }
+        if (ended != null && at - ended.updatedAt < 10 * 60_000) return ended.id
+        // nothing ended around then: it was run again since, that moves its time
+        return (mine.filter { it.updatedAt > at }.maxByOrNull { it.createdAt } ?: ended)?.id
+    }
+
+    private fun ended(state: RunState, outcome: String?) = when (outcome) {
+        "failed" -> state.isFailure
+        "succeeded" -> state == RunState.SUCCESS
+        "cancelled" -> state == RunState.CANCELLED
+        else -> true
+    }
+
+    /** what the run's page shows first. [all]: also the log somebody opens next */
+    suspend fun warm(repo: String, id: Long, all: Boolean) = coroutineScope {
+        launch { run(repo, id, null, false).let { artifacts(repo, it.value, false) } }
+        val failed = jobs(repo, id, null, false).value.firstOrNull { it.state.isFailure } ?: return@coroutineScope
+        annotations(repo, failed, false)
+        if (!all) return@coroutineScope
+        job(repo, failed.id, false)
+        log(repo, failed, false)
     }
 
     suspend fun run(repo: String, id: Long, attempt: Int?, refresh: Boolean): Loaded<WorkflowRun> {

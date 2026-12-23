@@ -1,5 +1,12 @@
 package io.github.professorengineergit.tentako.data
 
+import io.github.professorengineergit.tentako.ui.SavedReplies
+import io.github.professorengineergit.tentako.features.repos.ReposSettings
+import io.github.professorengineergit.tentako.features.pulls.PullsSettings
+import io.github.professorengineergit.tentako.features.people.PeopleSettings
+import io.github.professorengineergit.tentako.features.issues.IssuesSettings
+import io.github.professorengineergit.tentako.features.actions.ActionsSettingsStore
+import io.github.professorengineergit.tentako.background.ReleaseWatch
 import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
@@ -37,9 +44,9 @@ object SettingsBackup {
         SettingsJson.decode(text)
     }
 
-    /** Only replaces keys present in [files]. App-wide settings apply now, per-area ones on next start. */
+    /** Only replaces keys present in [files], and applies them now. */
     fun apply(context: Context, files: Map<String, Map<String, Any>>, store: SettingsStore) {
-        files.forEach { (name, values) ->
+        (files - REPLIES).forEach { (name, values) ->
             context.getSharedPreferences(name, Context.MODE_PRIVATE).edit {
                 values.forEach { (key, value) ->
                     when (value) {
@@ -54,7 +61,17 @@ object SettingsBackup {
             }
         }
         store.reload()
+        // or they would write their old values back over the import with the next change
+        IssuesSettings.reload()
+        PullsSettings.reload()
+        ActionsSettingsStore.reload()
+        ReposSettings.reload()
+        PeopleSettings.reload()
+        ReleaseWatch.reload()
+        SavedReplies.bring(files[REPLIES]?.get("own") as? String)
     }
+
+    private const val REPLIES = "saved_replies"
 
     private const val MAX_CHARS = 512 * 1024
 }

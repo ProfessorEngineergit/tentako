@@ -34,8 +34,6 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,8 +74,7 @@ internal fun LoginRow(login: String, entry: CalendarEntry?, canRemove: Boolean, 
 }
 
 @Composable
-internal fun AddLogin(logins: List<String>, onAdd: (String) -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
+internal fun AddLogin(logins: List<String>, text: String, onText: (String) -> Unit, onAdd: (String) -> Unit) {
     val login = text.trim().removePrefix("@").removePrefix("${Hosts.web}/").trimEnd('/')
     val valid = GitHubLinks.isLogin(login)
     val duplicate = logins.any { it.equals(login, ignoreCase = true) }
@@ -90,14 +87,14 @@ internal fun AddLogin(logins: List<String>, onAdd: (String) -> Unit) {
     fun add() {
         if (valid && !duplicate) {
             onAdd(login)
-            text = ""
+            onText("")
         }
     }
     Column(Modifier.padding(horizontal = 16.dp)) {
         FieldWithButton({ modifier ->
             OutlinedTextField(
                 value = text,
-                onValueChange = { text = it },
+                onValueChange = onText,
                 label = { Text(stringResource(R.string.widget_config_add_person)) },
                 placeholder = { Text(stringResource(R.string.widget_config_login_hint)) },
                 singleLine = true,

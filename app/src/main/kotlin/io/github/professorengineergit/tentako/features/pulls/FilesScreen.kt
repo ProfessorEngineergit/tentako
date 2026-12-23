@@ -6,6 +6,12 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.ui.LinesBar
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalConfiguration
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.animation.AnimatedContent
@@ -44,7 +50,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Badge
@@ -71,7 +76,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.rememberScrollState
@@ -111,7 +115,9 @@ fun FilesScreen(repository: String, number: Int, main: MainViewModel) {
     val web = "${Hosts.web}/$repository/pull/$number/files"
     var filtering by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    var hideViewed by rememberSaveable { mutableStateOf(false) }
+    // the field was asked for and wants the keyboard
+    var seeking by remember { mutableStateOf(false) }
+    val hideViewed = prefs.hideViewed
     var hiddenTypes by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var fileSheet by rememberSaveable { mutableStateOf(false) }
     var optionsSheet by rememberSaveable { mutableStateOf(false) }
@@ -131,14 +137,20 @@ fun FilesScreen(repository: String, number: Int, main: MainViewModel) {
     val shownFiles = pane.content.views
     val guest = AppGraph.session.guest
 
+    BackHandler(enabled = selection != null) { model.selection = null }
+    val hiding = views.size < allViews.size
+    fun showAll() {
+        query = ""
+        hiddenTypes = emptyList()
+        PullsSettings.update { it.copy(hideViewed = false) }
+    }
+
     val actions = DiffActions(
         selection = selection,
-        onLine = { view, line ->
-            if (selection != null) {
-                model.selection = if (selection.path == view.path && selection.start.hunk == line.hunk) selection.copy(end = line) else null
-            } else {
-                Diff.anchor(line, line)?.let { model.composer = ComposerTarget.New(repository, number, view.path, it, listOf(line), state.head) }
-            }
+        onLine = { view, line -> model.selection = selection.tapped(view.path, line) },
+        onGutter = { view, line ->
+            if (selection != null) model.selection = selection.tapped(view.path, line)
+            else Diff.anchor(line, line)?.let { model.composer = ComposerTarget.New(repository, number, view.path, it, listOf(line), state.head) }
         },
         onLongLine = { view, line -> model.selection = LineSelection(view.path, line, line) },
         isViewed = state::viewed,
@@ -170,7 +182,21 @@ fun FilesScreen(repository: String, number: Int, main: MainViewModel) {
                 FileSteps(current, shownFiles.size, onStep = { scope.launch { pane.jumpTo(it) } }, onFiles = { fileSheet = true })
                 if (review) ReviewButton(drafted, state.pending) { reviewSheet = true }
             }
-            IconButton(onClick = { filtering = !filtering }) { Icon(Icons.Filled.Search, stringResource(R.string.pulls_filter_files)) }
+            IconButton(onClick = {
+                // open but scrolled away: bring it back instead of closing it unseen
+                if (filtering && pane.list.firstVisibleItemIndex == 0) {
+                    filtering = false
+                    query = ""
+                } else {
+                    filtering = true
+                    seeking = true
+                    scope.launch { pane.list.scrollToItem(0) }
+                }
+            }) {
+                BadgedBox(badge = { if (hiding) Badge() }) {
+                    Icon(Icons.Filled.Search, stringResource(if (hiding) R.string.pulls_filter_files_on else R.string.pulls_filter_files))
+                }
+            }
             IconButton(onClick = { optionsSheet = true }) { Icon(Icons.Filled.Settings, stringResource(R.string.pulls_diff_options)) }
             WebButton(main, web)
         },
@@ -220,12 +246,13 @@ fun FilesScreen(repository: String, number: Int, main: MainViewModel) {
                             modifier = Modifier.fillMaxSize(), compactHeaders = low,
                         ) {
                             Summary(
-                                state, views, allViews, model.syncsViewed, filtering, query, { query = it }, hideViewed, { hideViewed = it }, hiddenTypes, { hiddenTypes = it }, model, actions,
+                                state, views, allViews, model.syncsViewed, filtering, query, { query = it }, hideViewed, { v -> PullsSettings.update { it.copy(hideViewed = v) } }, hiddenTypes, { hiddenTypes = it }, model, actions,
+                                seeking, onSought = { seeking = false }, onShowAll = ::showAll,
                                 onWeb = { main.webLink = web },
                             )
                         }
                         // only on the full list, a filter would point the saved spot at another file
-                        if (query.isBlank() && !hideViewed && hiddenTypes.isEmpty()) {
+                        if (!hiding) {
                             ResumeDiff(state.pull?.headSha?.let { "$repository#$number@$it" }, pane, quiet = low)
                         }
                         androidx.compose.animation.AnimatedVisibility(
@@ -241,7 +268,7 @@ fun FilesScreen(repository: String, number: Int, main: MainViewModel) {
                                 }
                             }
                         }
-                        io.github.professorengineergit.tentako.ui.ToTop(pane.list, Modifier.align(Alignment.BottomEnd))
+                        io.github.professorengineergit.tentako.ui.ToTop(pane.list, Modifier.align(Alignment.BottomEnd), hidden = pane.resumedAt != null)
                     }
                 }
             }
@@ -266,7 +293,7 @@ fun FilesScreen(repository: String, number: Int, main: MainViewModel) {
     }
     composer?.let { target ->
         LineComposer(
-            target, reviewStarted = drafted > 0, onDismiss = { model.composer = null },
+            repository, target, reviewStarted = drafted > 0, onDismiss = { model.composer = null },
             onAddToReview = { text ->
                 when (target) {
                     is ComposerTarget.New -> model.addDraft(target, text)
@@ -300,6 +327,9 @@ private fun Summary(
     onHiddenTypes: (List<String>) -> Unit,
     model: FilesModel,
     actions: DiffActions,
+    seeking: Boolean,
+    onSought: () -> Unit,
+    onShowAll: () -> Unit,
     onWeb: () -> Unit,
 ) {
     val states = LocalStateColors.current
@@ -323,7 +353,13 @@ private fun Summary(
         )
         AnimatedVisibility(filtering, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SearchField(query, onQuery, stringResource(R.string.pulls_filter_files))
+                val field = remember { FocusRequester() }
+                LaunchedEffect(seeking) {
+                    if (!seeking) return@LaunchedEffect
+                    field.requestFocus()
+                    onSought()
+                }
+                SearchField(query, onQuery, stringResource(R.string.pulls_filter_files), Modifier.focusRequester(field))
                 FilterChip(selected = hideViewed, onClick = { onHideViewed(!hideViewed) }, label = { Text(stringResource(R.string.pulls_hide_viewed)) })
                 // one chip per file type, tap hides it ("lock files and snapshots: later")
                 val types = remember(all) { all.groupingBy { fileType(it.path) }.eachCount().entries.sortedByDescending { it.value } }
@@ -342,7 +378,10 @@ private fun Summary(
                 }
             }
         }
-        if (views.isEmpty() && all.isNotEmpty()) Hint(stringResource(R.string.pulls_no_matching_files))
+        if (views.isEmpty() && all.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+            Hint(stringResource(R.string.pulls_no_matching_files), Modifier.weight(1f))
+            TextButton(onClick = onShowAll) { Text(stringResource(R.string.pulls_show_all_files)) }
+        }
         if (views.any { v -> v.hunks.any { it.whitespaceOnly } } && !PullsSettings.value.showWhitespace) Hint(stringResource(R.string.pulls_whitespace_note))
         val total = state.pull?.changedFiles ?: 0
         if (total > all.size && query.isBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -370,46 +409,51 @@ private fun Summary(
 @Composable
 private fun FileList(views: List<FileView>, viewed: (FileChange) -> Boolean, current: Int, modifier: Modifier, onPick: (Int) -> Unit) {
     val states = LocalStateColors.current
-    LazyColumn(modifier) {
-        itemsIndexed(views, key = { _, v -> v.path }) { i, view ->
-            val selected = i == current
-            Row(
-                Modifier.fillMaxWidth().background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
-                    .clickable { onPick(i) }.padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(view.path.substringAfterLast('/'), style = MaterialTheme.typography.bodyMedium, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val dir = view.path.substringBeforeLast('/', "")
-                    if (dir.isNotEmpty()) Text(dir, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.StartEllipsis)
+    // the file on screen in sight, with a little of what comes before it
+    val list = rememberLazyListState((current - 2).coerceAtLeast(0))
+    LaunchedEffect(current) {
+        val shown = list.layoutInfo.visibleItemsInfo
+        if (shown.isNotEmpty() && shown.none { it.index == current }) list.animateScrollToItem((current - 2).coerceAtLeast(0))
+    }
+    val next = nextUnviewed(views.map { viewed(it.file) }, current)
+    Column(modifier) {
+        // without any mark it would only be the next file
+        if (next != null && views.any { viewed(it.file) }) TextButton(onClick = { onPick(next) }, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.pulls_next_unviewed)) }
+        LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), state = list) {
+            itemsIndexed(views, key = { _, v -> v.path }) { i, view ->
+                val selected = i == current
+                Row(
+                    Modifier.fillMaxWidth().background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
+                        .clickable { onPick(i) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(view.path.substringAfterLast('/'), style = MaterialTheme.typography.bodyMedium, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val dir = view.path.substringBeforeLast('/', "")
+                        if (dir.isNotEmpty()) Text(dir, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.StartEllipsis)
+                    }
+                    Text("+${view.file.additions}", style = MaterialTheme.typography.labelSmall, color = states.open, fontFamily = CodeFont)
+                    Text(" −${view.file.deletions}", style = MaterialTheme.typography.labelSmall, color = states.closed, fontFamily = CodeFont)
+                    Spacer(Modifier.width(8.dp))
+                    if (viewed(view.file)) Icon(Icons.Filled.Check, stringResource(R.string.pulls_viewed), Modifier.size(18.dp), tint = states.open)
+                    else Spacer(Modifier.size(18.dp))
                 }
-                Text("+${view.file.additions}", style = MaterialTheme.typography.labelSmall, color = states.open, fontFamily = CodeFont)
-                Text(" −${view.file.deletions}", style = MaterialTheme.typography.labelSmall, color = states.closed, fontFamily = CodeFont)
-                Spacer(Modifier.width(8.dp))
-                if (viewed(view.file)) Icon(Icons.Filled.Check, stringResource(R.string.pulls_viewed), Modifier.size(18.dp), tint = states.open)
-                else Spacer(Modifier.size(18.dp))
             }
         }
     }
 }
 
+/** the next one after [current] without a mark, from the top again after the last */
+internal fun nextUnviewed(viewed: List<Boolean>, current: Int): Int? =
+    ((current + 1..viewed.lastIndex) + (0 until current.coerceAtMost(viewed.size))).firstOrNull { !viewed[it] }
+
 @Composable
 private fun SelectionBar(selection: LineSelection?, onCancel: () -> Unit, onComment: () -> Unit) {
     val anchor = selection?.anchor
-    Surface(tonalElevation = 3.dp, color = MaterialTheme.colorScheme.primaryContainer) {
-        Row(Modifier.fillMaxWidth().barInsets().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (anchor?.startLine != null) stringResource(R.string.pulls_lines_range, anchor.startLine, anchor.line)
-                    else stringResource(R.string.pulls_line, anchor?.line ?: 0),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Text(stringResource(R.string.pulls_select_hint), style = MaterialTheme.typography.bodySmall)
-            }
-            Button(onClick = onComment, enabled = anchor != null) { Text(stringResource(R.string.comment)) }
-        }
-    }
+    LinesBar(
+        if (anchor?.startLine != null) stringResource(R.string.pulls_lines_range, anchor.startLine, anchor.line) else stringResource(R.string.pulls_line, anchor?.line ?: 0),
+        stringResource(R.string.pulls_select_hint), onCancel,
+    ) { Button(onClick = onComment, enabled = anchor != null) { Text(stringResource(R.string.comment)) } }
 }
 
 /** below the content, also under the keyboard and beside a camera */

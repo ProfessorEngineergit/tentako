@@ -94,10 +94,10 @@
     <string name="set_cache_measuring">正在计算…</string>
     <string name="settings_header_backup">备份设置</string>
     <string name="backup_export">保存到文件</string>
-    <string name="backup_export_summary">所有设置，包括各功能区的设置</string>
+    <string name="backup_export_summary">所有设置、已保存的回复和发行版通知</string>
     <string name="backup_import">从文件加载</string>
     <string name="backup_import_summary">用文件中的设置进行替换</string>
-    <string name="backup_note">文件中不包含令牌、草稿或历史记录，可以放心保存或分享。</string>
+    <string name="backup_note">文件包含你的设置、已保存的回复，以及你关注其发行版的仓库。不包含令牌、草稿、历史记录和小组件。</string>
     <string name="backup_exported">已保存设置：%1$d 项</string>
     <string name="backup_export_failed">无法写入文件。</string>
     <string name="backup_import_failed">无法读取文件。</string>
@@ -105,7 +105,7 @@
     <string name="backup_empty">文件中没有任何设置。</string>
     <string name="backup_import_title">加载设置？</string>
     <plurals name="backup_import_text">
-        <item quantity="other">%1$d 项设置将替换你当前的设置。各功能区的设置在 Tentako 重启后生效。</item>
+        <item quantity="other">%1$d 项设置将替换你当前的设置。</item>
     </plurals>
     <string name="backup_import_confirm">加载</string>
     <string name="backup_imported">设置已加载</string>
@@ -174,4 +174,8 @@
     <string name="set_start_fixed">维护者布局始终从仪表盘开始</string>
     <string name="set_layout_now">%1$s：%2$s</string>
     <string name="set_layout_comma">、</string>
+    <string name="set_quiet_hours_summary">通知到达时不发出声音</string>
+    <string name="palette_monokai">Monokai</string>
+    <string name="update_allow">下载完成后，Android 会打开一个页面，请在那里允许 Tentako 安装应用，否则它无法安装自己的更新。</string>
+    <string name="search_terms_account">切换 登录 用户 多账户</string>
 </resources>

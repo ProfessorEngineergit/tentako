@@ -110,6 +110,7 @@ fun TriageList(repos: List<String>?, main: MainViewModel, modifier: Modifier = M
 
     // whatever got a label, somebody assigned or was closed is dealt with
     val rows = rememberRows(state) { before, now -> now.labels == before.labels && now.assignees == before.assignees && filter.keeps(now, viewer) }
+    val total = (state.total - (state.rows.size - rows.size)).coerceAtLeast(rows.size)
     val selection = rememberSelection()
     LaunchedEffect(rows) { if (state.loaded) selection.retain(rows.map { it.key }.toSet()) }
     var sheet by rememberSaveable { mutableStateOf<TriageSheet?>(null) }
@@ -122,19 +123,19 @@ fun TriageList(repos: List<String>?, main: MainViewModel, modifier: Modifier = M
         sheet = what
     }
 
-    fun done(changes: List<Change>, message: Int, args: List<Any> = emptyList()) {
+    fun done(changes: List<Change>, message: Int, args: List<Any> = emptyList(), many: Int? = null) {
         sheet = null
         if (target == null) selection.clear()
-        IssuesStore.changeAll(changes, message, args)
+        IssuesStore.changeAll(changes, message, args, many)
     }
 
     fun close(targets: List<IssueRow>, reason: String) =
-        done(targets.map { Change.Close(it.repository, it.number, reason) }, R.string.issues_snack_closed_many, listOf(targets.size))
+        done(targets.map { Change.Close(it.repository, it.number, reason) }, R.string.issues_snack_closed_many, listOf(targets.size), many = R.string.issues_snack_closed_many)
 
     fun swipe(action: TriageSwipe, row: IssueRow) {
         target = row.key
         when (action) {
-            TriageSwipe.ASSIGN_ME -> viewer?.let { done(listOf(Change.AddAssignees(row.repository, row.number, listOf(it))), R.string.issues_snack_assigned) }
+            TriageSwipe.ASSIGN_ME -> viewer?.let { done(listOf(Change.AddAssignees(row.repository, row.number, listOf(it))), R.string.issues_snack_assigned, many = R.string.issues_snack_assigned_many) }
                 ?: viewerProblem?.let { Snacks.show(Snack(it.text, listOfNotNull(it.arg))) }
             TriageSwipe.CLOSE_NOT_PLANNED -> close(listOf(row), "not_planned")
             TriageSwipe.LABEL -> ask(TriageSheet.LABELS, row)
@@ -148,7 +149,7 @@ fun TriageList(repos: List<String>?, main: MainViewModel, modifier: Modifier = M
             // labels and people belong to one repository
             val oneRepo = targets.map { it.repository }.distinct().size == 1
             // below a bar that already keeps clear of the system bars
-            Box(Modifier.consumeWindowInsets(WindowInsets.safeDrawing)) { SelectionBar(selection, all = { rows.map { it.key } }) {
+            Box(Modifier.consumeWindowInsets(WindowInsets.safeDrawing)) { SelectionBar(selection, all = { rows.map { it.key } }, total = total) {
                 IconButton(enabled = oneRepo, onClick = { ask(TriageSheet.LABELS) }) { Icon(IssueIcons.Label, stringResource(R.string.issues_add_labels)) }
                 IconButton(enabled = oneRepo, onClick = { ask(TriageSheet.ASSIGNEES) }) { Icon(IssueIcons.People, stringResource(R.string.issues_assign)) }
                 IconButton(onClick = { ask(TriageSheet.CLOSE) }) { Icon(TentakoIcons.IssueClosed, stringResource(R.string.issues_close_short)) }
@@ -166,7 +167,6 @@ fun TriageList(repos: List<String>?, main: MainViewModel, modifier: Modifier = M
                 rows.isEmpty() -> EmptyState(TentakoIcons.Done, stringResource(R.string.issues_triage_empty), stringResource(R.string.issues_triage_empty_text))
                 else -> LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = listEnd()) {
                     item {
-                        val total = (state.total - (state.rows.size - rows.size)).coerceAtLeast(rows.size)
                         ListCount(pluralStringResource(R.plurals.issues_triage_waiting, total, total))
                     }
                     itemsIndexed(rows, key = { _, it -> it.key }) { index, row ->

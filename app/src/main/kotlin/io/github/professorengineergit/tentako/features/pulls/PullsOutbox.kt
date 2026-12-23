@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 enum class Change(@StringRes val label: Int, val undoable: Boolean) {
     REVIEW(R.string.pulls_change_review, true),
     DISCARD_REVIEW(R.string.pulls_change_discard_review, true),
+    DISMISS_REVIEW(R.string.pulls_dismiss_review, true),
     COMMENT(R.string.pulls_change_comment, true),
     REPLY(R.string.pulls_change_reply, true),
     RESOLVE(R.string.pulls_change_resolve, false),
@@ -36,6 +37,9 @@ object PullsOutbox {
 
     fun change(item: Outbox.Pending): Change? =
         item.tag?.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX)?.substringBefore(':')?.let { n -> Change.entries.firstOrNull { it.name == n } }
+
+    /** "owner/repo#12" or "owner/repo" */
+    fun target(item: Outbox.Pending): String? = item.tag?.takeIf { it.startsWith(PREFIX) }?.substringAfter(':')?.substringAfter(':')?.ifEmpty { null }
 
     private fun mine(item: Outbox.Pending) = item.account == null || item.account == AppGraph.session.active.value
 
@@ -109,9 +113,15 @@ object PullsOutbox {
                 val typed = AppGraph.drafts.get(key)
                 AppGraph.drafts.put(key, listOf(ReviewPayload.textOf(item.body).orEmpty(), typed).filter { it.isNotBlank() }.joinToString("\n\n"))
             }
+            Change.DISMISS_REVIEW -> {
+                val review = item.path?.substringAfter("/reviews/", "")?.substringBefore('/')?.toLongOrNull() ?: return
+                AppGraph.drafts.put(dismissKey(review), ReviewPayload.dismissalOf(item.body).orEmpty())
+            }
             else -> Unit
         }
     }
+
+    fun dismissKey(review: Long) = "pulls:dismiss:$review"
 
     private val STATES = setOf(Outbox.Kind.CLOSE, Outbox.Kind.CLOSE_NOT_PLANNED, Outbox.Kind.REOPEN)
 }

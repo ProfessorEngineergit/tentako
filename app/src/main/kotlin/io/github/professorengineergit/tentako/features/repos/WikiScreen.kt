@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.Icons
+import io.github.professorengineergit.tentako.ui.PageButtons
 import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import io.github.professorengineergit.tentako.core.GitHubException
@@ -99,10 +102,13 @@ fun WikiScreen(repo: String, page: String?, main: MainViewModel) {
     val model: LoadModel<WikiPage?> = viewModel(key = "repos:wiki:$repo:$page") { LoadModel { Wiki.load(repo, page) } }
     val state by model.state.collectAsStateWithLifecycle()
     var pages by rememberSaveable { mutableStateOf(false) }
-    val sidebar = state.loaded?.value?.sidebar.orEmpty()
+    val wiki = state.loaded?.value
+    val sidebar = wiki?.sidebar.orEmpty()
+    val mayEdit = viewModel(key = RepoModels.repoKey(repo)) { RepoModels.repo(repo) }.state.collectAsStateWithLifecycle().value.loaded?.value.takesChanges()
     ScreenScaffold(
         Wiki.title(page ?: "Home"), main, subtitle = stringResource(R.string.repos_wiki_of, repo),
         actions = {
+            if (mayEdit && wiki != null) IconButton(onClick = { main.webLink = Wiki.web(repo, page ?: "Home") + "/_edit" }) { Icon(Icons.Outlined.Edit, stringResource(R.string.repos_edit)) }
             if (sidebar.isNotBlank()) IconButton(onClick = { pages = true }) { Icon(RepoIcons.Wiki, stringResource(R.string.repos_wiki_pages)) }
             IconButton(onClick = { main.webLink = Wiki.web(repo, page) }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) }
         },
@@ -112,6 +118,7 @@ fun WikiScreen(repo: String, page: String?, main: MainViewModel) {
             if (wiki == null) EmptyState(RepoIcons.Wiki, stringResource(R.string.repos_wiki_missing), action = stringResource(R.string.open_in_web)) { main.webLink = Wiki.web(repo, page) }
             else ProvideAnchors(scroll) {
                 Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 12.dp).padding(bottom = LocalCoveredEnd.current)) { MarkdownText(wiki.markdown, repository = repo) }
+                PageButtons(scroll)
             }
         }
     }

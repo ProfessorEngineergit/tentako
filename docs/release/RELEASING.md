@@ -20,7 +20,7 @@
 ## Each release
 
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
-2. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (and `de-DE`), at most 500 characters.
+2. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (and `de-DE`, `zh-CN`), at most 500 characters.
 3. Merge to `main`, then tag: `git tag v1.0.0 && git push origin v1.0.0`.
    The Release workflow builds, signs and publishes the APK with a checksum.
 
@@ -30,8 +30,8 @@ F-Droid builds from source and signs with its own key, so its APK and the GitHub
 installed over each other.
 
 1. Make sure the tag exists and builds (`./gradlew :app:assembleFdroidRelease`).
-2. Fork https://gitlab.com/fdroid/fdroiddata, copy `docs/release/fdroid-metadata.yml` to
-   `metadata/io.github.professorengineergit.tentako.yml`, check it with `fdroid lint` and
+2. Fork https://gitlab.com/fdroid/fdroiddata, copy
+   `docs/fdroid/io.github.professorengineergit.tentako.yml` to `metadata/`, check it with `fdroid lint` and
    `fdroid build -v -l io.github.professorengineergit.tentako` if you have fdroidserver, and open a
    merge request. Reviews usually take days to weeks.
 3. Name, descriptions, screenshots, icon and changelogs come from `fastlane/metadata/android`.

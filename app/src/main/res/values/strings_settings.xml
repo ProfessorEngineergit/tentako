@@ -29,8 +29,8 @@
     <string name="settings_header_layout">Shape and layout</string>
     <string name="theme_system_short">System</string>
     <string name="palette_wallpaper_short">Wallpaper</string>
-    <string name="set_accent">Accent colour</string>
-    <string name="set_accent_summary">Replaces the main colour of the palette</string>
+    <string name="set_accent">Accent color</string>
+    <string name="set_accent_summary">Replaces the main color of the palette</string>
     <string name="accent_palette">Palette</string>
     <string name="accent_blue">Blue</string>
     <string name="accent_green">Green</string>
@@ -94,10 +94,10 @@
     <string name="set_cache_measuring">Measuring…</string>
     <string name="settings_header_backup">Back up settings</string>
     <string name="backup_export">Save to a file</string>
-    <string name="backup_export_summary">All settings, including those of the areas</string>
+    <string name="backup_export_summary">All settings, saved replies and release notifications</string>
     <string name="backup_import">Load from a file</string>
     <string name="backup_import_summary">Replaces the settings in the file</string>
-    <string name="backup_note">The file holds no token, drafts or history, so it is safe to keep or share.</string>
+    <string name="backup_note">The file holds your settings, your saved replies and the repositories whose releases you follow. Tokens, drafts, history and widgets are not included.</string>
     <string name="backup_exported">Settings saved: %1$d</string>
     <string name="backup_export_failed">Could not write the file.</string>
     <string name="backup_import_failed">Could not read the file.</string>
@@ -105,15 +105,15 @@
     <string name="backup_empty">The file has no settings in it.</string>
     <string name="backup_import_title">Load settings?</string>
     <plurals name="backup_import_text">
-        <item quantity="one">%1$d setting will replace yours. Settings of the areas apply after Tentako restarts.</item>
-        <item quantity="other">%1$d settings will replace yours. Settings of the areas apply after Tentako restarts.</item>
+        <item quantity="one">%1$d setting will replace yours.</item>
+        <item quantity="other">%1$d settings will replace yours.</item>
     </plurals>
     <string name="backup_import_confirm">Load</string>
     <string name="backup_imported">Settings loaded</string>
 
     <!-- More words for search -->
     <string name="search_terms_theme">dark light night mode system</string>
-    <string name="search_terms_palette">colours colors wallpaper material you github</string>
+    <string name="search_terms_palette">colors colors wallpaper material you github</string>
     <string name="search_terms_corners">round rounded shape sharp</string>
     <string name="search_terms_dates">time relative exact ago format</string>
     <string name="search_terms_text">font size large small zoom accessibility</string>
@@ -177,4 +177,8 @@
     <string name="set_start_fixed">The maintainer layout always starts with the dashboard</string>
     <string name="set_layout_now">%1$s: %2$s</string>
     <string name="set_layout_comma">,\u0020</string>
+    <string name="set_quiet_hours_summary">Notifications arrive without sound</string>
+    <string name="palette_monokai">Monokai</string>
+    <string name="update_allow">After the download Android opens a page where you allow Tentako to install apps. Without that it cannot install its own update.</string>
+    <string name="search_terms_account">switch change login user several</string>
 </resources>

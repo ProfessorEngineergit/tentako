@@ -1,5 +1,31 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.isSystemInDarkTheme
+import io.github.professorengineergit.tentako.ui.LocalSettings
+import io.github.professorengineergit.tentako.ui.isDark
+import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.ProvideAnchors
+import io.github.professorengineergit.tentako.ui.PageButtons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -110,7 +136,7 @@ fun EditorScreen(repo: String, ref: String, path: String, isNew: Boolean, main: 
         Editor(model, title, if (isNew) "" else fileName, isBranch, noRights, web, main)
         return
     }
-    ScreenScaffold(title, main, subtitle = "$repo · $ref") { padding ->
+    ScreenScaffold(title, main, subtitle = "$repo · ${shownRef(ref)}") { padding ->
         Box(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
             when {
                 model.phase == EditorModel.Phase.READY -> EmptyState(
@@ -151,23 +177,40 @@ private fun Editor(model: EditorModel, title: String, fileName: String, isBranch
     val low = LocalConfiguration.current.screenHeightDp < 480
     val squeezed = low && WindowInsets.isImeVisible
 
-    fun findNext() {
-        if (find.isEmpty()) return
-        val at = value.text.indexOf(find, value.selection.max, ignoreCase = true).takeIf { it >= 0 } ?: value.text.indexOf(find, 0, ignoreCase = true)
-        if (at >= 0) model.change(value.copy(selection = TextRange(at, at + find.length)))
-        else Snacks.show(Snack(R.string.repos_no_matches))
+    val vertical = rememberScrollState()
+    val horizontal = rememberScrollState()
+    // counts up when the selection has to come into view
+    var reveal by remember { mutableIntStateOf(0) }
+    val seeking = if (finding) find else ""
+    val matches = remember(value.text, seeking) { CodeText.offsets(value.text, seeking) }
+    val current = matches.indexOf(value.selection.min).takeIf { value.selection.length == find.length } ?: -1
+
+    fun select(index: Int, text: String = value.text, offsets: List<Int> = matches) {
+        val at = offsets.getOrNull(index)
+        model.change(TextFieldValue(text, if (at == null) TextRange(value.selection.min.coerceAtMost(text.length)) else TextRange(at, at + find.length)))
+        if (at != null) reveal++
     }
+    fun move(forward: Boolean) { if (matches.isNotEmpty()) select(CodeText.nextOffset(matches, value.selection.min, value.selection.max, forward)) }
+    fun closeFind() { finding = false; find = "" }
+
+    val markdown = remember(fileName, model.name) { CodeText.kindOf(fileName.ifEmpty { NewFileName.clean(model.name) }, null) == CodeText.Kind.MARKDOWN }
+    var previewing by rememberSaveable { mutableStateOf(false) }
+    val preview = previewing && markdown
 
     ScreenScaffold(
-        if (isNew && squeezed && typing) NewFileName.clean(model.name).ifEmpty { title } else title, main, subtitle = "${model.repo} · ${model.ref}",
+        if (isNew && squeezed && typing) NewFileName.clean(model.name).ifEmpty { title } else title, main, subtitle = "${model.repo} · ${shownRef(model.ref)}",
         actions = {
             // a phone has no room for all of them next to the file name
             val narrow = LocalConfiguration.current.screenWidthDp < 480
-            if (!narrow || model.history.canUndo || model.history.canRedo) {
+            // on its side there is no room for tabs, but in the bar
+            if (markdown && low) IconButton(onClick = { previewing = !previewing }) {
+                if (preview) Icon(Icons.Outlined.Edit, stringResource(R.string.write)) else Icon(RepoIcons.Eye, stringResource(R.string.preview))
+            }
+            if (!preview && (!narrow || model.history.canUndo || model.history.canRedo)) {
                 IconButton(onClick = model::undo, enabled = !readOnly && model.history.canUndo) { Icon(RepoIcons.Undo, stringResource(R.string.repos_undo)) }
                 IconButton(onClick = model::redo, enabled = !readOnly && model.history.canRedo) { Icon(RepoIcons.Redo, stringResource(R.string.repos_redo)) }
             }
-            IconButton(onClick = { finding = !finding }) { Icon(Icons.Outlined.Search, stringResource(R.string.repos_find_replace)) }
+            if (!preview) IconButton(onClick = { if (finding) closeFind() else finding = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.repos_find_replace)) }
             if (!noRights) {
                 val ready = model.changed && !model.locked && theirs == null && (!isNew || NewFileName.valid(model.name))
                 val commit = { toNewBranch = !isBranch; commitSheet = true }
@@ -228,25 +271,38 @@ private fun Editor(model: EditorModel, title: String, fileName: String, isBranch
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (squeezed) 0.dp else 4.dp),
                 )
             }
-            if (finding) {
+            if (markdown && !low) PrimaryTabRow(if (preview) 1 else 0, containerColor = Color.Transparent) {
+                Tab(!preview, { previewing = false }, text = { Text(stringResource(R.string.write)) }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+                Tab(preview, { previewing = true }, text = { Text(stringResource(R.string.preview)) }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (finding && !preview) {
                 val findField: @Composable (Modifier) -> Unit = { modifier ->
-                    PillField(find, { find = it }, stringResource(R.string.repos_find_hint), modifier.padding(vertical = 4.dp), onAction = ::findNext)
+                    PillField(find, { find = it }, stringResource(R.string.repos_find_hint), modifier.padding(vertical = 4.dp), onAction = { move(true) })
                 }
                 val replaceField: @Composable (Modifier) -> Unit = { modifier ->
                     PillField(replace, { replace = it }, stringResource(R.string.repos_replace_hint), modifier.padding(vertical = 4.dp), leading = null, imeAction = ImeAction.Done)
                 }
                 val moves: @Composable () -> Unit = {
-                    IconButton(onClick = ::findNext) { Icon(RepoIcons.Down, stringResource(R.string.repos_next)) }
-                    IconButton(onClick = { finding = false }) { Icon(Icons.Outlined.Clear, stringResource(R.string.repos_close_find)) }
+                    if (find.isNotEmpty()) Text(
+                        if (matches.isEmpty()) stringResource(R.string.repos_no_matches) else "${if (current < 0) "–" else "${current + 1}"}/${matches.size}",
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp),
+                    )
+                    IconButton(onClick = { move(false) }, enabled = matches.isNotEmpty()) { Icon(RepoIcons.Up, stringResource(R.string.repos_previous)) }
+                    IconButton(onClick = { move(true) }, enabled = matches.isNotEmpty()) { Icon(RepoIcons.Down, stringResource(R.string.repos_next)) }
+                    IconButton(onClick = ::closeFind) { Icon(Icons.Outlined.Clear, stringResource(R.string.repos_close_find)) }
                 }
                 val replaces: @Composable () -> Unit = {
-                    TextButton(enabled = !readOnly, onClick = {
+                    TextButton(enabled = !readOnly && matches.isNotEmpty(), onClick = {
                         val sel = value.selection
-                        if (find.isNotEmpty() && value.text.substring(sel.min, sel.max).equals(find, ignoreCase = true)) {
-                            model.change(TextFieldValue(value.text.replaceRange(sel.min, sel.max, replace), TextRange(sel.min + replace.length)))
-                        } else findNext()
+                        if (current >= 0) {
+                            // on to the next one, as every editor does
+                            val text = value.text.replaceRange(sel.min, sel.max, replace)
+                            val rest = CodeText.offsets(text, find)
+                            val end = sel.min + replace.length
+                            select(CodeText.nextOffset(rest, end, end, forward = true), text, rest)
+                        } else move(true)
                     }) { Text(stringResource(R.string.repos_replace)) }
-                    TextButton(enabled = !readOnly, onClick = {
+                    TextButton(enabled = !readOnly && matches.isNotEmpty(), onClick = {
                         if (find.isNotEmpty()) model.change(TextFieldValue(value.text.replace(find, replace, ignoreCase = true)))
                     }) { Text(stringResource(R.string.repos_replace_all)) }
                 }
@@ -269,10 +325,21 @@ private fun Editor(model: EditorModel, title: String, fileName: String, isBranch
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
-            if (theirs != null && showTheirs) {
+            if (preview) {
+                val dark = isDark(LocalSettings.current, isSystemInDarkTheme())
+                val dir = if (isNew) model.path else model.path.substringBeforeLast('/', "")
+                val text = if (theirs != null && showTheirs) theirs.text else value.text
+                val page by produceState<String?>(null, text, dark) { this.value = withContext(Dispatchers.Default) { ReadmeLinks.rewrite(text, model.repo, model.ref, dir, dark) } }
+                val scroll = rememberScrollState()
+                ProvideAnchors(scroll, Modifier.weight(1f)) {
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) { page?.let { MarkdownText(it, repository = null) } }
+                    // the page ends above the bar already
+                    androidx.compose.runtime.CompositionLocalProvider(LocalCoveredEnd provides 0.dp) { PageButtons(scroll) }
+                }
+            } else if (theirs != null && showTheirs) {
                 val shown = remember(theirs) { mutableStateOf(TextFieldValue(theirs.text)) }
-                CodeField(shown.value, { if (it.text == shown.value.text) shown.value = it }, settings, readOnly = true, Modifier.weight(1f)) {}
-            } else CodeField(value, model::change, settings, readOnly, Modifier.weight(1f)) { typing = it }
+                CodeField(shown.value, { if (it.text == shown.value.text) shown.value = it }, settings, readOnly = true, Modifier.weight(1f), rememberScrollState(), rememberScrollState()) {}
+            } else CodeField(value, model::change, settings, readOnly, Modifier.weight(1f), vertical, horizontal, matches, current, find.length, reveal) { typing = it }
         }
     }
 
@@ -301,13 +368,45 @@ private fun Banner(text: String, error: Boolean, actions: @Composable () -> Unit
     }
 }
 
+private const val MAX_MARKS = 400
+
 /** follows the code settings */
 @Composable
-private fun CodeField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, settings: CodeSettings, readOnly: Boolean, modifier: Modifier, onFocus: (Boolean) -> Unit) {
+private fun CodeField(
+    value: TextFieldValue, onChange: (TextFieldValue) -> Unit, settings: CodeSettings, readOnly: Boolean, modifier: Modifier, vertical: ScrollState, horizontal: ScrollState,
+    /** found places, all [length] long */
+    matches: List<Int> = emptyList(), current: Int = -1, length: Int = 0,
+    /** another number brings the selection into view */
+    reveal: Int = 0, onFocus: (Boolean) -> Unit,
+) {
     val colors = codeColors(settings.theme)
     val style = TextStyle(fontFamily = CodeFont, fontSize = settings.fontSize.sp, lineHeight = (settings.fontSize * 1.45f).sp, color = colors.text)
-    val vertical = rememberScrollState()
-    val horizontal = rememberScrollState()
+    val layout = remember { mutableStateOf<TextLayoutResult?>(null) }
+    val edge = with(LocalDensity.current) { 8.dp.roundToPx() }
+    // not for one that was asked for before the text was away
+    val first = remember { reveal }
+    LaunchedEffect(reveal) {
+        if (reveal == first) return@LaunchedEffect
+        val at = value.selection
+        val laid = snapshotFlow { layout.value }.filterNotNull().first { it.layoutInput.text.length == value.text.length }
+        if (at.max > value.text.length) return@LaunchedEffect
+        val start = laid.getCursorRect(at.min)
+        val end = laid.getCursorRect(at.max)
+        launch { CodeText.sideways(horizontal.value, horizontal.viewportSize, 0, start.left.toInt() + edge, end.left.toInt() + edge)?.let { horizontal.animateScrollTo(it) } }
+        CodeText.sideways(vertical.value, vertical.viewportSize, 0, start.top.toInt() + edge, end.bottom.toInt() + edge)?.let { vertical.animateScrollTo(it) }
+    }
+    val marked = remember(matches, current, length, colors) {
+        if (matches.isEmpty()) VisualTransformation.None else VisualTransformation { text ->
+            // a single letter is found thousands of times, those around the current one will do
+            val from = (current - MAX_MARKS / 2).coerceIn(0, (matches.size - MAX_MARKS).coerceAtLeast(0))
+            val spans = (from until minOf(matches.size, from + MAX_MARKS)).mapNotNull { i ->
+                val at = matches[i]
+                // the text may be a letter ahead of what was found in it
+                if (at + length > text.length) null else AnnotatedString.Range(SpanStyle(background = if (i == current) colors.current else colors.match), at, at + length)
+            }
+            TransformedText(AnnotatedString(text.text, spans), OffsetMapping.Identity)
+        }
+    }
     val lineCount = remember(value.text) { value.text.count { it == '\n' } + 1 }
     Row(modifier.fillMaxWidth().background(colors.background).verticalScroll(vertical)) {
         if (settings.lineNumbers && !settings.wrap) {
@@ -322,6 +421,8 @@ private fun CodeField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit,
                 onValueChange = onChange,
                 readOnly = readOnly,
                 textStyle = style,
+                visualTransformation = marked,
+                onTextLayout = { layout.value = it },
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
                 modifier = Modifier.onFocusChanged { onFocus(it.isFocused) }.padding(8.dp).then(if (settings.wrap) Modifier.fillMaxWidth() else Modifier.widthIn(min = 600.dp)),
@@ -382,7 +483,7 @@ fun CommitSheet(
                     Text(label, style = MaterialTheme.typography.bodyLarge)
                 }
             }
-        } else Text(stringResource(R.string.repos_not_a_branch, ref), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else Text(stringResource(R.string.repos_not_a_branch, shownRef(ref)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (toNewBranch) {
             OutlinedTextField(
                 branch, { branch = it.trim() }, singleLine = true, isError = !validBranch,

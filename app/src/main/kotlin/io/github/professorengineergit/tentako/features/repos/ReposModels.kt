@@ -105,6 +105,9 @@ data class Release(
     val title get() = name?.takeIf { it.isNotBlank() } ?: tag
 }
 
+/** [cut]: GitHub left some out */
+class FileTree(val paths: List<String>, val cut: Boolean)
+
 data class Branch(val name: String, val sha: String, val protected: Boolean, val detail: RefDetail? = null)
 
 data class Tag(val name: String, val sha: String, val detail: RefDetail? = null)

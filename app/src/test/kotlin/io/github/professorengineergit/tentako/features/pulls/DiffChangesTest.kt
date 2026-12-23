@@ -30,4 +30,25 @@ class DiffChangesTest {
         val changes = Diff.changes(Diff.parse("@@ -1 +1 @@\n-alpha\n+omega\n"))
         assertTrue(changes.isEmpty())
     }
+
+    @Test
+    fun tapsPickExtendAndLetGo() {
+        val hunks = Diff.parse("@@ -1,3 +1,3 @@\n a\n b\n c\n@@ -9 +9 @@\n z\n")
+        val (a, b, c) = hunks[0].lines
+        val one = null.tapped("f", a)
+        assertEquals(LineSelection("f", a, a), one)
+        assertEquals(LineSelection("f", a, c), one.tapped("f", c))
+        assertEquals(null, one.tapped("f", a))
+        assertEquals(LineSelection("g", b, b), one.tapped("g", b))
+        val far = hunks[1].lines[0]
+        assertEquals(LineSelection("f", far, far), one.tapped("f", far))
+    }
+
+    @Test
+    fun nextFileWithoutAMark() {
+        assertEquals(2, nextUnviewed(listOf(false, true, false), 0))
+        assertEquals(0, nextUnviewed(listOf(false, true, true), 1))
+        assertEquals(null, nextUnviewed(listOf(true, false, true), 1))
+        assertEquals(null, nextUnviewed(emptyList(), 0))
+    }
 }

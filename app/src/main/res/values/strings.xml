@@ -113,12 +113,12 @@
     <string name="draft_saved">Draft saved</string>
     <string name="comment">Comment</string>
     <string name="attach_title">Adding files</string>
-    <string name="attach_text">GitHub does not let apps upload files. You can add a link to a file stored elsewhere, or finish this comment on the website, where uploading works. Your text is copied so you can paste it there.</string>
+    <string name="attach_text">GitHub does not let apps upload files. You can add a link to a file stored elsewhere, or finish writing on the website, where uploading works. Your text is copied so you can paste it there.</string>
     <string name="attach_on_web">Continue on the web</string>
     <string name="attach_link">Insert a link</string>
-    <string name="copied_for_web">Text copied. Paste it into the comment box.</string>
+    <string name="copied_for_web">Text copied. Paste it on the website.</string>
     <string name="settings_appearance">Appearance</string>
-    <string name="settings_appearance_summary">Theme, colours, density, dates</string>
+    <string name="settings_appearance_summary">Theme, colors, density, dates</string>
     <string name="settings_inbox">Inbox</string>
     <string name="settings_inbox_summary">What shows, grouping, swipes</string>
     <string name="settings_reading">Reading and links</string>
@@ -128,13 +128,13 @@
     <string name="settings_data">Data and storage</string>
     <string name="settings_data_summary">Saved copies, pending changes, GitHub limits</string>
     <string name="settings_account">Account</string>
-    <string name="settings_account_summary">Who is signed in</string>
+    <string name="settings_account_summary">Who is signed in, sign out</string>
     <string name="settings_about">About</string>
-    <string name="settings_about_summary">Version, source code, licence</string>
+    <string name="settings_about_summary">Version, source code, license</string>
     <string name="set_theme">Theme</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="set_palette">Colours</string>
+    <string name="set_palette">Colors</string>
     <string name="palette_github">GitHub</string>
     <string name="palette_tentako">Tentako</string>
     <string name="set_pure_black">Pure black</string>
@@ -165,7 +165,7 @@
     <string name="set_images_note">Images in issues come through GitHub\'s image proxy, so other sites do not see your address.</string>
     <string name="header_links">Links</string>
     <string name="set_links_in_app">Open GitHub links in Tentako</string>
-    <string name="set_links_in_app_summary">Issues and pull requests open here, everything else on the web</string>
+    <string name="set_links_in_app_summary">Issues, repositories and profiles open here instead of in the browser</string>
     <string name="set_web">Web pages open in</string>
     <string name="web_in_app">A tab inside Tentako</string>
     <string name="web_browser">Your browser</string>
@@ -203,8 +203,6 @@
     <string name="rate_line">%1$d of %2$d left, resets %3$s</string>
     <string name="rate_note">Tentako asks GitHub only when needed and reuses unchanged answers, which do not count against the limit.</string>
     <string name="account_demo">Demo mode. Nothing is sent to GitHub.</string>
-    <string name="account_signed_in">Signed in as %1$s</string>
-    <string name="account_signed_in_unknown">Signed in</string>
     <string name="leave_demo">Leave demo</string>
     <string name="sign_out">Sign out</string>
     <string name="account_note">Signing out removes the token, saved copies, drafts and unsent changes from this device.</string>
@@ -213,7 +211,7 @@
     <string name="about_source">Source code</string>
     <string name="about_report">Report a problem or idea</string>
     <string name="about_report_summary">Opens the issue tracker on GitHub</string>
-    <string name="about_license">Licence</string>
+    <string name="about_license">License</string>
     <string name="about_license_summary">GNU GPL 3.0</string>
     <string name="about_privacy">Tentako talks only to GitHub. No tracking, no ads, no analytics.</string>
     <plurals name="interval_minutes">
@@ -232,6 +230,10 @@
     <plurals name="snack_done_many">
         <item quantity="one">%1$d marked done</item>
         <item quantity="other">%1$d marked done</item>
+    </plurals>
+    <plurals name="snack_woken">
+        <item quantity="one">Back in the inbox</item>
+        <item quantity="other">%1$d back in the inbox</item>
     </plurals>
     <plurals name="snack_read_many">
         <item quantity="one">%1$d marked read</item>
@@ -374,4 +376,22 @@
         <item quantity="one">%1$d was refused</item>
         <item quantity="other">%1$d were refused</item>
     </plurals>
+    <string name="signin_copy_code">Copy code</string>
+    <string name="signin_waiting">Waiting for you to confirm on GitHub</string>
+    <string name="signin_waiting_offline">No connection right now. Sign-in goes on once you are back online.</string>
+    <string name="signin_confirmed">Signed in. Loading your account…</string>
+    <string name="demo_title">Demo account</string>
+    <string name="demo_text">Made-up data, nothing is sent to GitHub</string>
+    <string name="layout_all_settings">All settings</string>
+    <string name="reason_comment">You took part</string>
+    <string name="snooze_back">Back %1$s</string>
+    <string name="inbox_cut">Only the newest %1$d notifications are loaded.</string>
+    <string name="inbox_cut_open">Older ones on the web</string>
+    <string name="comment_and_close">Comment and close</string>
+    <string name="comment_and_close_not_planned">Comment and close as not planned</string>
+    <string name="comment_and_reopen">Comment and reopen</string>
+    <string name="snack_sending_close">Sending comment and closing…</string>
+    <string name="snack_sending_reopen">Sending comment and reopening…</string>
+    <string name="selected_of">%1$d of %2$d</string>
+    <string name="live_run_result_channel">Run finished</string>
 </resources>

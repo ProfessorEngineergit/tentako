@@ -101,13 +101,13 @@ object ActionsDemo {
 
     fun annotations(repo: String, job: Job): List<Annotation> = if (job.state != RunState.FAILURE) emptyList() else listOf(
         Annotation(
-            "core/src/test/kotlin/io/example/ink/SvgTest.kt", 42, 42, AnnotationLevel.FAILURE, "SvgTest.rendersViewBox",
-            "expected:<24> but was:<0>", "${Hosts.web}/$repo/blob/3f2a9c1d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39/core/src/test/kotlin/io/example/ink/SvgTest.kt",
+            "src/test/kotlin/ink/SvgTest.kt", 13, 13, AnnotationLevel.FAILURE, "SvgTest.rendersViewBox",
+            "expected:<24> but was:<0>", "${Hosts.web}/$repo/blob/3f2a9c1d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39/src/test/kotlin/ink/SvgTest.kt",
         ),
         Annotation(".github", 0, 0, AnnotationLevel.FAILURE, null, "Process completed with exit code 1.", null),
         Annotation(
-            "app/build.gradle.kts", 12, 12, AnnotationLevel.WARNING, null, "'compileSdk' is deprecated",
-            "${Hosts.web}/$repo/blob/3f2a9c1d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39/app/build.gradle.kts",
+            "build.gradle.kts", 6, 6, AnnotationLevel.WARNING, null, "A newer version of org.jetbrains:markdown is available",
+            "${Hosts.web}/$repo/blob/3f2a9c1d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39/build.gradle.kts",
         ),
     )
 
@@ -200,8 +200,8 @@ object ActionsDemo {
                     add("\u001B[31;1mFAILED\u001B[0m io.example.ink.SvgTest > rendersViewBox()")
                     add("    java.lang.AssertionError: expected:<24> but was:<0>")
                     add("        at org.junit.Assert.fail(Assert.java:89)")
-                    add("        at io.example.ink.SvgTest.rendersViewBox(SvgTest.kt:42)")
-                    add("##[warning]'compileSdk' is deprecated")
+                    add("        at io.example.ink.SvgTest.rendersViewBox(SvgTest.kt:13)")
+                    add("##[warning]A newer version of org.jetbrains:markdown is available")
                     add("\u001B[1m31 tests completed, 1 failed\u001B[0m")
                     add("> Task :core:test \u001B[38;5;196mFAILED\u001B[0m")
                     add("FAILURE: Build failed with an exception.")

@@ -82,4 +82,17 @@ class PeopleParseTest {
         assertEquals(listOf("octo/ink"), PeopleParse.foundRepos("""{"total_count":1,"items":[{"full_name":"octo/ink","stargazers_count":5}]}""").map { it.fullName })
         assertEquals(emptyList<RepoSummary>(), PeopleParse.foundRepos("{}"))
     }
+
+    @Test fun followed() {
+        val body = """{"data":{"u0":{"viewerIsFollowing":true,"viewerCanFollow":true},"u1":{"viewerIsFollowing":false,"viewerCanFollow":true},"u2":{"viewerIsFollowing":false,"viewerCanFollow":false},"u3":null}}"""
+        assertEquals(mapOf("ann" to true, "bob" to false), PeopleParse.followed(body, listOf("ann", "bob", "me", "gone")))
+    }
+
+    @Test fun gistCodeKeepsItsText() {
+        val text = "fun main() {\n\tprintln(1)\n}"
+        val coloured = highlighted(text, "a.kt", io.github.professorengineergit.tentako.features.repos.CodeColors.Dark)
+        assertEquals(text, coloured.text)
+        assertTrue(coloured.spanStyles.isNotEmpty())
+        assertTrue(highlighted(text, "notes", io.github.professorengineergit.tentako.features.repos.CodeColors.Dark).spanStyles.isEmpty())
+    }
 }

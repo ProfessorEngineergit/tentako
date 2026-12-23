@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.ui.PillField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -151,9 +152,9 @@ private fun TransferForm(repository: String, number: Int, meta: ThreadMeta, main
         }
     }
     Text(stringResource(R.string.issues_transfer_text))
-    OutlinedTextField(
-        value = query, onValueChange = { query = it }, singleLine = true, leadingIcon = { Icon(Icons.Filled.Search, null) },
-        placeholder = { Text(stringResource(R.string.issues_filter_items)) }, modifier = Modifier.fillMaxWidth(),
+    PillField(
+        value = query, onValueChange = { query = it }, leadingIcon = { Icon(Icons.Filled.Search, null) },
+        placeholder = stringResource(R.string.issues_filter_items), modifier = Modifier.fillMaxWidth(),
     )
     val list = repos
     when {
@@ -189,7 +190,7 @@ private fun TransferForm(repository: String, number: Int, meta: ThreadMeta, main
 @Composable
 private fun DuplicateForm(repository: String, number: Int, meta: ThreadMeta, unmark: Boolean, main: MainViewModel) {
     var text by rememberSaveable { mutableStateOf("") }
-    val other = text.trim().removePrefix("#").toIntOrNull()?.takeIf { it > 0 && it != number }
+    val other = IssueReference.parse(text, repository)?.takeIf { it.first.equals(repository, ignoreCase = true) }?.second?.takeIf { it > 0 && it != number }
     var found by remember { mutableStateOf<Pair<String, String>?>(null) }
     var looking by remember { mutableStateOf(false) }
     var missing by remember { mutableStateOf(false) }
@@ -217,8 +218,9 @@ private fun DuplicateForm(repository: String, number: Int, meta: ThreadMeta, unm
     Text(stringResource(if (unmark) R.string.issues_unmark_duplicate_text else R.string.issues_duplicate_text))
     OutlinedTextField(
         value = text, onValueChange = { text = it }, singleLine = true, label = { Text(stringResource(R.string.issues_duplicate_of)) },
-        prefix = { Text("#") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+        supportingText = { Text(stringResource(R.string.issues_find_hint)) }, modifier = Modifier.fillMaxWidth(),
     )
+    IssueMatches(repository, number, text) { text = "#${it.number}" }
     when {
         looking -> Text(stringResource(R.string.issues_looking), color = MaterialTheme.colorScheme.onSurfaceVariant)
         found != null -> Text("#$other ${found!!.second}", style = MaterialTheme.typography.titleSmall)

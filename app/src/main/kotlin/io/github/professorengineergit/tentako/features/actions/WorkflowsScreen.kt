@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.core.SavedFirst
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import io.github.professorengineergit.tentako.core.Hosts
@@ -9,7 +10,6 @@ import io.github.professorengineergit.tentako.ui.RefreshBox
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,8 +103,7 @@ class WorkflowsViewModel(val repository: String) : ViewModel() {
         local.update { it.copy(loading = true, problem = null) }
         viewModelScope.launch {
             try {
-                val loaded = ActionsData.workflows(repository, refresh)
-                local.update { it.copy(loaded = loaded, loading = false) }
+                SavedFirst.run(refresh, load = { ActionsData.workflows(repository, it) }) { loaded -> local.update { it.copy(loaded = loaded, loading = false) } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

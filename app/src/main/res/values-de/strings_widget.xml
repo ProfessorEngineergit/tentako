@@ -64,7 +64,7 @@
     <string name="widget_pulls_name">Pull Requests</string>
     <string name="widget_pulls_picker">Deine Pull Requests oder die, die auf dein Review warten</string>
     <string name="widget_ci_name">CI-Status</string>
-    <string name="widget_ci_picker">Der letzte Workflow-Lauf der Repositorys, die du auswählst</string>
+    <string name="widget_ci_picker">Wie es um die Workflows auf dem Standardbranch deiner Repositorys steht</string>
     <string name="widget_search_name">Gespeicherte Suche</string>
     <string name="widget_search_picker">Issues, Pull Requests oder Repositorys zu einer Suche, die du behältst</string>
     <string name="widget_actions_name">Schnellaktionen</string>
@@ -172,7 +172,6 @@
     <string name="widget_builder_tap_body">Tippen auf den Hintergrund</string>
     <string name="widget_builder_tap_badge">Tippen auf das Widget</string>
     <string name="widget_builder_taps_note">Zeilen und Schaltflächen öffnen immer, was sie zeigen.</string>
-    <string name="widget_builder_graph_taps">Tipp auf einen Teil der Grafik, um diese Wochen im Profil zu sehen.</string>
     <string name="widget_builder_refresh">Aktualisierung</string>
     <string name="widget_builder_refresh_note">Widgets, die dasselbe zeigen, teilen sich eine Anfrage. Unveränderte Antworten zählen nicht gegen GitHubs Limit.</string>
     <string name="widget_builder_refresh_graph">Beitragsgrafiken werden höchstens einmal pro Stunde abgefragt.</string>
@@ -238,4 +237,5 @@
     <string name="widgets_add">Widget hinzufügen</string>
     <string name="widgets_add_note">Android fragt, wo es hin soll, danach öffnet sich der Baukasten. Jede Art geht auch mehrmals, jedes Mal mit eigenem Aussehen.</string>
     <string name="widgets_add_by_hand">Deine Startbildschirm-App lässt andere Apps keine Widgets hinzufügen. Halte dort eine freie Stelle gedrückt, wähl Widgets und dann Tentako.</string>
+    <string name="widget_reason_comment">Dabei</string>
 </resources>

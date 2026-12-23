@@ -11,6 +11,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.layout.Alignment
@@ -19,7 +20,6 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -62,7 +62,7 @@ internal fun GraphWidgetContent(state: WidgetState) {
     }
     val logins = config.logins.ifEmpty { listOf(GraphConfig.ME) }
     val first = entries[logins.first()]
-    val bodyTap = tapAction(context, settings.bodyTap, profileTarget(first, kind), state.appWidgetId, interactive)
+    val bodyTap = tapAction(context, settings.bodyTap, profileTarget(logins.first(), first, kind), state.appWidgetId, interactive)
     WidgetSurface(bodyTap, padding = PADDING) {
         if (state.signedOut) {
             SignedOut()
@@ -111,7 +111,7 @@ private fun GraphBlock(
     val context = LocalContext.current
     val config = state.graph
     val kind = state.session
-    val profile = profileTarget(entry, kind)
+    val profile = profileTarget(login, entry, kind)
     val headerTap = tapAction(context, state.config.headerTap, profile, state.appWidgetId, state.interactive)
     val modifier = GlanceModifier.fillMaxWidth()
     val wanted = if (config.weeks >= 52) entry?.weeks?.size ?: 53 else config.weeks
@@ -163,7 +163,7 @@ private fun GraphBlock(
                 else Text(problem, style = WidgetText.meta(), maxLines = 2)
             }
         } else {
-            Graph(entry!!, ContributionGraph.split(weeks, strips), config.colors, width, graphHeight, name, columns, if (state.interactive && kind == Session.Kind.ACCOUNT) entry.login else null)
+            Graph(entry!!, ContributionGraph.split(weeks, strips), config.colors, width, graphHeight, name, columns, tapAction(context, state.config.bodyTap, profile, state.appWidgetId, state.interactive))
         }
     }
 }
@@ -177,8 +177,8 @@ private fun Graph(
     height: Float,
     name: String?,
     columns: Int,
-    /** when set, stretches of weeks open on GitHub */
-    tapLogin: String?,
+    /** each person's squares lead to that person */
+    onClick: Action?,
 ) {
     val context = LocalContext.current
     val gap = ContributionGraph.GAP
@@ -189,7 +189,7 @@ private fun Graph(
     val h = pitch * (7 - gap)
     val description = context.getString(R.string.widget_graph_description, name ?: context.getString(R.string.widget_you))
     val layers = ContributionGraph.layers(colors, GlanceTheme.colors)
-    Box(GlanceModifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    Box(GlanceModifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick) else it }, contentAlignment = Alignment.Center) {
         Column {
             strips.forEachIndexed { index, weeks ->
                 if (index > 0) Spacer(GlanceModifier.height(ContributionGraph.STRIP_GAP.dp))
@@ -207,18 +207,6 @@ private fun Graph(
                                 colorFilter = ColorFilter.tint(layer.color),
                             )
                         }
-                        if (tapLogin != null) {
-                            // widgets can't tell where in an image a tap landed,
-                            // so a few invisible tap targets cover the graph
-                            Row(GlanceModifier.size(stripWidth.dp, h.dp)) {
-                                ContributionGraph.segments(weeks).forEach { (from, to) ->
-                                    Box(
-                                        GlanceModifier.defaultWeight().fillMaxHeight()
-                                            .clickable(open(context, WidgetLinks.contributions(tapLogin, from, to))),
-                                    ) {}
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -235,9 +223,15 @@ private fun totalText(context: Context, count: Int, weeks: Int, all: Boolean, sh
     }
 }
 
-/** demo has no profile, opens the app instead */
-private fun profileTarget(entry: CalendarEntry?, kind: Session.Kind): WidgetTarget =
-    entry?.login?.takeIf { kind == Session.Kind.ACCOUNT }?.let(WidgetLinks::profile) ?: WidgetTarget.App
+/** the person, never just the app: your own page stands in while the name is still unknown */
+internal fun profileTarget(login: String, entry: CalendarEntry?, kind: Session.Kind): WidgetTarget {
+    val person = entry?.login?.ifEmpty { null } ?: login
+    return when {
+        kind == Session.Kind.SIGNED_OUT || kind == Session.Kind.GUEST -> WidgetTarget.App
+        kind == Session.Kind.DEMO || person == GraphConfig.ME -> WidgetTarget.Section(WidgetLinks.YOU)
+        else -> WidgetLinks.profile(person)
+    }
+}
 
 private const val PADDING = 14
 private const val HEADER = 24f

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import androidx.compose.ui.res.pluralStringResource
 import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.background
@@ -75,6 +76,15 @@ fun ReposSettingsScreen(main: MainViewModel) {
                         }
                     }
                 }
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    Text(stringResource(R.string.repos_set_arrow), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.repos_set_arrow_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(true to R.string.repos_set_arrow_repo, false to R.string.repos_set_arrow_folder).forEach { (out, label) ->
+                            FilterChip(selected = s.arrowLeavesCode == out, onClick = { set { it.copy(arrowLeavesCode = out) } }, label = { Text(stringResource(label)) })
+                        }
+                    }
+                }
                 Toggle(R.string.repos_set_double_tap, R.string.repos_set_double_tap_summary, s.doubleTapUp) { v -> set { it.copy(doubleTapUp = v) } }
                 SectionHeader(stringResource(R.string.repos_set_search))
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
@@ -87,6 +97,17 @@ fun ReposSettingsScreen(main: MainViewModel) {
                 }
                 Toggle(R.string.repos_set_section_bar, R.string.repos_set_section_bar_summary, s.sectionBar) { v -> set { it.copy(sectionBar = v) } }
                 Toggle(R.string.repos_set_history, R.string.repos_set_history_summary, s.keepHistory) { v -> set { it.copy(keepHistory = v) } }
+                val history by ReposHistory.state.collectAsStateWithLifecycle()
+                if (history.cleared.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.repos_recent_cleared_title), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            pluralStringResource(R.plurals.repos_recent_cleared_until, history.cleared.size, history.cleared.size, android.text.format.DateUtils.formatDateTime(androidx.compose.ui.platform.LocalContext.current, history.clearedAt + ReposHistory.KEEP_CLEARED_DAYS * 24 * 3_600_000L, android.text.format.DateUtils.FORMAT_SHOW_DATE)),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(onClick = { ReposHistory.restoreVisited(); Snacks.show(Snack(R.string.repos_recent_restored)) }) { Text(stringResource(R.string.repos_recent_restore)) }
+                }
                 Row(Modifier.padding(horizontal = 12.dp)) {
                     TextButton(onClick = { ReposHistory.clearHistory(); Snacks.show(Snack(R.string.repos_history_cleared)) }) { Text(stringResource(R.string.repos_clear_history)) }
                     TextButton(onClick = { ReposHistory.clearPins(); Snacks.show(Snack(R.string.repos_pins_cleared)) }) { Text(stringResource(R.string.repos_clear_pins)) }

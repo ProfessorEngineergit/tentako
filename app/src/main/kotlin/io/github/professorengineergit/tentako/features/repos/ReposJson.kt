@@ -18,7 +18,7 @@ import kotlinx.serialization.json.jsonPrimitive
 object ReposJson {
     private val json = GitHubApi.decoder
 
-    private fun time(iso: String?): Long? = iso?.let { runCatching { GitHubApi.time(it) }.getOrNull() }
+    internal fun time(iso: String?): Long? = iso?.let { runCatching { GitHubApi.time(it) }.getOrNull() }
 
     fun repo(body: String): Repo = json.decodeFromString<RepoDto>(body).let { d ->
         Repo(
@@ -63,6 +63,13 @@ object ReposJson {
         json.decodeFromString<Map<String, Long>>(body).entries.sortedByDescending { it.value }.map { it.key to it.value }
 
     /** array = folder, object = single file */
+    /** every file below, without the folders */
+    fun tree(body: String): FileTree = json.decodeFromString<TreeDto>(body).let { d -> FileTree(d.tree.filter { it.type == "blob" }.map { it.path }, d.truncated) }
+
+    @Serializable private class TreeDto(val tree: List<Node> = emptyList(), val truncated: Boolean = false) {
+        @Serializable class Node(val path: String, val type: String = "")
+    }
+
     fun contents(body: String): Contents {
         val element = json.parseToJsonElement(body)
         if (element is JsonArray) {
@@ -247,6 +254,12 @@ object ReposJson {
         val issues = (repo["issues"] as JsonObject)["totalCount"]!!.jsonPrimitive.intOrNull ?: 0
         val pulls = (repo["pullRequests"] as JsonObject)["totalCount"]!!.jsonPrimitive.intOrNull ?: 0
         issues to pulls
+    }.getOrNull()
+
+    fun totals(body: String): Pair<Int, Int>? = runCatching {
+        val viewer = json.parseToJsonElement(body).jsonObject["data"]!!.jsonObject["viewer"]!!.jsonObject
+        fun count(name: String) = viewer[name]!!.jsonObject["totalCount"]!!.jsonPrimitive.intOrNull!!
+        count("starredRepositories") to count("repositories")
     }.getOrNull()
 
     // aliased repository() results, nulls skipped

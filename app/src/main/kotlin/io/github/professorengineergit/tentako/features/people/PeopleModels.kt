@@ -187,6 +187,13 @@ data class Discussion(
     val edited: Boolean = false,
     /** may write although it is locked */
     val canWrite: Boolean = false,
+    val closed: Boolean = false,
+    /** RESOLVED, OUTDATED or DUPLICATE */
+    val closeReason: String? = null,
+    val viewerCanUpdate: Boolean = false,
+    val viewerCanClose: Boolean = false,
+    val viewerCanReopen: Boolean = false,
+    val viewerCanDelete: Boolean = false,
 ) {
     val url get() = "${Hosts.web}/$repository/discussions/$number"
 }
@@ -372,6 +379,14 @@ object PeopleParse {
         viewerCanDelete = n.at("viewerCanDelete").b(),
     )
 
+    fun followed(body: String, logins: List<String>): Map<String, Boolean> {
+        val data = root(body).at("data").o()
+        return logins.withIndex().mapNotNull { (i, login) ->
+            val user = data.at("u$i").o()?.takeIf { it.at("viewerCanFollow").b() || it.at("viewerIsFollowing").b() } ?: return@mapNotNull null
+            login to user.at("viewerIsFollowing").b()
+        }.toMap()
+    }
+
     fun discussion(body: String, repository: String): Discussion? {
         val d = root(body).at("data", "repository", "discussion").o() ?: return null
         val poll = d.at("poll").o()?.let { p ->
@@ -407,6 +422,12 @@ object PeopleParse {
             missing = missing,
             viewerCanReact = d.at("viewerCanReact").b(),
             edited = d.at("lastEditedAt").s() != null,
+            closed = d.at("closed").b(),
+            closeReason = d.at("stateReason").s(),
+            viewerCanUpdate = d.at("viewerCanUpdate").b(),
+            viewerCanClose = d.at("viewerCanClose").b(),
+            viewerCanReopen = d.at("viewerCanReopen").b(),
+            viewerCanDelete = d.at("viewerCanDelete").b(),
             canWrite = root(body).at("data", "repository", "viewerPermission").s() in setOf("ADMIN", "MAINTAIN", "WRITE"),
         )
     }

@@ -7,8 +7,7 @@
 The free and open source alternative to the GitHub mobile app: fast, no forced Copilot tab, no
 tracking, and the things people have asked GitHub for over the years.
 
-**Status: 1.6.** Writing to GitHub has had little testing with real accounts so
-far, so please open an issue if you find a bug.
+**Status: 1.6.** Please open an issue if you find a bug.
 
 <p>
   <img src="docs/screenshots/arrange.gif" width="260" alt="Dragging tabs into and out of the tab bar">
@@ -25,7 +24,7 @@ far, so please open an issue if you find a bug.
   CI status, any search. The settings list the ones on your home screen and add new ones
 
   <img src="docs/screenshots/widgets.png" width="300" alt="Contribution graph, inbox and shortcut widgets">
-- **Inbox:** "needs you" first, swipe for done or read (the row crumbles into a coloured grid you
+- **Inbox:** "needs you" first, swipe for done or read (the row crumbles into a colored grid you
   can tune), long press to select several, mute, filters, undo, snooze, works offline, system
   notifications with reply and actions
 - **Several accounts:** switch at the top of the You tab, and one inbox for all of them.

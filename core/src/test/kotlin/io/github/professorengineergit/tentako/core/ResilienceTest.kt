@@ -51,6 +51,23 @@ class ResilienceTest {
         assertNull(second.stale)
     }
 
+    @Test fun searchesAreKeptButAlwaysAskedAgain() = runTest {
+        fun search(title: String) = MockResponse.Builder().code(200).addHeader("Cache-Control", "no-cache")
+            .body("""{"total_count":1,"items":[{"number":1,"title":"$title","state":"open","updated_at":"2026-01-02T03:04:05Z",
+                "repository_url":"https://api.github.com/repos/o/r","html_url":"https://github.com/o/r/issues/1","user":{"login":"a"}}]}""").build()
+        val path = "/search/issues?q=x"
+        server.enqueue(search("one"))
+        server.enqueue(search("two"))
+        fun title(body: String) = body.substringAfter("title\":\"").substringBefore('"')
+        assertEquals("one", api.read(path, parse = ::title).value)
+        assertEquals("one", withContext(SavedOnly()) { api.read(path, parse = ::title) }.value)
+        assertEquals("two", api.read(path, parse = ::title).value)
+        server.close()
+        val offline = api.read(path, refresh = true, parse = ::title)
+        assertEquals("two", offline.value)
+        assertEquals(Staleness.OFFLINE, offline.stale)
+    }
+
     @Test fun withoutAConnectionTheSavedCopyIsShown() = runTest {
         server.enqueue(ok(notification))
         api.notifications(includeRead = true)

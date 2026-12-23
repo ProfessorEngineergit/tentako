@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.background.checkNow
+import io.github.professorengineergit.tentako.background.BackgroundSync
 import io.github.professorengineergit.tentako.widget.Widgets
 import kotlinx.coroutines.currentCoroutineContext
 import io.github.professorengineergit.tentako.core.SavedOnly
@@ -59,6 +61,13 @@ data class InboxState(
     val unread: Int = 0,
     /** ignores the filter, for the dashboard */
     val active: List<Notification> = emptyList(),
+    /** all that are not done, read and snoozed ones too */
+    val listed: List<Notification> = emptyList(),
+    val snoozed: Set<String> = emptySet(),
+    /** thread id -> back at */
+    val snoozedUntil: Map<String, Long> = emptyMap(),
+    /** GitHub has older ones that are not loaded */
+    val cut: Boolean = false,
     val fetchedAt: Long? = null,
     val stale: Staleness? = null,
     val loading: Boolean = false,
@@ -66,7 +75,13 @@ data class InboxState(
     val problem: Problem? = null,
     /** other accounts whose notifications could not be loaded */
     val missing: List<String> = emptyList(),
-)
+) {
+    /** the entry of a thread, of the account that is active */
+    fun entryOf(repository: String, number: Int): Notification? =
+        listed.firstOrNull { it.account == null && it.number == number && it.repository.equals(repository, ignoreCase = true) }
+
+    fun isSnoozed(item: Notification): Boolean = item.id in snoozed
+}
 
 /**
  * Local marks GitHub's list may not have yet, thread id -> state of the thread they were made for.
@@ -104,8 +119,8 @@ class InboxViewModel : ViewModel() {
     private var job: Job? = null
 
     val state: StateFlow<InboxState> = combine(
-        local, graph.outbox.state, combine(graph.snoozes.state, woken) { _, _ -> }, graph.settings.state, graph.doneThreads.state,
-    ) { l, outbox, _, settings, done ->
+        local, graph.outbox.state, combine(graph.snoozes.state, woken) { untils, _ -> untils }, graph.settings.state, graph.doneThreads.state,
+    ) { l, outbox, untils, settings, done ->
         // refused ones did not work, their threads are back
         fun waiting(kind: Outbox.Kind) = outbox.filter { it.kind == kind && it.error == null && it.threadId != null }.associate { it.threadId!! to it.createdAt }
         val pendingDone = waiting(Outbox.Kind.DONE)
@@ -121,7 +136,7 @@ class InboxViewModel : ViewModel() {
             InboxFilter.REVIEWS -> active.filter { it.reason == Reason.REVIEW_REQUESTED }
             InboxFilter.MENTIONS -> active.filter { it.reason == Reason.MENTION }
             InboxFilter.ASSIGNED -> active.filter { it.reason == Reason.ASSIGN }
-            InboxFilter.MINE -> active.filter { it.reason == Reason.AUTHOR }
+            InboxFilter.MINE -> active.filter { it.reason == Reason.AUTHOR || it.reason == Reason.COMMENT }
             InboxFilter.CI -> active.filter { it.reason == Reason.CI }
             InboxFilter.WATCHING -> active.filter { it.reason == Reason.SUBSCRIBED || it.reason == Reason.OTHER }
             InboxFilter.SNOOZED -> snoozed
@@ -148,6 +163,10 @@ class InboxViewModel : ViewModel() {
             counts = InboxFilter.entries.associateWith { f -> pick(f).count { it.unread || f == InboxFilter.SNOOZED } },
             unread = active.count { it.unread },
             active = active,
+            listed = all,
+            snoozed = snoozed.mapTo(HashSet()) { it.id },
+            snoozedUntil = untils,
+            cut = (l.others.values + listOf(l.own?.value.orEmpty())).any { it.size >= LIST_LIMIT },
             fetchedAt = l.own?.fetchedAt,
             stale = l.own?.stale,
             loading = l.loading,
@@ -204,12 +223,22 @@ class InboxViewModel : ViewModel() {
 
     fun setFilter(filter: InboxFilter) = local.update { it.copy(filter = filter) }
 
-    /** without [refresh] nothing happens while a load is on its way */
-    fun load(refresh: Boolean) {
+    /** while the app is open: ask as often as GitHub allows, nothing on screen moves unless something is new */
+    fun poll() {
+        val at = local.value.own?.fetchedAt ?: return
+        if (job?.isActive == true || System.currentTimeMillis() - at < pollMs) return
+        load(refresh = true, quiet = true)
+    }
+
+    val pollMs: Long get() = graph.api.pollIntervalSeconds.coerceAtLeast(60) * 1000L
+
+    /** without [refresh] nothing happens while a load is on its way. [quiet]: no spinner, and a failure changes nothing */
+    fun load(refresh: Boolean, quiet: Boolean = false) {
         if (graph.session.state.value == Session.Kind.SIGNED_OUT) return
         if (!refresh && job?.isActive == true) return
         job?.cancel()
-        local.update { it.copy(loading = true, problem = null) }
+        val before = local.value.items
+        if (!quiet) local.update { it.copy(loading = true, problem = null) }
         job = viewModelScope.launch {
             try {
                 if (graph.session.demo) {
@@ -256,11 +285,13 @@ class InboxViewModel : ViewModel() {
                     shade(whole, complete)
                     Widgets.onInboxLoaded()
                 }
-                states(l)
+                if (!quiet || l.items != before) states(l)
+                // the check knows what is worth a notification and what was announced already
+                if (quiet && graph.settings.value.backgroundMinutes > 0 && Arrivals.any(before, l.items)) BackgroundSync.checkNow(graph.context)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                local.update { it.copy(loading = false, problem = e.problem(graph.context)) }
+                local.update { if (quiet) it.copy(loading = false) else it.copy(loading = false, problem = e.problem(graph.context)) }
             }
         }
     }
@@ -315,17 +346,7 @@ class InboxViewModel : ViewModel() {
     /** real ones come back when the outbox cancels them */
     private fun unhideDemo(ids: Set<String>) = local.update { it.copy(demoDone = it.demoDone - ids) }
 
-    fun done(item: Notification) {
-        hide(listOf(item))
-        val pending = if (graph.session.demo) null else graph.outbox.add(Outbox.Kind.DONE, undoMillis, threadId = item.id, account = item.account)
-        val undo = {
-            // too late once sent, GitHub can't undo done
-            if (pending == null || graph.outbox.cancel(pending.id) != null) unhideDemo(setOf(item.id))
-            else Snacks.show(Snack(R.string.too_late_to_undo))
-        }
-        if (graph.session.demo || undoMillis > 0) Snacks.show(Snack(R.string.snack_done, action = R.string.undo, onAction = { undo() }))
-        shade()
-    }
+    fun done(item: Notification) = done(listOf(item))
 
     fun read(item: Notification) {
         if (!item.unread) return
@@ -337,25 +358,44 @@ class InboxViewModel : ViewModel() {
 
     fun snooze(item: Notification, until: Long) {
         graph.snoozes.snooze(item, until)
-        Snacks.show(Snack(R.string.snack_snoozed, listOf(clock(graph.context, until)), R.string.undo) { graph.snoozes.wake(item.id) })
+        Snacks.show(Snack(R.string.snack_snoozed, listOf(backAt(graph.context, until)), R.string.undo) { graph.snoozes.wake(item.id) })
         shade()
     }
 
-    fun wake(item: Notification) = graph.snoozes.wake(item.id)
+    /** back in the inbox before its time */
+    fun wake(items: List<Notification>) {
+        val before = items.mapNotNull { item -> graph.snoozes.state.value[item.id]?.let { item to it } }
+        if (before.isEmpty()) return
+        before.forEach { (item, _) -> graph.snoozes.wake(item.id) }
+        Snacks.show(Snack(R.plurals.snack_woken, action = R.string.undo, quantity = before.size) { before.forEach { (item, until) -> graph.snoozes.snooze(item, until) } })
+    }
 
-    /** one undo for all */
+    /** what the message on show takes back: id in the outbox (demo: of the thread) */
+    private class Round(val snack: Snack, val ids: Set<String>)
+
+    private var round: Round? = null
+
+    /** one undo for all, and for the ones done just before while their message still shows */
     fun done(items: List<Notification>) {
         if (items.isEmpty()) return
-        val ids = items.map { it.id }.toSet()
         hide(items)
-        val pending = if (graph.session.demo) emptyList() else graph.outbox.together { items.map { graph.outbox.add(Outbox.Kind.DONE, undoMillis, threadId = it.id, account = it.account) } }
-        val undo = {
-            val cancelled = pending.mapNotNull { graph.outbox.cancel(it.id)?.threadId }.toSet()
-            val back = if (graph.session.demo) ids else cancelled
-            unhideDemo(back)
-            if (back.size < ids.size) Snacks.show(Snack(R.string.too_late_to_undo))
-        }
-        Snacks.show(Snack(R.plurals.snack_done_many, action = if (graph.session.demo || undoMillis > 0) R.string.undo else null, onAction = { undo() }, quantity = items.size))
+        val demo = graph.session.demo
+        val sent = if (demo) items.map { it.id } else graph.outbox.together { items.map { graph.outbox.add(Outbox.Kind.DONE, undoMillis, threadId = it.id, account = it.account).id } }
+        if (demo || undoMillis > 0) {
+            val before = round?.takeIf { it.snack === Snacks.current.value?.snack }?.ids.orEmpty()
+            // the earlier ones wait as long as the message that takes them back
+            val ids = (if (demo || before.isEmpty()) before else graph.outbox.hold(before, undoMillis)) + sent
+            val undo = {
+                round = null
+                if (demo) unhideDemo(ids)
+                // too late once sent, GitHub can't undo done
+                else if (ids.count { graph.outbox.cancel(it) != null } < ids.size) Snacks.show(Snack(R.string.too_late_to_undo))
+            }
+            val snack = if (ids.size == 1) Snack(R.string.snack_done, action = R.string.undo, onAction = undo)
+            else Snack(R.plurals.snack_done_many, action = R.string.undo, onAction = undo, quantity = ids.size)
+            round = Round(snack, ids)
+            Snacks.show(snack)
+        } else if (items.size > 1) Snacks.show(Snack(R.plurals.snack_done_many, quantity = items.size))
         shade()
     }
 
@@ -368,7 +408,7 @@ class InboxViewModel : ViewModel() {
 
     fun snooze(items: List<Notification>, until: Long) {
         items.forEach { graph.snoozes.snooze(it, until) }
-        Snacks.show(Snack(R.string.snack_snoozed, listOf(clock(graph.context, until)), R.string.undo) { items.forEach { graph.snoozes.wake(it.id) } })
+        Snacks.show(Snack(R.string.snack_snoozed, listOf(backAt(graph.context, until)), R.string.undo) { items.forEach { graph.snoozes.wake(it.id) } })
         shade()
     }
 
@@ -393,8 +433,16 @@ class InboxViewModel : ViewModel() {
         shade()
     }
 
-    private companion object {
+    internal companion object {
         // three pages of 50
         const val LIST_LIMIT = 150
+    }
+}
+
+internal object Arrivals {
+    /** something unread is there that was not, or that moved on */
+    fun any(before: List<Notification>, now: List<Notification>): Boolean {
+        val known = before.filter { it.unread }.associate { (it.account to it.id) to it.updatedAt }
+        return now.any { it.unread && known[it.account to it.id].let { at -> at == null || at < it.updatedAt } }
     }
 }
