@@ -55,6 +55,7 @@ android {
                 it.systemProperty("roborazzi.test.record", "true")
                 it.systemProperty("tentako.screenshots", providers.gradleProperty("screenshots").isPresent.toString())
                 it.maxHeapSize = "3g"
+                it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
             }
         }
     }

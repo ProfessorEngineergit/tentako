@@ -27,6 +27,13 @@ jobs:
           path: app/build/outputs/apk/fdroid/debug/*.apk
           retention-days: 14
       - run: ./gradlew :core:test :app:testFdroidDebugUnitTest :app:lintFdroidDebug
+      # a crash in the background only shows in full in here
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results
+          path: "*/build/test-results/**/*.xml"
+          retention-days: 14
 
   # minified build on an emulator, R8 breakage only shows at runtime
   smoke:
