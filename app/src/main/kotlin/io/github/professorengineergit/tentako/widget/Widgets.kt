@@ -1,6 +1,7 @@
 package io.github.professorengineergit.tentako.widget
 
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.os.Build
 import androidx.core.content.edit
@@ -42,8 +43,6 @@ object Widgets {
         WidgetKind.ACTIONS -> ActionsWidget()
     }
 
-    fun widgetClass(kind: WidgetKind): Class<out GlanceAppWidget> = widget(kind).javaClass
-
     private val receivers: Map<WidgetKind, Class<out GlanceAppWidgetReceiver>> = mapOf(
         WidgetKind.GRAPH to ContributionWidgetReceiver::class.java,
         WidgetKind.INBOX to InboxWidgetReceiver::class.java,
@@ -56,6 +55,10 @@ object Widgets {
     )
 
     fun receiver(kind: WidgetKind): Class<out GlanceAppWidgetReceiver> = receivers.getValue(kind)
+
+    /** from Android, by receiver. Glance goes by the widget's class, and a minified build has only one for all kinds */
+    fun ids(context: Context, kind: WidgetKind): List<Int> =
+        runCatching { AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, receiver(kind))) }.getOrNull()?.toList().orEmpty()
 
     /** from the receiver Android has for the id */
     fun kindOf(context: Context, appWidgetId: Int): WidgetKind? {

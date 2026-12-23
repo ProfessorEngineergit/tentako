@@ -79,6 +79,28 @@ done
 adb shell input tap $((W / 2)) $((H / 3)); sleep 3; shot 09-thread
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
+# two widgets: each keeps its kind when the inbox redraws, and their buttons work
+on_screen() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1; grep -q "\"$1\"" "$OUT/ui.xml"; }
+tap "You" && tap "Settings" && tap "Widgets"
+tap "Contribution graph" && tap "Add to home screen"; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 2
+on_screen "On your home screen" || adb shell input keyevent KEYCODE_BACK; sleep 2
+tap "GitHub inbox" && tap "Add to home screen"; sleep 2
+adb shell input keyevent KEYCODE_HOME; sleep 5
+shot 10-widgets
+adb shell am kill $PKG; sleep 2
+# the first tap asks, the second one does it
+tap "Mark all as read"; adb shell input tap $point; sleep 8
+shot 11-widgets-read
+for widget in "Contribution graph of demo" "Inbox"; do
+  on_screen "$widget" || { echo "::error::Widget \"$widget\" is gone"; fail=1; }
+done
+if adb logcat -d -s GlanceAppWidget:E | grep -q "Exception"; then
+  echo "::error::A widget failed"
+  adb logcat -d -s GlanceAppWidget:E | head -20
+  fail=1
+fi
+
 if crashed || ! adb shell pidof $PKG >/dev/null; then
   echo "::error::Tentako crashed"
   adb logcat -d -b crash | tee "$OUT/crash.txt"

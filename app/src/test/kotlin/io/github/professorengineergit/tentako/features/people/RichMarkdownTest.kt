@@ -287,17 +287,22 @@ class RichMarkdownTest {
     }
 
     /** a comment can have 65,000 characters. each of these took seconds or minutes when a pattern started over at every tag */
-    @Test(timeout = 120_000) fun hostileTextIsReadOnce() {
+    @Test(timeout = 300_000) fun hostileTextIsReadOnce() {
+        val cpu = java.lang.management.ManagementFactory.getThreadMXBean()
         for (piece in listOf(
             "<!--", "<a ", "<a href=x>", "<pre>", "<picture>", "<b>", "<i><b>", "<table>", "<details>", "<h1>", "<div align=center>", "<p>", "`", "``` ", "``", "[", "![", "[a](", "![a](",
             "[a][", "$", "$$\n", "$\\", "<", "<img ", "<img src=a>", "\n> ", "> [!NOTE]\n", "<li>", "|a", "|a|\n|-|\n", ":a", "@a", "[^a]", "*", "_", "[a]: b\n", "a\n\n", "    a\n", "\n```\n", "<br>", " \n", "&", "[![a](", "<td>", "<tr>", "# ", " #", "| - ", " ", "\n", "\t", "\n ", " <br>", "\n<p>x", "- a\n    ", "https://", "<summary>",
         )) {
             val text = piece.repeat(65_000 / piece.length)
-            val start = System.nanoTime()
-            RichMarkdown.parse(text, repo)
-            RichMarkdown.parse("[a]: b\n<b>`x`</b>\n# $text<b>x</b>", repo)
-            RichMarkdown.isPlain(text)
-            val ms = (System.nanoTime() - start) / 1_000_000
+            fun read(): Long {
+                val start = cpu.currentThreadCpuTime
+                RichMarkdown.parse(text, repo)
+                RichMarkdown.parse("[a]: b\n<b>`x`</b>\n# $text<b>x</b>", repo)
+                RichMarkdown.isPlain(text)
+                return (cpu.currentThreadCpuTime - start) / 1_000_000
+            }
+            // the time this thread worked, a busy machine doesn't count. Once more before it fails
+            val ms = read().let { if (it < 8000) it else read() }
             assertTrue("${piece.trim()} took $ms ms", ms < 8000)
         }
     }

@@ -1,0 +1,3 @@
+Korrekturen für die Widgets.
+
+Ein Widget wird nicht mehr zu einem anderen, wenn man die App verlässt, und die Knöpfe „Aktualisieren“ und „Alle als gelesen“ gehen wieder. Formeln mit eigenen Befehlen werden richtig angezeigt.

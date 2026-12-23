@@ -175,7 +175,7 @@ internal object HomeScreen {
     fun placed(context: Context): List<Placed> {
         val manager = AppWidgetManager.getInstance(context)
         return WidgetKind.entries.flatMap { kind ->
-            runCatching { manager.getAppWidgetIds(ComponentName(context, Widgets.receiver(kind))) }.getOrNull()?.toList().orEmpty().map { id ->
+            Widgets.ids(context, kind).map { id ->
                 val options = manager.getAppWidgetOptions(id)
                 val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
                 val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)

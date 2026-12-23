@@ -1,0 +1,3 @@
+Fixes for the widgets.
+
+A widget no longer turns into another one after you leave the app, and the buttons for refresh and mark all as read work again. Formulas that define their own commands show up properly.

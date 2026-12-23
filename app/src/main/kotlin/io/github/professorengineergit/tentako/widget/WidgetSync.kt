@@ -3,8 +3,6 @@ package io.github.professorengineergit.tentako.widget
 import android.content.Context
 import android.os.Build
 import androidx.core.content.edit
-import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.updateAll
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -67,10 +65,7 @@ object WidgetSync {
         fun all() = byKind.flatMap { (kind, ids) -> ids.map { WidgetStore.settings(it, kind) } }
     }
 
-    private suspend fun placed(context: Context): Placed {
-        val manager = GlanceAppWidgetManager(context)
-        return Placed(WidgetKind.entries.associateWith { kind -> manager.getGlanceIds(Widgets.widgetClass(kind)).map(manager::getAppWidgetId) })
-    }
+    private fun placed(context: Context) = Placed(WidgetKind.entries.associateWith { Widgets.ids(context, it) })
 
     suspend fun refresh(context: Context, force: Boolean = false) = lock.withLock {
         WidgetStore.load(context)
@@ -354,10 +349,10 @@ object WidgetSync {
     }
 
     suspend fun updateWidgets(context: Context, kinds: Collection<WidgetKind> = WidgetKind.entries) {
-        kinds.map(Widgets::widget).forEach { it.updateAll(context) }
+        for (kind in kinds) for (id in Widgets.ids(context, kind)) Widgets.update(context, kind, id)
     }
 
-    suspend fun anyWidgets(context: Context): Boolean = !placed(context).isEmpty
+    fun anyWidgets(context: Context): Boolean = !placed(context).isEmpty
 
     /** keeps the timing if nothing changed */
     fun schedule(context: Context, minutes: Long = 60) {
