@@ -8,6 +8,8 @@
     <string name="threads_open_repository">打开仓库</string>
     <string name="threads_refresh_failed">刷新失败：%1$s</string>
     <string name="threads_newest_comment">跳到最新评论</string>
+    <!-- followed by a picture of a robot -->
+    <string name="work_without">隐藏</string>
     <string name="work_no_bots">隐藏机器人</string>
     <plurals name="thread_left_out">
         <item quantity="other">中间约有 %d 条评论未加载。</item>

@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.core.ItemState
+import io.github.professorengineergit.tentako.core.WorkItem
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -110,5 +112,21 @@ class ShellStateTest {
     @Test fun bothHubsAskForReviewsAndOwnPullRequestsAlike() {
         assertEquals(WorkTab.REVIEWS.query, PullsTab.REVIEW.query)
         assertEquals(WorkTab.MINE.query, PullsTab.CREATED.query)
+    }
+
+    // an own pull request asks nobody for a review, and one by somebody else in an own repository may not name us
+    @Test fun hubsOpenWithEverythingThatConcernsMe() {
+        assertEquals(PullsTab.ALL, PullsTab.entries.first())
+        assertEquals(WorkTab.ALL, WorkTab.entries.first())
+        assertEquals("is:open is:pr archived:false (involves:@me OR user:ann)", withOwnRepos(PullsTab.ALL.query, "ann", null))
+        assertEquals(PullsTab.ALL.query, withOwnRepos(PullsTab.ALL.query, "ann", "git.example.com"))
+        assertEquals(PullsTab.CREATED.query, withOwnRepos(PullsTab.CREATED.query, "ann", null))
+    }
+
+    @Test fun botsAreKnownByNameOrKind() {
+        fun by(author: String, bot: Boolean) = WorkItem("o/r", 1, "t", ItemState.OPEN, true, author, 0, 0, "", bot).byBot
+        assertTrue(by("dependabot[bot]", false))
+        assertTrue(by("Copilot", true))
+        assertFalse(by("ann", false))
     }
 }

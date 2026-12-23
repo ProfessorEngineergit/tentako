@@ -8,6 +8,8 @@
     <string name="threads_open_repository">Repository öffnen</string>
     <string name="threads_refresh_failed">Aktualisieren fehlgeschlagen: %1$s</string>
     <string name="threads_newest_comment">Zum neuesten Kommentar</string>
+    <!-- followed by a picture of a robot -->
+    <string name="work_without">Ohne</string>
     <string name="work_no_bots">Ohne Bots</string>
     <plurals name="thread_left_out">
         <item quantity="one">Dazwischen fehlt etwa %d Kommentar.</item>

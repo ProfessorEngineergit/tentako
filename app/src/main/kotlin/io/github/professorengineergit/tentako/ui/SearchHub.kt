@@ -1,5 +1,10 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Row
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,6 +83,10 @@ internal fun Found.with(next: Loaded<List<WorkItem>>): Found = found(listOf(next
     Found(Loaded(all, minOf(loaded.fetchedAt, next.fetchedAt), loaded.stale ?: next.stale), pages + 1, page.end || (pages + 1) * GitHubApi.SEARCH_PAGE >= 1_000)
 }
 
+/** what somebody opens in our own repositories concerns us too. Other servers may not know OR */
+internal fun withOwnRepos(query: String, login: String?, server: String?): String =
+    if (login == null || server != null) query else query.replace("involves:@me", "(involves:@me OR user:$login)")
+
 data class SearchState<T>(
     val tab: T,
     val results: Map<T, Found> = emptyMap(),
@@ -146,7 +155,7 @@ open class SearchHubViewModel<T : SearchTab>(private val tabs: List<T>) : ViewMo
     }
 
     private suspend fun page(tab: T, page: Int, refresh: Boolean): Loaded<List<WorkItem>> =
-        (if (AppGraph.session.demo) Loaded(Demo.work(tab.query), System.currentTimeMillis(), null) else AppGraph.api.search(tab.query, refresh, page)).also { ThreadSeeds.putWork(it.value) }
+        (if (AppGraph.session.demo) Loaded(Demo.work(tab.query), System.currentTimeMillis(), null) else AppGraph.api.search(withOwnRepos(tab.query, AppGraph.login, AppGraph.session.active.value?.let(AppGraph.session::serverOf)), refresh, page)).also { ThreadSeeds.putWork(it.value) }
 
     // shown tab first, then the rest
     fun revalidate(refresh: Boolean, all: Boolean = false) {
@@ -225,16 +234,22 @@ internal fun <T> SearchHubScreen(
     ) { padding -> BehindBars(padding) {
         Column(Modifier.fillMaxSize().underBars(padding)) {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (bots) item {
+                    val text = stringResource(R.string.work_no_bots)
+                    FilterChip(
+                        selected = prefs.hideBots, onClick = { IssuesSettings.update { it.copy(hideBots = !it.hideBots) } }, shape = CircleShape,
+                        label = {
+                            Row(Modifier.clearAndSetSemantics { contentDescription = text }, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                                Text(stringResource(R.string.work_without))
+                                Icon(TentakoIcons.Robot, null, Modifier.size(18.dp))
+                            }
+                        },
+                    )
+                }
                 items(tabs) { tab ->
                     FilterChip(selected = state.tab == tab, onClick = { model.select(tab) }, label = {
                         Text(stringResource(tab.label) + shown[tab]?.size?.takeIf { it > 0 }?.let { " " + workCount(it, state.results[tab]?.end != false) }.orEmpty())
                     })
-                }
-                if (bots) item {
-                    FilterChip(
-                        selected = prefs.hideBots, onClick = { IssuesSettings.update { it.copy(hideBots = !it.hideBots) } },
-                        label = { Text(stringResource(R.string.work_no_bots)) },
-                    )
                 }
             }
             StaleBanner(result?.stale, result?.fetchedAt, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
@@ -280,7 +295,7 @@ private fun NextPage(pages: Int, busy: Boolean, problem: Problem?, onLoad: () ->
     }
 }
 
-internal val WorkItem.byBot get() = author.endsWith("[bot]")
+internal val WorkItem.byBot get() = bot || author.endsWith("[bot]")
 
 /** as many as are loaded, there may be more */
 internal fun workCount(shown: Int, end: Boolean): String = if (end) "$shown" else "$shown+"

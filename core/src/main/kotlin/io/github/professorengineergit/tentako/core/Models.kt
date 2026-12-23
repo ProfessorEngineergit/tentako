@@ -86,6 +86,8 @@ data class WorkItem(
     val updatedAt: Long,
     val comments: Int,
     val webUrl: String,
+    /** some bots have no "[bot]" in their name, like Copilot */
+    val bot: Boolean = false,
 )
 
 /** level 0-4, like the profile squares */

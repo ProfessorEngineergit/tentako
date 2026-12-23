@@ -38,8 +38,9 @@ import io.github.professorengineergit.tentako.features.repos.RepoSummary
 import io.github.professorengineergit.tentako.features.repos.ReposHistory
 import io.github.professorengineergit.tentako.features.repos.ReposSource
 
-/** each matches github.com/pulls */
+/** all but the first match github.com/pulls */
 enum class PullsTab(@get:StringRes override val label: Int, override val query: String) : SearchTab {
+    ALL(R.string.filter_all, "is:open is:pr archived:false involves:@me"),
     REVIEW(R.string.hub_pulls_review, "is:open is:pr archived:false review-requested:@me"),
     CREATED(R.string.hub_pulls_created, "is:open is:pr archived:false author:@me"),
     ASSIGNED(R.string.hub_pulls_assigned, "is:open is:pr archived:false assignee:@me"),
