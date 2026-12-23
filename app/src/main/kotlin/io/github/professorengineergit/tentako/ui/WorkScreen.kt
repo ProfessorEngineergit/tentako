@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import io.github.professorengineergit.tentako.R
 
 enum class WorkTab(@get:StringRes override val label: Int, override val query: String) : SearchTab {
+    ALL(R.string.filter_all, "is:open archived:false involves:@me"),
     REVIEWS(R.string.work_reviews, "is:open is:pr archived:false review-requested:@me"),
     MINE(R.string.work_mine, "is:open is:pr archived:false author:@me"),
     ASSIGNED(R.string.work_assigned, "is:open archived:false assignee:@me"),

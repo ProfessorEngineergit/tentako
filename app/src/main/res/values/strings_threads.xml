@@ -8,6 +8,8 @@
     <string name="threads_open_repository">Open repository</string>
     <string name="threads_refresh_failed">Could not refresh: %1$s</string>
     <string name="threads_newest_comment">Go to the newest comment</string>
+    <!-- followed by a picture of a robot -->
+    <string name="work_without">No</string>
     <string name="work_no_bots">Without bots</string>
     <plurals name="thread_left_out">
         <item quantity="one">About %d comment in between is not loaded.</item>

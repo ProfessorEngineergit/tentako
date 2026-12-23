@@ -165,6 +165,8 @@ class GitHubApi(
             .addQueryParameter("q", query)
             .addQueryParameter("sort", "updated")
             .addQueryParameter("per_page", "$SEARCH_PAGE")
+            // without it GitHub refuses brackets and OR
+            .apply { if (" OR " in query) addQueryParameter("advanced_search", "true") }
             .apply { if (page > 1) addQueryParameter("page", "$page") }
             .build().toString()
         val answer = get(url, refresh, JSON)
@@ -179,6 +181,7 @@ class GitHubApi(
                 updatedAt = millis(dto.updatedAt),
                 comments = dto.comments,
                 webUrl = dto.htmlUrl,
+                bot = dto.user?.type == "Bot",
             )
         }
         return Loaded(items, answer.receivedAt, answer.stale)
@@ -536,7 +539,7 @@ class GitHubApi(
         @SerialName("latest_comment_url") val latestCommentUrl: String? = null,
     )
     @Serializable private data class RepositoryDto(@SerialName("full_name") val fullName: String)
-    @Serializable private data class UserDto(val login: String)
+    @Serializable private data class UserDto(val login: String, val type: String? = null)
     @Serializable private data class LabelDto(val name: String, val color: String = "888888")
     @Serializable private data class PullRequestRef(@SerialName("merged_at") val mergedAt: String? = null)
     @Serializable private data class IssueDto(

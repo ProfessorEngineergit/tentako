@@ -57,6 +57,9 @@ object Demo {
         fun w(n: Int, repo: String, title: String, state: ItemState, pr: Boolean, hours: Int) =
             WorkItem(repo, n, title, state, pr, "coral", ago(hours), n % 5, "${Hosts.web}/$repo")
         return when {
+            "involves" in query -> (listOf("review-requested", "author", "assignee", "mentions").flatMap(::work) +
+                WorkItem("example/reef", 64, "Bump okio to 3.18.0", ItemState.OPEN, true, "dependabot[bot]", ago(5), 0, "${Hosts.web}/example/reef", bot = true))
+                .filter { it.isPullRequest || "is:pr" !in query }.sortedByDescending { it.updatedAt }
             "review-requested" in query -> listOf(
                 w(42, "example/ink", "Render SVG images in markdown", ItemState.OPEN, true, 1),
                 w(61, "example/reef", "Draft: offline banner", ItemState.DRAFT, true, 20),
