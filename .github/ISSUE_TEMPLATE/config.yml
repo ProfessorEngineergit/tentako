@@ -1,8 +1,11 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
-  - name: Questions and loose ideas
-    url: https://github.com/ProfessorEngineergit/tentako/discussions
-    about: Not sure it's a bug or a feature yet? Discussions is the place.
+  - name: Idea or wish
+    url: https://github.com/ProfessorEngineergit/tentako/discussions/new?category=ideas
+    about: One sentence is enough. Others can vote for it there.
+  - name: Question
+    url: https://github.com/ProfessorEngineergit/tentako/discussions/new?category=q-a
+    about: You can't find something, or it works differently than you expected.
   - name: Security
     url: https://github.com/ProfessorEngineergit/tentako/security/advisories/new
     about: Please report these privately.
