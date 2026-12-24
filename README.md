@@ -17,7 +17,8 @@
 <p align="center">
   <a href="#try-it-without-an-account">Try it without an account</a> ·
   <a href="#everything-it-can-do">All features</a> ·
-  <a href="docs/ROADMAP.md">Roadmap</a>
+  <a href="docs/ROADMAP.md">Roadmap</a> ·
+  <a href="https://buymeacoffee.com/bahrian">Buy me a coffee</a>
 </p>
 
 ## Why Tentako
@@ -95,7 +96,7 @@ The [roadmap](docs/ROADMAP.md) compares Tentako with github.com, area by area, a
 
 Something is broken? [Open an issue](https://github.com/ProfessorEngineergit/tentako/issues). Ideas and questions go into the [Discussions](https://github.com/ProfessorEngineergit/tentako/discussions). Pull requests are welcome too. For larger changes, please open an issue first. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
 
-If Tentako is useful to you, a star helps other people find it.
+If Tentako is useful to you, a star helps other people find it. And if you want to support my projects, you can [buy me a coffee](https://buymeacoffee.com/bahrian).
 
 ### Contributors
 
