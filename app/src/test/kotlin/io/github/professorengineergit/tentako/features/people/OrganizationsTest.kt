@@ -32,13 +32,12 @@ class OrganizationsTest {
     @Test fun profileCountsAndAccounts() {
         val p = PeopleParse.profile(
             """{"data":{"viewer":{"__typename":"User","login":"mona","isViewer":true,"repositories":{"totalCount":12},"popular":{"nodes":[{"nameWithOwner":"mona/a","isPrivate":true}]},
-            "affiliated":{"totalCount":40},"gists":{"totalCount":0},"organizations":{"nodes":[{"login":"reef","name":"Reef"}]},
+            "gists":{"totalCount":0},"organizations":{"nodes":[{"login":"reef","name":"Reef"}]},
             "twitterUsername":"mona","websiteUrl":"https://mona.dev/","socialAccounts":{"nodes":[{"provider":"TWITTER","displayName":"@mona","url":"https://twitter.com/mona"},
             {"provider":"GENERIC","displayName":"https://www.mona.dev","url":"https://www.mona.dev"},{"provider":"MASTODON","displayName":"@mona@fosstodon.org","url":"https://fosstodon.org/@mona"},
             {"provider":"GENERIC","displayName":"x","url":"javascript:alert(1)"}]}}},"errors":[{"message":"OAuth App access restrictions"}]}""",
         )!!
         assertEquals(12, p.repositoryCount)
-        assertEquals(40, p.reachableRepositories)
         assertEquals(0, p.gistCount)
         assertNull(p.starredCount)
         assertTrue(p.popular.single().isPrivate)

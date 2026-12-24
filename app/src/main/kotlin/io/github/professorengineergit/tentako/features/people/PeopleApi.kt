@@ -38,8 +38,6 @@ object PeopleApi {
         "popular: repositories(first: 6, ownerAffiliations: OWNER, isFork: false, " +
         "orderBy: { field: STARGAZERS, direction: DESC }) { nodes { ...R } } " +
         "repositories(ownerAffiliations: OWNER) { totalCount } starredRepositories { totalCount } gists(privacy: ALL) { totalCount } }"
-    private const val AFFILIATED = "affiliated: repositories(affiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER], " +
-        "ownerAffiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER]) { totalCount }"
     private const val ORG = "fragment O on Organization { __typename login name avatarUrl description location websiteUrl " +
         "twitterUsername email createdAt viewerIsAMember pinnedItems(first: 6, types: [REPOSITORY]) { nodes { __typename " +
         "... on Repository { nameWithOwner description url stargazerCount primaryLanguage { name color } } } } " +
@@ -48,7 +46,7 @@ object PeopleApi {
     suspend fun me(refresh: Boolean): Loaded<Profile> {
         if (demo) return now(PeopleDemo.me())
         // partial: one organization that blocks the app must not take the whole profile down
-        val page = api.query("query { viewer { ...P $AFFILIATED } } $USER $REPO", key = "people:viewer", partial = true)
+        val page = api.query("query { viewer { ...P } } $USER $REPO", key = "people:viewer", partial = true)
         val me = PeopleParse.profile(page.value) ?: throw GitHubException(404, "No profile")
         return Loaded(withOwnOrganizations(me, refresh), page.fetchedAt, page.stale)
     }

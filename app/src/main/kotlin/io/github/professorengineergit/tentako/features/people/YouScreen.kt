@@ -115,7 +115,7 @@ private fun Yours(me: Profile, main: MainViewModel) {
             stringResource(R.string.people_your_repositories), RepoIcons.Repo,
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(compactCount(me.reachableRepositories ?: me.repositoryCount), style = MaterialTheme.typography.labelLarge)
+                    Text(compactCount(me.repositoryCount), style = MaterialTheme.typography.labelLarge)
                     IconButton(onClick = { main.navigate(Route.Screen("repos", listOf("new"))) }) {
                         Icon(Icons.Outlined.Add, stringResource(R.string.people_new_repository))
                     }
