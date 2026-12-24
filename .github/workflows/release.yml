@@ -34,7 +34,7 @@ jobs:
             echo "::error::The SIGNING_KEYSTORE secret is missing. See the comment at the top of this workflow."
             exit 1
           fi
-      - run: ./gradlew :app:assembleGithubRelease -Ptentako.githubClientId="${{ vars.OAUTH_CLIENT_ID }}"
+      - run: ./gradlew :app:assembleGithubRelease :app:assembleFdroidRelease
       - name: Sign
         env:
           KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
@@ -44,10 +44,17 @@ jobs:
         run: |
           echo "$KEYSTORE" | base64 -d > release.jks
           tools=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          $tools/zipalign -f 4 app/build/outputs/apk/github/release/app-github-release-unsigned.apk aligned.apk
-          $tools/apksigner sign --ks release.jks --ks-pass env:STORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD \
-            --out "tentako-$TAG.apk" aligned.apk
-          $tools/apksigner verify --print-certs "tentako-$TAG.apk"
+          sign() {
+            $tools/zipalign -f 4 "app/build/outputs/apk/$1/release/app-$1-release-unsigned.apk" aligned.apk
+            # without alignment-preserved apksigner moves the files around and F-Droid can not match its own build
+            $tools/apksigner sign --alignment-preserved true --ks release.jks --ks-pass env:STORE_PASSWORD \
+              --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD --out "$2" aligned.apk
+            $tools/apksigner verify --print-certs "$2"
+          }
+          sign github "tentako-$TAG.apk"
+          # F-Droid builds this one too, compares and then ships it with this signature.
+          # not called .apk, or the updater and Obtainium could pick it
+          sign fdroid "tentako-$TAG.fdroid"
           sha256sum "tentako-$TAG.apk" > "tentako-$TAG.apk.sha256"
           rm release.jks
       - name: Publish
@@ -57,5 +64,5 @@ jobs:
           code=$(grep -oP 'versionCode = \K\d+' app/build.gradle.kts)
           notes=fastlane/metadata/android/en-US/changelogs/$code.txt
           [ -f "$notes" ] || notes=/dev/null
-          gh release create "$TAG" "tentako-$TAG.apk" "tentako-$TAG.apk.sha256" \
+          gh release create "$TAG" "tentako-$TAG.apk" "tentako-$TAG.apk.sha256" "tentako-$TAG.fdroid" \
             --title "Tentako ${TAG#v}" --notes-file "$notes" --target "$GITHUB_SHA"

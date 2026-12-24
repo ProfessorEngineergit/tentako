@@ -2,9 +2,11 @@ AntiFeatures:
   NonFreeNet:
     en-US: Uses GitHub, a proprietary network service.
 Categories:
-  - Development
+  - Code & Forge
 License: GPL-3.0-only
 AuthorName: ProfessorEngineer.Git
+AuthorEmail: hello@tentako.org
+WebSite: https://tentako.org
 SourceCode: https://github.com/ProfessorEngineergit/tentako
 IssueTracker: https://github.com/ProfessorEngineergit/tentako/issues
 Changelog: https://github.com/ProfessorEngineergit/tentako/releases
@@ -13,14 +15,17 @@ AutoName: Tentako
 
 RepoType: git
 Repo: https://github.com/ProfessorEngineergit/tentako.git
+Binaries: https://github.com/ProfessorEngineergit/tentako/releases/download/v%v/tentako-v%v.fdroid
 
 Builds:
   - versionName: 1.6.2
     versionCode: 12
-    commit: v1.6.2
+    commit: 1b1c4ff49001bb1874a3fac0f3eeabc7673fcccb
     subdir: app
     gradle:
       - fdroid
+
+AllowedAPKSigningKeys: c44238efa6a9e133a27b9ece045a3e355b98ab29f661761c67923d83b9ec1857
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags

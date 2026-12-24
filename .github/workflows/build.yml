@@ -47,6 +47,12 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew :app:assembleFdroidRelease
+      # to compare with a build from another machine, F-Droid needs both to be the same
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tentako-fdroid-unsigned
+          path: app/build/outputs/apk/fdroid/release/*.apk
+          retention-days: 14
       - name: Sign with a throwaway key
         run: |
           keytool -genkeypair -keystore smoke.jks -storepass smokesmoke -keypass smokesmoke -alias smoke -keyalg RSA -validity 1 -dname CN=smoke

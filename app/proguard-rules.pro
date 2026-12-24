@@ -4,3 +4,6 @@
 # JLaTeXMath looks these up by name: \newcommand, Greek and Cyrillic letters in formulas
 -keep class org.scilab.forge.jlatexmath.NewCommandMacro { *; }
 -keep class * implements org.scilab.forge.jlatexmath.AlphabetRegistration { <init>(); }
+
+# R8 picks a different parameter type here on Linux and macOS, then F-Droid can not reproduce the APK
+-keepclassmembers,allowshrinking,allowobfuscation class kotlinx.coroutines.flow.FlowKt__LimitKt { *** *emitAbort*(...); }
