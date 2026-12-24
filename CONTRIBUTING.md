@@ -42,8 +42,8 @@ belongs.
 
 ## Reporting problems
 
-Use the issue templates. For a crash, the steps to get there and the Android version help most.
-Never post your access token, not even a part of it.
+One sentence is enough to start, I ask if something is missing. For a crash, the steps to get there and
+your Android version help most. Never post your access token, not even a part of it.
 
 ## License
 

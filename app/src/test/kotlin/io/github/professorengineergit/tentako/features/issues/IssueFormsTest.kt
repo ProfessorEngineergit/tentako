@@ -48,6 +48,14 @@ class IssueFormsTest {
         assertEquals("#not a comment", tree.str("k"))
     }
 
+    /** the row in the settings fills in `version`, and one answer has to be enough */
+    @Test
+    fun ownFormsAskForOneThing() {
+        val forms = listOf("bug.yml", "idea.yml").associateWith { IssueForms.parseTemplate(it, java.io.File("../.github/ISSUE_TEMPLATE/$it").readText())!!.form }
+        assertTrue(forms.getValue("bug.yml").any { it is FormElement.Input && it.id == "version" })
+        forms.values.forEach { form -> assertEquals(1, IssueForms.missing(form, IssueForms.initialValues(form)).size) }
+    }
+
     @Test
     fun nestedSequencesOfMappings() {
         val tree = Yaml.parse("items:\n  - name: a\n    url: https://x.y/z\n  - name: b\n    tags: [1, 2]\n")

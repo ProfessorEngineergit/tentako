@@ -210,9 +210,11 @@
     <string name="about_source">源代码</string>
     <string name="about_report">报告问题或提出建议</string>
     <string name="about_report_summary">打开 GitHub 上的 Issue 跟踪器</string>
+    <string name="about_report_in_app">版本和手机型号已自动填好，一句话就够</string>
     <string name="about_license">许可证</string>
     <string name="about_license_summary">GNU GPL 3.0</string>
     <string name="about_privacy">Tentako 只与 GitHub 通信。无跟踪、无广告、无统计分析。</string>
+    <string name="about_privacy_summary">哪些数据留在手机上，应用与谁通信</string>
     <plurals name="interval_minutes">
         <item quantity="other">每 %1$d 分钟</item>
     </plurals>

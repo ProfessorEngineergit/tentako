@@ -211,9 +211,11 @@
     <string name="about_source">Source code</string>
     <string name="about_report">Report a problem or idea</string>
     <string name="about_report_summary">Opens the issue tracker on GitHub</string>
+    <string name="about_report_in_app">Your version and phone are filled in, one sentence is enough</string>
     <string name="about_license">License</string>
     <string name="about_license_summary">GNU GPL 3.0</string>
     <string name="about_privacy">Tentako talks only to GitHub. No tracking, no ads, no analytics.</string>
+    <string name="about_privacy_summary">What stays on your phone and who the app talks to</string>
     <plurals name="interval_minutes">
         <item quantity="one">Every minute</item>
         <item quantity="other">Every %1$d minutes</item>

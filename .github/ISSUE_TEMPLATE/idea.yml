@@ -1,20 +1,13 @@
 name: Idea or wish
-description: Something Tentako should do or do better
-labels: [idea]
+description: One sentence is enough
+labels: [enhancement]
 body:
   - type: textarea
-    id: problem
+    id: idea
     attributes:
-      label: What do you want to do?
-      description: Describe the situation and what gets in the way today.
+      label: What would you like?
+      placeholder: |
+        I would like to save a half-written issue and finish it later.
+      description: If it is not obvious, say what you need it for.
     validations:
       required: true
-  - type: textarea
-    id: solution
-    attributes:
-      label: How could Tentako help?
-  - type: textarea
-    id: official
-    attributes:
-      label: How do you do it today?
-      description: For example in GitHub's own app or on the website.

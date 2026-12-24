@@ -109,6 +109,7 @@ internal fun spots(page: Page): List<Spot> = when (page) {
         Spot("source", R.string.about_source),
         Spot("status", R.string.more_status, R.string.about_status_summary),
         Spot("report", R.string.about_report, R.string.about_report_summary),
+        Spot("privacy", R.string.settings_header_privacy, R.string.about_privacy_summary),
         Spot("license", R.string.about_license, R.string.about_license_summary),
     )
 }

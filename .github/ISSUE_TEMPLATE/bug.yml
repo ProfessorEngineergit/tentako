@@ -1,40 +1,19 @@
 name: Something does not work
-description: A crash, wrong behaviour or something that looks broken
+description: One sentence is enough
 labels: [bug]
 body:
   - type: textarea
     id: what
     attributes:
-      label: What happened
-      description: And what you expected instead.
-    validations:
-      required: true
-  - type: textarea
-    id: steps
-    attributes:
-      label: Steps to get there
+      label: What happened?
       placeholder: |
-        1. Open ...
-        2. Tap ...
+        I swiped a notification away and it came back after a restart.
+      description: What you did and what went wrong. A screenshot often says it best, just drop it in here.
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Tentako version
-      description: Settings → About
-  - type: input
-    id: android
-    attributes:
-      label: Device and Android version
-      placeholder: Pixel 8, Android 16
-  - type: dropdown
-    id: source
-    attributes:
-      label: Installed from
-      options: [F-Droid, Google Play, GitHub release, Built myself]
-  - type: textarea
-    id: extra
-    attributes:
-      label: Screenshots or anything else
-      description: Never include your access token.
+      label: Tentako version and phone
+      description: Only if you have it at hand. You find the version under Settings → About.
+      placeholder: 1.6.3, Pixel 8, Android 16
