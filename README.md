@@ -93,7 +93,7 @@ The [roadmap](docs/ROADMAP.md) compares Tentako with github.com, area by area, a
 
 ## Help out
 
-Found a bug, or miss something? [Open an issue](https://github.com/ProfessorEngineergit/tentako/issues). Pull requests are welcome too. For larger changes, please open an issue first. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
+Found a bug, or miss something? [Open an issue](https://github.com/ProfessorEngineergit/tentako/issues). Questions and loose ideas are welcome in the [Discussions](https://github.com/ProfessorEngineergit/tentako/discussions). Pull requests are welcome too. For larger changes, please open an issue first. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
 
 If Tentako is useful to you, a star helps other people find it.
 

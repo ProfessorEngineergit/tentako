@@ -1,1 +1,8 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Questions and loose ideas
+    url: https://github.com/ProfessorEngineergit/tentako/discussions
+    about: Not sure it's a bug or a feature yet? Discussions is the place.
+  - name: Security
+    url: https://github.com/ProfessorEngineergit/tentako/security/advisories/new
+    about: Please report these privately.

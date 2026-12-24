@@ -19,9 +19,9 @@ Binaries:
   https://github.com/ProfessorEngineergit/tentako/releases/download/v%v/tentako-v%v.fdroid
 
 Builds:
-  - versionName: 1.6.4
-    versionCode: 14
-    commit: a152784aa17ad43c8e64b03b572fdbc1997f2e94
+  - versionName: 1.6.5
+    versionCode: 15
+    commit: 064fcc83d7b2ee26ca58fa89e3acad58186d55b1
     subdir: app
     gradle:
       - fdroid
@@ -30,5 +30,5 @@ AllowedAPKSigningKeys: c44238efa6a9e133a27b9ece045a3e355b98ab29f661761c67923d83b
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.6.4
-CurrentVersionCode: 14
+CurrentVersion: 1.6.5
+CurrentVersionCode: 15
