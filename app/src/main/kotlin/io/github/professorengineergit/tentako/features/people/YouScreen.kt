@@ -51,6 +51,7 @@ fun YouScreen(main: MainViewModel) {
     val options by PeopleSettings.state.collectAsStateWithLifecycle()
     if (options.showContributions) rememberContributions(null)
     val me = state.loaded?.value
+    val readme = if (options.showProfileReadme && me != null) rememberReadme(me.login) else null
     OnSent("profile:") { loader.load(true) }
     val context = LocalContext.current
     ScreenScaffold(
@@ -64,7 +65,7 @@ fun YouScreen(main: MainViewModel) {
             IconButton(onClick = { main.navigate(Route.Settings) }) { Icon(Icons.Outlined.Settings, stringResource(R.string.tab_settings)) }
         },
     ) { padding ->
-        LoadedBody(loader, main, "${Hosts.web}/settings/profile", Modifier.underBars(padding)) { profile ->
+        LoadedBody(loader, main, "${Hosts.web}/settings/profile", Modifier.underBars(padding), onRefresh = { readme?.load(true) }) { profile ->
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val head: @Composable () -> Unit = {
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { ProfileHeader(profile, main) { StatusButton(profile, loader) } }
@@ -83,6 +84,7 @@ fun YouScreen(main: MainViewModel) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(listEnd())) {
                             head()
                             graph()
+                            if (readme != null) ReadmeSection(profile.login, readme)
                             OrganizationSection(profile, own = true, main)
                         }
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(listEnd())) {
@@ -94,6 +96,7 @@ fun YouScreen(main: MainViewModel) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(listEnd())) {
                         head()
                         Yours(profile, main)
+                        if (readme != null) ReadmeSection(profile.login, readme)
                         OrganizationSection(profile, own = true, main)
                         graph()
                         MoreRows(main)
