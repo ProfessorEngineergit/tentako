@@ -50,6 +50,9 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
+                // IssueFormsTest reads our own form, without this a cached result hides changes to it
+                it.inputs.dir(rootProject.file(".github/ISSUE_TEMPLATE"))
+                    .withPropertyName("issueForms").withPathSensitivity(PathSensitivity.RELATIVE)
                 // screenshots -> app/build/outputs/roborazzi. Slow, only with
                 // ./gradlew :app:testFdroidDebugUnitTest -Pscreenshots
                 it.systemProperty("roborazzi.test.record", "true")

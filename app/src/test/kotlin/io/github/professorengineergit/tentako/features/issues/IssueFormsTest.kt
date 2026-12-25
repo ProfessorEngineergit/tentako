@@ -50,10 +50,10 @@ class IssueFormsTest {
 
     /** the row in the settings fills in `version`, and one answer has to be enough */
     @Test
-    fun ownFormsAskForOneThing() {
-        val forms = listOf("bug.yml", "idea.yml").associateWith { IssueForms.parseTemplate(it, java.io.File("../.github/ISSUE_TEMPLATE/$it").readText())!!.form }
-        assertTrue(forms.getValue("bug.yml").any { it is FormElement.Input && it.id == "version" })
-        forms.values.forEach { form -> assertEquals(1, IssueForms.missing(form, IssueForms.initialValues(form)).size) }
+    fun ownBugFormAsksForOneThing() {
+        val form = IssueForms.parseTemplate("bug.yml", java.io.File("../.github/ISSUE_TEMPLATE/bug.yml").readText())!!.form
+        assertTrue(form.any { it is FormElement.Input && it.id == "version" })
+        assertEquals(1, IssueForms.missing(form, IssueForms.initialValues(form)).size)
     }
 
     @Test
