@@ -4,7 +4,9 @@ import android.view.ViewGroup
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.util.LruCache
 import android.view.MotionEvent
@@ -33,6 +35,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
@@ -41,8 +47,17 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.professorengineergit.tentako.data.MotionLevel
 import io.github.professorengineergit.tentako.ui.LocalSettings
-import kotlinx.coroutines.delay
+import io.github.professorengineergit.tentako.data.AppGraph
 import java.io.ByteArrayInputStream
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** who may move: a browser view costs memory, so only a few run at once and the others show how they last looked */
 class Stage<K : Any>(val places: Int) {
@@ -67,6 +82,65 @@ class Stage<K : Any>(val places: Int) {
     }
 }
 
+/** how browser pictures last looked, in memory and on disk: the next visit does not start with a hole */
+private object Stills {
+    private const val FILES = 80
+    private val memory = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 10).coerceAtMost(48L shl 20).toInt()) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+
+    operator fun get(key: String): Bitmap? = memory.get(key)
+
+    private fun file(context: Context, key: String) = File(File(context.cacheDir, "stills"), java.util.UUID.nameUUIDFromBytes(key.toByteArray()).toString())
+
+    suspend fun load(context: Context, key: String): Bitmap? = memory.get(key) ?: withContext(Dispatchers.IO) {
+        val file = file(context, key)
+        if (!file.exists()) return@withContext null
+        runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull()?.also { file.setLastModified(System.currentTimeMillis()); memory.put(key, it) }
+    }
+
+    fun put(context: Context, key: String, bitmap: Bitmap) {
+        memory.put(key, bitmap)
+        AppGraph.scope.launch(Dispatchers.IO) {
+            runCatching {
+                val file = file(context, key).also { it.parentFile?.mkdirs() }
+                val part = File(file.path + ".part")
+                part.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                part.renameTo(file)
+                file.parentFile?.listFiles()?.sortedByDescending { it.lastModified() }?.drop(FILES)?.forEach { it.delete() }
+            }
+        }
+    }
+}
+
+/** draws pictures that are about to come into view, one after the other, behind everything else on the screen */
+private object Booth {
+    private val free = Mutex()
+
+    suspend fun draw(root: ViewGroup, text: String, size: IntSize): Bitmap? = free.withLock {
+        val drawn = CompletableDeferred<Boolean>()
+        val view = try {
+            SvgView(root.context, onPainted = { drawn.complete(true) }, onGone = { drawn.complete(false) })
+        } catch (_: Throwable) {
+            Web.missing = true
+            return@withLock null
+        }
+        try {
+            // not 0: a view that is never drawn never gets ready
+            view.alpha = 0.01f
+            root.addView(view, 0, ViewGroup.LayoutParams(size.width, size.height))
+            view.show(text)
+            if (withTimeoutOrNull(4000) { drawn.await() } != true) return@withLock null
+            // most fade in first
+            delay(900)
+            view.still()
+        } finally {
+            root.removeView(view)
+            view.close()
+        }
+    }
+}
+
 private object Web {
     /** no browser on this phone, or it could not start: do not try again and again */
     @Volatile var missing = false
@@ -75,10 +149,6 @@ private object Web {
     fun stage(context: Context): Stage<Any> = stage ?: Stage<Any>(
         if ((context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true) 1 else 3,
     ).also { stage = it }
-
-    val stills = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 12).coerceAtMost(32L shl 20).toInt()) {
-        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
-    }
 }
 
 /**
@@ -93,19 +163,36 @@ fun WebPicture(picture: SvgPicture, fallback: Painter, modifier: Modifier = Modi
     val moves = picture.moves && LocalSettings.current.motion != MotionLevel.OFF
     var size by remember { mutableStateOf(IntSize.Zero) }
     var inView by remember { mutableStateOf(false) }
+    var near by remember { mutableStateOf(false) }
     var settled by remember { mutableStateOf(false) }
     var failed by remember(text) { mutableStateOf(false) }
-    val key = remember(text, size) { "${text.hashCode()}:${text.length}:${size.width}x${size.height}" }
-    var still by remember(key) { mutableStateOf(Web.stills.get(key)) }
+    // pictures can follow the system's dark mode on their own
+    val night = LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK
+    val key = remember(text, size, night) { "${text.hashCode()}:${text.length}:${size.width}x${size.height}:$night" }
+    var still by remember(key) { mutableStateOf(Stills[key]) }
+    var looked by remember(key) { mutableStateOf(still != null) }
+    LaunchedEffect(key) {
+        if (looked || size == IntSize.Zero) return@LaunchedEffect
+        still = Stills.load(context, key)
+        looked = true
+    }
     val stage = remember { Web.stage(context) }
     val me = remember { Any() }
+    val window = LocalWindowInfo.current.containerSize.height
 
     // nothing starts while the list flies past
     LaunchedEffect(inView) {
         if (inView) delay(250)
         settled = inView
     }
-    val wanted = settled && !failed && !Web.missing && size.width > 0 && size.height > 0 && (moves || still == null)
+    val root = LocalView.current.rootView.findViewById<ViewGroup>(android.R.id.content)
+    val ahead = near && !inView && looked && still == null && !failed && !Web.missing && root != null && size.width in 1..4096 && size.height in 1..4096
+    LaunchedEffect(ahead, key) {
+        if (!ahead || root == null) return@LaunchedEffect
+        delay(250)
+        Booth.draw(root, text, size)?.let { Stills.put(context, key, it); still = it }
+    }
+    val wanted = settled && looked && !failed && !Web.missing && size.width > 0 && size.height > 0 && (moves || still == null)
     DisposableEffect(wanted, key) {
         if (wanted) stage.enter(me, still != null)
         onDispose { stage.leave(me) }
@@ -119,6 +206,8 @@ fun WebPicture(picture: SvgPicture, fallback: Painter, modifier: Modifier = Modi
             // cut by whatever clips it, so a folded text counts as out of view
             val visible = at.boundsInWindow()
             inView = visible.width > 1f && visible.height > minOf(at.size.height * 0.1f, 40f)
+            val top = at.positionInWindow().y
+            near = top < window * 2.5f && top + at.size.height > -window * 1.5f
         },
     ) {
         val bitmap = still
@@ -133,20 +222,20 @@ fun WebPicture(picture: SvgPicture, fallback: Painter, modifier: Modifier = Modi
             text, visible = painted && (moves || still == null),
             onPainted = { painted = true },
             onFailed = { failed = true },
-            // moving pictures often start empty, so theirs is taken once they have begun
-            stillAfter = if (picture.moves) 2500L else 250L,
-            onStill = { taken ->
-                if (taken != null) { Web.stills.put(key, taken); still = taken }
+            // moving pictures often start empty. An early one is there for whoever scrolls on at once
+            stillAfter = if (picture.moves) listOf(300L, 900L, 1300L) else listOf(250L),
+            onStill = { taken, last ->
+                if (taken != null) { Stills.put(context, key, taken); still = taken }
                 // drawn but nothing to see: the native renderer shows more than a hole
-                else failed = true
-                stage.seen(me)
+                else if (last && still == null) failed = true
+                if (last) stage.seen(me)
             },
         )
     }
 }
 
 @Composable
-private fun BrowserView(text: String, visible: Boolean, onPainted: () -> Unit, onFailed: () -> Unit, stillAfter: Long, onStill: (Bitmap?) -> Unit) {
+private fun BrowserView(text: String, visible: Boolean, onPainted: () -> Unit, onFailed: () -> Unit, stillAfter: List<Long>, onStill: (Bitmap?, last: Boolean) -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var view by remember { mutableStateOf<SvgView?>(null) }
     var ready by remember { mutableStateOf(false) }
@@ -171,8 +260,10 @@ private fun BrowserView(text: String, visible: Boolean, onPainted: () -> Unit, o
             onFailed()
             return@LaunchedEffect
         }
-        delay(stillAfter)
-        onStill(view?.still())
+        stillAfter.forEachIndexed { i, wait ->
+            delay(wait)
+            onStill(view?.still(), i == stillAfter.lastIndex)
+        }
     }
     DisposableEffect(lifecycle, view) {
         val observer = LifecycleEventObserver { _, event ->

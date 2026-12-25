@@ -320,9 +320,12 @@
     <string name="update_downloading">Wird heruntergeladen…</string>
     <string name="update_failed">Download fehlgeschlagen. Prüfe deine Verbindung und versuch es noch einmal</string>
     <string name="update_auto">Nach Updates suchen</string>
-    <string name="update_auto_summary">Schaut zweimal am Tag auf GitHub nach einer neuen Version</string>
+    <string name="update_auto_summary">Schaut bei jedem Öffnen auf GitHub nach einer neuen Version</string>
     <string name="update_check">Jetzt prüfen</string>
     <string name="update_checking">Wird geprüft…</string>
+    <string name="update_look">Suchen</string>
+    <string name="update_notes">Alle Versionen</string>
+    <string name="update_notes_summary">Was sich jeweils geändert hat</string>
     <string name="update_none">Du hast die neueste Version</string>
     <string name="open_profile">Profil von %1$s öffnen</string>
     <string name="issues_show_hidden">Kommentar zeigen</string>
@@ -369,6 +372,7 @@
     </plurals>
     <string name="signin_copy_code">Code kopieren</string>
     <string name="signin_waiting">Wartet auf deine Bestätigung auf GitHub</string>
+    <string name="signin_not_found">GitHub zeigt „Page not found“? Öffne es noch einmal und gib denselben Code ein, er gilt weiter.</string>
     <string name="signin_waiting_offline">Gerade keine Verbindung. Es geht weiter, sobald du wieder online bist.</string>
     <string name="signin_confirmed">Angemeldet. Dein Konto wird geladen …</string>
     <string name="demo_title">Demo-Konto</string>

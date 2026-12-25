@@ -138,11 +138,11 @@ fun <T> rememberLoader(key: String, fetch: suspend (Boolean) -> Loaded<T>): Load
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun <T> LoadedBody(loader: Loader<T>, main: MainViewModel, webUrl: String?, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
+fun <T> LoadedBody(loader: Loader<T>, main: MainViewModel, webUrl: String?, modifier: Modifier = Modifier, onRefresh: () -> Unit = {}, content: @Composable (T) -> Unit) {
     val state by loader.state.collectAsStateWithLifecycle()
     val value = state.loaded
     io.github.professorengineergit.tentako.ui.KeepFresh(value?.fetchedAt, failed = value == null && state.problem != null, busy = state.loading) { loader.revalidate(it) }
-    RefreshBox(isRefreshing = state.loading && value != null, onRefresh = { loader.load(true) }, modifier = modifier.fillMaxSize()) {
+    RefreshBox(isRefreshing = state.loading && value != null, onRefresh = { loader.load(true); onRefresh() }, modifier = modifier.fillMaxSize()) {
         when {
             value == null && state.problem != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
                 Failure(state.problem!!, state.forbidden, webUrl, main) { loader.load(true) }

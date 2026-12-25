@@ -562,9 +562,15 @@
     <string name="repos_list_hint_title">Use the website for this</string>
     <string name="repos_list_hint_text">%1$s, so GitHub doesn’t let the app change your lists for this repository. The website does:</string>
     <string name="repos_list_hint_1">Open GitHub and sign in if it asks you to.</string>
-    <string name="repos_list_hint_2">Tap the small arrow next to the star at the top.</string>
+    <string name="repos_list_hint_2">Your stars open with this repository. Tap the arrow next to “Starred”.</string>
     <string name="repos_list_hint_3">Choose your lists. Done!</string>
-    <string name="repos_list_hint_never">Don’t show again</string>
+    <string name="repos_list_hint_2_star">Star the repository if you haven’t. Then open “Your stars” from your profile menu and tap the arrow next to “Starred”.</string>
+    <string name="repos_lists_blocked">%1$s doesn’t let apps change lists for its repositories. The website does.</string>
+    <string name="repos_lists_fold">Lists</string>
+    <plurals name="repos_lists_count">
+        <item quantity="one">%d list</item>
+        <item quantity="other">%d lists</item>
+    </plurals>
     <string name="repos_bookmarks_here">Bookmarks in this repository</string>
     <string name="repos_bookmark_dead">Nothing here any more</string>
     <string name="repos_bookmark_dead_text">On %1$s this bookmark leads nowhere. It was probably moved, renamed or deleted.</string>

@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.features.repos.repos
+import androidx.compose.material3.Button
+import io.github.professorengineergit.tentako.data.Updates
 import io.github.professorengineergit.tentako.features.issues.IssuesFeature
 import io.github.professorengineergit.tentako.features.more.MoreFeature
 import androidx.compose.ui.text.font.FontWeight
@@ -343,14 +346,10 @@ internal fun SignOutDialog(main: MainViewModel, onDismiss: () -> Unit) {
 
 @Composable
 internal fun AboutPage(main: MainViewModel) {
-    val updates = io.github.professorengineergit.tentako.data.Updates.supported(androidx.compose.ui.platform.LocalContext.current)
     val session by AppGraph.session.state.collectAsStateWithLifecycle()
     SettingsGroup {
         row("version") { InfoRow(stringResource(R.string.about_version, BuildConfig.VERSION_NAME)) }
         row("news") { NavRow(stringResource(R.string.about_news), stringResource(R.string.about_news_summary)) { Onboarding.showNews() } }
-        if (updates) {
-            row("updates") { UpdateRows() }
-        }
         row("source") { NavRow(stringResource(R.string.about_source), REPO.removePrefix("https://"), trailing = { LeavesApp() }) { main.webLink = REPO } }
         row("status") { NavRow(stringResource(R.string.more_status), stringResource(R.string.about_status_summary)) { main.navigate(MoreFeature.screen("status")) } }
         // written in the app where it can be, with version and phone filled in
@@ -466,29 +465,33 @@ private const val PRIVACY = "https://tentako.org/privacy/"
 }
 
 @Composable
-private fun UpdateRows() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var auto by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(io.github.professorengineergit.tentako.data.Updates.auto(context)) }
-    var checking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    // the settings row holds one item, two rows side by side would sit on top of each other
-    androidx.compose.foundation.layout.Column {
-        ToggleRow(stringResource(R.string.update_auto), stringResource(R.string.update_auto_summary), auto) { v ->
-            auto = v
-            io.github.professorengineergit.tentako.data.Updates.setAuto(context, v)
-        }
-        NavRow(stringResource(R.string.update_check), if (checking) stringResource(R.string.update_checking) else null, trailing = null) {
-            if (checking) return@NavRow
-            checking = true
-            scope.launch {
-                val answer = io.github.professorengineergit.tentako.data.Updates.look(context, force = true)
-                checking = false
-                when (answer) {
-                    is io.github.professorengineergit.tentako.data.Updates.Check.Failed -> answer.error.problem(context).let { Snacks.show(Snack(it.text, listOfNotNull(it.arg))) }
-                    io.github.professorengineergit.tentako.data.Updates.Check.None -> Snacks.show(Snack(R.string.update_none))
-                    else -> Unit
-                }
+internal fun UpdatesPage(main: MainViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var auto by remember { mutableStateOf(Updates.auto(context)) }
+    var checking by remember { mutableStateOf(false) }
+    val newest by Updates.newest.collectAsStateWithLifecycle()
+    SettingsGroup {
+        row("updates") {
+            NavRow(
+                newest?.let { stringResource(R.string.update_title, it) } ?: stringResource(R.string.update_check),
+                stringResource(R.string.update_from, BuildConfig.VERSION_NAME),
+                trailing = {
+                    Button(enabled = !checking, onClick = {
+                        checking = true
+                        scope.launch { askForUpdate(context); checking = false }
+                    }) { Text(stringResource(if (checking) R.string.update_checking else if (newest != null) R.string.update_install else R.string.update_look)) }
+                },
+            ) {
+                if (!checking) { checking = true; scope.launch { askForUpdate(context); checking = false } }
             }
         }
+        row("updates_auto") {
+            ToggleRow(stringResource(R.string.update_auto), stringResource(R.string.update_auto_summary), auto) { v ->
+                auto = v
+                Updates.setAuto(context, v)
+            }
+        }
+        row("updates_notes") { NavRow(stringResource(R.string.update_notes), stringResource(R.string.update_notes_summary)) { main.repos(listOf(Updates.REPO, "releases")) } }
     }
 }

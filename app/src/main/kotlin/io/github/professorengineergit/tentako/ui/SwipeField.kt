@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.data.WinterEffect
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +58,8 @@ import kotlin.math.sin
  */
 @Composable
 fun SwipeField(offset: () -> Float, progress: () -> Float, armed: Float, palette: List<Color>, modifier: Modifier = Modifier) {
+    // snoozing stays warm
+    val colors = if (winterHas(WinterEffect.SWIPES)) IceSwipes[palette] ?: palette else palette
     val settings = LocalSettings.current
     val motion = settings.motion
     var time by remember { mutableFloatStateOf(0f) }
@@ -75,7 +78,7 @@ fun SwipeField(offset: () -> Float, progress: () -> Float, armed: Float, palette
     val swaySetting = settings.swipeSway
     Canvas(modifier) {
         val o = offset()
-        if (o == 0f || palette.isEmpty()) return@Canvas
+        if (o == 0f || colors.isEmpty()) return@Canvas
         val pitch = round(6.dp.toPx())
         val cell = round(4.4.dp.toPx())
         val corner = 1.2.dp.toPx()
@@ -123,7 +126,7 @@ fun SwipeField(offset: () -> Float, progress: () -> Float, armed: Float, palette
                 val dy = sin(phase * 1.27f + c * 0.45f) * sway * loose + knockY
                 // diagonal gradient over the field, a little sparkle in the loose cells
                 val g = ((v * 0.75f + (y / size.height) * 0.25f) + (hash(c + 7, r + 3) - 0.5f) * 0.18f * loose).coerceIn(0f, 1f)
-                val color = sample(palette, 1f - g)
+                val color = sample(colors, 1f - g)
                 val x0 = round(mid - s / 2f + dx)
                 val y0 = round(y + pitch / 2f - s / 2f + dy)
                 val rad = corner * (1f - grow)
@@ -194,3 +197,8 @@ private fun hash(a: Int, b: Int): Float {
     h = (h xor (h ushr 13)) * 1274126177
     return ((h xor (h ushr 16)) and 0xFFFF) / 65535f
 }
+
+private val IceSwipes = mapOf(
+    SwipePalettes.getValue(io.github.professorengineergit.tentako.data.SwipeAction.DONE) to listOf(Color(0xFF14A3A3), Color(0xFF5CC8E0), Color(0xFFBFEBFF)),
+    SwipePalettes.getValue(io.github.professorengineergit.tentako.data.SwipeAction.READ) to listOf(Color(0xFF3D63C9), Color(0xFF6C8CF0), Color(0xFFB9C6FF)),
+)

@@ -174,13 +174,13 @@ private fun FolderScreen(repo: String, ref: String, path: String, model: LoadMod
                 androidx.compose.foundation.lazy.LazyColumn(
                     // rows take their own taps, so this only sees the empty space
                     Modifier.fillMaxSize().then(
-                        if (!doubleTapUp) Modifier else Modifier.pointerInput(repo, ref, path) {
+                        if (!doubleTapUp || path.isEmpty()) Modifier else Modifier.pointerInput(repo, ref, path) {
                             detectTapGestures(onDoubleTap = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); main.reposUp(RepoPaths.parent(repo, ref, path)) })
                         },
                     ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     // leaves room to tap below a long list
-                    contentPadding = listEnd(if (doubleTapUp) 120.dp else 24.dp),
+                    contentPadding = listEnd(if (doubleTapUp && path.isNotEmpty()) 120.dp else 24.dp),
                 ) {
                     if (entries.isEmpty()) item { Text(stringResource(R.string.repos_empty_folder), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     items(entries.size, key = { entries[it].path }) { i ->

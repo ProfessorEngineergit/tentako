@@ -3,6 +3,7 @@ package io.github.professorengineergit.tentako.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -12,6 +13,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.data.MotionLevel
+import io.github.professorengineergit.tentako.data.WinterEffect
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -93,7 +96,10 @@ fun ParticleMark(formed: Float, busy: Boolean, modifier: Modifier = Modifier, si
 fun TentakoLoader(modifier: Modifier = Modifier) {
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(700)) }
-    ParticleMark(enter.value, busy = true, modifier = modifier, size = 40.dp, scatter = 20.dp)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        ParticleMark(enter.value, busy = true, size = 40.dp, scatter = 20.dp)
+        if (winterHas(WinterEffect.LOADING)) Snowfall(Modifier.matchParentSize(), count = 28)
+    }
 }
 
 private class MarkDots(val count: Int) {

@@ -33,6 +33,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.ContributionCalendar
 import io.github.professorengineergit.tentako.core.ContributionDay
+import io.github.professorengineergit.tentako.data.WinterEffect
+import io.github.professorengineergit.tentako.ui.IceLevelsDark
+import io.github.professorengineergit.tentako.ui.IceLevelsLight
+import io.github.professorengineergit.tentako.ui.winterHas
 import java.text.NumberFormat
 import java.time.Month
 import java.time.format.TextStyle
@@ -56,7 +60,11 @@ internal fun monthStarts(weeks: List<List<ContributionDay>>): List<Pair<Int, Int
 @Composable
 fun ContributionGraph(calendar: ContributionCalendar, modifier: Modifier = Modifier) {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val levels = if (dark) darkLevels else lightLevels
+    val levels = when {
+        winterHas(WinterEffect.GRAPH) -> (if (dark) IceLevelsDark else IceLevelsLight).map(::Color)
+        dark -> darkLevels
+        else -> lightLevels
+    }
     val scroll = rememberScrollState()
     LaunchedEffect(calendar, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
     val locale = LocalConfiguration.current.locales[0]

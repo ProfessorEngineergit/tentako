@@ -52,10 +52,10 @@ object SettingsJson {
     private val SHAPES: Map<String, Map<String, Shape>> = mapOf(
         "settings" to switches(
             "pureBlack", "showRead", "openMarksRead", "combinedInbox", "linksInApp", "toTop", "copilot", "reasonsV2", "reasonsV3",
-            "notifyOwnRepos", "quietBots", "onlyUnmetered", "haptics", "confirmBulk", "confirmSend", "appLock",
+            "notifyOwnRepos", "quietBots", "onlyUnmetered", "haptics", "winterNewYear", "confirmBulk", "confirmSend", "appLock",
         ) + words(
             "theme", "palette", "density", "dates", "startTab", "layout", "tabs", "tabLabels", "grouping", "swipeRight", "swipeLeft",
-            "images", "preload", "web", "corners", "motion", "accent",
+            "images", "preload", "web", "corners", "motion", "winterAmount", "winterSeason", "accent",
         ) + mapOf(
             "undoSeconds" to Shape.Whole(0..60),
             "backgroundMinutes" to Shape.Whole(0..24 * 60),
@@ -63,6 +63,7 @@ object SettingsJson {
             "quietUntil" to Shape.Whole(0..23),
             "quietLength" to Shape.Whole(1..23),
             "notifyReasons" to Shape.Several,
+            "winterEffects" to Shape.Several,
             "textScale" to Shape.Part(TEXT_SCALES),
             "swipeCrumble" to Shape.Part(0f..1f),
             "swipeBlend" to Shape.Part(0f..1f),

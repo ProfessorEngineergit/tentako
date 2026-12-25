@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.background
 
+import io.github.professorengineergit.tentako.widget.WidgetLinks
+import io.github.professorengineergit.tentako.data.Updates
+import io.github.professorengineergit.tentako.BuildConfig
 import io.github.professorengineergit.tentako.data.plainText
 import androidx.core.content.edit
 import java.util.UUID
@@ -66,6 +69,7 @@ internal class Notifier(private val context: Context) {
                 .setWhen(r.publishedAt)
                 .setShowWhen(true)
                 .setContentIntent(PendingIntent.getActivity(context, r.id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                .apply { if (updates(r.repo) && Updates.newer(r.tag, BuildConfig.VERSION_NAME)) addAction(0, context.getString(R.string.update_install), openUpdate()) }
                 .build()
             show(r.id, n, RELEASE_ID)
         }
@@ -240,6 +244,7 @@ internal class Notifier(private val context: Context) {
             .setSilent(silent)
             .setAutoCancel(true)
             .setContentIntent(tap)
+        if (item.kind == SubjectKind.RELEASE && updates(item.repository)) builder.addAction(0, context.getString(R.string.update_install), openUpdate())
         if (NotificationRules.canReply(item)) builder.addAction(replyAction(item, owner))
         builder.addAction(0, context.getString(R.string.bg_action_done), action(NotificationActions.DONE, item.id, owner, item.updatedAt))
         builder.addAction(0, context.getString(R.string.bg_action_read), action(NotificationActions.READ, item.id, owner, item.updatedAt))
@@ -290,6 +295,14 @@ internal class Notifier(private val context: Context) {
             .forAccount(context, account)
             .ours(context)
         return PendingIntent.getActivity(context, "$account $link".hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun updates(repo: String): Boolean = Updates.ownRepo(repo) && Updates.supported(context)
+
+    private fun openUpdate(): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).setAction("update").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(WidgetLinks.EXTRA_SECTION, "update")
+        return PendingIntent.getActivity(context, 1, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     private fun openApp(): PendingIntent {

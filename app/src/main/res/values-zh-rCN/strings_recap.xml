@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recap_look_tiles">方块</string>
+    <string name="recap_look_space">太空</string>
+    <string name="recap_look_sea">深海</string>
+    <string name="recap_mood_happy">欢快</string>
+    <string name="recap_mood_calm">舒缓</string>
+    <string name="recap_mood_epic">史诗</string>
+    <string name="recap_mood_driving">动感</string>
+    <string name="recap_mood_arcade">8 位</string>
+    <string name="recap_opening">我的 GitHub 年度回顾</string>
+    <string name="recap_languages">我最常用的语言</string>
+    <string name="recap_language">我的语言</string>
+    <string name="recap_every_day">每一天</string>
+    <string name="recap_best_day">最活跃的一天</string>
+    <string name="recap_streak">最长连续</string>
+    <string name="recap_weekday">最常在%1$s</string>
+    <string name="recap_repos">投入最多的项目</string>
+    <string name="recap_goodbye">%1$s 年见</string>
+    <string name="recap_made">用 Tentako 在手机上制作</string>
+    <string name="recap_music">音乐：%1$s</string>
+    <string name="recap_title">你的 %1$d 年度视频</string>
+    <string name="recap_card_text">在手机上生成，配有音乐，可以分享</string>
+    <string name="recap_watch">观看</string>
+    <string name="recap_dismiss">隐藏</string>
+    <string name="recap_look">风格</string>
+    <string name="recap_track">音乐</string>
+    <string name="recap_share">分享视频</string>
+    <string name="recap_save">保存</string>
+    <string name="recap_again">从头播放</string>
+    <string name="recap_play">播放</string>
+    <string name="recap_pause">暂停</string>
+    <string name="recap_making">正在生成视频… %1$d%%</string>
+    <string name="recap_making_text">期间可以离开 Tentako</string>
+    <string name="recap_ready">视频已生成</string>
+    <string name="recap_ready_text">点按即可观看和分享</string>
+    <string name="recap_saved">已保存到 Movies/Tentako</string>
+    <string name="recap_failed">无法生成视频</string>
+    <string name="recap_no_gl">你的手机无法渲染此视频</string>
+    <string name="recap_empty">%1$d 年在 GitHub 上还没有活动，暂无内容</string>
+    <string name="recap_channel">年度回顾</string>
+    <string name="recap_private">私有仓库会计入统计，但不会显示名称</string>
+    <string name="recap_credits">年度回顾中的音乐</string>
+    <string name="recap_shared_text">我的 %1$d 年 GitHub 回顾，由 Tentako 制作。音乐：%2$s</string>
+    <plurals name="recap_contributions"><item quantity="other">次贡献</item></plurals>
+    <plurals name="recap_active_days"><item quantity="other">活跃 %1$s 天</item></plurals>
+    <plurals name="recap_days"><item quantity="other">%1$s 天</item></plurals>
+    <plurals name="recap_commits"><item quantity="other">次提交</item></plurals>
+    <plurals name="recap_pulls"><item quantity="other">个拉取请求</item></plurals>
+    <plurals name="recap_issues"><item quantity="other">个议题</item></plurals>
+    <plurals name="recap_reviews"><item quantity="other">次审查</item></plurals>
+    <plurals name="recap_repositories"><item quantity="other">涉及 %1$s 个仓库</item></plurals>
+    <plurals name="recap_repo_commits"><item quantity="other">%1$s 次提交</item></plurals>
+    <string name="recap_saved_there">视频已保存</string>
+    <string name="recap_credit">%1$s · %2$s，有删减</string>
+    <string name="recap_opening_other">GitHub 年度回顾</string>
+    <string name="recap_languages_other">最常用的语言</string>
+    <string name="recap_language_other">最常用的语言</string>
+    <string name="recap_made_other">用 Tentako 在手机上制作</string>
+    <string name="recap_shared_other">%1$s 的 %2$d 年 GitHub 回顾，由 Tentako 制作。音乐：%3$s</string>
+    <string name="recap_who">谁的年度</string>
+    <string name="recap_who_you">你的</string>
+    <string name="recap_who_title">想看谁的 GitHub 年度？</string>
+    <string name="recap_who_field">GitHub 用户名</string>
+    <string name="recap_who_text">任何公开的个人主页都可以。留空则为你自己</string>
+    <string name="recap_who_missing">GitHub 上没有这个用户</string>
+    <string name="recap_who_make">使用</string>
+    <string name="recap_year">年份</string>
+    <string name="recap_tongue">视频语言</string>
+    <string name="recap_names">显示仓库名称</string>
+    <string name="recap_names_text">关闭后只显示数量</string>
+    <string name="recap_adjust">显示内容</string>
+    <string name="recap_videos">你的视频 · %1$s</string>
+    <string name="recap_videos_hint">点按观看和分享，长按删除</string>
+    <string name="recap_video_open">观看</string>
+    <string name="recap_video_delete">删除</string>
+    <string name="recap_video_delete_title">删除这个视频？</string>
+    <string name="recap_video_delete_text">可释放 %1$s。已保存到手机的视频不受影响</string>
+    <string name="recap_close">关闭</string>
+</resources>

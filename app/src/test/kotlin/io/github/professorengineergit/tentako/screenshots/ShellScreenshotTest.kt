@@ -16,6 +16,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.professorengineergit.tentako.MainActivity
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.LayoutMode
+import io.github.professorengineergit.tentako.data.WinterMode
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Onboarding
 import io.github.professorengineergit.tentako.ui.Page
@@ -65,7 +66,7 @@ class ShellScreenshotTest {
 
     private fun shoot(variant: String, lying: Boolean, layout: LayoutMode = LayoutMode.DEFAULT, only: Set<String>? = null) {
         compose.mainClock.autoAdvance = false
-        AppGraph.settings.update { it.copy(layout = layout) }
+        AppGraph.settings.update { it.copy(layout = layout, winter = it.winter.with(WinterMode.OFF).copy(newYear = false)) }
         fun picture(name: String) = compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/outputs/roborazzi/shell-$variant/$name.png")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val inset = { if (lying) bars(scenario, 24, 0, 40, 48) else bars(scenario, 36, 24, 0, 0) }

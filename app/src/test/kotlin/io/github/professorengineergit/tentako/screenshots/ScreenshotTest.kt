@@ -14,6 +14,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.professorengineergit.tentako.MainActivity
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.LayoutMode
+import io.github.professorengineergit.tentako.data.WinterMode
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Onboarding
 import io.github.professorengineergit.tentako.ui.Route
@@ -82,7 +83,7 @@ class ScreenshotTest {
             Onboarding.finishWelcome()
             Onboarding.finishSetup()
         }
-        AppGraph.settings.update { it.copy(layout = layout) }
+        AppGraph.settings.update { it.copy(layout = layout, winter = it.winter.with(WinterMode.OFF).copy(newYear = false)) }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             settle()
             if (!signedIn) {

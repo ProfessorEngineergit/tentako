@@ -6,6 +6,9 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import io.github.professorengineergit.tentako.core.CheckState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -68,6 +71,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.data.WinterEffect
 import io.github.professorengineergit.tentako.features.repos.RepoIcons
 import io.github.professorengineergit.tentako.ui.CodeFont
 import androidx.compose.ui.platform.LocalContext
@@ -84,10 +88,13 @@ import io.github.professorengineergit.tentako.core.Thread
 import io.github.professorengineergit.tentako.ui.LocalStateColors
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Route
+import io.github.professorengineergit.tentako.ui.SnowBurst
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.StateField
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
+import io.github.professorengineergit.tentako.ui.winterHas
+import kotlinx.coroutines.delay
 
 @Composable
 fun pullModel(repository: String, number: Int): PullModel = viewModel(LocalSharedOwner.current ?: checkNotNull(LocalViewModelStoreOwner.current), key = "pulls:pull:$repository#$number") { PullModel(repository, number) }
@@ -269,10 +276,16 @@ private fun StatusRow(pull: PullInfo, state: PullState) {
     }
     // merged gets GitHub's woven field of merge marks; it plays in once if you watched it happen
     var wasMerging by remember { mutableStateOf(false) }
-    if (status == null) wasMerging = true
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp)).height(IntrinsicSize.Min)) {
+    // the demo merges at once, without the state in between
+    if (status == null || (AppGraph.session.demo && status != PullLogic.Status.MERGED)) wasMerging = true
+    var centre by remember { mutableStateOf(Offset.Zero) }
+    val justMerged = wasMerging && status == PullLogic.Status.MERGED
+    // on the thud of the haptics, when the two lines lock together
+    val snow = winterHas(WinterEffect.MERGE)
+    LaunchedEffect(justMerged) { if (justMerged && snow) { delay(450); SnowBurst.fire(centre) } }
+    Box(Modifier.fillMaxWidth().onGloballyPositioned { centre = it.boundsInWindow().center }.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp)).height(IntrinsicSize.Min)) {
         if (status == PullLogic.Status.MERGED) {
-            StateField(TentakoIcons.Merged, color, Modifier.matchParentSize(), celebrate = wasMerging)
+            StateField(TentakoIcons.Merged, color, Modifier.matchParentSize(), celebrate = wasMerging, snow = snow)
         } else if (status == PullLogic.Status.CLOSED) {
             StateField(TentakoIcons.PullClosed, color, Modifier.matchParentSize())
         }

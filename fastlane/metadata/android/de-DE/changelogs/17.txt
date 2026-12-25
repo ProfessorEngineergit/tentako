@@ -1,0 +1,7 @@
+Es ist Winter: Schnee beim Aktualisieren, beim Laden und im leeren Posteingang, an so vielen Stellen, wie du magst. Wähle eine Stufe oder schalte jeden Effekt einzeln.
+
+An Silvester und beim ersten Öffnen 2027 gibt es eine kleine Überraschung.
+
+Deine Sternlisten lassen sich einklappen. Der Weg über die Website erscheint jedes Mal, wenn eine Organisation Listen sperrt.
+
+Behoben: Die Anmeldung konnte nach der Zwei-Faktor-Bestätigung mit 404 enden (ab Android 15).

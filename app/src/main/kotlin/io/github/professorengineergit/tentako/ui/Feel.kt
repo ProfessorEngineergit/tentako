@@ -64,6 +64,12 @@ object Moments {
         Beat(Touch.TICK, 0.65f, 36), Beat(Touch.THUD, 1f, 24), Beat(Touch.CLICK, 0.55f, 60), Beat(Touch.LOW_TICK, 0.3f, 120),
     )
 
+    /** after [merged] in winter: the snow that was thrown up comes down, ever lighter */
+    val flurry = listOf(
+        Beat(Touch.TICK, 0.45f, 160), Beat(Touch.LOW_TICK, 0.55f, 90), Beat(Touch.LOW_TICK, 0.4f, 130), Beat(Touch.TICK, 0.22f, 110),
+        Beat(Touch.LOW_TICK, 0.3f, 190), Beat(Touch.LOW_TICK, 0.18f, 240),
+    )
+
     /** as pauses and strengths for a plain motor: timings in ms, amplitudes 0..255 */
     internal fun wave(beats: List<Beat>): Pair<LongArray, IntArray> {
         val times = ArrayList<Long>()

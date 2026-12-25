@@ -113,7 +113,7 @@ object Widgets {
             }.distinctUntilChanged().drop(1).debounce(SETTLE_MS).collect { WidgetSync.refreshInbox(app, ask = false) }
         }
         AppGraph.scope.launch {
-            AppGraph.settings.state.map { it.palette }.distinctUntilChanged().drop(1).collect { WidgetSync.updateWidgets(app) }
+            AppGraph.settings.state.map { it.palette to it.winter }.distinctUntilChanged().drop(1).collect { WidgetSync.updateWidgets(app) }
         }
         AppGraph.scope.launch {
             Freshness.recent.map { list -> list.lastOrNull { Freshness.INBOX in it.scopes }?.at }.distinctUntilChanged().drop(1)

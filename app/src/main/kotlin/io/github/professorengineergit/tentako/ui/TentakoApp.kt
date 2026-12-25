@@ -2,6 +2,7 @@
 
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.WinterEffect
 import io.github.professorengineergit.tentako.features.repos.ListHintDialog
 import io.github.professorengineergit.tentako.features.repos.StarsSource
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -18,6 +19,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -64,6 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -164,15 +167,24 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
         }
     }
 
-    CompositionLocalProvider(LocalUriHandler provides links) {
+    val tilt = rememberTilt(winterHas(WinterEffect.TILT))
+    CompositionLocalProvider(LocalUriHandler provides links, LocalTilt provides tilt) {
         val welcomed by Onboarding.welcomed.collectAsStateWithLifecycle()
         val setupDone by Onboarding.setupDone.collectAsStateWithLifecycle()
         val newsSeen by Onboarding.newsSeen.collectAsStateWithLifecycle()
+        val winterSeen by Onboarding.winterSeen.collectAsStateWithLifecycle()
+        val filmSeen by Onboarding.filmSeen.collectAsStateWithLifecycle()
+        val filmAsked by Onboarding.filmAsked.collectAsStateWithLifecycle()
+        // decided when the app opens, not in the middle of the settings
+        val snows = winter().effects.isNotEmpty() && LocalSettings.current.motion == MotionLevel.FULL
+        val snowsAtStart = remember { snows }
         val first: (@Composable () -> Unit)? = when {
             session == Session.Kind.SIGNED_OUT && !welcomed -> ({ WelcomeScreen(Onboarding::finishWelcome) })
             session == Session.Kind.SIGNED_OUT -> ({ SignInScreen(main) })
             !setupDone && session != Session.Kind.GUEST -> ({ SetupScreen(main, Onboarding::finishSetup) })
             !newsSeen -> ({ NewsScreen(Onboarding::finishNews, { main.navigate(Route.SettingsPage(it)) }) })
+            (filmAsked || (!filmSeen && snowsAtStart)) && session != Session.Kind.GUEST -> ({ WinterFilm(Onboarding::finishFilm) })
+            !winterSeen && session != Session.Kind.GUEST -> ({ WinterChoiceScreen(Onboarding::finishWinter) { Onboarding.finishWinter(); main.navigate(Route.SettingsPage(Page.WINTER.key)) } })
             else -> null
         }
         // nothing may outlive the person it was loaded for
@@ -285,7 +297,10 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
 
     // on top while typing or in a thread, the comment field is at the bottom
     val snackOnTop = WindowInsets.isImeVisible || top is Route.Thread
-    val frame = @Composable {
+    val winter = winter().effects
+    val powder = remember { PowderState() }
+    val drift = remember { SnowDrift() }
+    val content = @Composable {
         Scaffold(
             contentWindowInsets = WindowInsets(0),
             topBar = {
@@ -303,7 +318,7 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
             },
             bottomBar = {
                 BarVisibility(!guest && nav == NavKind.BAR && onTab) {
-                    TabBar(tabs, selected, settings.tabLabels, select, openSheet)
+                    Box(if (WinterEffect.DRIFT in winter) Modifier.snowDrift(drift) else Modifier) { TabBar(tabs, selected, settings.tabLabels, select, openSheet) }
                 }
             },
         ) { padding ->
@@ -325,6 +340,17 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
                     SnackSlot(snackbar, atTop = snackOnTop)
                 }
             }
+        }
+    }
+    val frame = @Composable {
+        Box((if (WinterEffect.TOUCH in winter) Modifier.powder(powder) else Modifier).then(if (WinterEffect.DRIFT in winter && settings.motion != MotionLevel.OFF) Modifier.brushes(drift) else Modifier)) {
+            Box(if (NewYearShow.playing) Modifier.background(FlightSky).graphicsLayer { scaleX = NewYearShow.arrival; scaleY = NewYearShow.arrival } else Modifier) { content() }
+            val snowing = !NewYearShow.playing
+            if (WinterEffect.FROST in winter) Frost(Modifier.matchParentSize())
+            if (snowing && WinterEffect.AIR in winter) Snowfall(Modifier.matchParentSize(), count = 62, alpha = 0.8f, fade = 1f)
+            if (WinterEffect.TOUCH in winter) PowderLayer(powder, Modifier.matchParentSize())
+            if (WinterEffect.MERGE in winter) SnowBurstLayer(Modifier.matchParentSize())
+            NewYear(Modifier.matchParentSize())
         }
     }
 

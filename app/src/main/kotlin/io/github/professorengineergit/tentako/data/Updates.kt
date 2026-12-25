@@ -38,7 +38,10 @@ import java.security.MessageDigest
 // github builds only
 object Updates {
     const val REPO = "ProfessorEngineergit/tentako"
-    private const val EVERY_MS = 12 * 60 * 60 * 1000L
+    /** every launch asks. Turning the phone or a quick look elsewhere isn't one */
+    private const val EVERY_MS = 60 * 1000L
+    /** after "Later" the sheet stays away this long, unless somebody asks for it */
+    private const val LATER_MS = 12 * 60 * 60 * 1000L
 
     // these update the app themselves
     private val stores = setOf(
@@ -63,6 +66,9 @@ object Updates {
 
     private val _offer = MutableStateFlow<Available?>(null)
     val offer: StateFlow<Available?> = _offer.asStateFlow()
+    private val _newest = MutableStateFlow<String?>(null)
+    /** a version newer than this one, also after "Later" or "Skip" */
+    val newest: StateFlow<String?> = _newest.asStateFlow()
     private val _download = MutableStateFlow<Download>(Download.Idle)
     val download: StateFlow<Download> = _download.asStateFlow()
 
@@ -95,7 +101,12 @@ object Updates {
     }
 
     /** a clock set back must not stop the checks until it has caught up */
-    internal fun due(now: Long, last: Long): Boolean = now - last !in 0 until EVERY_MS
+    internal fun due(now: Long, last: Long, every: Long = EVERY_MS): Boolean = now - last !in 0 until every
+
+    fun ownRepo(repo: String): Boolean = repo.equals(REPO, ignoreCase = true)
+
+    internal fun wanted(version: String, skipped: String?, later: String?, laterAt: Long, now: Long): Boolean =
+        version != skipped && (version != later || due(now, laterAt, LATER_MS))
 
     /** file name -> SHA-256 */
     internal fun digests(body: String): Map<String, String> = runCatching {
@@ -127,8 +138,9 @@ object Updates {
         prefs.edit { putLong("lastCheck", now) }
         val apk = release.assets.firstOrNull { it.name.endsWith(".apk") }
         val version = release.tag.removePrefix("v")
-        val skipped = !force && prefs.getString("skipped", null) == version
-        val found = apk != null && !release.draft && !release.prerelease && newer(version, BuildConfig.VERSION_NAME) && !skipped
+        val newer = apk != null && !release.draft && !release.prerelease && newer(version, BuildConfig.VERSION_NAME)
+        _newest.value = version.takeIf { newer }
+        val found = newer && (force || wanted(version, prefs.getString("skipped", null), prefs.getString("later", null), prefs.getLong("laterAt", 0), now))
         if (job?.isActive != true) _offer.value = if (found) Available(version, release, apk!!.url, sums[apk.name]) else null
         return if (found) Check.Found else Check.None
     }
@@ -159,7 +171,8 @@ object Updates {
 
     fun setAuto(context: Context, on: Boolean) = prefs(context).edit { putBoolean("auto", on) }
 
-    fun later() {
+    fun later(context: Context) {
+        _offer.value?.let { prefs(context).edit { putString("later", it.version); putLong("laterAt", System.currentTimeMillis()) } }
         _offer.value = null
     }
 

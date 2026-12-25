@@ -47,6 +47,8 @@ fun StateField(
     color: Color,
     modifier: Modifier = Modifier,
     celebrate: Boolean = false,
+    /** the wave throws up snow, so it is felt coming down as well */
+    snow: Boolean = false,
     origin: Offset = Offset(0.08f, 0.5f),
 ) {
     val motion = LocalSettings.current.motion
@@ -60,7 +62,7 @@ fun StateField(
 
     // with the wave, and also when nothing moves
     val feel = rememberFeel()
-    LaunchedEffect(celebrate) { if (celebrate) feel.play(Moments.merged) }
+    LaunchedEffect(celebrate) { if (celebrate) feel.play(if (snow) Moments.merged + Moments.flurry else Moments.merged) }
     LaunchedEffect(field, celebrate) {
         val f = field ?: return@LaunchedEffect
         if (motion == MotionLevel.OFF) return@LaunchedEffect

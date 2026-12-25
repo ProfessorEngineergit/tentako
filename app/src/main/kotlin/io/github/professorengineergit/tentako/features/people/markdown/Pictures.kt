@@ -66,6 +66,7 @@ import io.github.professorengineergit.tentako.ui.ImageViewer
 import io.github.professorengineergit.tentako.ui.LinkMenu
 import io.github.professorengineergit.tentako.ui.LocalSettings
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** own sizes of pictures seen before, so texts do not jump when they come back into view */
 object PictureSizes {
@@ -190,7 +191,12 @@ private fun guess(wish: InlineSize, maxWidth: Float, maxHeight: Float): Pair<Flo
 }
 
 @Composable
-private fun Waiting() = Box(Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+private fun Waiting() {
+    // most are back within a frame or two, a grey flash would only draw the eye
+    var late by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(120); late = true }
+    if (late) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+}
 
 /** in place of a picture that is not there: what it shows, and what a tap does */
 @Composable

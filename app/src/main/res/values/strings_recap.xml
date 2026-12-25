@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recap_look_tiles">Tiles</string>
+    <string name="recap_look_space">Space</string>
+    <string name="recap_look_sea">Deep sea</string>
+    <string name="recap_mood_happy">Happy</string>
+    <string name="recap_mood_calm">Relaxed</string>
+    <string name="recap_mood_epic">Epic</string>
+    <string name="recap_mood_driving">Driving</string>
+    <string name="recap_mood_arcade">8-bit</string>
+    <string name="recap_opening">My year on GitHub</string>
+    <string name="recap_languages">My top languages</string>
+    <string name="recap_language">My language</string>
+    <string name="recap_every_day">Every single day</string>
+    <string name="recap_best_day">Best day</string>
+    <string name="recap_streak">Longest streak</string>
+    <string name="recap_weekday">Mostly on %1$ss</string>
+    <string name="recap_repos">Most of it went into</string>
+    <string name="recap_goodbye">See you in %1$s</string>
+    <string name="recap_made">Made on my phone with Tentako</string>
+    <string name="recap_music">Music: %1$s</string>
+    <string name="recap_title">Your %1$d as a video</string>
+    <string name="recap_card_text">Made on your phone, with music. Yours to share</string>
+    <string name="recap_watch">Watch</string>
+    <string name="recap_dismiss">Hide</string>
+    <string name="recap_look">Style</string>
+    <string name="recap_track">Music</string>
+    <string name="recap_share">Share video</string>
+    <string name="recap_save">Save</string>
+    <string name="recap_again">From the start</string>
+    <string name="recap_play">Play</string>
+    <string name="recap_pause">Pause</string>
+    <string name="recap_making">Making your video… %1$d %%</string>
+    <string name="recap_making_text">You can leave Tentako meanwhile</string>
+    <string name="recap_ready">Your video is ready</string>
+    <string name="recap_ready_text">Tap to watch and share it</string>
+    <string name="recap_saved">Saved in Movies/Tentako</string>
+    <string name="recap_failed">The video could not be made</string>
+    <string name="recap_no_gl">Your phone can’t draw this video</string>
+    <string name="recap_empty">Nothing on GitHub in %1$d yet, so there is nothing to show</string>
+    <string name="recap_channel">Year in review</string>
+    <string name="recap_private">Private repositories count, but their names never appear</string>
+    <string name="recap_credits">Music in the year in review</string>
+    <string name="recap_shared_text">My %1$d on GitHub, made with Tentako. Music: %2$s</string>
+    <plurals name="recap_contributions"><item quantity="one">contribution</item><item quantity="other">contributions</item></plurals>
+    <plurals name="recap_active_days"><item quantity="one">on %1$s day</item><item quantity="other">on %1$s days</item></plurals>
+    <plurals name="recap_days"><item quantity="one">%1$s day</item><item quantity="other">%1$s days</item></plurals>
+    <plurals name="recap_commits"><item quantity="one">commit</item><item quantity="other">commits</item></plurals>
+    <plurals name="recap_pulls"><item quantity="one">pull request</item><item quantity="other">pull requests</item></plurals>
+    <plurals name="recap_issues"><item quantity="one">issue</item><item quantity="other">issues</item></plurals>
+    <plurals name="recap_reviews"><item quantity="one">review</item><item quantity="other">reviews</item></plurals>
+    <plurals name="recap_repositories"><item quantity="one">in %1$s repository</item><item quantity="other">in %1$s repositories</item></plurals>
+    <plurals name="recap_repo_commits"><item quantity="one">%1$s commit</item><item quantity="other">%1$s commits</item></plurals>
+    <string name="recap_saved_there">Video saved</string>
+    <string name="recap_credit">%1$s · %2$s, shortened</string>
+    <string name="recap_opening_other">A year on GitHub</string>
+    <string name="recap_languages_other">Top languages</string>
+    <string name="recap_language_other">Top language</string>
+    <string name="recap_made_other">Made on a phone with Tentako</string>
+    <string name="recap_shared_other">%1$s in %2$d on GitHub, made with Tentako. Music: %3$s</string>
+    <string name="recap_who">Whose year</string>
+    <string name="recap_who_you">Yours</string>
+    <string name="recap_who_title">Whose year on GitHub?</string>
+    <string name="recap_who_field">GitHub username</string>
+    <string name="recap_who_text">Any public profile works. Leave it empty for your own year</string>
+    <string name="recap_who_missing">Nobody on GitHub has this name</string>
+    <string name="recap_who_make">Use</string>
+    <string name="recap_year">Year</string>
+    <string name="recap_tongue">Language of the video</string>
+    <string name="recap_names">Show repository names</string>
+    <string name="recap_names_text">Off: only how many there were</string>
+    <string name="recap_adjust">What it shows</string>
+    <string name="recap_videos">Your videos · %1$s</string>
+    <string name="recap_videos_hint">Tap to watch and share, hold to delete</string>
+    <string name="recap_video_open">Watch</string>
+    <string name="recap_video_delete">Delete</string>
+    <string name="recap_video_delete_title">Delete this video?</string>
+    <string name="recap_video_delete_text">It frees up %1$s. Videos you saved to your phone stay</string>
+    <string name="recap_close">Close</string>
+</resources>

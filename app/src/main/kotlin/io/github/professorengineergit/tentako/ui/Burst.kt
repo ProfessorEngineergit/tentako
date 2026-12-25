@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import io.github.professorengineergit.tentako.data.MotionLevel
+import io.github.professorengineergit.tentako.data.WinterEffect
 
 /** the swipe field's blue to violet to pink, the app's own colours */
 val BrandBurst = listOf(Color(0xFF3B82F6), Color(0xFF4F6EF7), Color(0xFF8B5CF6), Color(0xFFDB4FD0), Color(0xFF14A3A3))
@@ -25,6 +26,8 @@ val BrandBurst = listOf(Color(0xFF3B82F6), Color(0xFF4F6EF7), Color(0xFF8B5CF6),
 @Composable
 fun Modifier.particleBurst(key: Any?, palette: List<Color> = BrandBurst, haptic: Boolean = true): Modifier {
     val motion = LocalSettings.current.motion
+    // stars keep their gold, only the app's own wave turns to ice
+    val colors = if (palette == BrandBurst && winterHas(WinterEffect.BUTTONS)) IceBurst else palette
     val feel = rememberFeel()
     val density = LocalDensity.current.density
     val progress = remember { Animatable(1f) }
@@ -38,7 +41,7 @@ fun Modifier.particleBurst(key: Any?, palette: List<Color> = BrandBurst, haptic:
     }
     return drawWithContent {
         drawContent()
-        if (progress.value < 1f) drawSweep(progress.value, palette, density)
+        if (progress.value < 1f) drawSweep(progress.value, colors, density)
     }
 }
 

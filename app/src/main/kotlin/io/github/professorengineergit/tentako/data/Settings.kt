@@ -80,6 +80,7 @@ data class Settings(
     val swipeReach: Float = 0.5f,
     val swipeSway: Float = 0.4f,
     val haptics: Boolean = true,
+    val winter: Winter = Winter(),
     val accent: Accent = Accent.PALETTE,
     // Confirmations
     val confirmBulk: Boolean = true,
@@ -164,6 +165,12 @@ class SettingsStore(context: Context) {
             swipeReach = prefs.getFloat("swipeReach", d.swipeReach).coerceIn(0f, 1f),
             swipeSway = prefs.getFloat("swipeSway", d.swipeSway).coerceIn(0f, 1f),
             haptics = prefs.getBoolean("haptics", d.haptics),
+            winter = Winter(
+                effects = prefs.getStringSet("winterEffects", null)?.mapNotNull { name -> WinterEffect.entries.firstOrNull { it.name == name } }?.toSet() ?: d.winter.effects,
+                amount = enum("winterAmount", d.winter.amount),
+                season = enum("winterSeason", d.winter.season),
+                newYear = prefs.getBoolean("winterNewYear", d.winter.newYear),
+            ),
             accent = enum("accent", d.accent),
             confirmBulk = prefs.getBoolean("confirmBulk", d.confirmBulk),
             confirmSend = prefs.getBoolean("confirmSend", d.confirmSend),
@@ -212,6 +219,10 @@ class SettingsStore(context: Context) {
         putFloat("swipeReach", s.swipeReach)
         putFloat("swipeSway", s.swipeSway)
         putBoolean("haptics", s.haptics)
+        putStringSet("winterEffects", s.winter.effects.map { it.name }.toSet())
+        putString("winterAmount", s.winter.amount.name)
+        putString("winterSeason", s.winter.season.name)
+        putBoolean("winterNewYear", s.winter.newYear)
         putString("accent", s.accent.name)
         putBoolean("confirmBulk", s.confirmBulk)
         putBoolean("confirmSend", s.confirmSend)

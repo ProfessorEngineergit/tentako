@@ -1,0 +1,3 @@
+Your own profile shows your README now, like other profiles do.
+
+"Your repositories" counts only your own repositories, not the ones shared with you or of your organizations.

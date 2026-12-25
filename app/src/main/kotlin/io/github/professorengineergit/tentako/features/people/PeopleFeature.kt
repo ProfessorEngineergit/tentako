@@ -7,11 +7,12 @@ import io.github.professorengineergit.tentako.features.Feature
 import io.github.professorengineergit.tentako.ui.ComingSoon
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.Route
+import io.github.professorengineergit.tentako.features.recap.RecapScreen
 
 /**
   * "You" tab and people stuff: profiles, orgs, gists, discussions, rich Markdown options.
  *
- * Paths: `[]` You, `["user", login]`, `["org", login]`, `["edit"]`, `["repos"(, login)]`,
+ * Paths: `[]` You, `["user", login]`, `["org", login]`, `["edit"]`, `["recap"]`, `["repos"(, login)]`,
  * `["starred"(, login)]`, `["followers"(, login)]`, `["following"(, login)]`, `["orgs"(, login)]`,
  * `["members", org]`, `["gists"(, login)]`, `["gist-new"]`, `["gist", id(, "edit" | "revisions" | "rev", sha)]`,
  * `["discussions"]`, `["owner/repo", "discussions"(, number(, comment) | "new")]`, `["settings"]`.
@@ -30,6 +31,7 @@ object PeopleFeature : Feature {
             first == "user" && second != null -> ProfileScreen(second, main)
             first == "org" && second != null -> ProfileScreen(second, main)
             first == "edit" -> EditProfileScreen(main)
+            first == "recap" -> RecapScreen(main)
             first == "feed" -> FeedScreen(main)
             first == "repos" -> RepoListScreen(RepoList.REPOS, second, main)
             // your own stars have lists and search

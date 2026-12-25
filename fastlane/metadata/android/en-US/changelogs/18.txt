@@ -1,0 +1,5 @@
+Your year on GitHub as a video, with music, made on your phone. Pick a style and a track, then share or save it. You'll find it above your profile until mid-January, and always in Settings under Winter mode.
+
+The snow on the tab bar looks like snow now.
+
+Fixed: moving pictures in profile READMEs loaded late and vanished for a moment when you scrolled back. Snow on widgets could stop on some phones.

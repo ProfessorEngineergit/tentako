@@ -190,12 +190,13 @@ private fun CodeSteps(code: DeviceFlow.Code, main: MainViewModel, another: Boole
     // once per code, turning the phone must not overwrite what was copied since
     var copied by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(code.userCode) { if (copied != code.userCode) { copy(); copied = code.userCode } }
+    var opened by rememberSaveable(code.userCode) { mutableStateOf(false) }
     val network by AppGraph.connectivity.state.collectAsStateWithLifecycle()
     Text(stringResource(R.string.enter_code))
     SelectionContainer { Text(code.userCode, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold) }
     Text(stringResource(R.string.signin_code_copied), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
     if (another) OtherAccountHint()
-    Button(onClick = { copy(); main.webLink = code.verificationUri }, modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()) { Text(stringResource(R.string.open_github)) }
+    Button(onClick = { copy(); opened = true; main.webLink = code.verificationUri }, modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()) { Text(stringResource(R.string.open_github)) }
     FilledTonalButton(onClick = {
         copy()
         // newer versions show it themselves
@@ -205,6 +206,10 @@ private fun CodeSteps(code: DeviceFlow.Code, main: MainViewModel, another: Boole
     Text(
         stringResource(if (network.online) R.string.signin_waiting else R.string.signin_waiting_offline),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+    )
+    if (opened) Text(
+        stringResource(R.string.signin_not_found), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 480.dp),
     )
     TextButton(onClick = main::cancelSignIn) { Text(stringResource(R.string.cancel)) }
 }

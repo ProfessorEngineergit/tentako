@@ -1,0 +1,3 @@
+Dein eigenes Profil zeigt jetzt dein README, so wie andere Profile auch.
+
+„Deine Repositorys“ zählt nur noch deine eigenen, nicht die geteilten oder die deiner Organisationen.

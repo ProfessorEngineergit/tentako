@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.WinterEffect
 import io.github.professorengineergit.tentako.data.quietHours
 import io.github.professorengineergit.tentako.data.Updates
 import io.github.professorengineergit.tentako.data.Session
@@ -39,6 +40,16 @@ internal fun spots(page: Page): List<Spot> = when (page) {
         Spot("motion", R.string.set_motion, R.string.search_terms_motion),
         Spot("haptics", R.string.set_haptics, R.string.set_haptics_summary),
     )
+    Page.WINTER -> listOf(
+        Spot("winterMode", R.string.winter_mode, R.string.search_terms_winter),
+        Spot("winterAmount", R.string.winter_amount, R.string.set_winter),
+        Spot("winterSeason", R.string.winter_season, R.string.set_winter),
+        Spot("winterFilm", R.string.winter_film, R.string.winter_film_text),
+        Spot("winterNewYear", R.string.winter_new_year, R.string.winter_new_year_summary),
+        Spot("winterNewYearWatch", R.string.winter_new_year_watch, R.string.winter_new_year_watch_text),
+        Spot("winterNewYearFlight", R.string.winter_new_year_flight, R.string.winter_new_year_flight_text),
+        Spot("winterRecap", R.string.recap_channel, R.string.recap_card_text),
+    ) + WinterEffect.entries.map { Spot("winter_${it.name}", it.title(), it.summary()) }
     Page.GENERAL -> listOf(
         Spot("layout", R.string.layout_title, R.string.set_layout_summary),
         Spot("startTab", R.string.set_start, R.string.search_terms_start),
@@ -102,9 +113,13 @@ internal fun spots(page: Page): List<Spot> = when (page) {
         Spot("addAccount", R.string.accounts_add, R.string.sign_in),
         Spot("signOut", R.string.sign_out, R.string.leave_demo),
     )
+    Page.UPDATES -> listOf(
+        Spot("updates", R.string.update_check),
+        Spot("updates_auto", R.string.update_auto, R.string.update_auto_summary),
+        Spot("updates_notes", R.string.update_notes, R.string.update_notes_summary),
+    )
     Page.ABOUT -> listOf(
         Spot("version", R.string.search_version),
-        Spot("updates", R.string.update_check, R.string.update_auto),
         Spot("news", R.string.about_news, R.string.about_news_summary),
         Spot("source", R.string.about_source),
         Spot("status", R.string.more_status, R.string.about_status_summary),
@@ -142,7 +157,6 @@ private fun areaSpots(area: AreaSettings): List<Int> = when (area) {
 /** rows that some phones, builds or settings don't have */
 private fun present(context: Context, key: String): Boolean = when (key) {
     "openByDefault" -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    "updates" -> Updates.supported(context)
     "releases_pre", "releases_hours" -> ReleaseWatch.state.value.active
     "accounts" -> AppGraph.session.state.value == Session.Kind.ACCOUNT
     "signOut" -> AppGraph.session.state.value.let { it == Session.Kind.ACCOUNT || it == Session.Kind.DEMO }
@@ -155,6 +169,7 @@ private fun present(context: Context, key: String): Boolean = when (key) {
 internal fun searchEntries(context: Context): List<Findable> {
     val list = mutableListOf<Findable>()
     Page.entries.forEachIndexed { index, page ->
+        if (page == Page.UPDATES && !Updates.supported(context)) return@forEachIndexed
         val where = context.getString(page.title)
         list += Findable(SettingsSearch.Entry("page:${page.key}", where, context.getString(page.summary)), page, null, page.icon(), index)
         spots(page).filter { present(context, it.key) }.forEach { spot ->

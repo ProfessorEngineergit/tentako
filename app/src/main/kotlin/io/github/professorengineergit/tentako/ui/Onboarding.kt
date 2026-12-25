@@ -101,7 +101,19 @@ object Onboarding {
     private val welcomedFlow = MutableStateFlow(true)
     private val setupFlow = MutableStateFlow(true)
     private val newsFlow = MutableStateFlow(true)
+    private val winterFlow = MutableStateFlow(true)
     val welcomed: StateFlow<Boolean> = welcomedFlow.asStateFlow()
+
+    /** the pick between the winters was made, or there was no older version to come from */
+    val winterSeen: StateFlow<Boolean> = winterFlow.asStateFlow()
+    private val filmFlow = MutableStateFlow(true)
+
+    /** false while the film about the snow has to be shown */
+    val filmSeen: StateFlow<Boolean> = filmFlow.asStateFlow()
+    private val askedFlow = MutableStateFlow(false)
+
+    /** somebody wants to see it again, that works in summer too */
+    val filmAsked: StateFlow<Boolean> = askedFlow.asStateFlow()
     val setupDone: StateFlow<Boolean> = setupFlow.asStateFlow()
 
     /** what an update brought was shown, or there was no older version */
@@ -113,19 +125,37 @@ object Onboarding {
         welcomedFlow.value = if (known) prefs.getBoolean("welcomed", false) else signedIn
         setupFlow.value = if (prefs.contains("setup")) prefs.getBoolean("setup", false) else signedIn
         newsFlow.value = !welcomedFlow.value || prefs.getInt("news", 0) >= NEWS
+        // somebody new gets it the second time, the first time has enough to show
+        filmFlow.value = !welcomedFlow.value || !setupFlow.value || prefs.getBoolean("film", false)
+        // asked in the cold months only, out of season it would show nothing that is there
+        winterFlow.value = !welcomedFlow.value || prefs.getBoolean("winter", false) || !io.github.professorengineergit.tentako.data.WinterSeason.NORTH.covers(java.time.LocalDate.now())
     }
 
-    fun finishWelcome() { prefs.edit().putBoolean("welcomed", true).putInt("news", NEWS).apply(); welcomedFlow.value = true }
+    fun finishFilm() { prefs.edit().putBoolean("film", true).apply(); filmFlow.value = true; askedFlow.value = false }
+    fun playFilm() { askedFlow.value = true }
+
+    fun finishWelcome() { prefs.edit().putBoolean("welcomed", true).putInt("news", NEWS).putBoolean("winter", true).apply(); welcomedFlow.value = true }
 
     /** nobody goes through two introductions in a row */
-    fun finishSetup() { prefs.edit().putBoolean("setup", true).putInt("news", NEWS).apply(); setupFlow.value = true; newsFlow.value = true }
+    fun finishSetup() { prefs.edit().putBoolean("setup", true).putInt("news", NEWS).putBoolean("winter", true).apply(); setupFlow.value = true; newsFlow.value = true; winterFlow.value = true }
+
+    /** true the first time on [day], for the New Year greeting */
+    fun greet(day: java.time.LocalDate): Boolean {
+        if (prefs.getString("greeted", null) == day.toString()) return false
+        prefs.edit().putString("greeted", day.toString()).apply()
+        return true
+    }
+
+    /** true once a year, unless the new one was already greeted */
+    fun greetLate(day: java.time.LocalDate): Boolean {
+        val last = prefs.getString("greeted", null)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        return (last == null || last.year != day.year || last.monthValue != 1) && greet(day)
+    }
+
+    fun finishWinter() { prefs.edit().putBoolean("winter", true).apply(); winterFlow.value = true }
 
     fun finishNews() { prefs.edit().putInt("news", NEWS).apply(); newsFlow.value = true }
     fun showNews() { newsFlow.value = false }
-
-    /** whether a refused star list still gets explained */
-    val listHint: Boolean get() = !prefs.getBoolean("listHintOff", false)
-    fun finishListHint() = prefs.edit().putBoolean("listHintOff", true).apply()
 
     /** versionCode of the release [NewsScreen] tells about */
     private const val NEWS = 10

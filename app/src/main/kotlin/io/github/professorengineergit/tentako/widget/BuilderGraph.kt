@@ -46,7 +46,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.GitHubLinks
+import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.data.WinterEffect
+import io.github.professorengineergit.tentako.ui.IceLevelsDark
+import io.github.professorengineergit.tentako.ui.IceLevelsLight
 import java.text.NumberFormat
+import java.time.LocalDate
 
 @Composable
 internal fun LoginRow(login: String, entry: CalendarEntry?, canRemove: Boolean, onRemove: () -> Unit) {
@@ -147,7 +152,7 @@ internal fun ColorChoice(option: GraphColors, selected: Boolean, onClick: () -> 
 }
 
 private fun swatch(context: Context, option: GraphColors, dark: Boolean, onSurface: Color): List<Color> = when (option) {
-    GraphColors.GITHUB -> if (dark) listOf(0xFF151B23, 0xFF033A16, 0xFF196C2E, 0xFF2EA043, 0xFF56D364).map(::Color)
+    GraphColors.GITHUB -> if (WinterEffect.GRAPH in AppGraph.settings.value.winter.on(LocalDate.now()).effects) (if (dark) IceLevelsDark else IceLevelsLight).map(::Color) else if (dark) listOf(0xFF151B23, 0xFF033A16, 0xFF196C2E, 0xFF2EA043, 0xFF56D364).map(::Color)
     else listOf(0xFFEFF2F5, 0xFFACEEBB, 0xFF4AC26B, 0xFF2DA44E, 0xFF116329).map(::Color)
     GraphColors.DYNAMIC -> {
         val primary = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

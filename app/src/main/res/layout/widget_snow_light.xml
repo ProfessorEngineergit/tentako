@@ -1,0 +1,40 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="noHideDescendants">
+
+    <!-- some launchers end the snow and never start it again. So two take turns, whichever comes up starts anew -->
+    <ViewFlipper
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="true"
+        android:flipInterval="9000"
+        android:inAnimation="@anim/widget_snow_in"
+        android:outAnimation="@anim/widget_snow_out">
+
+        <!-- larger than any widget and cut off, so the flakes are never stretched -->
+        <ProgressBar
+            android:layout_width="400dp"
+            android:layout_height="600dp"
+            android:layout_gravity="top|center_horizontal"
+            android:indeterminate="true"
+            android:indeterminateDrawable="@drawable/widget_snow_light"
+            android:indeterminateOnly="false" />
+
+        <ProgressBar
+            android:layout_width="400dp"
+            android:layout_height="600dp"
+            android:layout_gravity="top|center_horizontal"
+            android:indeterminate="true"
+            android:indeterminateDrawable="@drawable/widget_snow_light"
+            android:indeterminateOnly="false" />
+    </ViewFlipper>
+
+    <ImageView
+        android:layout_width="640dp"
+        android:layout_height="18dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_drift_light" />
+</FrameLayout>

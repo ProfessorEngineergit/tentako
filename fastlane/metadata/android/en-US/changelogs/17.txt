@@ -1,0 +1,7 @@
+Winter is here: snow when you refresh, load or clear your inbox, in as many places as you like. Pick a level, or switch every effect on its own.
+
+On New Year's Eve, and when you first open Tentako in 2027, there's a little surprise.
+
+Your star lists fold away and show both counts. The way over the website shows every time an organization blocks lists.
+
+Fixed: signing in could end in a 404 after two-factor (Android 15 and newer).

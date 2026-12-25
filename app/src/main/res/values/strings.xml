@@ -321,9 +321,12 @@
     <string name="update_downloading">Downloading…</string>
     <string name="update_failed">Download failed. Check your connection and try again</string>
     <string name="update_auto">Check for updates</string>
-    <string name="update_auto_summary">Looks for a new release on GitHub twice a day</string>
+    <string name="update_auto_summary">Looks for a new release on GitHub every time you open Tentako</string>
     <string name="update_check">Check now</string>
     <string name="update_checking">Checking…</string>
+    <string name="update_look">Look</string>
+    <string name="update_notes">All versions</string>
+    <string name="update_notes_summary">What changed in each of them</string>
     <string name="update_none">You\'re on the newest version</string>
     <string name="open_profile">Open %1$s\'s profile</string>
     <string name="issues_show_hidden">Show comment</string>
@@ -380,6 +383,7 @@
     </plurals>
     <string name="signin_copy_code">Copy code</string>
     <string name="signin_waiting">Waiting for you to confirm on GitHub</string>
+    <string name="signin_not_found">GitHub says “Page not found”? Open it again and enter the same code, it is still valid.</string>
     <string name="signin_waiting_offline">No connection right now. Sign-in goes on once you are back online.</string>
     <string name="signin_confirmed">Signed in. Loading your account…</string>
     <string name="demo_title">Demo account</string>

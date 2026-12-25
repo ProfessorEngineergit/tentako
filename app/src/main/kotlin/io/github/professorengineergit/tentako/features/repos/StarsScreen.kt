@@ -1,10 +1,17 @@
 package io.github.professorengineergit.tentako.features.repos
 
-import io.github.professorengineergit.tentako.features.actions.CheckRow
-import io.github.professorengineergit.tentako.ui.Onboarding
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
@@ -80,7 +87,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.ui.Problem
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
-
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -296,8 +302,17 @@ object StarsSource {
         if (repo == null || OrgBlock.of(problem.arg) == null) Snack(R.string.repos_lists_failed_why, listOf(why))
         else Snack(R.string.repos_lists_failed_why, listOf(why), R.string.open_github, web = "${Hosts.web}/$repo") { onWeb = true }
 
-    /** the first refusal explains the way over the website instead of only naming it */
-    class ListHint(val why: String, val web: String)
+    /** the way over the website. On a phone only the list of stars has the menu with the lists, the repository's page does not */
+    class ListHint(val why: String, val web: String, val starred: Boolean)
+    fun hintFor(repo: String, why: String): ListHint {
+        val me = AppGraph.session.login
+        val starred = me != null && Starred.state.value[repo]?.starred == true
+        return ListHint(why, if (starred) "${Hosts.web}/$me?tab=stars&q=${repo.substringAfter('/')}" else "${Hosts.web}/$repo", starred)
+    }
+
+    /** organizations that refused, so the next try knows before */
+    private val refusedBy = MutableStateFlow(emptySet<String>())
+    val blocked: StateFlow<Set<String>> = refusedBy.asStateFlow()
     private val hintFlow = MutableStateFlow<ListHint?>(null)
     val hint: StateFlow<ListHint?> = hintFlow.asStateFlow()
     fun closeHint(open: Boolean) { hintFlow.value = null; if (open) onWeb = true }
@@ -311,6 +326,7 @@ object StarsSource {
         AppGraph.scope.launch {
             try {
                 change()
+                repo?.let { refusedBy.update { all -> all - it.substringBefore('/') } }
                 Snacks.show(done)
             } catch (e: CancellationException) {
                 throw e
@@ -318,7 +334,10 @@ object StarsSource {
                 val problem = e.problem(AppGraph.context)
                 val why = problem.short().text(AppGraph.context)
                 val snack = refusal(problem, why, repo)
-                if (snack.web != null && Onboarding.listHint) hintFlow.value = ListHint(why, snack.web) else Snacks.show(snack)
+                if (repo != null && snack.web != null) {
+                    refusedBy.update { it + repo.substringBefore('/') }
+                    hintFlow.value = hintFor(repo, why)
+                } else Snacks.show(snack)
             }
         }
     }
@@ -345,12 +364,10 @@ object StarsSource {
 @Composable
 private fun listsModel(): LoadModel<List<StarList>> = viewModel(key = "repos:star-lists") { LoadModel(autoLoad = !AppGraph.session.guest) { StarsSource.loadLists() } }
 
-/** how to do on the website what an organization refuses here. However it is closed, the tick counts */
+/** how to do on the website what an organization refuses here */
 @Composable
 fun ListHintDialog(hint: StarsSource.ListHint, onOpen: (String) -> Unit) {
-    var never by rememberSaveable { mutableStateOf(true) }
     fun close(open: Boolean) {
-        if (never) Onboarding.finishListHint()
         StarsSource.closeHint(open)
         if (open) onOpen(hint.web)
     }
@@ -360,13 +377,12 @@ fun ListHintDialog(hint: StarsSource.ListHint, onOpen: (String) -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.repos_list_hint_text, hint.why))
-                listOf(R.string.repos_list_hint_1, R.string.repos_list_hint_2, R.string.repos_list_hint_3).forEachIndexed { i, step ->
+                listOf(R.string.repos_list_hint_1, if (hint.starred) R.string.repos_list_hint_2 else R.string.repos_list_hint_2_star, R.string.repos_list_hint_3).forEachIndexed { i, step ->
                     Row {
                         Text("${i + 1}.", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                         Text(stringResource(step), modifier = Modifier.padding(start = 8.dp))
                     }
                 }
-                CheckRow(stringResource(R.string.repos_list_hint_never), never) { never = it }
             }
         },
         confirmButton = { TextButton(onClick = { close(true) }) { Text(stringResource(R.string.open_github)) } },
@@ -445,19 +461,13 @@ fun StarsScreen(main: MainViewModel) {
                     trailing = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Clear, stringResource(R.string.repos_clear_query)) } },
                     imeAction = androidx.compose.ui.text.input.ImeAction.Done,
                 )
-                if (canEdit) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(selected = all, onClick = { chosen = null }, label = { Text(stringResource(R.string.repos_stars_all)) }) }
-                    if (canSplit) item { FilterChip(selected = unlisted, onClick = { chosen = if (unlisted) null else UNLISTED }, label = { Text(stringResource(R.string.repos_stars_unlisted)) }) }
-                    items(lists, key = { it.id }) { l ->
-                        FilterChip(selected = chosen == l.id, onClick = { chosen = if (chosen == l.id) null else l.id }, label = { Text("${l.name} · ${compactCount(l.repos.size)}${if (l.next != null) "+" else ""}", maxLines = 1) })
+                if (canEdit) {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item { FilterChip(selected = all, onClick = { chosen = null }, label = { Text(stringResource(R.string.repos_stars_all)) }) }
+                        if (canSplit) item { FilterChip(selected = unlisted, onClick = { chosen = if (unlisted) null else UNLISTED }, label = { Text(stringResource(R.string.repos_stars_unlisted)) }) }
+                        if (lists.isEmpty()) item { NewListChip { creating = true } }
                     }
-                    item {
-                        AssistChip(
-                            onClick = { creating = true },
-                            label = { Text(stringResource(R.string.repos_list_new)) },
-                            leadingIcon = { Icon(RepoIcons.Plus, null, Modifier.size(16.dp)) },
-                        )
-                    }
+                    if (lists.isNotEmpty()) ListsFold(lists, open, { creating = true }) { chosen = it }
                 }
                 listsState.problem?.let { ProblemLine(it) { listsModel.load(true) } }
             }
@@ -504,6 +514,49 @@ fun StarsScreen(main: MainViewModel) {
         dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+/** folded it names the list that is open. Picking one folds it again, so it costs as many taps as a chip */
+@Composable
+private fun ListsFold(lists: List<StarList>, open: StarList?, onNew: () -> Unit, onPick: (String?) -> Unit) {
+    var unfolded by rememberSaveable { mutableStateOf(false) }
+    val turn by animateFloatAsState(if (unfolded) 180f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "fold")
+    val haptics = LocalHapticFeedback.current
+    val count = pluralStringResource(R.plurals.repos_lists_count, lists.size, lists.size)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Surface(
+            onClick = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); unfolded = !unfolded },
+            shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f),
+            color = if (open != null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f)) {
+                    Text(open?.name ?: stringResource(R.string.repos_lists_fold), Modifier.weight(1f, fill = false).alignByBaseline(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (open != null) Text(open.size(), Modifier.padding(start = 8.dp).alignByBaseline(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.graphicsLayer { rotationZ = turn })
+            }
+        }
+        Text(count, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    AnimatedVisibility(unfolded) {
+        FlowRow(
+            Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            lists.forEach { l ->
+                FilterChip(selected = l.id == open?.id, onClick = { unfolded = false; onPick(if (l.id == open?.id) null else l.id) }, label = { Text("${l.name} · ${l.size()}", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+            }
+            NewListChip(onNew)
+        }
+    }
+}
+
+private fun StarList.size(): String = compactCount(repos.size) + if (next != null) "+" else ""
+
+@Composable
+private fun NewListChip(onClick: () -> Unit) = AssistChip(
+    onClick = onClick, label = { Text(stringResource(R.string.repos_list_new)) }, leadingIcon = { Icon(RepoIcons.Plus, null, Modifier.size(16.dp)) },
+)
 
 /** in place of a list id: the stars in none */
 private const val UNLISTED = "unlisted"
@@ -600,6 +653,9 @@ fun ListsSheet(repo: String, onDismiss: () -> Unit) {
             lists == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(32.dp)) }
             lists.isEmpty() -> Text(stringResource(R.string.repos_lists_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> Column {
+                val blocked by StarsSource.blocked.collectAsStateWithLifecycle()
+                val owner = repo.substringBefore('/')
+                if (owner in blocked) Text(stringResource(R.string.repos_lists_blocked, owner), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 lists.forEach { l ->
                     val on = ticked(l)
                     Row(

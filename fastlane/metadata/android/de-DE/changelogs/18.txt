@@ -1,0 +1,5 @@
+Dein Jahr auf GitHub als Video, mit Musik, auf deinem Handy gemacht. Wähle Stil und Musik, dann teile oder speichere es. Du findest es bis Mitte Januar über deinem Profil und immer in den Einstellungen unter Wintermodus.
+
+Der Schnee auf der Tableiste sieht jetzt nach Schnee aus.
+
+Behoben: Bewegte Bilder in Profil-READMEs luden spät und verschwanden beim Zurückscrollen kurz. Der Schnee auf Widgets konnte auf manchen Handys stehen bleiben.

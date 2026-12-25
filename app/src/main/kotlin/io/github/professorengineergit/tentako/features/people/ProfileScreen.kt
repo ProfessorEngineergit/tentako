@@ -91,24 +91,36 @@ fun ProfileScreen(login: String, main: MainViewModel) {
             }
         },
     ) { padding ->
-        LoadedBody(loader, main, webUrl, Modifier.underBars(padding)) { p -> ProfileBody(p, loader, readme, main) }
+        LoadedBody(loader, main, webUrl, Modifier.underBars(padding), onRefresh = { readme?.load(true) }) { p -> ProfileBody(p, loader, readme, main) }
     }
 }
 
 @Composable
-private fun rememberReadme(login: String): Loader<String?> =
+fun rememberReadme(login: String): Loader<String?> =
     rememberLoader("readme:${login.lowercase()}") { Loaded(PeopleApi.readme(login, it), System.currentTimeMillis(), null) }
+
+/** about one screen of README, then the rest of the profile. nothing at all without one */
+@Composable
+fun ReadmeSection(login: String, readme: Loader<String?>, modifier: Modifier = Modifier) {
+    val state by readme.state.collectAsStateWithLifecycle()
+    val text = state.loaded?.value
+    if (text.isNullOrBlank()) return
+    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    Column(modifier) {
+        SectionHeader("README.md")
+        Collapsible((window * 0.8f).coerceAtLeast(320.dp), Modifier.padding(horizontal = 20.dp)) {
+            MarkdownText(text, repository = "$login/$login")
+        }
+    }
+}
 
 @Composable
 private fun ProfileBody(p: Profile, loader: Loader<Profile>, readme: Loader<String?>?, main: MainViewModel) {
     val options by PeopleSettings.state.collectAsStateWithLifecycle()
-    val readmeState = readme?.state?.collectAsStateWithLifecycle()?.value
     val tag = "follow:${p.login}"
     OnSent(tag) { loader.load(true) }
     val pending = pendingWith(tag).lastOrNull { it.error == null }
     val following = pending?.let { it.method == "PUT" } ?: p.viewerIsFollowing
-    // about one screen of README, then the rest of the profile
-    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
     LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, contentPadding = listEnd()) {
         item(key = "head") {
@@ -118,17 +130,7 @@ private fun ProfileBody(p: Profile, loader: Loader<Profile>, readme: Loader<Stri
                 FailedChanges(tag)
             }
         }
-        val text = readmeState?.loaded?.value
-        if (!text.isNullOrBlank()) {
-            item(key = "readme") {
-                Column(readable) {
-                    SectionHeader("README.md")
-                    Collapsible((window * 0.8f).coerceAtLeast(320.dp), Modifier.padding(horizontal = 20.dp)) {
-                        MarkdownText(text, repository = "${p.login}/${p.login}")
-                    }
-                }
-            }
-        }
+        if (readme != null) item(key = "readme") { ReadmeSection(p.login, readme, readable) }
         if (p.pinned.isNotEmpty()) {
             item(key = "pinned") {
                 Column(readable) {

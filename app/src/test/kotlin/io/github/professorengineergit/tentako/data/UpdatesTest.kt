@@ -21,9 +21,19 @@ class UpdatesTest {
     @Test
     fun aClockSetBackDoesNotStopTheChecks() {
         val hour = 3_600_000L
-        assertFalse(Updates.due(now = 100 * hour, last = 99 * hour))
-        assertTrue(Updates.due(now = 100 * hour, last = 88 * hour))
+        assertFalse(Updates.due(now = 100 * hour, last = 100 * hour - 5_000))
+        assertTrue(Updates.due(now = 100 * hour, last = 99 * hour))
         assertTrue(Updates.due(now = 100 * hour, last = 200 * hour))
+    }
+
+    @Test
+    fun laterKeepsTheSheetAwayForAWhileOnlyForThatVersion() {
+        val hour = 3_600_000L
+        fun wanted(version: String, now: Long) = Updates.wanted(version, skipped = "1.8.0", later = "1.8.1", laterAt = 100 * hour, now = now)
+        assertFalse(wanted("1.8.1", 101 * hour))
+        assertTrue(wanted("1.8.1", 113 * hour))
+        assertTrue(wanted("1.8.2", 101 * hour))
+        assertFalse(wanted("1.8.0", 500 * hour))
     }
 
     @Test

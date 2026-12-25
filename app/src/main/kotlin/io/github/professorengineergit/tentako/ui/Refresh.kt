@@ -38,6 +38,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.data.MotionLevel
+import io.github.professorengineergit.tentako.data.WinterEffect
+import io.github.professorengineergit.tentako.data.isFirstWeek
+import java.time.LocalDate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.exp
 import kotlin.math.floor
@@ -133,6 +136,8 @@ fun RefreshBox(
 }
 
 private val PullPalette = listOf(Color(0xFF2DA44E), Color(0xFF14A3A3), Color(0xFF4F6EF7), Color(0xFF8B5CF6), Color(0xFFDB4FD0))
+// ice: deep blue over glacier to frost
+private val IcePalette = listOf(Color(0xFF3D63C9), Color(0xFF4F8FE0), Color(0xFF63B7E8), Color(0xFF9AD8F0), Color(0xFF8AA8EE))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -156,6 +161,16 @@ private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () 
     val markSize = 34.dp
     val heightDp = with(density) { (PullToRefreshDefaults.PositionalThreshold.toPx() * 1.15f * 1.8f).toDp() }
     val surface = MaterialTheme.colorScheme.background
+    val winter = winterHas(WinterEffect.PULL)
+    val snowflakes = flakes(48)
+    val palette = if (winter) IcePalette else PullPalette
+    val flake = snowColor()
+    val ink = MaterialTheme.colorScheme.onBackground
+    val today = LocalDate.now()
+    // in the first days the year stands in the grid, two digits on each side of the octopus
+    val year = remember(today, settings.winter.newYear) {
+        if (settings.winter.newYear && isFirstWeek(today)) today.year.toString().chunked(2).map(::dots) else null
+    }
     Box(modifier.height(heightDp)) {
         Canvas(Modifier.matchParentSize()) {
             val gap = depth()
@@ -179,6 +194,10 @@ private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () 
             val markX = size.width / 2f
             val markY = gap / 2f
             val wave = if (busy && motion != MotionLevel.OFF) time * 1.6f else -10f
+            val middle = ((markX - left0) / pitch).toInt()
+            val top = round(PullToRefreshDefaults.PositionalThreshold.toPx() * 1.15f / 2f / pitch - 3.5f).toInt()
+            val aside = ((markSize.toPx() * 0.85f) / pitch).toInt() + 2
+            val written = ((p - 0.35f) / 0.5f).coerceIn(0f, 1f)
             for (r in 0 until rows) {
                 val y = r * pitch
                 // 1 at the top edge, 0 at the content
@@ -194,6 +213,11 @@ private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () 
                         val ddx = x - cx
                         val ddy = y + pitch / 2f - cy
                         if (ddx * ddx + ddy * ddy < cornerPx * cornerPx) continue
+                    }
+                    if (year != null && y + pitch < gap && ((c - (middle - aside - 12)) to (r - top) in year[0] || (c - (middle + aside + 1)) to (r - top) in year[1])) {
+                        val s = cell * (0.6f + 0.5f * written)
+                        drawRoundRect(ink.copy(alpha = written), Offset(x - s / 2f, y + (pitch - s) / 2f), Size(s, s), CornerRadius(corner, corner))
+                        if (written > 0.5f) continue
                     }
                     val id = hash(c, r)
                     // near the finger it falls apart further
@@ -227,10 +251,16 @@ private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () 
                         px += dx / d * shove
                         py += dy / d * shove
                     }
+                    // quieter around the digits, without an edge
+                    val calm = if (year == null) 1f else {
+                        val across = (kotlin.math.abs(c - middle) - aside - 11) / 7f
+                        val down = (kotlin.math.abs(r - top - 3) - 2.5f) / 5f
+                        1f - 0.6f * written * (1f - across.coerceIn(0f, 1f)) * (1f - down.coerceIn(0f, 1f))
+                    }
                     val strength = 0.45f + 0.55f * (floor(hash(r, c) * 4f) / 3f)
                     // while loading a bright band runs across the grid
                     val band = (1f - kotlin.math.abs(((c * 0.04f - r * 0.02f) - wave) % 2.4f - 1.2f) * 2.5f).coerceIn(0f, 1f)
-                    val alpha = ((strength + (1f - strength) * glow) * (1f - broken * 0.35f) * (0.55f + 0.45f * p) + band * 0.3f).coerceAtMost(1f)
+                    val alpha = ((strength + (1f - strength) * glow) * (1f - broken * 0.35f) * (0.55f + 0.45f * p) + band * 0.3f).coerceAtMost(1f) * calm
                     val s = (cell + (pitch + 1f - cell) * grow) * (1f - broken * 0.5f * hash(c + 5, r + 11))
                     val knockX = (hash(c + 3, r + 41) - 0.5f) * pitch * 0.9f * broken
                     val knockY = (hash(c + 13, r + 23) - 0.5f) * pitch * 0.9f * broken
@@ -238,7 +268,7 @@ private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () 
                     val dx = sin(phase + r * 0.6f) * sway * loose + knockX
                     val dy = sin(phase * 1.27f + c * 0.45f) * sway * loose + knockY
                     val g = (x / size.width * 0.8f + v.coerceIn(0f, 1f) * 0.2f + (hash(c + 7, r + 3) - 0.5f) * 0.18f * loose).coerceIn(0f, 1f)
-                    val color = sample(g)
+                    val color = sample(palette, g)
                     val rad = corner * (1f - grow)
                     drawRoundRect(
                         color.copy(alpha = alpha),
@@ -247,6 +277,8 @@ private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () 
                     )
                 }
             }
+            // flakes fall through the grid, only as far as the screen has moved
+            if (winter) snow(time, snowflakes, flake, alpha = p, bottom = gap)
             // a soft halo so the octopus reads on any part of the gradient
             drawCircle(surface.copy(alpha = 0.85f * p), clearing * 0.95f, Offset(markX, markY))
         }
@@ -264,10 +296,10 @@ private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () 
     }
 }
 
-private fun sample(at: Float): Color {
-    val x = at.coerceIn(0f, 1f) * (PullPalette.size - 1)
-    val i = floor(x).toInt().coerceAtMost(PullPalette.size - 2)
-    return lerp(PullPalette[i], PullPalette[i + 1], x - i)
+private fun sample(palette: List<Color>, at: Float): Color {
+    val x = at.coerceIn(0f, 1f) * (palette.size - 1)
+    val i = floor(x).toInt().coerceAtMost(palette.size - 2)
+    return lerp(palette[i], palette[i + 1], x - i)
 }
 
 private fun hash(a: Int, b: Int): Float {

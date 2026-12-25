@@ -43,6 +43,7 @@ import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.SectionHeader
 import io.github.professorengineergit.tentako.ui.TentakoIcons
+import io.github.professorengineergit.tentako.features.recap.RecapCard
 
 @Composable
 fun YouScreen(main: MainViewModel) {
@@ -51,6 +52,7 @@ fun YouScreen(main: MainViewModel) {
     val options by PeopleSettings.state.collectAsStateWithLifecycle()
     if (options.showContributions) rememberContributions(null)
     val me = state.loaded?.value
+    val readme = if (options.showProfileReadme && me != null) rememberReadme(me.login) else null
     OnSent("profile:") { loader.load(true) }
     val context = LocalContext.current
     ScreenScaffold(
@@ -64,9 +66,10 @@ fun YouScreen(main: MainViewModel) {
             IconButton(onClick = { main.navigate(Route.Settings) }) { Icon(Icons.Outlined.Settings, stringResource(R.string.tab_settings)) }
         },
     ) { padding ->
-        LoadedBody(loader, main, "${Hosts.web}/settings/profile", Modifier.underBars(padding)) { profile ->
+        LoadedBody(loader, main, "${Hosts.web}/settings/profile", Modifier.underBars(padding), onRefresh = { readme?.load(true) }) { profile ->
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val head: @Composable () -> Unit = {
+                    RecapCard { main.navigate(PeopleFeature.screen("recap")) }
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { ProfileHeader(profile, main) { StatusButton(profile, loader) } }
                     FailedChanges("profile:", Modifier.padding(horizontal = 16.dp))
                 }
@@ -83,6 +86,7 @@ fun YouScreen(main: MainViewModel) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(listEnd())) {
                             head()
                             graph()
+                            if (readme != null) ReadmeSection(profile.login, readme)
                             OrganizationSection(profile, own = true, main)
                         }
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(listEnd())) {
@@ -94,6 +98,7 @@ fun YouScreen(main: MainViewModel) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(listEnd())) {
                         head()
                         Yours(profile, main)
+                        if (readme != null) ReadmeSection(profile.login, readme)
                         OrganizationSection(profile, own = true, main)
                         graph()
                         MoreRows(main)
@@ -112,7 +117,7 @@ private fun Yours(me: Profile, main: MainViewModel) {
             stringResource(R.string.people_your_repositories), RepoIcons.Repo,
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(compactCount(me.reachableRepositories ?: me.repositoryCount), style = MaterialTheme.typography.labelLarge)
+                    Text(compactCount(me.repositoryCount), style = MaterialTheme.typography.labelLarge)
                     IconButton(onClick = { main.navigate(Route.Screen("repos", listOf("new"))) }) {
                         Icon(Icons.Outlined.Add, stringResource(R.string.people_new_repository))
                     }

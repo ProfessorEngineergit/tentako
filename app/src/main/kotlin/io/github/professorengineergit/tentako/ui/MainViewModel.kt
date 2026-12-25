@@ -310,6 +310,8 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
             "work" -> selectTab(Route.Work)
             "explore", "search" -> selectTab(Route.Explore)
             "you" -> selectTab(Route.You)
+            "update" -> viewModelScope.launch { askForUpdate(graph.context) }
+            "recap" -> { selectTab(Route.You); navigate(Route.Screen("people", listOf("recap"))) }
         }
     }
 

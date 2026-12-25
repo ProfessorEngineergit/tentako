@@ -100,7 +100,7 @@ abstract class TentakoWidget internal constructor(internal val widgetKind: Widge
                 appWidgetId, config, graphs[appWidgetId] ?: GraphConfig(), snapshot, session,
                 busy = busy, armed = appWidgetId in armed, demoReadBefore = demoRead, owner = owner, whose = whose,
             )
-            WidgetTheme(config.style, app.palette) { Content(state) }
+            WidgetTheme(config.style, app.palette, snowsOnWidgets(app)) { Content(state) }
         }
     }
 

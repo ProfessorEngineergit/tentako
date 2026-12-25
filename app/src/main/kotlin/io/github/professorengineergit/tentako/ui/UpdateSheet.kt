@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import android.content.Context
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,7 +39,16 @@ import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.Updates
 import kotlinx.coroutines.launch
 
-// checks on start/resume, at most every 12 h
+/** asked for by hand: says so when there is nothing new, or when it could not look */
+suspend fun askForUpdate(context: Context) {
+    when (val answer = Updates.look(context, force = true)) {
+        is Updates.Check.Failed -> answer.error.problem(context).let { Snacks.show(Snack(it.text, listOfNotNull(it.arg))) }
+        Updates.Check.None -> Snacks.show(Snack(R.string.update_none))
+        Updates.Check.Found -> Unit
+    }
+}
+
+// looks on every start and return
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun UpdateSheet() {
@@ -46,7 +56,6 @@ fun UpdateSheet() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    LaunchedEffect(Unit) { if (Updates.auto(context)) Updates.check(context) }
     var mustBeAllowed by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         mustBeAllowed = Updates.mustBeAllowed(context)
@@ -60,7 +69,7 @@ fun UpdateSheet() {
     var away by remember { mutableStateOf(false) }
     LaunchedEffect(download is Updates.Download.Running) { if (download !is Updates.Download.Running) away = false }
     if (away) return
-    ModalBottomSheet(onDismissRequest = { if (download is Updates.Download.Running) away = true else Updates.later() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = { if (download is Updates.Download.Running) away = true else Updates.later(context) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.update_title, available.version), style = MaterialTheme.typography.headlineSmall)
             Text(
@@ -100,7 +109,7 @@ fun UpdateSheet() {
                     if (!low) install(Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (low) Arrangement.spacedBy(8.dp) else Arrangement.SpaceBetween) {
                         TextButton(onClick = { Updates.skip(context) }) { Text(stringResource(R.string.update_skip)) }
-                        TextButton(onClick = { Updates.later() }) { Text(stringResource(R.string.update_later)) }
+                        TextButton(onClick = { Updates.later(context) }) { Text(stringResource(R.string.update_later)) }
                         if (low) install(Modifier.weight(1f))
                     }
                 }

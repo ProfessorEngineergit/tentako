@@ -1,0 +1,5 @@
+Your year as a video can do more: drag to skip, pick any year, another language or another GitHub user, and hide repository names. Finished videos stay on the page to watch and share. Hold one to delete it.
+
+The snow on the tab bar is calmer, piles up while the app is open and gives way when you swipe through it.
+
+Tentako looks for updates every time you open it. Updates are at the top of the settings, and you can update right from the release page.

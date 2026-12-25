@@ -562,9 +562,15 @@
     <string name="repos_list_hint_title">Das geht auf der Website</string>
     <string name="repos_list_hint_text">%1$s, deshalb lässt GitHub die App deine Listen für dieses Repository nicht ändern. Auf der Website geht es:</string>
     <string name="repos_list_hint_1">Öffne GitHub und melde dich an, falls du gefragt wirst.</string>
-    <string name="repos_list_hint_2">Tippe oben auf den kleinen Pfeil neben dem Stern.</string>
+    <string name="repos_list_hint_2">Deine Sterne öffnen sich mit diesem Repository. Tippe auf den Pfeil neben „Starred“.</string>
     <string name="repos_list_hint_3">Wähle deine Listen. Fertig!</string>
-    <string name="repos_list_hint_never">Nicht mehr anzeigen</string>
+    <string name="repos_list_hint_2_star">Gib dem Repository einen Stern, falls es noch keinen hat. Öffne dann über dein Profilmenü „Your stars“ und tippe auf den Pfeil neben „Starred“.</string>
+    <string name="repos_lists_blocked">%1$s lässt Apps die Listen für seine Repositorys nicht ändern. Auf der Website geht es.</string>
+    <string name="repos_lists_fold">Listen</string>
+    <plurals name="repos_lists_count">
+        <item quantity="one">%d Liste</item>
+        <item quantity="other">%d Listen</item>
+    </plurals>
     <string name="repos_bookmarks_here">Lesezeichen in diesem Repo</string>
     <string name="repos_bookmark_dead">Hier ist nichts mehr</string>
     <string name="repos_bookmark_dead_text">Auf %1$s führt dieses Lesezeichen ins Leere. Wahrscheinlich wurde das Ziel verschoben, umbenannt oder gelöscht.</string>

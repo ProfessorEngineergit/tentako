@@ -80,8 +80,6 @@ data class Profile(
     // null = GitHub did not say
     val starredCount: Int? = null,
     val gistCount: Int? = null,
-    /** yours, shared with you and in your organizations */
-    val reachableRepositories: Int? = null,
 ) {
     val url get() = if (isOrganization) "${Hosts.web}/orgs/$login" else "${Hosts.web}/$login"
 }
@@ -256,7 +254,6 @@ object PeopleParse {
             viewerIsMember = node.at("viewerIsAMember").b(),
             starredCount = count(node, "starredRepositories"),
             gistCount = count(node, "gists"),
-            reachableRepositories = count(node, "affiliated"),
         )
     }
 

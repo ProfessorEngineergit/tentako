@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.professorengineergit.tentako"
         minSdk = 24
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.6.5"
+        versionCode = 20
+        versionName = "1.8.2"
         buildConfigField("String", "GITHUB_CLIENT_ID", "\"${providers.gradleProperty("tentako.githubClientId").getOrElse("")}\"")
     }
 
@@ -50,6 +50,9 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
+                // IssueFormsTest reads our own form, without this a cached result hides changes to it
+                it.inputs.dir(rootProject.file(".github/ISSUE_TEMPLATE"))
+                    .withPropertyName("issueForms").withPathSensitivity(PathSensitivity.RELATIVE)
                 // screenshots -> app/build/outputs/roborazzi. Slow, only with
                 // ./gradlew :app:testFdroidDebugUnitTest -Pscreenshots
                 it.systemProperty("roborazzi.test.record", "true")

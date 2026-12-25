@@ -52,4 +52,15 @@ class SwarmTest {
             assertTrue(t.x.all { it in 95f..305f } && t.y.all { it in 95f..305f })
         }
     }
+
+    @Test fun snowKeepsFallingAndStillFormsTheTick() {
+        val swarm = Swarm(400f, 800f, unit = 1f)
+        swarm.snow = true
+        swarm.hold(3, settle = false)
+        repeat(60 * 20) { swarm.step(1 / 60f, null, Offset.Zero, cycle = false) }
+        val tick = (0 until swarm.count).filter(swarm::assigned)
+        assertTrue(tick.count { swarm.formed[it] > 0.9f } > tick.size * 0.9f)
+        val free = (0 until swarm.count).filter { !swarm.assigned(it) }
+        assertTrue(free.all { swarm.y[it] in -60f..860f })
+    }
 }

@@ -1,0 +1,5 @@
+Dein Jahr als Video kann mehr: zum Spulen ziehen, ein anderes Jahr, eine andere Sprache oder jemand anderen auf GitHub wählen, Repository-Namen ausblenden. Fertige Videos bleiben zum Ansehen und Teilen da, halten löscht sie.
+
+Der Schnee auf der Tableiste ist ruhiger, wächst, solange die App offen ist, und gibt nach, wenn du durchwischst.
+
+Tentako sucht bei jedem Öffnen nach Updates. Sie stehen in den Einstellungen ganz oben und gehen auch direkt von der Release-Seite.

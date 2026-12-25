@@ -6,7 +6,7 @@ import org.junit.Test
 
 /** a row that search doesn't know, or a hit without a row, fails here */
 class SettingsIndexTest {
-    private val source = listOf("SettingsPages.kt", "SettingsMore.kt", "SettingsWidgets.kt").joinToString("\n") {
+    private val source = listOf("SettingsPages.kt", "SettingsMore.kt", "SettingsWidgets.kt", "SettingsWinter.kt").joinToString("\n") {
         File("src/main/kotlin/io/github/professorengineergit/tentako/ui/$it").readText()
     }
     private val rows = Regex("""row\("([A-Za-z_]+)"\)""").findAll(source).map { it.groupValues[1] }.toSet()
@@ -16,7 +16,7 @@ class SettingsIndexTest {
     private val quiet = setOf("account", "status_permission", "swipeLookReset", "releases_none", "widgets_none")
 
     /** one per entry of an enum */
-    private fun many(key: String) = key.startsWith("reason_") || key.startsWith("widget_") || (key.startsWith("channel_") && key != "channel_releases")
+    private fun many(key: String) = key.startsWith("reason_") || key.startsWith("widget_") || key.startsWith("winter_") || (key.startsWith("channel_") && key != "channel_releases")
 
     @Test fun everyRowIsFound() = assertEquals(emptySet<String>(), rows - spots - quiet)
 

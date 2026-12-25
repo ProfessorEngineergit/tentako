@@ -550,9 +550,14 @@
     <string name="repos_list_hint_title">请在网站上操作</string>
     <string name="repos_list_hint_text">%1$s，因此 GitHub 不允许应用为此仓库更改你的列表。在网站上可以：</string>
     <string name="repos_list_hint_1">打开 GitHub，如有提示请登录。</string>
-    <string name="repos_list_hint_2">点按顶部星标旁边的小箭头。</string>
+    <string name="repos_list_hint_2">将打开你的星标并显示此仓库。点按“Starred”旁边的箭头。</string>
     <string name="repos_list_hint_3">选择你的列表，完成！</string>
-    <string name="repos_list_hint_never">不再显示</string>
+    <string name="repos_list_hint_2_star">如果还没有加星标，请先加上。然后从个人菜单打开“Your stars”，点按“Starred”旁边的箭头。</string>
+    <string name="repos_lists_blocked">%1$s 不允许应用更改其仓库的列表，但可以在网站上操作。</string>
+    <string name="repos_lists_fold">列表</string>
+    <plurals name="repos_lists_count">
+        <item quantity="other">%d 个列表</item>
+    </plurals>
     <string name="repos_bookmarks_here">此仓库的书签</string>
     <string name="repos_bookmark_dead">这里已经没有内容</string>
     <string name="repos_bookmark_dead_text">在 %1$s 上已找不到此书签的目标，可能已被移动、重命名或删除。</string>

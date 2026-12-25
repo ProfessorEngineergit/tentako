@@ -51,6 +51,10 @@ object TentakoIcons {
     val Release = icon("release", Line("M12,3 L20,7 V17 L12,21 L4,17 V7 Z"), Line("M4,7 L12,11 L20,7 M12,11 V21 M8,5 L16,9"))
     val Discussion = icon("discussion", Line("M4,4 H16 a2,2 0 0,1 2,2 V13 a2,2 0 0,1 -2,2 H9 L5,19 V15 H4 a2,2 0 0,1 -2,-2 V6 a2,2 0 0,1 2,-2 Z"))
     val Commit = icon("commit", Line(circle(12f, 12f, 3.5f)), Line("M2,12 H8.5 M15.5,12 H22"))
+    val Snowflake = icon(
+        "snowflake", Line("M12,2.5 V21.5 M3.8,7.25 L20.2,16.75 M20.2,7.25 L3.8,16.75"),
+        Line("M9.5,4.5 L12,7 L14.5,4.5 M9.5,19.5 L12,17 L14.5,19.5 M4.2,10.6 L7.6,9.5 L6.8,6 M19.8,13.4 L16.4,14.5 L17.2,18 M17.2,6 L16.4,9.5 L19.8,10.6 M6.8,18 L7.6,14.5 L4.2,13.4"),
+    )
     val Checks = icon("checks", Line(circle(12f, 12f, 9f)), Fill("M10,8.5 L15.5,12 L10,15.5 Z"))
     val Inbox = icon(
         "inbox", Line("M3,13 L5.6,5 a1.5,1.5 0 0,1 1.4,-1 H17 a1.5,1.5 0 0,1 1.4,1 L21,13 V19 a2,2 0 0,1 -2,2 H5 a2,2 0 0,1 -2,-2 Z"),

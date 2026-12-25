@@ -1,5 +1,9 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import androidx.compose.runtime.rememberCoroutineScope
+import io.github.professorengineergit.tentako.ui.askForUpdate
+import io.github.professorengineergit.tentako.data.Updates
+import io.github.professorengineergit.tentako.BuildConfig
 import kotlinx.serialization.json.JsonObject
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.ui.draw.clip
@@ -198,6 +202,28 @@ private fun ReleaseBadges(release: Release, latest: String?) {
 }
 
 @Composable
+private fun OwnUpdate(release: Release) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var looking by remember { mutableStateOf(false) }
+    val newer = Updates.newer(release.tag, BuildConfig.VERSION_NAME)
+    Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
+        androidx.compose.material3.Surface(
+            color = MaterialTheme.colorScheme.primaryContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Row(Modifier.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.update_from, BuildConfig.VERSION_NAME), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                if (newer) androidx.compose.material3.Button(enabled = !looking, onClick = {
+                    looking = true
+                    scope.launch { askForUpdate(context); looking = false }
+                }) { Text(stringResource(R.string.update_install)) }
+            }
+        }
+    }
+}
+
+@Composable
 fun ReleaseScreen(repo: String, tag: String?, draft: Long?, main: MainViewModel) {
     val model: LoadModel<Release> = viewModel(key = "repos:release:$repo:$tag:$draft") {
         LoadModel { if (draft != null) ReposSource.release(repo, draft, it) else ReposSource.release(repo, tag, it) }
@@ -260,7 +286,10 @@ fun ReleaseScreen(repo: String, tag: String?, draft: Long?, main: MainViewModel)
                         NameAndDate(r.author, r.publishedAt?.let { timeText(it) }.orEmpty())
                     }
                 }
-                ApkPicker.best(r.assets, { it.name }, abis)?.let { pick ->
+                // Tentako's own page installs, it doesn't only download
+                val own = Updates.ownRepo(repo) && !r.draft && Updates.supported(context)
+                if (own) item(key = "own-update") { OwnUpdate(r) }
+                ApkPicker.best(r.assets, { it.name }, abis)?.takeUnless { own }?.let { pick ->
                     item(key = "apk-pick") {
                         Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
                             androidx.compose.material3.Surface(

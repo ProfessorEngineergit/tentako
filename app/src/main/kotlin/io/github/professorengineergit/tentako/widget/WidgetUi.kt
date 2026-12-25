@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.widget
 
+import android.widget.RemoteViews
+import androidx.glance.appwidget.AndroidRemoteViews
 import io.github.professorengineergit.tentako.background.ours
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -51,7 +53,11 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import io.github.professorengineergit.tentako.MainActivity
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.data.MotionLevel
 import io.github.professorengineergit.tentako.data.Palette
+import io.github.professorengineergit.tentako.data.Settings
+import io.github.professorengineergit.tentako.data.WinterEffect
+import java.time.LocalDate
 
 internal val LocalWidgetStyle = staticCompositionLocalOf { WidgetStyle() }
 /** the one picked in the app, only for the colours of states */
@@ -59,10 +65,10 @@ internal val LocalWidgetPalette = staticCompositionLocalOf { Palette.WALLPAPER }
 
 /** wallpaper colours on 12+ unless a theme was picked, so they follow wallpaper changes. GitHub's colours below 12 */
 @Composable
-internal fun WidgetTheme(style: WidgetStyle = WidgetStyle(), palette: Palette = Palette.WALLPAPER, content: @Composable () -> Unit) {
+internal fun WidgetTheme(style: WidgetStyle = WidgetStyle(), palette: Palette = Palette.WALLPAPER, snow: Boolean = false, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val dynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    CompositionLocalProvider(LocalWidgetStyle provides style, LocalWidgetPalette provides palette) {
+    CompositionLocalProvider(LocalWidgetStyle provides style, LocalWidgetPalette provides palette, LocalWidgetSnow provides snow) {
         when {
             style.accent == Accent.WALLPAPER && style.theme == ThemeMode.SYSTEM && dynamic -> GlanceTheme(content = content)
             style.accent == Accent.WALLPAPER && style.theme == ThemeMode.SYSTEM -> GlanceTheme(colors = WidgetColors.fallback, content = content)
@@ -70,6 +76,11 @@ internal fun WidgetTheme(style: WidgetStyle = WidgetStyle(), palette: Palette = 
         }
     }
 }
+
+private val LocalWidgetSnow = staticCompositionLocalOf { false }
+
+internal fun snowsOnWidgets(settings: Settings): Boolean =
+    settings.motion != MotionLevel.OFF && WinterEffect.WIDGETS in settings.winter.on(LocalDate.now()).effects
 
 @Composable
 internal fun WidgetSurface(
@@ -93,7 +104,17 @@ internal fun WidgetSurface(
     if (onClick != null) base = base.clickable(onClick)
     val scaled = (padding * paddingScale(style.density)).toInt()
     val ink = WidgetColors.ink(context, style)
-    Column(base.then(modifier).padding(scaled.dp)) { CompositionLocalProvider(LocalInk provides ink) { content() } }
+    val body = @Composable { room: GlanceModifier -> Column(room.padding(scaled.dp)) { CompositionLocalProvider(LocalInk provides ink) { content() } } }
+    if (!LocalWidgetSnow.current) return body(base.then(modifier))
+    Box(base.then(modifier)) {
+        body(GlanceModifier.fillMaxSize())
+        val layout = when (style.theme) {
+            ThemeMode.LIGHT -> R.layout.widget_snow_light
+            ThemeMode.DARK -> R.layout.widget_snow_dark
+            ThemeMode.SYSTEM -> R.layout.widget_snow
+        }
+        AndroidRemoteViews(RemoteViews(context.packageName, layout), GlanceModifier.fillMaxSize())
+    }
 }
 
 private fun paddingScale(density: Density) = when (density) {
