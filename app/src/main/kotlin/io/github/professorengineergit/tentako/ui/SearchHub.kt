@@ -52,7 +52,7 @@ import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Demo
 import io.github.professorengineergit.tentako.features.issues.IssuesSettings
 import io.github.professorengineergit.tentako.features.issues.OwnChanges
-import io.github.professorengineergit.tentako.features.issues.overOpen
+import io.github.professorengineergit.tentako.features.issues.over
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -206,7 +206,7 @@ internal fun <T> SearchHubScreen(
     val own by remember { OwnChanges.flow }.collectAsState(OwnChanges.now)
     val prefs by IssuesSettings.state.collectAsState()
     val shown = remember(state.results, own, prefs.hideBots) {
-        state.results.mapValues { (_, found) -> own.overOpen(found.loaded.value, found.loaded.fetchedAt).filterNot { prefs.hideBots && it.byBot } }
+        state.results.mapValues { (tab, found) -> own.over(found.loaded.value, found.loaded.fetchedAt, openOnly = "is:open" in tab.query).filterNot { prefs.hideBots && it.byBot } }
     }
     val items = shown[state.tab].orEmpty()
     val bots = remember(state.results) { state.results.values.any { found -> found.loaded.value.any { it.byBot } } }

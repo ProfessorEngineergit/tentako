@@ -81,6 +81,7 @@
     <string name="web_no_browser">Không có trình duyệt nào được cài đặt.</string>
     <string name="work_reviews">Đánh giá</string>
     <string name="work_mine">Yêu cầu kéo của tôi</string>
+    <string name="work_issues">Vấn đề của tôi</string>
     <string name="work_assigned">Đã giao</string>
     <string name="work_mentioned">Được nhắc đến</string>
     <string name="work_empty">Hiện tại không có gì ở đây.</string>

@@ -64,6 +64,10 @@ object Demo {
                 w(42, "example/ink", "Render SVG images in markdown", ItemState.OPEN, true, 1),
                 w(61, "example/reef", "Draft: offline banner", ItemState.DRAFT, true, 20),
             )
+            "is:issue" in query && "author" in query -> listOf(
+                w(31, "example/ink", "Tables lose their last column", ItemState.OPEN, false, 6),
+                w(9, "example/kelp", "Crash on empty README", ItemState.CLOSED, false, 70),
+            )
             "author" in query -> listOf(
                 w(57, "example/ink", "Bump coil to 3.7.0", ItemState.OPEN, true, 40),
                 w(12, "example/kelp", "Fix typo in README", ItemState.MERGED, true, 90),
