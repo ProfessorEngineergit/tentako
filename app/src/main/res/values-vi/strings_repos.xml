@@ -4,7 +4,7 @@
     <string name="repos_any">Bất kỳ</string>
     <string name="repos_apply">Áp dụng</string>
     <string name="repos_archived">Đã lưu trữ</string>
-    <string name="repos_branches">Chi nhánh</string>
+    <string name="repos_branches">Nhánh</string>
     <string name="repos_clear_query">Xóa tìm kiếm</string>
     <string name="repos_code">Mã</string>
     <string name="repos_code_search_note">Tìm kiếm mã chỉ bao gồm các nhánh mặc định, như trên github.com.</string>
@@ -27,7 +27,7 @@
     <string name="repos_fork_done">Bản sao của bạn đã sẵn sàng.</string>
     <string name="repos_ignoring">Bỏ qua</string>
     <string name="repos_insights">Thông tin chi tiết</string>
-    <string name="repos_issues">vấn đề</string>
+    <string name="repos_issues">Vấn đề</string>
     <string name="repos_kind">Loại</string>
     <string name="repos_kind_issues">Vấn đề</string>
     <string name="repos_kind_pulls">Pull requests</string>
@@ -76,15 +76,15 @@
     <string name="repos_starred">Được gắn dấu sao</string>
     <string name="repos_starred_button">Được gắn dấu sao</string>
     <string name="repos_stars">Ngôi sao</string>
-    <string name="repos_state">tiểu bang</string>
+    <string name="repos_state">Trạng thái</string>
     <string name="repos_tags">Thẻ</string>
     <string name="repos_unpin">Bỏ ghim</string>
     <string name="repos_unpinned">%1$s đã được bỏ ghim</string>
-    <string name="repos_user">người dùng</string>
+    <string name="repos_user">Người dùng</string>
     <string name="repos_watch">Xem</string>
     <string name="repos_watch_all">Tất cả hoạt động</string>
     <string name="repos_watch_all_text">Mọi vấn đề, pull request, phát hành và thảo luận.</string>
-    <string name="repos_watch_custom">tùy chỉnh</string>
+    <string name="repos_watch_custom">Tùy chỉnh</string>
     <string name="repos_watch_custom_text">Việc chọn các sự kiện đơn lẻ chỉ có thể thực hiện được trên trang web.</string>
     <string name="repos_watch_ignore">Bỏ qua</string>
     <string name="repos_watch_ignore_text">Không bao giờ được thông báo.</string>
@@ -98,7 +98,7 @@
     <string name="repos_binary">Tệp nhị phân</string>
     <string name="repos_binary_text">%1$s. Nó không thể được hiển thị ở đây; trang web có thể hiển thị hoặc tải xuống nó.</string>
     <string name="repos_branch_invalid">Tên nhánh không hợp lệ</string>
-    <string name="repos_branch_name">Tên chi nhánh</string>
+    <string name="repos_branch_name">Tên nhánh</string>
     <string name="repos_cannot_edit">Tệp này không thể được chỉnh sửa ở đây.</string>
     <string name="repos_clear_selection">Xóa lựa chọn</string>
     <string name="repos_close_find">Đóng tìm kiếm</string>
