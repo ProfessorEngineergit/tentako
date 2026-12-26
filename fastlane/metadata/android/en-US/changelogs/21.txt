@@ -1,0 +1,3 @@
+Tentako starts to speak Vietnamese, thanks to @WinterWolfVN. It is a beta: what is not translated yet stays English.
+
+The icon on Android 7 is bigger and sharper.

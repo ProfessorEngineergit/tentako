@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outbox_nothing">Mọi thứ đã được gửi</string>
+    <string name="outbox_unclear">Không rõ liệu điều này có đến được GitHub hay không. Kiểm tra ở đó trước khi bạn gửi lại.</string>
+    <string name="outbox_sign_in">%1$s phải đăng nhập lại</string>
+    <string name="outbox_read">Đánh dấu đã đọc</string>
+    <string name="outbox_done">Đánh dấu đã xong</string>
+    <string name="outbox_comment">Bình luận về %1$s</string>
+    <string name="outbox_close">Đónh %1$s</string>
+    <string name="outbox_reopen">Mở lại %1$s</string>
+    <string name="outbox_change">Thay đổi</string>
+    <string name="outbox_change_in">Thay đổi trong %1$s</string>
+    <string name="outbox_refused">Chưa gửi: %1$s. %2$s</string>
+    <string name="outbox_show">Hiện</string>
+    <string name="outbox_reply_failed">Trả lời của bạn chưa được gửi</string>
+    <string name="set_preload">Tải trước</string>
+    <string name="set_preload_smart">Mọi nơi</string>
+    <string name="set_preload_wifi">Wi-Fi</string>
+    <string name="set_preload_off">Tắt</string>
+    <string name="set_preload_smart_text">Những gì bạn nhìn vào đã sẵn sàng trước khi bạn chạm vào nó. Chỉ sử dụng dữ liệu di động khi bạn dừng lại ở một vài nơi.</string>
+    <string name="set_preload_wifi_text">Những gì bạn nhìn vào đã sẵn sàng trước khi bạn nhấn vào nó. Không bao giờ dùng dữ liệu di động.</string>
+    <string name="set_preload_off_text">Mọi thứ đều tải khi bạn mở nó.</string>
+</resources>

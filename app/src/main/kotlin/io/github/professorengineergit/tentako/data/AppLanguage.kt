@@ -11,7 +11,7 @@ import java.util.Locale
 // app language. below android 13 we apply it ourselves in attachBaseContext
 object AppLanguage {
     // "" = system
-    val options = listOf("" to "", "en" to "English", "de" to "Deutsch", "zh-CN" to "简体中文")
+    val options = listOf("" to "", "en" to "English", "de" to "Deutsch", "zh-CN" to "简体中文", "vi" to "Tiếng Việt")
 
     private const val PREFS = "app_language"
     private const val KEY = "tag"

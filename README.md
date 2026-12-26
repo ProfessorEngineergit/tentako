@@ -79,7 +79,7 @@ Sign in with your browser, or paste a classic token. The token is encrypted on y
 - **Discussions, gists, profiles:** read and write discussions, create and edit gists and comment on them, edit your profile, follow people
 - **Wiki, projects, security, insights:** read wikis, find the projects of a repository or organization and move their cards, see Dependabot, code scanning and secret alerts, commit activity and traffic
 - **Stars:** search your stars, make star lists and sort repos into them, rename and delete them, new and rising repositories by language, notifications about new releases of all your stars, chosen lists or single repositories
-- **Languages:** English, German and Simplified Chinese, chosen in settings or per app on Android 13+. Translations live in `app/src/main/res/values-*/` and corrections are very welcome
+- **Languages:** English, German, Simplified Chinese and Vietnamese (beta, thanks to [@WinterWolfVN](https://github.com/WinterWolfVN)), chosen in settings or per app on Android 13+. Translations live in `app/src/main/res/values-*/` and corrections are very welcome
 - **App lock** with fingerprint, face or screen lock
 - **Copilot, only if you want it:** off by default; when on, hand an issue to the Copilot agent, ask Copilot for a review, open Copilot chat, see its pull requests. It never gets a tab
 - **Markdown** with SVG images, Mermaid and LaTeX; relative or exact dates
