@@ -23,8 +23,15 @@ class AttachmentsTest {
         assertEquals("![Screenshot 2026 a b](u)", Attachments.markdown("Screenshot.2026 a[]b.png", "image/png", "u"))
         assertEquals("![image](u)", Attachments.markdown("36.jpg", "image/jpeg", "u"))
         assertEquals("u", Attachments.markdown("clip.mp4", "video/mp4", "u"))
-        assertEquals("Hi\n\na\n\nb\n\n", Attachments.appended("Hi\n", listOf("a", "b")))
-        assertEquals("a\n\n", Attachments.appended("", listOf("a")))
+        assertEquals("Hi\n\na\n\nb\n\n" to 10, Attachments.placed("Hi\n", 3, listOf("a", "b")))
+        assertEquals("a\n\n" to 3, Attachments.placed("", 0, listOf("a")))
+    }
+
+    @Test fun filesGoToTheCursor() {
+        assertEquals("One\n\na\n\ntwo" to 8, Attachments.placed("One two", 3, listOf("a")))
+        assertEquals("One\n\na\n\nTwo" to 8, Attachments.placed("One\n\nTwo", 4, listOf("a")))
+        assertEquals("a\n\nOne" to 3, Attachments.placed("One", 0, listOf("a")))
+        assertEquals("One\n\na\n\n  - two" to 8, Attachments.placed("One\n  - two", 4, listOf("a")))
     }
 
     @Test fun theEndingFitsTheKind() {

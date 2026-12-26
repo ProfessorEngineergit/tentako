@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.features.issues.placed
+import io.github.professorengineergit.tentako.features.issues.FieldEdit
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -635,6 +638,8 @@ private fun Composer(model: DetailViewModel, low: Boolean, focus: Boolean, onDis
     LaunchedEffect(model) { model.draft.collect { if (it != text) text = it } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.keepDraft() }
     DisposableEffect(model) { onDispose { model.keepDraft() } }
+    val field = remember { FieldEdit() }
+    val edit = { how: (TextFieldValue) -> TextFieldValue -> field.change(text, set, how) }
     var preview by rememberSaveable { mutableStateOf(false) }
     val state by model.state.collectAsStateWithLifecycle()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -656,7 +661,7 @@ private fun Composer(model: DetailViewModel, low: Boolean, focus: Boolean, onDis
                 val thread = state.loaded?.value
                 MarkdownField(
                     text, set, stringResource(R.string.comment_placeholder), model.repository, Modifier.weight(1f, fill = false),
-                    minLines = if (low) 1 else 6, marks = !low, soft = true, focus = focus, attach = false,
+                    minLines = if (low) 1 else 6, marks = !low, soft = true, focus = focus, attach = false, outside = field,
                     // whoever wrote last is the most likely one
                     known = remember(thread) { thread?.let { t -> (t.comments.asReversed().map { it.author } + t.author).distinct() }.orEmpty() },
                 )
@@ -685,8 +690,8 @@ private fun Composer(model: DetailViewModel, low: Boolean, focus: Boolean, onDis
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AttachButton(model.repository, text, set) { model.keepDraft(); onUploadOnWeb() }
-                SavedRepliesButton(text) { reply -> set(text + (if (text.isEmpty() || text.endsWith("\n")) "" else "\n\n") + reply); preview = false }
+                AttachButton(model.repository, text, edit) { model.keepDraft(); onUploadOnWeb() }
+                SavedRepliesButton(text) { reply -> edit { it.placed(listOf(reply)) }; preview = false }
                 if (low) IconButton(onClick = { preview = !preview }) {
                     if (preview) Icon(Icons.Outlined.Edit, stringResource(R.string.write)) else Icon(RepoIcons.Eye, stringResource(R.string.preview))
                 }

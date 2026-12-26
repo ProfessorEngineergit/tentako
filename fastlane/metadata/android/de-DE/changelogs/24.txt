@@ -1,0 +1,5 @@
+Die Leiste mit der Büroklammer ist jetzt überall, wo du schreibst: Issue-Formulare, Diskussionen, Gists und Release-Notizen. Bilder, Links und gespeicherte Antworten landen am Cursor.
+
+Fehlgeschlagene Bilder laden beim Antippen wirklich neu. Laufende Builds zählen ihre Zeit von selbst. Code bleibt beim Bearbeiten farbig.
+
+Gefunden von @PumpkinJui und @lone-blank. Besseres Vietnamesisch dank @WinterWolfVN.

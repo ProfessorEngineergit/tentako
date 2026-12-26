@@ -211,7 +211,7 @@ fun RunRow(run: WorkflowRun, active: Set<String>, selected: Boolean, onOpen: () 
                     listOfNotNull(run.actor, timeText(run.createdAt)).joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-                run.runTime(System.currentTimeMillis())?.let {
+                run.runTime(clock(run.state.isActive))?.let {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(ActionsIcons.Timer, null, Modifier.size(12.dp), tint = colors.onSurfaceVariant)
                         Text(durationText(it), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 3.dp))

@@ -253,6 +253,9 @@
     <string name="md_picture">图片</string>
     <string name="md_picture_link">图片，打开 %1$s</string>
     <string name="md_picture_failed">重试</string>
+    <string name="md_picture_loading">正在加载…</string>
+    <string name="md_picture_unreachable">暂时无法获取图片</string>
+    <string name="md_picture_refused">图片加载失败，错误 %1$d</string>
     <string name="md_diagram_partial">此图表的部分内容无法在此绘制。</string>
     <string name="md_show_source">显示源码</string>
     <string name="md_picture_error">无法加载图片。</string>

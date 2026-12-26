@@ -29,6 +29,8 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -164,6 +166,21 @@ internal fun TextFieldValue.answered(ask: Ask, with: String): TextFieldValue {
     return TextFieldValue(text.take(ask.start) + put + rest, TextRange(ask.start + ask.sign.toString().length + with.length + 1))
 }
 
+/** at the cursor, each on lines of its own */
+internal fun TextFieldValue.placed(added: List<String>): TextFieldValue {
+    val (next, at) = Attachments.placed(text, selection.max, added)
+    return TextFieldValue(next, TextRange(at))
+}
+
+/** lets buttons outside of a [MarkdownField] write at its cursor */
+internal class FieldEdit {
+    var edit: (((TextFieldValue) -> TextFieldValue) -> Unit)? = null
+
+    /** at the end of [text] while there is no field, as in the preview */
+    fun change(text: String, onText: (String) -> Unit, how: (TextFieldValue) -> TextFieldValue) =
+        edit?.invoke(how) ?: onText(how(TextFieldValue(text, TextRange(text.length))).text)
+}
+
 /** beginnings first, then the rest that contains it */
 internal fun matching(people: List<String>, query: String, me: String?): List<String> = people.distinctBy { it.lowercase() }
     .filter { it != me && it.contains(query, ignoreCase = true) }
@@ -184,6 +201,7 @@ internal fun MarkdownField(
     attach: Boolean = true,
     /** opens the page on the website, for files that only go up there */
     onWeb: (() -> Unit)? = null,
+    outside: FieldEdit? = null,
 ) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     // written from outside: a saved reply, an undo
@@ -191,6 +209,11 @@ internal fun MarkdownField(
     val set = { next: TextFieldValue ->
         value = next
         if (next.text != text) onText(next.text)
+    }
+    val edit = { change: (TextFieldValue) -> TextFieldValue -> set(change(value)) }
+    if (outside != null) {
+        SideEffect { outside.edit = edit }
+        DisposableEffect(outside) { onDispose { outside.edit = null } }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // in a sheet the text scrolls by itself so that the buttons stay, a page scrolls as a whole
@@ -203,7 +226,7 @@ internal fun MarkdownField(
         value.ask()?.let { ask -> Suggestions(ask, repository, known) { set(value.answered(ask, it)) } }
         // the first sign lines up with the edge of the field
         if (marks && enabled) Row(Modifier.offset(x = if (soft) 0.dp else (-14).dp).fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            if (attach) AttachButton(repository, text, onText, onWeb)
+            if (attach) AttachButton(repository, text, edit, onWeb)
             Mark.entries.forEach { mark ->
                 IconButton(onClick = { set(value.marked(mark)) }) {
                     Icon(mark.icon, stringResource(mark.label), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

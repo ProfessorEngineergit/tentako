@@ -265,6 +265,9 @@
     <string name="md_picture">Picture</string>
     <string name="md_picture_link">Picture, opens %1$s</string>
     <string name="md_picture_failed">Try again</string>
+    <string name="md_picture_loading">Loading…</string>
+    <string name="md_picture_unreachable">The picture can\'t be reached right now</string>
+    <string name="md_picture_refused">The picture came back with error %1$d</string>
     <string name="md_diagram_partial">Parts of this diagram can\'t be drawn here.</string>
     <string name="md_show_source">Show source</string>
     <string name="md_picture_error">The picture could not be loaded.</string>

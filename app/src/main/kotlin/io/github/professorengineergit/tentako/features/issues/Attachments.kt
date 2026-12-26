@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import androidx.compose.ui.text.input.TextFieldValue
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -102,9 +103,13 @@ internal object Attachments {
         return "![${if (alt.any { it.isLetter() }) alt else "image"}]($url)"
     }
 
-    /** a video only plays when it stands alone between empty lines */
-    fun appended(text: String, added: List<String>): String =
-        (if (text.isBlank()) "" else text.trimEnd() + "\n\n") + added.joinToString("\n\n") + "\n\n"
+    /** a video only plays when it stands alone between empty lines. The second value is where writing goes on */
+    fun placed(text: String, at: Int, added: List<String>): Pair<String, Int> {
+        val before = text.take(at)
+        val head = (if (before.isBlank()) "" else before.trimEnd() + "\n\n") + added.joinToString("\n\n") + "\n\n"
+        val rest = text.drop(at).let { if (before.isEmpty() || before.endsWith("\n")) it else it.trimStart(' ') }.trimStart('\n')
+        return head + rest to head.length
+    }
 
     fun fileName(name: String, type: String): String =
         name.substringBeforeLast('.').replace(Regex("[\\p{Cntrl}/\\\\:*?\"<>|]+"), "_").trim().take(80).ifEmpty { "file" } + "." + endings.getValue(type)
@@ -231,7 +236,7 @@ internal class AttachModel : ViewModel() {
 
 /** pictures and videos go up from here, anything else only on the website */
 @Composable
-internal fun AttachButton(repository: String, text: String, onText: (String) -> Unit, onWeb: (() -> Unit)?) {
+internal fun AttachButton(repository: String, text: String, edit: ((TextFieldValue) -> TextFieldValue) -> Unit, onWeb: (() -> Unit)?) {
     val key = rememberSaveable { UUID.randomUUID().toString() }
     val model: AttachModel = viewModel(key = "attach:$key") { AttachModel() }
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -242,7 +247,8 @@ internal fun AttachButton(repository: String, text: String, onText: (String) -> 
     }
     LaunchedEffect(model.done) {
         if (model.done.isEmpty()) return@LaunchedEffect
-        onText(Attachments.appended(text, model.done))
+        val added = model.done
+        edit { it.placed(added) }
         model.done = emptyList()
     }
     Box {
@@ -254,7 +260,7 @@ internal fun AttachButton(repository: String, text: String, onText: (String) -> 
             })
             DropdownMenuItem(text = { Text(stringResource(R.string.attach_link)) }, onClick = {
                 menu = false
-                onText(text + (if (text.isEmpty() || text.endsWith("\n")) "" else "\n") + "[](https://)")
+                edit { it.marked(Mark.LINK) }
             })
             if (onWeb != null) DropdownMenuItem(text = { Text(stringResource(R.string.attach_other)) }, onClick = { menu = false; leave() })
         }

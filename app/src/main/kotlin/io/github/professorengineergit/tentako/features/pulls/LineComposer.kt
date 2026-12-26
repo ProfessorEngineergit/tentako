@@ -9,6 +9,7 @@ package io.github.professorengineergit.tentako.features.pulls
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.professorengineergit.tentako.data.plainText
 import io.github.professorengineergit.tentako.features.issues.MarkdownField
+import io.github.professorengineergit.tentako.features.issues.placed
 import io.github.professorengineergit.tentako.ui.rememberConfirm
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -37,6 +38,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -132,23 +134,24 @@ fun LineComposer(
                     )
                 }
             }
+            val field = remember { io.github.professorengineergit.tentako.features.issues.FieldEdit() }
             WritePreview(preview) { preview = it }
             if (preview) {
                 MarkdownPreview(text)
             } else {
                 MarkdownField(
-                    text, { text = it }, stringResource(R.string.comment_placeholder), repository, minLines = 4,
+                    text, { text = it }, stringResource(R.string.comment_placeholder), repository, minLines = 4, outside = field,
                     known = (target as? ComposerTarget.Reply)?.thread?.comments.orEmpty().map { it.author }.distinct(),
                 )
             }
             val suggestion = Diff.suggestion(lines)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 if (suggestion != null && "```suggestion" !in text) AssistChip(
-                    onClick = { text = (if (text.isBlank()) "" else text.trimEnd() + "\n\n") + suggestion; preview = false },
+                    onClick = { field.change(text, { text = it }) { it.placed(listOf(suggestion)) }; preview = false },
                     label = { Text(stringResource(R.string.pulls_suggest)) },
                     leadingIcon = { Icon(Icons.Filled.Edit, null, Modifier.size(AssistChipDefaults.IconSize)) },
                 )
-                io.github.professorengineergit.tentako.ui.SavedRepliesButton(text) { reply -> text = (if (text.isBlank()) "" else text.trimEnd() + "\n\n") + reply; preview = false }
+                io.github.professorengineergit.tentako.ui.SavedRepliesButton(text) { reply -> field.change(text, { text = it }) { it.placed(listOf(reply)) }; preview = false }
                 if (text.isNotBlank()) Hint(stringResource(R.string.draft_saved))
             }
             if (target is ComposerTarget.New) Hint(stringResource(R.string.pulls_review_explained))

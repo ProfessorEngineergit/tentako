@@ -1,5 +1,10 @@
 package io.github.professorengineergit.tentako.features.people.markdown
 
+import coil3.SingletonImageLoader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.gif.repeatCount
+import coil3.network.HttpException
 import coil3.request.ImageRequest
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.AppGraph
@@ -65,6 +72,8 @@ import io.github.professorengineergit.tentako.features.repos.imagesAllowed
 import io.github.professorengineergit.tentako.ui.ImageViewer
 import io.github.professorengineergit.tentako.ui.LinkMenu
 import io.github.professorengineergit.tentako.ui.LocalSettings
+import io.github.professorengineergit.tentako.ui.Snack
+import io.github.professorengineergit.tentako.ui.Snacks
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -92,6 +101,12 @@ fun pictureRequest(context: Context, src: String, natural: Boolean, width: Float
         .naturalSize(natural)
         .apply { if (!moves) repeatCount(0) }
         .build()
+}
+
+/** without the copy that was kept, it may be the broken part */
+internal suspend fun AsyncImagePainter.again(context: Context, src: String) {
+    withContext(Dispatchers.IO) { runCatching { SingletonImageLoader.get(context).diskCache?.remove(src) } }
+    restart()
 }
 
 /** size in CSS pixels. A bitmap that was made smaller filled the room it got, and its pixels say so well enough */
@@ -144,29 +159,59 @@ private fun BlockPicture(image: MdImage, maxWidth: Float, maxHeight: Float) {
     val done = state as? AsyncImagePainter.State.Success
     LaunchedEffect(done) { done?.result?.image?.let(::ownSize)?.let { PictureSizes.put(known, it) } }
     val failed = state is AsyncImagePainter.State.Error
+    // one that failed says what it does until it is there
+    var broken by remember(image.src) { mutableStateOf(false) }
+    var trying by remember(image.src) { mutableStateOf(false) }
+    LaunchedEffect(state) {
+        when (val now = state) {
+            is AsyncImagePainter.State.Success -> { broken = false; trying = false }
+            is AsyncImagePainter.State.Error -> {
+                broken = true
+                if (trying) {
+                    // an answer within a blink looks like none
+                    delay(700)
+                    trying = false
+                    // 504 is also what the picture library says when there is no connection
+                    val code = (now.result.throwable as? HttpException)?.response?.code?.takeIf { it != 504 }
+                    Snacks.show(if (code == null) Snack(R.string.md_picture_unreachable) else Snack(R.string.md_picture_refused, listOf(code)))
+                }
+            }
+            else -> Unit
+        }
+    }
     val online by AppGraph.connectivity.state.collectAsStateWithLifecycle()
-    LaunchedEffect(online.online) { if (online.online && painter.state.value is AsyncImagePainter.State.Error) painter.restart() }
+    LaunchedEffect(online.online) { if (online.online && painter.state.value is AsyncImagePainter.State.Error) painter.again(context, image.src) }
+    val scope = rememberCoroutineScope()
 
     val open = {
         when {
             image.link != null -> runCatching { uri.openUri(image.link) }
             !load -> asked = true
-            failed -> painter.restart()
+            broken -> if (!trying) {
+                trying = true
+                scope.launch { painter.again(context, image.src) }
+            }
             else -> ImageViewer.show(image.src, image.alt)
         }
     }
     val host = image.link?.let { runCatching { java.net.URI(it).host }.getOrNull() }
     val name = image.alt.ifEmpty { if (host != null) stringResource(R.string.md_picture_link, host) else stringResource(R.string.md_picture) }
     val touch = Modifier
-        .pointerInput(image, load, failed) {
+        .pointerInput(image, load, broken, trying) {
             detectTapGestures(
                 onTap = { open() },
                 onLongPress = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); LinkMenu.show(image.link ?: image.src) },
             )
         }
         .semantics { contentDescription = name; role = if (image.link != null) Role.Button else Role.Image; onClick { open(); true } }
-    if (!load || failed) {
-        PictureNote(name, stringResource(if (!load) R.string.md_picture_load else R.string.md_picture_failed).takeIf { image.link == null }, touch, maxWidth.dp)
+    if (!load || failed || broken) {
+        val action = when {
+            !load -> R.string.md_picture_load
+            trying || !failed -> R.string.md_picture_loading
+            else -> R.string.md_picture_failed
+        }
+        // the text around can be selected, a button can't
+        DisableSelection { PictureNote(name, stringResource(action).takeIf { image.link == null }, touch, maxWidth.dp) }
         return
     }
     val size = target ?: guess(wish, maxWidth, maxHeight)

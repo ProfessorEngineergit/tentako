@@ -193,6 +193,7 @@ private fun Editor(model: EditorModel, title: String, fileName: String, isBranch
     fun move(forward: Boolean) { if (matches.isNotEmpty()) select(CodeText.nextOffset(matches, value.selection.min, value.selection.max, forward)) }
     fun closeFind() { finding = false; find = "" }
 
+    val colouring = fileName.ifEmpty { NewFileName.clean(model.name) }
     val markdown = remember(fileName, model.name) { CodeText.kindOf(fileName.ifEmpty { NewFileName.clean(model.name) }, null) == CodeText.Kind.MARKDOWN }
     var previewing by rememberSaveable { mutableStateOf(false) }
     val preview = previewing && markdown
@@ -338,8 +339,8 @@ private fun Editor(model: EditorModel, title: String, fileName: String, isBranch
                 }
             } else if (theirs != null && showTheirs) {
                 val shown = remember(theirs) { mutableStateOf(TextFieldValue(theirs.text)) }
-                CodeField(shown.value, { if (it.text == shown.value.text) shown.value = it }, settings, readOnly = true, Modifier.weight(1f), rememberScrollState(), rememberScrollState()) {}
-            } else CodeField(value, model::change, settings, readOnly, Modifier.weight(1f), vertical, horizontal, matches, current, find.length, reveal) { typing = it }
+                CodeField(shown.value, { if (it.text == shown.value.text) shown.value = it }, settings, readOnly = true, Modifier.weight(1f), rememberScrollState(), rememberScrollState(), name = colouring) {}
+            } else CodeField(value, model::change, settings, readOnly, Modifier.weight(1f), vertical, horizontal, matches, current, find.length, reveal, colouring) { typing = it }
         }
     }
 
@@ -377,7 +378,9 @@ private fun CodeField(
     /** found places, all [length] long */
     matches: List<Int> = emptyList(), current: Int = -1, length: Int = 0,
     /** another number brings the selection into view */
-    reveal: Int = 0, onFocus: (Boolean) -> Unit,
+    reveal: Int = 0,
+    /** the file, says which language it is */
+    name: String = "", onFocus: (Boolean) -> Unit,
 ) {
     val colors = codeColors(settings.theme)
     val style = TextStyle(fontFamily = CodeFont, fontSize = settings.fontSize.sp, lineHeight = (settings.fontSize * 1.45f).sp, color = colors.text)
@@ -395,8 +398,15 @@ private fun CodeField(
         launch { CodeText.sideways(horizontal.value, horizontal.viewportSize, 0, start.left.toInt() + edge, end.left.toInt() + edge)?.let { horizontal.animateScrollTo(it) } }
         CodeText.sideways(vertical.value, vertical.viewportSize, 0, start.top.toInt() + edge, end.bottom.toInt() + edge)?.let { vertical.animateScrollTo(it) }
     }
-    val marked = remember(matches, current, length, colors) {
-        if (matches.isEmpty()) VisualTransformation.None else VisualTransformation { text ->
+    val language = remember(name) { Highlighter.languageFor(name) }
+    val coloured by produceState(CodeText.Coloured("", emptyList()), value.text, language) {
+        val text = value.text
+        this.value = if (language == null || text.length > CodeText.EDIT_HIGHLIGHT_LIMIT) CodeText.Coloured("", emptyList())
+        else withContext(Dispatchers.Default) { CodeText.Coloured(text, runCatching { Highlighter.tokenize(text, language) }.getOrDefault(emptyList())) }
+    }
+    val marked = remember(matches, current, length, colors, coloured) {
+        if (matches.isEmpty() && coloured.tokens.isEmpty()) VisualTransformation.None else VisualTransformation { text ->
+            val syntax = coloured.on(text.text).map { AnnotatedString.Range(colors.of(it.type), it.start, it.end) }
             // a single letter is found thousands of times, those around the current one will do
             val from = (current - MAX_MARKS / 2).coerceIn(0, (matches.size - MAX_MARKS).coerceAtLeast(0))
             val spans = (from until minOf(matches.size, from + MAX_MARKS)).mapNotNull { i ->
@@ -404,7 +414,7 @@ private fun CodeField(
                 // the text may be a letter ahead of what was found in it
                 if (at + length > text.length) null else AnnotatedString.Range(SpanStyle(background = if (i == current) colors.current else colors.match), at, at + length)
             }
-            TransformedText(AnnotatedString(text.text, spans), OffsetMapping.Identity)
+            TransformedText(AnnotatedString(text.text, syntax + spans), OffsetMapping.Identity)
         }
     }
     val lineCount = remember(value.text) { value.text.count { it == '\n' } + 1 }

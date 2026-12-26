@@ -251,6 +251,9 @@
     <string name="md_picture">Hình ảnh</string>
     <string name="md_picture_link">Hình ảnh, mở ra %1$s</string>
     <string name="md_picture_failed">Thử lại</string>
+    <string name="md_picture_loading">Đang tải…</string>
+    <string name="md_picture_unreachable">Hiện không tải được ảnh</string>
+    <string name="md_picture_refused">Không tải được ảnh, lỗi %1$d</string>
     <string name="md_diagram_partial">Các phần của sơ đồ này không thể được vẽ ở đây.</string>
     <string name="md_show_source">Hiển thị nguồn</string>
     <string name="md_picture_error">Không thể tải hình ảnh.</string>

@@ -1,0 +1,5 @@
+The toolbar with the paperclip is now everywhere you write: issue forms, discussions, gists and release notes. Pictures, links and saved replies go to the cursor.
+
+Pictures that failed really load again when you tap them. Running builds count their time by themselves. Code keeps its colours while you edit a file.
+
+Found by @PumpkinJui and @lone-blank. Better Vietnamese, thanks to @WinterWolfVN.

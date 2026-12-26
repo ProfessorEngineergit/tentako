@@ -1,6 +1,5 @@
 package io.github.professorengineergit.tentako.features.people
 
-import io.github.professorengineergit.tentako.ui.rememberConfirm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +37,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.features.issues.MarkdownField
 import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.rememberConfirm
 import kotlinx.coroutines.delay
 
 /** the text scrolls and the button stays below it, also in landscape with the keyboard open. [start] = text of an existing comment, [subject] = its title if it has one */
@@ -77,10 +78,7 @@ internal fun CommentSheet(key: String, action: String, title: String? = null, st
                         else MarkdownText(text, repository = repository)
                     }
                 } else {
-                    OutlinedTextField(
-                        text, { text = it }, minLines = 5, placeholder = { Text(stringResource(R.string.comment_placeholder)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    MarkdownField(text, { text = it }, stringResource(R.string.comment_placeholder), repository.orEmpty(), minLines = 5, attach = repository != null)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

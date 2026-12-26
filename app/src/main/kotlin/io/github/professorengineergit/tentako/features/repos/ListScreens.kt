@@ -1,6 +1,7 @@
 package io.github.professorengineergit.tentako.features.repos
 
 import androidx.compose.runtime.rememberCoroutineScope
+import io.github.professorengineergit.tentako.features.issues.MarkdownField
 import io.github.professorengineergit.tentako.ui.askForUpdate
 import io.github.professorengineergit.tentako.data.Updates
 import io.github.professorengineergit.tentako.BuildConfig
@@ -362,7 +363,7 @@ fun ReleaseScreen(repo: String, tag: String?, draft: Long?, main: MainViewModel)
         )
     }
     val change = edit
-    if (editing && change != null && release != null) EditReleaseSheet(change, release, { edit = it }, onDismiss = { editing = false }, onCancel = { editing = false; edit = null }) {
+    if (editing && change != null && release != null) EditReleaseSheet(repo, change, release, { edit = it }, onDismiss = { editing = false }, onCancel = { editing = false; edit = null }) {
         editing = false
         edit = null
         ReposActions.editRelease(repo, release, change.body(release)) { edit = change; editing = true }
@@ -616,7 +617,7 @@ internal data class ReleaseEdit(
 }
 
 @Composable
-private fun EditReleaseSheet(form: ReleaseEdit, release: Release, onChange: (ReleaseEdit) -> Unit, onDismiss: () -> Unit, onCancel: () -> Unit, onSave: () -> Unit) {
+private fun EditReleaseSheet(repo: String, form: ReleaseEdit, release: Release, onChange: (ReleaseEdit) -> Unit, onDismiss: () -> Unit, onCancel: () -> Unit, onSave: () -> Unit) {
     FormSheet(
         stringResource(R.string.repos_release_edit), onDismiss,
         buttons = {
@@ -625,7 +626,7 @@ private fun EditReleaseSheet(form: ReleaseEdit, release: Release, onChange: (Rel
         },
     ) {
         OutlinedTextField(form.title, { onChange(form.copy(title = it)) }, label = { Text(stringResource(R.string.repos_release_title)) }, placeholder = { Text(release.tag) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(form.notes, { onChange(form.copy(notes = it)) }, label = { Text(stringResource(R.string.repos_release_notes)) }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth())
+        MarkdownField(form.notes, { onChange(form.copy(notes = it)) }, stringResource(R.string.repos_release_notes), repo, minLines = 4)
         ReleaseToggle(stringResource(R.string.repos_prerelease), null, form.prerelease) { onChange(form.copy(prerelease = it)) }
         if (!release.draft && !form.prerelease) ReleaseToggle(stringResource(R.string.repos_release_latest), null, form.latest) { onChange(form.copy(latest = it)) }
     }
@@ -700,7 +701,7 @@ private fun NewReleaseSheet(
                 supportingText = { Text(stringResource(R.string.repos_release_target_hint)) },
             )
             OutlinedTextField(form.title, { onChange(form.copy(title = it)) }, label = { Text(stringResource(R.string.repos_release_title)) }, placeholder = { Text(form.tag.ifBlank { "v1.0.0" }) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(form.notes, { onChange(form.copy(notes = it)) }, label = { Text(stringResource(R.string.repos_release_notes)) }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth())
+            MarkdownField(form.notes, { onChange(form.copy(notes = it)) }, stringResource(R.string.repos_release_notes), repo, minLines = 4)
             ReleaseToggle(stringResource(R.string.repos_release_generate), stringResource(R.string.repos_release_generate_hint), form.generate) { onChange(form.copy(generate = it)) }
             ReleaseToggle(stringResource(R.string.repos_prerelease), null, form.prerelease) { onChange(form.copy(prerelease = it)) }
             ReleaseToggle(stringResource(R.string.repos_release_draft), stringResource(R.string.repos_release_draft_hint), form.draft) { onChange(form.copy(draft = it)) }

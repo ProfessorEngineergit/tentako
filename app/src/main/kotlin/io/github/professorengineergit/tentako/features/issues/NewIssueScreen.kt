@@ -418,6 +418,10 @@ private fun IssueEditor(repository: String, template: IssueTemplate?, params: Ma
             value = draft.title, onValueChange = { draft = draft.copy(title = it.replace("\n", " ")) },
             label = { Text(stringResource(R.string.issues_title)) }, maxLines = 4, modifier = Modifier.fillMaxWidth(),
         )
+        val onWeb = {
+            save()
+            main.webLink = "${Hosts.web}/$repository/issues/new" + template?.let { "?template=" + Uri.encode(it.file) }.orEmpty()
+        }
         if (asForm) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(!preview, { preview = false }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.write)) }
@@ -425,17 +429,14 @@ private fun IssueEditor(repository: String, template: IssueTemplate?, params: Ma
             }
             if (preview) MarkdownText(body)
             else {
-                form.forEach { element -> FormField(element, values) { draft = draft.copy(text = it.text, chosen = it.chosen) } }
+                form.forEach { element -> FormField(element, values, repository, onWeb) { draft = draft.copy(text = it.text, chosen = it.chosen) } }
                 if (draft.body.isNotBlank()) OutlinedTextField(
                     value = draft.body, onValueChange = { draft = draft.copy(body = it) },
                     label = { Text(stringResource(R.string.issues_draft_leftover)) }, modifier = Modifier.fillMaxWidth(),
                 )
             }
         } else {
-            MarkdownEditor(draft.body, { draft = draft.copy(body = it) }, stringResource(R.string.issues_body_placeholder), repository, minLines = 10, onWeb = {
-                save()
-                main.webLink = "${Hosts.web}/$repository/issues/new" + template?.let { "?template=" + Uri.encode(it.file) }.orEmpty()
-            })
+            MarkdownEditor(draft.body, { draft = draft.copy(body = it) }, stringResource(R.string.issues_body_placeholder), repository, minLines = 10, onWeb = onWeb)
         }
 
         if (permission?.canTriage == true) {
@@ -536,7 +537,7 @@ private fun Field(title: String, onClick: () -> Unit, content: @Composable () ->
 }
 
 @Composable
-private fun FormField(element: FormElement, values: FormValues, onChange: (FormValues) -> Unit) {
+private fun FormField(element: FormElement, values: FormValues, repository: String, onWeb: () -> Unit, onChange: (FormValues) -> Unit) {
     @Composable
     fun Label(text: String, required: Boolean, description: String?) {
         Text(text + if (required) " *" else "", style = MaterialTheme.typography.titleSmall)
@@ -554,12 +555,13 @@ private fun FormField(element: FormElement, values: FormValues, onChange: (FormV
             }
             is FormElement.Textarea -> {
                 Label(element.label, element.required, element.description)
-                OutlinedTextField(
-                    value = values.text[element.id].orEmpty(), onValueChange = { onChange(values.copy(text = values.text + (element.id to it))) },
-                    placeholder = element.placeholder?.let { { Text(it) } }, minLines = 4, modifier = Modifier.fillMaxWidth(),
-                    textStyle = if (element.render != null) MaterialTheme.typography.bodyMedium.copy(fontFamily = io.github.professorengineergit.tentako.ui.CodeFont)
-                    else MaterialTheme.typography.bodyLarge,
-                )
+                val text = values.text[element.id].orEmpty()
+                val set = { next: String -> onChange(values.copy(text = values.text + (element.id to next))) }
+                // GitHub puts the whole answer into a code block, marks and pictures mean nothing there
+                if (element.render != null) OutlinedTextField(
+                    value = text, onValueChange = set, placeholder = element.placeholder?.let { { Text(it) } }, minLines = 4, modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = io.github.professorengineergit.tentako.ui.CodeFont),
+                ) else MarkdownField(text, set, element.placeholder.orEmpty(), repository, minLines = 4, onWeb = onWeb)
             }
             is FormElement.Dropdown -> {
                 Label(element.label, element.required, element.description)

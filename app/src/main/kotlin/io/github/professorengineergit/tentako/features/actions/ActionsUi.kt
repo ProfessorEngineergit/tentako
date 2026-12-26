@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -215,6 +216,22 @@ fun WorkflowRun.runTime(now: Long): Long? = when (state) {
 fun Job.runTime(now: Long): Long? = when (state) {
     RunState.QUEUED, RunState.WAITING, RunState.ACTION_REQUIRED, RunState.SKIPPED -> null
     else -> durationMillis(now)
+}
+
+/** the time, every second while [running] */
+@Composable
+fun clock(running: Boolean): Long {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val now by produceState(System.currentTimeMillis(), running, lifecycle) {
+        value = System.currentTimeMillis()
+        if (running) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                value = System.currentTimeMillis()
+                delay(1000)
+            }
+        }
+    }
+    return now
 }
 
 /** looks again every few seconds while [active] and the screen is in front. unchanged answers don't count against the limit */

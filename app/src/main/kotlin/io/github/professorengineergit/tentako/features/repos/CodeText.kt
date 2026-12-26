@@ -4,6 +4,31 @@ package io.github.professorengineergit.tentako.features.repos
 object CodeText {
     /** no highlighting above this, too slow */
     const val HIGHLIGHT_LIMIT = 1_000_000
+
+    /** a field lays out everything again with every letter */
+    const val EDIT_HIGHLIGHT_LIMIT = 100_000
+
+    /** [tokens] were found in [text] */
+    class Coloured(val text: String, val tokens: List<Token>) {
+        /** the same tokens moved along for a text that was typed on since */
+        fun on(now: String): List<Token> {
+            if (now == text || tokens.isEmpty()) return tokens
+            val same = now.commonPrefixWith(text).length
+            val tail = minOf(now.length, text.length) - same
+            var end = 0
+            while (end < tail && now[now.length - 1 - end] == text[text.length - 1 - end]) end++
+            val moved = now.length - text.length
+            return tokens.mapNotNull {
+                when {
+                    it.end <= same -> it
+                    it.start >= text.length - end -> it.copy(start = it.start + moved, end = it.end + moved)
+                    // typed into it
+                    it.start <= same && it.end >= text.length - end -> it.copy(end = it.end + moved).takeIf { t -> t.end > t.start }
+                    else -> null
+                }
+            }
+        }
+    }
     /** always wrapped above this, can't scroll that wide */
     const val WIDE_LINE = 2_000
 

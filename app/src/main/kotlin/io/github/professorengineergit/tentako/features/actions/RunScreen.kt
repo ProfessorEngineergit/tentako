@@ -324,7 +324,7 @@ private fun Summary(run: WorkflowRun, attempt: Int?, titled: Boolean, main: Main
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp),
             )
         }
-        run.runTime(System.currentTimeMillis())?.let { time -> Row(verticalAlignment = Alignment.CenterVertically) {
+        run.runTime(clock(run.state.isActive))?.let { time -> Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(ActionsIcons.Timer, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
             Text(
                 stringResource(R.string.actions_total_duration, durationText(time)),
@@ -513,7 +513,7 @@ private fun JobRow(
 ) {
     var menu by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    val now = System.currentTimeMillis()
+    val now = clock(job.state.isActive)
     Column {
         Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             RunStateIcon(job.state)

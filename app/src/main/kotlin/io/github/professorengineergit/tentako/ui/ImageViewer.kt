@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.features.people.markdown.again
 import kotlin.math.roundToInt
 import kotlin.math.min
 import androidx.compose.ui.unit.IntSize
@@ -200,6 +201,7 @@ private fun BoxScope.Loaded(src: String, window: IntSize, moved: Modifier) {
         with(density) { pictureRequest(context, src, natural = false, width = window.width.toDp().value * 2, height = window.height.toDp().value * 2) }
     }
     val painter = coil3.compose.rememberAsyncImagePainter(request)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val state by painter.state.collectAsState()
     val picture = (state as? AsyncImagePainter.State.Success)?.result?.image as? SvgPicture
     if (picture?.text != null) {
@@ -213,7 +215,7 @@ private fun BoxScope.Loaded(src: String, window: IntSize, moved: Modifier) {
         is AsyncImagePainter.State.Loading -> CircularProgressIndicator(color = Color.White)
         is AsyncImagePainter.State.Error -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
             Text(stringResource(R.string.md_picture_error), color = Color.White, textAlign = TextAlign.Center)
-            TextButton(onClick = { painter.restart() }) { Text(stringResource(R.string.md_picture_failed), color = Color.White) }
+            TextButton(onClick = { scope.launch { painter.again(context, src) } }) { Text(stringResource(R.string.md_picture_failed), color = Color.White) }
         }
         else -> Unit
     }
