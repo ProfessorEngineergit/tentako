@@ -14,6 +14,7 @@ import io.github.professorengineergit.tentako.features.repos.ReposSettings
 import io.github.professorengineergit.tentako.screenshots.TestApplication
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,9 +29,18 @@ class SettingsStoresTest {
     // for the same reason the only test in here
     @Test
     fun storesOfTheAreas() {
+        aBackupBeforeAnyChangeIsNotEmpty()
         everySettingTheAppWritesCanBeImported()
         anImportSurvivesALaterChange()
         savedRepliesComeAlongAndNoneIsLost()
+    }
+
+    private fun aBackupBeforeAnyChangeIsNotEmpty() {
+        val file = java.io.File(context.cacheDir, "backup.json")
+        val written = runBlocking { SettingsBackup.export(context, android.net.Uri.fromFile(file)) }
+        val read = SettingsJson.decode(file.readText())
+        assertEquals(written, read.values.sumOf { it.size })
+        assertEquals(SettingsJson.FILES.keys - "saved_replies", read.keys)
     }
 
     /** a new setting has to be added to SettingsJson.SHAPES, or an import would silently leave it out */
