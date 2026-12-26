@@ -26,6 +26,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -37,6 +39,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.BuildConfig
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.Updates
+import io.github.professorengineergit.tentako.features.repos.fileSize
+import io.github.professorengineergit.tentako.openWeb
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** asked for by hand: says so when there is nothing new, or when it could not look */
@@ -44,7 +49,7 @@ suspend fun askForUpdate(context: Context) {
     when (val answer = Updates.look(context, force = true)) {
         is Updates.Check.Failed -> answer.error.problem(context).let { Snacks.show(Snack(it.text, listOfNotNull(it.arg))) }
         Updates.Check.None -> Snacks.show(Snack(R.string.update_none))
-        Updates.Check.Found -> Unit
+        Updates.Check.Found -> Updates.show()
     }
 }
 
@@ -65,11 +70,15 @@ fun UpdateSheet() {
     val offer by Updates.offer.collectAsStateWithLifecycle()
     val download by Updates.download.collectAsStateWithLifecycle()
     val available = offer ?: return
-    // a download goes on in the background, the sheet comes back when it is done
-    var away by remember { mutableStateOf(false) }
-    LaunchedEffect(download is Updates.Download.Running) { if (download !is Updates.Download.Running) away = false }
+    val away by Updates.away.collectAsStateWithLifecycle()
     if (away) return
-    ModalBottomSheet(onDismissRequest = { if (download is Updates.Download.Running) away = true else Updates.later(context) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val close = {
+        if (download is Updates.Download.Running) {
+            Updates.hide()
+            Snacks.show(Snack(R.string.update_goes_on))
+        } else Updates.later(context)
+    }
+    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.update_title, available.version), style = MaterialTheme.typography.headlineSmall)
             Text(
@@ -87,17 +96,36 @@ fun UpdateSheet() {
             )
             when (val d = download) {
                 is Updates.Download.Running -> {
-                    val p = d.progress
-                    if (p == null) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-                    else LinearWavyProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                    val part = if (d.total > 0) (d.done.toFloat() / d.total).coerceIn(0f, 1f) else null
+                    if (part == null || d.step != Updates.Step.LOADING) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                    else LinearWavyProgressIndicator(progress = { part }, modifier = Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, androidx.compose.ui.Alignment.CenterVertically) {
-                        Text(stringResource(R.string.update_downloading), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            when {
+                                d.step == Updates.Step.OFFLINE -> stringResource(R.string.update_waiting)
+                                d.step == Updates.Step.CONNECTING -> stringResource(R.string.update_connecting)
+                                part == null -> stringResource(R.string.update_downloading)
+                                else -> stringResource(R.string.update_progress, (part * 100).toInt(), fileSize(context, d.done), fileSize(context, d.total))
+                            },
+                            Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                        )
                         TextButton(onClick = { Updates.cancel(context) }) { Text(stringResource(R.string.cancel)) }
                     }
+                    var slow by remember { mutableStateOf(false) }
+                    LaunchedEffect(d.done) { slow = false; delay(20_000); slow = true }
+                    if (slow) ByHand(R.string.update_slow, available)
                 }
                 else -> {
                     if (d is Updates.Download.Failed) {
-                        Text(stringResource(R.string.update_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                        ByHand(
+                            when (d.why) {
+                                Updates.Why.CONNECTION -> R.string.update_failed
+                                Updates.Why.SPACE -> R.string.update_failed_space
+                                Updates.Why.DAMAGED -> R.string.update_failed_damaged
+                                Updates.Why.INSTALLER -> R.string.update_failed_installer
+                            },
+                            available, MaterialTheme.colorScheme.error,
+                        )
                     }
                     val low = LocalWindowShape.current.low
                     val install = @Composable { modifier: Modifier ->
@@ -115,5 +143,16 @@ fun UpdateSheet() {
                 }
             }
         }
+    }
+}
+
+/** the way around a download that doesn't work */
+@Composable
+private fun ByHand(text: Int, offer: Updates.Available, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    val context = LocalContext.current
+    val toolbar = MaterialTheme.colorScheme.surface.toArgb()
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), androidx.compose.ui.Alignment.CenterVertically) {
+        Text(stringResource(text), Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = { openWeb(context, offer.release.webUrl, toolbar, toolbar) }) { Text(stringResource(R.string.open_github)) }
     }
 }

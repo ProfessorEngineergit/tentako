@@ -1,6 +1,5 @@
 package io.github.professorengineergit.tentako.data
 
-import android.app.DownloadManager
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,14 +42,5 @@ class UpdatesTest {
         assertEquals(emptyMap<String, String>(), Updates.digests("[]"))
         val file = File.createTempFile("update", ".apk").apply { writeText("abc"); deleteOnExit() }
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Updates.sha256(file))
-    }
-
-    @Test
-    fun goesOnWithAnEarlierDownloadOnlyIfItIsOfUse() {
-        assertTrue(Updates.usable(DownloadManager.STATUS_RUNNING, file = false))
-        assertTrue(Updates.usable(DownloadManager.STATUS_SUCCESSFUL, file = true))
-        assertFalse(Updates.usable(DownloadManager.STATUS_SUCCESSFUL, file = false))
-        assertFalse(Updates.usable(DownloadManager.STATUS_FAILED, file = true))
-        assertFalse(Updates.usable(null, file = true))
     }
 }

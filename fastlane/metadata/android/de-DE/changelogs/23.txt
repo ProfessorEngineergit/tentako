@@ -1,0 +1,5 @@
+Updates zeigen jetzt, was gerade passiert: Verbindung, Fortschritt, Warten auf Internet oder warum es nicht geklappt hat.
+
+Schließt du das Fenster, holt „Aktualisieren“ es zurück. Ein abgebrochener Download geht dort weiter, wo er aufgehört hat. Gefunden von @lone-blank.
+
+Besseres Vietnamesisch, dank @WinterWolfVN.

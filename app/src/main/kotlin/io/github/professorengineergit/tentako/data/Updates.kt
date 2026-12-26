@@ -19,8 +19,6 @@ import io.github.professorengineergit.tentako.features.repos.ReposJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +31,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 
 // github builds only
@@ -42,6 +41,7 @@ object Updates {
     private const val EVERY_MS = 60 * 1000L
     /** after "Later" the sheet stays away this long, unless somebody asks for it */
     private const val LATER_MS = 12 * 60 * 60 * 1000L
+    private const val MIN_SPACE = 1024 * 1024L
 
     // these update the app themselves
     private val stores = setOf(
@@ -60,9 +60,15 @@ object Updates {
 
     sealed interface Download {
         data object Idle : Download
-        data class Running(val progress: Float?) : Download
-        data object Failed : Download
+        /** [total] is -1 until GitHub has said it */
+        data class Running(val step: Step, val done: Long = 0, val total: Long = -1) : Download
+        data class Failed(val why: Why = Why.CONNECTION) : Download
     }
+
+    enum class Step { CONNECTING, OFFLINE, LOADING }
+    enum class Why { CONNECTION, SPACE, DAMAGED, INSTALLER }
+
+    private class DownloadFailed(val why: Why) : Exception()
 
     private val _offer = MutableStateFlow<Available?>(null)
     val offer: StateFlow<Available?> = _offer.asStateFlow()
@@ -71,6 +77,14 @@ object Updates {
     val newest: StateFlow<String?> = _newest.asStateFlow()
     private val _download = MutableStateFlow<Download>(Download.Idle)
     val download: StateFlow<Download> = _download.asStateFlow()
+
+    private val _away = MutableStateFlow(false)
+    /** the sheet was closed while it downloads, until somebody asks for it again */
+    val away: StateFlow<Boolean> = _away.asStateFlow()
+
+    fun hide() { _away.value = true }
+
+    fun show() { _away.value = false }
 
     fun supported(context: Context): Boolean = BuildConfig.SELF_UPDATE && installer(context) !in stores
 
@@ -188,19 +202,23 @@ object Updates {
     fun install(context: Context, offer: Available) {
         if (job?.isActive == true) return
         val app = context.applicationContext
-        _download.value = Download.Running(null)
+        _download.value = Download.Running(Step.CONNECTING)
         job = AppGraph.scope.launch {
             val file = try {
                 fetch(app, offer)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                null
+            } catch (e: Exception) {
+                ensureActive()
+                _download.value = Download.Failed((e as? DownloadFailed)?.why ?: Why.CONNECTION)
+                show()
+                return@launch
             }
             ensureActive()
-            _download.value = if (file == null) Download.Failed else Download.Idle
+            _download.value = Download.Idle
+            show()
             // from the background Android doesn't let the installer open, it does on coming back
-            if (file != null) if (visible()) openInstaller(app, file) else pending = file
+            if (visible()) openInstaller(app, file) else pending = file
         }
     }
 
@@ -209,68 +227,47 @@ object Updates {
         val running = job ?: return
         val app = context.applicationContext
         job = AppGraph.scope.launch {
-            running.cancelAndJoin()
+            running.cancel()
+            loader?.stop()
+            running.join()
             forget(app)
             _download.value = Download.Idle
+            show()
         }
     }
 
     private fun folder(context: Context): File? = context.getExternalFilesDir(null)?.let { File(it, "updates") }
 
     /** the last download, file included */
-    private fun forget(context: Context) {
+    private fun forget(context: Context, keep: File? = null) {
         val prefs = prefs(context)
+        // up to 1.8.4 Android's DownloadManager did it
         val id = prefs.getLong("download", -1)
         if (id >= 0) runCatching { context.getSystemService(DownloadManager::class.java)?.remove(id) }
         prefs.edit { remove("download"); remove("downloadVersion") }
-        folder(context)?.listFiles()?.forEach { it.delete() }
+        folder(context)?.listFiles()?.forEach { if (it != keep) it.delete() }
     }
 
-    private class Progress(val status: Int, val done: Long, val total: Long)
+    @Volatile private var loader: UpdateLoader? = null
 
-    private fun progress(manager: DownloadManager, id: Long): Progress? = manager.query(DownloadManager.Query().setFilterById(id))?.use { c ->
-        if (!c.moveToFirst()) return@use null
-        Progress(
-            c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
-            c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
-            c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
-        )
-    }
-
-    /** null = failed */
-    private suspend fun fetch(context: Context, offer: Available): File? = withContext(Dispatchers.IO) {
-        val manager = context.getSystemService(DownloadManager::class.java) ?: return@withContext null
-        val name = "tentako-${offer.version}.apk"
-        val file = File(folder(context)?.apply { mkdirs() } ?: return@withContext null, name)
-        val prefs = prefs(context)
-        val before = prefs.getLong("download", -1).takeIf { it >= 0 && prefs.getString("downloadVersion", null) == offer.version }
-            ?.takeIf { usable(progress(manager, it)?.status, file.isFile) }
-        val id = before ?: run {
-            forget(context)
-            val request = DownloadManager.Request(Uri.parse(offer.apk))
-                .setTitle(name)
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                .setDestinationInExternalFilesDir(context, null, "updates/$name")
-            manager.enqueue(request).also { prefs.edit { putLong("download", it); putString("downloadVersion", offer.version) } }
+    private suspend fun fetch(context: Context, offer: Available): File = withContext(Dispatchers.IO) {
+        val folder = folder(context)?.apply { mkdirs() } ?: throw DownloadFailed(Why.SPACE)
+        val file = File(folder, "tentako-${offer.version}.apk")
+        val part = File(folder, "${file.name}.part")
+        if (file.isFile && offer.sha256 != null && sha256(file) == offer.sha256) return@withContext file
+        forget(context, keep = part)
+        val loading = UpdateLoader(AppGraph.imageHttp, { AppGraph.connectivity.state.value.online }) { _download.value = it }
+        loader = loading
+        try {
+            loading.load(offer.apk, part)
+        } catch (e: IOException) {
+            ensureActive()
+            throw DownloadFailed(if (folder.usableSpace < MIN_SPACE) Why.SPACE else Why.CONNECTION)
+        } finally {
+            loader = null
         }
-        while (true) {
-            val p = progress(manager, id)
-            when (p?.status) {
-                DownloadManager.STATUS_SUCCESSFUL -> break
-                null, DownloadManager.STATUS_FAILED -> { forget(context); return@withContext null }
-                else -> _download.value = Download.Running(if (p.total > 0) p.done.toFloat() / p.total else null)
-            }
-            delay(250)
-        }
-        if (offer.sha256 != null && sha256(file) != offer.sha256) { forget(context); return@withContext null }
+        if ((offer.sha256 != null && sha256(part) != offer.sha256) || !part.renameTo(file)) { forget(context); throw DownloadFailed(Why.DAMAGED) }
         file
-    }
-
-    /** can an earlier download with this status be gone on with */
-    internal fun usable(status: Int?, file: Boolean): Boolean = when (status) {
-        null, DownloadManager.STATUS_FAILED -> false
-        DownloadManager.STATUS_SUCCESSFUL -> file
-        else -> true
     }
 
     internal fun sha256(file: File): String {
@@ -304,7 +301,7 @@ object Updates {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", file)
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }.onFailure { _download.value = Download.Failed }
+        runCatching { context.startActivity(intent) }.onFailure { _download.value = Download.Failed(Why.INSTALLER) }
     }
 
     // waiting for the unknown apps switch, or for the app to be opened again

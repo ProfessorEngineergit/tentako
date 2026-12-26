@@ -1,0 +1,5 @@
+Updates show what they are doing now: connecting, how much is loaded, waiting for the internet, or why it didn't work.
+
+If you close the window, "Update" brings it back. A download that breaks off goes on where it stopped. Found by @lone-blank.
+
+Better Vietnamese, thanks to @WinterWolfVN.

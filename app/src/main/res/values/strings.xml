@@ -327,6 +327,14 @@
     <string name="update_skip">Skip this version</string>
     <string name="update_downloading">Downloading…</string>
     <string name="update_failed">Download failed. Check your connection and try again</string>
+    <string name="update_connecting">Connecting…</string>
+    <string name="update_waiting">Waiting for the internet…</string>
+    <string name="update_progress">%1$d%% · %2$s of %3$s</string>
+    <string name="update_slow">This is taking long. You can also get the APK from GitHub.</string>
+    <string name="update_goes_on">The update keeps downloading. You\'ll find it in the settings under Updates</string>
+    <string name="update_failed_space">Download failed. There isn\'t enough space on your phone</string>
+    <string name="update_failed_damaged">The download arrived damaged and was deleted. Try again</string>
+    <string name="update_failed_installer">Android\'s installer didn\'t open. Try again</string>
     <string name="update_auto">Check for updates</string>
     <string name="update_auto_summary">Looks for a new release on GitHub every time you open Tentako</string>
     <string name="update_check">Check now</string>
