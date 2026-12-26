@@ -82,6 +82,7 @@
     <string name="web_no_browser">No browser is installed.</string>
     <string name="work_reviews">Reviews</string>
     <string name="work_mine">My pull requests</string>
+    <string name="work_issues">My issues</string>
     <string name="work_assigned">Assigned</string>
     <string name="work_mentioned">Mentioned</string>
     <string name="work_empty">Nothing here right now.</string>

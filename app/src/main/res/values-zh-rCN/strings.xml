@@ -81,6 +81,7 @@
     <string name="web_no_browser">未安装浏览器。</string>
     <string name="work_reviews">审查</string>
     <string name="work_mine">我的拉取请求</string>
+    <string name="work_issues">我的 Issue</string>
     <string name="work_assigned">已分配</string>
     <string name="work_mentioned">被提及</string>
     <string name="work_empty">暂时没有内容。</string>

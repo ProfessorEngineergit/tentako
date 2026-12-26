@@ -91,7 +91,9 @@ class OwnChangesTest {
 
     @Test fun workDropsWhatWasClosed() {
         val items = listOf(7, 8).map { WorkItem(repo, it, "t", ItemState.OPEN, false, "ann", 0, 0, "") }
-        assertEquals(listOf(8), OwnChanges(listOf(item(Outbox.Kind.CLOSE))).overOpen(items, 100).map { it.number })
+        val closed = OwnChanges(listOf(item(Outbox.Kind.CLOSE)))
+        assertEquals(listOf(8), closed.over(items, 100).map { it.number })
+        assertEquals(items.map { it.number }, closed.over(items, 100, openOnly = false).map { it.number })
     }
 
     @Test fun oldDataNeverReplacesNew() {
