@@ -94,7 +94,7 @@
     <string name="people_preset_sick">Bị ốm</string>
     <string name="people_profile">Hồ sơ</string>
     <string name="people_projects">Dự án</string>
-    <string name="people_public">công khai</string>
+    <string name="people_public">Công khai</string>
     <string name="people_public_members_note">Nếu bạn không phải là thành viên, GitHub chỉ liệt kê những người thể hiện tư cách thành viên của họ một cách công khai.</string>
     <string name="people_public_warning">Bất kỳ ai cũng có thể tìm thấy gist công khai và nó được hiển thị trên hồ sơ của bạn.</string>
     <string name="people_remove_file">Xóa tập tin</string>
@@ -105,7 +105,7 @@
     <string name="people_revision">Bản sửa đổi %1$s</string>
     <string name="people_revisions">Sửa đổi</string>
     <string name="people_save">Lưu</string>
-    <string name="people_secret">bí mật</string>
+    <string name="people_secret">Bí mật</string>
     <string name="people_secret_warning">Bí mật không phải là riêng tư: bất kỳ ai có liên kết đều có thể xem bí mật gist. Nó chỉ bị ẩn khỏi tìm kiếm và hồ sơ của bạn.</string>
     <string name="people_set_contributions">Hiển thị biểu đồ đóng góp</string>
     <string name="people_set_diagrams_on_tap">Vẽ sơ đồ trên máy</string>
@@ -118,7 +118,7 @@
     <string name="people_set_readme_summary">README của kho lưu trữ riêng của người dùng</string>
     <string name="people_set_smart">Liên kết và biểu tượng cảm xúc trong văn bản</string>
     <string name="people_set_smart_summary">\@đề cập, #123 và :emoji: mã</string>
-    <string name="people_set_wrap">Quấn các dòng dài trong mã</string>
+    <string name="people_set_wrap">Xuống dòng cho các dòng dài  trong mã</string>
     <string name="people_settings_markdown">Giảm giá</string>
     <string name="people_settings_profiles">Hồ sơ</string>
     <string name="people_snack_discussion_creating">Đang bắt đầu thảo luận…</string>
@@ -149,13 +149,13 @@
     <string name="people_title">Tiêu đề</string>
     <string name="people_unmark_answer">Bỏ đánh dấu là câu trả lời</string>
     <string name="people_unstar">Xóa dấu sao</string>
-    <string name="people_updated">đã cập nhật %1$s</string>
-    <string name="people_upvote">ủng hộ</string>
-    <string name="people_visibility_fixed_public">gist này là công khai. GitHub không cho phép bạn thay đổi điều đó.</string>
-    <string name="people_visibility_fixed_secret">gist này là bí mật: bất kỳ ai có liên kết đều có thể xem nó. GitHub không cho phép bạn thay đổi điều đó.</string>
+    <string name="people_updated">Đã cập nhật %1$s</string>
+    <string name="people_upvote">Ủng hộ</string>
+    <string name="people_visibility_fixed_public">Gist này là công khai. GitHub không cho phép bạn thay đổi điều đó.</string>
+    <string name="people_visibility_fixed_secret">Gist này là bí mật: bất kỳ ai có liên kết đều có thể xem nó. GitHub không cho phép bạn thay đổi điều đó.</string>
     <string name="people_vote_on_web">Bình chọn trên web</string>
     <string name="people_your_repositories">Kho lưu trữ của bạn</string>
-    <string name="people_yours">của bạn</string>
+    <string name="people_yours">Của bạn</string>
     <plurals name="people_contributions">
         <item quantity="other">%1$s đóng góp trong năm qua</item>
     </plurals>
@@ -174,7 +174,7 @@
     <plurals name="people_following_count">
         <item quantity="other">%1$s đang theo dõi</item>
     </plurals>
-    <string name="feed_title">Nguồn cấp dữ liệu</string>
+    <string name="feed_title">Bảng tin</string>
     <string name="feed_source_following">Đang theo dõi</string>
     <string name="feed_source_mine">Hoạt động của bạn</string>
     <string name="feed_filter_all">Tất cả</string>
@@ -203,11 +203,11 @@
     <string name="feed_deleted_branch">%1$s đã xóa nhánh %3$s ở %2$s</string>
     <string name="feed_deleted_tag">%1$s đã xóa thẻ %3$s trong %2$s</string>
     <plurals name="feed_pushed">
-        <item quantity="other">%1$s đã đẩy %4$d cam kết thành %3$s trong %2$s</item>
+        <item quantity="other">%1$s đã đẩy %4$d commit thành %3$s trong %2$s</item>
     </plurals>
-    <string name="feed_opened_issue">%1$s đã mở một sự cố trong %2$s</string>
+    <string name="feed_opened_issue">%1$s đã mở một vấn đề trong %2$s</string>
     <string name="feed_closed_issue">%1$s đã đóng một vấn đề trong %2$s</string>
-    <string name="feed_reopened_issue">%1$s đã mở lại sự cố trong %2$s</string>
+    <string name="feed_reopened_issue">%1$s đã mở lại vấn đềtrong %2$s</string>
     <string name="feed_commented_issue">%1$s đã nhận xét về một vấn đề trong %2$s</string>
     <string name="feed_commented_pull">%1$s đã nhận xét về pull request trong %2$s</string>
     <string name="feed_opened_pull">%1$s đã mở một pull request ở %2$s</string>

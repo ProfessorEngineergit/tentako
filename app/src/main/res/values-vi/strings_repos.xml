@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="repos_actions">Actions</string>
-    <string name="repos_any">bất kỳ</string>
+    <string name="repos_any">Bất kỳ</string>
     <string name="repos_apply">Áp dụng</string>
     <string name="repos_archived">Đã lưu trữ</string>
     <string name="repos_branches">Chi nhánh</string>
@@ -28,11 +28,11 @@
     <string name="repos_ignoring">Bỏ qua</string>
     <string name="repos_insights">Thông tin chi tiết</string>
     <string name="repos_issues">vấn đề</string>
-    <string name="repos_kind">loại</string>
-    <string name="repos_kind_issues">vấn đề</string>
+    <string name="repos_kind">Loại</string>
+    <string name="repos_kind_issues">Vấn đề</string>
     <string name="repos_kind_pulls">Pull requests</string>
     <string name="repos_language">Ngôn ngữ</string>
-    <string name="repos_language_hint">ví dụ: Kotlin</string>
+    <string name="repos_language_hint">Ví dụ: Kotlin</string>
     <string name="repos_no_results">Không có kết quả</string>
     <string name="repos_none_yet">Chưa có gì ở đây.</string>
     <string name="repos_organization">Tổ chức</string>
@@ -46,13 +46,13 @@
     <string name="repos_recent_searches">Tìm kiếm gần đây</string>
     <string name="repos_recently_visited">Đã ghé thăm gần đây</string>
     <string name="repos_refused_hint">Điều này có thể cần đăng nhập một lần hoặc nhiều quyền hơn cho mã thông báo của bạn. Trang web có thể sắp xếp điều đó.</string>
-    <string name="repos_releases">phát hành</string>
+    <string name="repos_releases">Phát hành</string>
     <string name="repos_remove_search">Xóa %1$s</string>
     <string name="repos_reset">Đặt lại</string>
     <string name="repos_scope_code">Mã</string>
     <string name="repos_scope_issues">Vấn đề &amp; PR</string>
     <string name="repos_scope_repositories">Kho lưu trữ</string>
-    <string name="repos_scope_users">mọi người</string>
+    <string name="repos_scope_users">Mọi người</string>
     <string name="repos_search_hint">Tìm kiếm GitHub</string>
     <string name="repos_security">Bảo mật</string>
     <string name="repos_settings">Cài đặt kho lưu trữ và mã</string>
@@ -94,12 +94,12 @@
     <string name="repos_watching">Đang xem</string>
     <string name="repos_wiki">Wiki</string>
     <string name="repos_your_repositories">Kho lưu trữ của bạn</string>
-    <string name="repos_add_files">Thêm tập tin</string>
+    <string name="repos_add_files">Thêm tệp</string>
     <string name="repos_binary">Tệp nhị phân</string>
     <string name="repos_binary_text">%1$s. Nó không thể được hiển thị ở đây; trang web có thể hiển thị hoặc tải xuống nó.</string>
-    <string name="repos_branch_invalid">Tên chi nhánh không hợp lệ</string>
+    <string name="repos_branch_invalid">Tên nhánh không hợp lệ</string>
     <string name="repos_branch_name">Tên chi nhánh</string>
-    <string name="repos_cannot_edit">Tập tin này không thể được chỉnh sửa ở đây.</string>
+    <string name="repos_cannot_edit">Tệp này không thể được chỉnh sửa ở đây.</string>
     <string name="repos_clear_selection">Xóa lựa chọn</string>
     <string name="repos_close_find">Đóng tìm kiếm</string>
     <string name="repos_commit">Commit</string>
@@ -113,7 +113,7 @@
     <string name="repos_conflict">Tệp này đã thay đổi vào ngày GitHub kể từ khi bạn bắt đầu. Cả hai phiên bản đều có ở đây: hãy xem chúng, sau đó chọn phiên bản nào tiếp tục.</string>
     <string name="repos_copy">Sao chép</string>
     <string name="repos_copy_permalink">Sao chép liên kết vĩnh viễn</string>
-    <string name="repos_current">hiện tại</string>
+    <string name="repos_current">Hiện tại</string>
     <string name="repos_delete">Xóa</string>
     <string name="repos_delete_file">Xóa tập tin</string>
     <string name="repos_delete_file_text">%1$s sẽ bị xóa khỏi %2$s bằng một commit mới.</string>
@@ -122,11 +122,11 @@
     <string name="repos_edit">Chỉnh sửa</string>
     <string name="repos_edit_title">Chỉnh sửa %1$s</string>
     <string name="repos_empty_folder">Thư mục này trống.</string>
-    <string name="repos_file">tập tin</string>
+    <string name="repos_file">Tệp</string>
     <string name="repos_file_name">Tên hoặc đường dẫn</string>
     <string name="repos_filter_loaded_only">Không có tài khoản, GitHub chỉ tìm thấy những tên bắt đầu như thế này.</string>
     <string name="repos_filter_refs">Lọc các nhánh và thẻ</string>
-    <string name="repos_find">Tìm trong tập tin</string>
+    <string name="repos_find">Tìm trong tệp</string>
     <string name="repos_find_hint">Tìm</string>
     <string name="repos_find_replace">Tìm và thay thế</string>
     <string name="repos_folder">Thư mục</string>
@@ -140,7 +140,7 @@
     <string name="repos_lines">Dòng %1$d–%2$d</string>
     <string name="repos_load_anyway">Vẫn tải</string>
     <string name="repos_new_branch_hint">Bạn có thể mở pull request sau khi nó được commit.</string>
-    <string name="repos_new_file">Tập tin mới</string>
+    <string name="repos_new_file">Tệp mới</string>
     <string name="repos_next">Tiếp theo</string>
     <string name="repos_no_matches">Không có kết quả phù hợp</string>
     <string name="repos_open_pull_request">Mở pull request</string>
@@ -161,13 +161,13 @@
     <string name="repos_switch_ref">Chuyển nhánh hoặc thẻ</string>
     <string name="repos_too_large_to_commit">Trên 1 MB: GitHub không lấy các tệp lớn như thế này từ ứng dụng. Sử dụng git trên máy tính.</string>
     <string name="repos_undo">Hoàn tác</string>
-    <string name="repos_upload_files">Tải tập tin lên</string>
+    <string name="repos_upload_files">Tải tệp lên</string>
     <string name="repos_upload_message">Thêm tập tin qua tải lên</string>
     <string name="repos_upload_note">Tất cả các tệp đều nằm trong một commit và một tệp có cùng tên sẽ được thay thế. Tối đa 1 MB cho mỗi tệp.</string>
     <string name="repos_upload_to">Vào %1$s trên %2$s</string>
     <string name="repos_upload_too_large">%1$s – quá lớn, trên 1 MB</string>
-    <string name="repos_wrap">Đường quấn</string>
-    <string name="repos_assets">Tài sản</string>
+    <string name="repos_wrap">Xuống dòng</string>
+    <string name="repos_assets">Assets</string>
     <string name="repos_branch_from">Từ %1$s (thay đổi)</string>
     <string name="repos_clear_history">Xóa lịch sử</string>
     <string name="repos_clear_pins">Loại bỏ tất cả các chân</string>
@@ -184,8 +184,8 @@
     <string name="repos_forks">Forks</string>
     <string name="repos_history_cleared">Đã xóa lịch sử</string>
     <string name="repos_latest">Mới nhất</string>
-    <string name="repos_new_branch">Chi nhánh mới</string>
-    <string name="repos_new_pull">pull request mới</string>
+    <string name="repos_new_branch">Nhánh mới</string>
+    <string name="repos_new_pull">Pull request mới</string>
     <string name="repos_no_releases">Chưa có bản phát hành nào</string>
     <string name="repos_pins_cleared">Đã xóa ghim</string>
     <string name="repos_prerelease">Phát hành trước</string>
@@ -233,7 +233,7 @@
     <string name="repos_general">chung</string>
     <string name="repos_gitignore">mẫu .gitignore</string>
     <string name="repos_initialize">Bắt đầu với</string>
-    <string name="repos_internal">nội bộ</string>
+    <string name="repos_internal">Nội bộ</string>
     <string name="repos_internal_text">Các thành viên của doanh nghiệp có thể nhìn thấy nó.</string>
     <string name="repos_invite">Mời ai đó</string>
     <string name="repos_invite_send">Mời</string>
@@ -249,10 +249,10 @@
     <string name="repos_name_taken">%1$s đã tồn tại</string>
     <string name="repos_new_repo">Kho lưu trữ mới</string>
     <string name="repos_none">không có</string>
-    <string name="repos_owner">chủ sở hữu</string>
+    <string name="repos_owner">Chủ sở hữu</string>
     <string name="repos_private_text">Chỉ bạn và những người bạn chọn mới có thể nhìn thấy nó.</string>
     <string name="repos_projects">Dự án</string>
-    <string name="repos_public">công khai</string>
+    <string name="repos_public">Công khai</string>
     <string name="repos_public_text">Bất cứ ai cũng có thể nhìn thấy nó. Bạn chọn người có thể commit.</string>
     <string name="repos_pull_requests_settings">Pull requests</string>
     <string name="repos_remove_collaborator">Xóa %1$s</string>
