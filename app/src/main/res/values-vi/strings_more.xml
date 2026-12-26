@@ -28,13 +28,13 @@
     <string name="more_deploy_active">Đang hoạt động</string>
     <string name="more_deploy_waiting">Đang chờ</string>
     <string name="more_deploy_running">Đang chạy</string>
-    <string name="more_deploy_failed">thất bại</string>
+    <string name="more_deploy_failed">Thất bại</string>
     <string name="more_deploy_inactive">Không hoạt động</string>
     <string name="more_deploy_unknown">Không rõ trạng thái</string>
     <string name="more_deploy_log">Mở nhật ký</string>
     <string name="more_deploy_site">Mở trang web đã triển khai</string>
-    <string name="more_teams">Đội</string>
-    <string name="more_no_teams">Không có đội</string>
+    <string name="more_teams">Nhóm</string>
+    <string name="more_no_teams">Không có nhóm</string>
     <string name="more_no_teams_text">Hoặc không có gì mà bạn có thể nhìn thấy.</string>
     <string name="more_team_in">Một phần của %1$s</string>
     <string name="more_blocked">Người bị chặn</string>
@@ -55,7 +55,7 @@
     <string name="more_status_maintenance">Bảo trì</string>
     <string name="more_status_degraded">Chậm hơn bình thường</string>
     <string name="more_status_partial">Giảm một phần</string>
-    <string name="more_status_major">xuống</string>
+    <string name="more_status_major">Xuống</string>
     <plurals name="more_members">
         <item quantity="other">%d thành viên</item>
     </plurals>
