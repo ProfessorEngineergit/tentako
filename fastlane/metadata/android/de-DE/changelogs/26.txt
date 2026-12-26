@@ -1,0 +1,5 @@
+Offline gespeicherte Repositories lassen sich jetzt ganz ohne Verbindung öffnen: Ordner, Dateien, README und Suchtreffer.
+
+Ein Backup der Einstellungen enthält immer alle Einstellungen, auch wenn du nie etwas geändert hast.
+
+Gefunden von FearMikey beim Testen für F-Droid.

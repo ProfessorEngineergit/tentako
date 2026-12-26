@@ -1,0 +1,5 @@
+Repositories saved for offline now open completely without a connection: folders, files, the README and search results.
+
+A settings backup always has all settings in it, even if you never changed one.
+
+Found by FearMikey while testing for F-Droid.
