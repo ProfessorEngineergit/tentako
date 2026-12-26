@@ -1,13 +1,5 @@
 package io.github.professorengineergit.tentako.ui
 
-import io.github.professorengineergit.tentako.features.repos.shareText
-import io.github.professorengineergit.tentako.features.issues.IssueActions
-import io.github.professorengineergit.tentako.features.issues.AttachButton
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -43,6 +36,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
@@ -67,6 +62,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarState
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -88,14 +84,17 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.Comment
 import io.github.professorengineergit.tentako.core.Hosts
@@ -106,7 +105,11 @@ import io.github.professorengineergit.tentako.data.Freshness
 import io.github.professorengineergit.tentako.data.Outbox
 import io.github.professorengineergit.tentako.features.Action
 import io.github.professorengineergit.tentako.features.Features
+import io.github.professorengineergit.tentako.features.issues.AttachButton
+import io.github.professorengineergit.tentako.features.issues.Change
+import io.github.professorengineergit.tentako.features.issues.IssueActions
 import io.github.professorengineergit.tentako.features.issues.IssueIcons
+import io.github.professorengineergit.tentako.features.issues.IssuesFeature
 import io.github.professorengineergit.tentako.features.issues.IssuesStore
 import io.github.professorengineergit.tentako.features.issues.MarkdownField
 import io.github.professorengineergit.tentako.features.issues.TaskProgress
@@ -122,6 +125,7 @@ import io.github.professorengineergit.tentako.features.pulls.PullsOutbox
 import io.github.professorengineergit.tentako.features.repos.Avatar
 import io.github.professorengineergit.tentako.features.repos.RepoIcons
 import io.github.professorengineergit.tentako.features.repos.profileTap
+import io.github.professorengineergit.tentako.features.repos.shareText
 import kotlinx.coroutines.launch
 
 /** too low for a bar at the bottom, e.g. a phone on its side */
@@ -422,11 +426,54 @@ private fun LeftOutRow(count: Int, loading: Boolean, onLoad: () -> Unit) {
 
 /** title, state and what is special about the thread */
 @Composable
-private fun ThreadTop(title: String, state: ItemState?, isPullRequest: Boolean, merging: Boolean = false, marks: @Composable () -> Unit = {}) {
+private fun ThreadTop(title: String, state: ItemState?, isPullRequest: Boolean, merging: Boolean = false, pill: @Composable (ItemState) -> Unit = { StatePill(it, isPullRequest) }, marks: @Composable () -> Unit = {}) {
     Text(threadTitle(title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        if (merging) MergingPill() else if (state != null) StatePill(state, isPullRequest)
+        if (merging) MergingPill() else if (state != null) pill(state)
         marks()
+    }
+}
+
+/** a tap on "Open" moves the issue on or closes it */
+@Composable
+private fun IssueStatePill(shown: ItemState, state: DetailState, model: DetailViewModel, main: MainViewModel) {
+    val changes = allowedChanges(state, model)
+    val meta by remember(model) { IssuesStore.meta(model.repository, model.number) }.collectAsState(IssuesStore.MetaState())
+    val details = meta.loaded?.value
+    val isOpen = shown == ItemState.OPEN
+    val now = details?.status?.takeIf { isOpen && it.open }
+    val triage = details?.permission?.canTriage == true && !AppGraph.session.guest
+    val steps = if (isOpen && triage) details.statuses.filter { it.open } else emptyList()
+    val step = now?.takeIf { !it.plain }?.name
+    if (changes.isEmpty()) return StatePill(shown, false, step)
+    var open by remember { mutableStateOf(false) }
+    val label = stringResource(R.string.issues_status_change)
+    Box {
+        StatePill(
+            shown, false, step, menu = true,
+            modifier = Modifier.minimumInteractiveComponentSize().clip(CircleShape).clickable(role = Role.DropdownList, onClickLabel = label) { open = true },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            steps.forEach { s ->
+                val chosen = s.id == now?.id
+                DropdownMenuItem(
+                    text = { Text(s.name) },
+                    leadingIcon = { if (chosen) Icon(Icons.Filled.Check, stringResource(R.string.issues_status_now)) },
+                    onClick = {
+                        open = false
+                        if (!chosen) IssuesStore.change(Change.SetStatus(model.repository, model.number, details!!.nodeId, s.id, s.name), R.string.issues_snack_status, listOf(s.name))
+                    },
+                )
+            }
+            if (steps.isNotEmpty()) HorizontalDivider()
+            val inset: (@Composable () -> Unit)? = if (steps.isNotEmpty()) ({}) else null
+            changes.forEach { change -> DropdownMenuItem(text = { Text(stringResource(change.label)) }, leadingIcon = inset, onClick = { open = false; model.change(change.kind) }) }
+            if (isOpen && triage) DropdownMenuItem(
+                text = { Text(stringResource(R.string.issues_close_duplicate)) },
+                leadingIcon = inset,
+                onClick = { open = false; main.navigate(IssuesFeature.screen(model.repository, model.number.toString(), "manage", "duplicate")) },
+            )
+        }
     }
 }
 
@@ -460,7 +507,10 @@ private fun Opening(state: DetailState, thread: Thread, model: DetailViewModel, 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val waiting by AppGraph.outbox.state.collectAsStateWithLifecycle()
                 val merging = thread.isPullRequest && waiting.any { it.error == null && it.isFor(thread.repository, thread.number) && PullsOutbox.change(it) == PullChange.MERGE }
-                ThreadTop(thread.title, shown, thread.isPullRequest, merging) { ThreadMarks(thread) }
+                ThreadTop(
+                    thread.title, shown, thread.isPullRequest, merging,
+                    pill = { if (thread.isPullRequest) StatePill(it, true) else IssueStatePill(it, state, model, main) },
+                ) { ThreadMarks(thread) }
             }
         }
         val opening = remember(thread) { Comment(thread.author, thread.body, thread.createdAt, url = thread.webUrl, raw = thread.raw) }
@@ -606,7 +656,7 @@ private fun Composer(model: DetailViewModel, low: Boolean, focus: Boolean, onDis
                 val thread = state.loaded?.value
                 MarkdownField(
                     text, set, stringResource(R.string.comment_placeholder), model.repository, Modifier.weight(1f, fill = false),
-                    minLines = if (low) 1 else 6, marks = !low, soft = true, focus = focus,
+                    minLines = if (low) 1 else 6, marks = !low, soft = true, focus = focus, attach = false,
                     // whoever wrote last is the most likely one
                     known = remember(thread) { thread?.let { t -> (t.comments.asReversed().map { it.author } + t.author).distinct() }.orEmpty() },
                 )
@@ -635,7 +685,7 @@ private fun Composer(model: DetailViewModel, low: Boolean, focus: Boolean, onDis
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AttachButton(text, set) { model.keepDraft(); onUploadOnWeb() }
+                AttachButton(model.repository, text, set) { model.keepDraft(); onUploadOnWeb() }
                 SavedRepliesButton(text) { reply -> set(text + (if (text.isEmpty() || text.endsWith("\n")) "" else "\n\n") + reply); preview = false }
                 if (low) IconButton(onClick = { preview = !preview }) {
                     if (preview) Icon(Icons.Outlined.Edit, stringResource(R.string.write)) else Icon(RepoIcons.Eye, stringResource(R.string.preview))

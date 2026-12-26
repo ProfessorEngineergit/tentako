@@ -111,8 +111,15 @@
     <string name="attach">Thêm một tệp</string>
     <string name="draft_saved">Đã lưu bản nháp</string>
     <string name="comment">Bình luận</string>
-    <string name="attach_title">Đang thêm tệp</string>
-    <string name="attach_text">GitHub không cho phép ứng dụng tải tệp lên. Bạn có thể thêm liên kết tới một tệp được lưu trữ ở nơi khác, hoặc viết xong trên trang web, nơi tải lên hoạt động. Văn bản của bạn đã được sao chép để bạn có thể dán nó vào đó.</string>
+    <string name="attach_title">Thêm tệp</string>
+    <string name="attach_media">Ảnh hoặc video</string>
+    <string name="attach_other">Tệp khác trên web</string>
+    <string name="attach_busy">Đang tải lên %1$d trên %2$d…</string>
+    <string name="attach_through">Đã tải lên qua kho %1$s của bạn, vì bạn không có quyền ghi vào kho này</string>
+    <string name="attach_no_place">GitHub chỉ nhận tệp từ ứng dụng cho các kho mà bạn có quyền ghi. Với kho công khai, Tentako có thể dùng một kho công khai của bạn, nhưng không có kho nào phù hợp. Bạn có thể tải lên trên trang web.</string>
+    <string name="attach_unsupported">Không thể thêm %1$s ở đây. GitHub chỉ nhận ảnh và video MP4, MOV hoặc WebM từ ứng dụng, các tệp khác chỉ thêm được trên trang web.</string>
+    <string name="attach_too_large">%1$s quá lớn. Ảnh tối đa 10 MB, video tối đa 100 MB.</string>
+    <string name="attach_unreadable">Không thể đọc %1$s.</string>
     <string name="attach_on_web">Tiếp tục trên web</string>
     <string name="attach_link">Chèn một liên kết</string>
     <string name="copied_for_web">Đã sao chép văn bản. Dán nó trên trang web.</string>

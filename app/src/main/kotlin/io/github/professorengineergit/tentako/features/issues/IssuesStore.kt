@@ -105,6 +105,10 @@ object IssuesStore {
         return graph.api.read("/repos/$repository", refresh) { IssuesParsing.parsePermission(it) }.value.also { if (mine == epoch) permissions[repository] = it }
     }
 
+    /** GitHub's own id of the repository. The answer is the one [permission] uses */
+    suspend fun repositoryId(repository: String): String? =
+        if (demo) null else graph.api.read("/repos/$repository") { IssuesParsing.parseRepositoryId(it) }.value
+
     fun knownPermission(repository: String): Permission = if (demo) Permission.ADMIN else permissions[repository] ?: Permission.NONE
 
     // Thread details
@@ -214,6 +218,7 @@ object IssuesStore {
         }
         val relations = async { extra(IssuesParsing.RELATIONS_QUERY, "relations", vars, IssuesParsing::parseRelations) }
         val types = async { extra(IssuesParsing.TYPES_QUERY, "types", vars, IssuesParsing::parseTypes) }
+        val status = async { extra(IssuesParsing.STATUS_QUERY, "status", vars, IssuesParsing::parseStatus) }
         val projects = async { extra(IssuesParsing.PROJECTS_QUERY, "projects", vars, IssuesParsing::parseProjects) }
         val loaded = metaAnswer(repository, number, k)
         val base = IssuesParsing.parseMeta(loaded.value, repository)
@@ -225,12 +230,14 @@ object IssuesStore {
         val before = metas.value[k]?.loaded?.value
         // one answer carries the newest 100 comments. Older ones stay as they were until theirs is here
         var comments = before?.comments.orEmpty() + base.comments
-        show(base.copy(comments = comments, relations = before?.relations ?: base.relations, types = before?.types.orEmpty(), type = before?.type, projects = before?.projects.orEmpty()), loading = true)
+        show(base.copy(comments = comments, relations = before?.relations ?: base.relations, types = before?.types.orEmpty(), type = before?.type, projects = before?.projects.orEmpty(), status = before?.status, statuses = before?.statuses.orEmpty()), loading = true)
         val pair = types.await()
+        val steps = status.await()
         val known = base.copy(
             relations = relations.await() ?: before?.relations ?: base.relations,
             types = pair?.first ?: before?.types.orEmpty(), type = if (pair != null) pair.second else before?.type,
             projects = projects.await() ?: before?.projects.orEmpty(),
+            status = if (steps != null) steps.first else before?.status, statuses = steps?.second ?: before?.statuses.orEmpty(),
         )
         show(known.copy(comments = comments), loading = false)
         var cursor = IssuesParsing.olderComments(loaded.value)

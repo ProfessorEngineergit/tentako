@@ -365,6 +365,11 @@ private fun IssueEditor(repository: String, template: IssueTemplate?, params: Ma
         value = try { IssuesStore.permission(repository) } catch (e: CancellationException) { throw e } catch (_: Exception) { value }
     }
     val mayTriage = permission?.canTriage != false
+    // whoever may not set labels gets those of the template all the same
+    val byTemplate = template?.takeIf { it.labels.isNotEmpty() || it.assignees.isNotEmpty() || it.type != null }?.name.takeIf { permission?.canTriage != true }
+    val repositoryId by produceState<String?>(null, repository, byTemplate) {
+        if (byTemplate != null) value = try { IssuesStore.repositoryId(repository) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+    }
     // lowercase, null until loaded
     val repoLabels by produceState<List<LabelInfo>?>(null, repository) { value = runCatching { IssuesStore.labels(repository) }.getOrNull() }
     val known = repoLabels?.map { it.name.lowercase() }?.toSet()
@@ -470,7 +475,7 @@ private fun IssueEditor(repository: String, template: IssueTemplate?, params: Ma
                         assignees = if (mayTriage) draft.assignees else emptyList(),
                         milestone = draft.milestone.takeIf { mayTriage },
                         issueType = draft.type.takeIf { mayTriage },
-                        draftKey = key, draft = stored(draft),
+                        draftKey = key, draft = stored(draft), template = byTemplate, repositoryId = repositoryId,
                     )
                     // in the outbox first, only then out of the drafts
                     val pending = IssuesStore.change(change, R.string.issues_snack_creating, undo = false)

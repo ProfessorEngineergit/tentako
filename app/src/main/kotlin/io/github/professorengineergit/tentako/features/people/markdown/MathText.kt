@@ -1,6 +1,6 @@
 package io.github.professorengineergit.tentako.features.people.markdown
 
-/** Inline TeX (`$x^2$`) as Unicode so it flows with the sentence and stays selectable. Display math: [MathBlock]. */
+/** TeX as Unicode: what a screen reader says, and what is shown when a formula can not be drawn */
 object MathText {
     private val symbols = mapOf(
         "alpha" to "α", "beta" to "β", "gamma" to "γ", "delta" to "δ", "epsilon" to "ε", "varepsilon" to "ε",

@@ -68,6 +68,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -113,6 +114,7 @@ import io.github.professorengineergit.tentako.features.people.markdown.AlertKind
 import io.github.professorengineergit.tentako.features.people.markdown.Diagram
 import io.github.professorengineergit.tentako.features.people.markdown.InlineSize
 import io.github.professorengineergit.tentako.features.people.markdown.MarkdownImages
+import io.github.professorengineergit.tentako.features.people.markdown.InlineMath
 import io.github.professorengineergit.tentako.features.people.markdown.MathBlock
 import io.github.professorengineergit.tentako.features.people.markdown.MdBlock
 import io.github.professorengineergit.tentako.features.people.markdown.MdOptions
@@ -550,7 +552,24 @@ private object InlinePictures : ImageTransformer {
     override fun intrinsicSize(painter: Painter): Size = painter.intrinsicSize
 
     @Composable
-    override fun transform(link: String): ImageData? {
+    override fun transform(link: String): ImageData? = if (InlineMath.isFormula(link)) formula(link) else picture(link)
+
+    @Composable
+    private fun formula(link: String): ImageData {
+        val context = LocalContext.current
+        val density = LocalDensity.current
+        val color = MaterialTheme.colorScheme.onSurface.toArgb()
+        val textSize = with(density) { InlineMath.fontSize(link).sp.toPx() }
+        val drawn by androidx.compose.runtime.produceState(InlineMath.cached(link, color, textSize), link, color, textSize) {
+            val formula = withContext(Dispatchers.Default) { InlineMath.draw(context, link, color, textSize) }
+            InlineMath.measured(link, formula.width / density.density to formula.height / density.density)
+            value = formula
+        }
+        return ImageData(painter = drawn ?: androidx.compose.ui.graphics.painter.ColorPainter(Color.Transparent), contentDescription = null, contentScale = ContentScale.Fit)
+    }
+
+    @Composable
+    private fun picture(link: String): ImageData {
         val (src, wish) = remember(link) { InlineSize.split(link) }
         val context = LocalContext.current
         val density = LocalDensity.current
@@ -592,6 +611,11 @@ private object InlinePictures : ImageTransformer {
         imageSize: Size, imageSizeChanged: ((String, Size) -> Unit)?,
     ): PlaceholderConfig {
         val room = if (containerSize.isSpecified && containerSize.width > 0f) containerSize.width / density.density else 320f
+        if (InlineMath.isFormula(link)) {
+            val (width, height) = InlineMath.size(link)
+            val fit = (room / width).coerceAtMost(1f)
+            return PlaceholderConfig(Size(width * fit, height * fit), PlaceholderVerticalAlign.TextCenter)
+        }
         val (width, height) = box(link, InlineSize.split(link).second, room)
         return PlaceholderConfig(Size(width, height), PlaceholderVerticalAlign.Center)
     }

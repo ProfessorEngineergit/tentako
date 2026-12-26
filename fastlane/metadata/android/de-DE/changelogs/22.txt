@@ -1,0 +1,9 @@
+Fotos und Videos kommen direkt in Issues und Kommentare: Tipp auf die Büroklammer.
+
+Tipp bei einem Issue auf „Offen“, um den Status zu setzen, zum Beispiel In progress, oder um es zu schließen.
+
+LaTeX wird jetzt auch in Sätzen, Listen und Tabellen richtig gezeichnet.
+
+Neue Issues behalten die Labels ihrer Vorlage.
+
+Bis auf den Status alles gefunden oder vorgeschlagen von @PumpkinJui.

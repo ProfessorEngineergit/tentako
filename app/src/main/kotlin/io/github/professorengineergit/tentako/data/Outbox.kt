@@ -14,6 +14,7 @@ import io.github.professorengineergit.tentako.core.GitHubApi
 import io.github.professorengineergit.tentako.core.GitHubException
 import io.github.professorengineergit.tentako.core.OfflineException
 import io.github.professorengineergit.tentako.core.RateLimitException
+import io.github.professorengineergit.tentako.features.issues.Change
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -290,7 +291,12 @@ class Outbox(
             )
             Kind.REQUEST -> {
                 if (item.uncertain && !item.idempotent) throw Unclear()
-                val answer = api.write(item.method!!, item.path!!, item.body)
+                val answer = try {
+                    api.write(item.method!!, item.path!!, item.body)
+                } catch (e: GitHubException) {
+                    val plain = Change.withoutTemplate(item.tag, e.message) ?: throw e
+                    api.write(plain.method, plain.path, plain.body)
+                }
                 val keys = listOfNotNull(item.id, item.tag)
                 answers.value = (answers.value - keys.toSet() + keys.map { it to answer }).entries.toList().takeLast(40).associate { it.toPair() }
             }

@@ -106,8 +106,9 @@ fun MdTable(block: MdBlock.Table) {
     val columns = block.header.size
     val widths = remember(block, body, density) {
         val plain = Regex("!\\[[^\\]]{0,500}+]\\([^)]{0,2000}+\\)|<[^<>]+>|[*_`~]|\\[([^\\]]{0,500}+)]\\([^)]{0,2000}+\\)")
+        val formula = Regex("!\\[([^\\]]{0,500}+)]\\(math:[^)]{0,2000}+\\)")
         List(columns) { c ->
-            val cells = listOf(block.header[c]) + block.rows.map { it.getOrElse(c) { "" } }
+            val cells = (listOf(block.header[c]) + block.rows.map { it.getOrElse(c) { "" } }).map { formula.replace(it) { m -> m.groupValues[1] } }
             // the longest texts decide, measuring each of a thousand cells takes a while
             val widest = cells.sortedByDescending { it.length }.take(12).maxOf { cell ->
                 val images = Regex("!\\[").findAll(cell).count()

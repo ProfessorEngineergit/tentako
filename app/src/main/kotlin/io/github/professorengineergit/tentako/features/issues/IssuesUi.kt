@@ -150,6 +150,7 @@ internal fun changeText(change: Change): Int = when (change) {
     is Change.SetAssignees, is Change.AddAssignees, is Change.RemoveAssignees -> R.string.issues_assignees
     is Change.SetMilestone -> R.string.issues_milestone
     is Change.SetType -> R.string.issues_type
+    is Change.SetStatus -> R.string.issues_status
     is Change.Lock -> R.string.issues_lock
     is Change.Unlock -> R.string.issues_unlock
     is Change.Subscribe -> R.string.issues_notify_me

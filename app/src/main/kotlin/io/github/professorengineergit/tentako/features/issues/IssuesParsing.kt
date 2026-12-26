@@ -58,6 +58,17 @@ object IssuesParsing {
         "... on Issue { projectItems(first: 10) { nodes { project { title url } fieldValueByName(name: \"Status\") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } } " +
         "... on PullRequest { projectItems(first: 10) { nodes { project { title url } fieldValueByName(name: \"Status\") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } } } } }"
 
+    /** separate, not every GitHub server has it */
+    const val STATUS_QUERY = "query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { " +
+        "planningStatuses(first: 30) { nodes { id name category { key state } } } " +
+        "issueOrPullRequest(number: \$number) { ... on Issue { status { id name category { key state } } } } } }"
+
+    fun parseStatus(body: String): Pair<IssueStatus?, List<IssueStatus>> {
+        val repo = json.decodeFromString<GqlResponse>(body).data?.repository
+        fun GqlStatus.read() = IssueStatus(id, name, open = category?.state != "CLOSED", plain = name.equals("Backlog", ignoreCase = true))
+        return repo?.issueOrPullRequest?.status?.read() to repo?.planningStatuses?.nodes.orEmpty().map { it.read() }
+    }
+
     fun parseMeta(body: String, repository: String): ThreadMeta {
         val repo = json.decodeFromString<GqlResponse>(body).data?.repository ?: error("No repository in answer")
         val item = repo.issueOrPullRequest ?: error("No issue in answer")
@@ -186,6 +197,8 @@ object IssuesParsing {
     private fun MilestoneDto.info() = MilestoneInfo(number, title, millis(dueOn), state == "open", description.orEmpty(), openIssues, closedIssues)
 
     /** from `GET /repos/{o}/{r}` */
+    fun parseRepositoryId(body: String): String? = json.decodeFromString<RepoDto>(body).nodeId.ifEmpty { null }
+
     fun parsePermission(body: String): Permission {
         val p = json.decodeFromString<RepoDto>(body).permissions ?: return Permission.NONE
         return when {
@@ -220,7 +233,12 @@ object IssuesParsing {
         json.decodeFromString<List<IssueDto>>(body).filter { it.pullRequest == null }.map { it.number to it.title }
 
     /** number of the issue GitHub just made */
-    fun parseCreated(body: String): Int? = json.decodeFromString<IssueDto>(body).number.takeIf { it > 0 }
+    /** [body] from REST or from GraphQL */
+    fun parseCreated(body: String): Int? = (json.decodeFromString<CreatedDto>(body).data?.createIssue?.issue ?: json.decodeFromString<IssueDto>(body)).number.takeIf { it > 0 }
+
+    @Serializable private data class CreatedIssue(val issue: IssueDto? = null)
+    @Serializable private data class CreatedData(val createIssue: CreatedIssue? = null)
+    @Serializable private data class CreatedDto(val data: CreatedData? = null)
 
     fun parseSearch(body: String): SearchPage {
         val dto = json.decodeFromString<SearchDto>(body)
@@ -303,7 +321,10 @@ object IssuesParsing {
         val issueOrPullRequest: GqlItem? = null,
         val issueTypes: GqlNodes<GqlType>? = null,
         val issue: GqlIssueRef? = null,
+        val planningStatuses: GqlNodes<GqlStatus>? = null,
     )
+    @Serializable private data class GqlStatusCategory(val key: String = "", val state: String? = null)
+    @Serializable private data class GqlStatus(val id: String, val name: String, val category: GqlStatusCategory? = null)
     @Serializable private data class GqlIssueRef(val id: String, val title: String = "")
     @Serializable private data class GqlNodes<T>(val nodes: List<T> = emptyList(), val totalCount: Int = 0, val pageInfo: GqlPageInfo? = null)
     @Serializable private data class GqlPageInfo(val hasPreviousPage: Boolean = false, val startCursor: String? = null)
@@ -350,6 +371,7 @@ object IssuesParsing {
         val closingIssuesReferences: GqlNodes<GqlLinked>? = null,
         val issueType: GqlType? = null,
         val projectItems: GqlNodes<GqlProjectItem>? = null,
+        val status: GqlStatus? = null,
     )
 
     // REST answers

@@ -112,7 +112,14 @@
     <string name="draft_saved">Entwurf gespeichert</string>
     <string name="comment">Kommentieren</string>
     <string name="attach_title">Dateien hinzufügen</string>
-    <string name="attach_text">GitHub erlaubt Apps keine Datei-Uploads. Du kannst einen Link zu einer Datei einfügen, die woanders liegt, oder auf der Website weiterschreiben, wo Hochladen geht. Dein Text wird kopiert, damit du ihn dort einfügen kannst.</string>
+    <string name="attach_media">Foto oder Video</string>
+    <string name="attach_other">Andere Dateien im Web</string>
+    <string name="attach_busy">%1$d von %2$d wird hochgeladen …</string>
+    <string name="attach_through">Über dein Repository %1$s hochgeladen, weil du in diesem nicht schreiben darfst</string>
+    <string name="attach_no_place">GitHub nimmt Dateien von Apps nur für Repositories an, in denen du schreiben darfst. Bei öffentlichen kann Tentako den Weg über ein eigenes öffentliches Repository nehmen, es gibt aber keins, das passt. Auf der Website geht das Hochladen.</string>
+    <string name="attach_unsupported">%1$s geht hier nicht. GitHub nimmt von Apps Bilder und Videos als MP4, MOV oder WebM an, alles andere nur auf der Website.</string>
+    <string name="attach_too_large">%1$s ist zu groß. Bilder dürfen 10 MB haben, Videos 100 MB.</string>
+    <string name="attach_unreadable">%1$s ließ sich nicht lesen.</string>
     <string name="attach_on_web">Im Web weiter</string>
     <string name="attach_link">Link einfügen</string>
     <string name="copied_for_web">Text kopiert. Füge ihn auf der Website ein.</string>

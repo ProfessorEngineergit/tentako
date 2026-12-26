@@ -75,6 +75,9 @@ enum class Permission { NONE, READ, TRIAGE, WRITE, MAINTAIN, ADMIN;
 
 enum class Subscription { SUBSCRIBED, UNSUBSCRIBED, IGNORED }
 
+/** one of the steps an issue goes through on GitHub. [plain]: says no more than "open" does */
+data class IssueStatus(val id: String, val name: String, val open: Boolean, val plain: Boolean = false)
+
 data class ThreadMeta(
     val nodeId: String,
     val repositoryId: String,
@@ -97,6 +100,9 @@ data class ThreadMeta(
     /** empty if the repo uses none */
     val types: List<IssueTypeInfo> = emptyList(),
     val relations: Relations = Relations(),
+    val status: IssueStatus? = null,
+    /** empty where GitHub has none */
+    val statuses: List<IssueStatus> = emptyList(),
 )
 
 /** something `#12` may stand for */

@@ -336,4 +336,8 @@
     <string name="issues_sort_stale">最久未更新</string>
     <string name="issues_snack_assigned_many">负责人已保存（%1$d）</string>
     <string name="issues_find_hint">编号或标题中的词</string>
+    <string name="issues_status">状态</string>
+    <string name="issues_status_change">更改状态</string>
+    <string name="issues_status_now">当前状态</string>
+    <string name="issues_snack_status">状态：%1$s</string>
 </resources>

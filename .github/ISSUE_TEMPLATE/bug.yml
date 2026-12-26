@@ -16,4 +16,4 @@ body:
     attributes:
       label: Tentako version and phone
       description: Only if you have it at hand. You find the version under Settings → About.
-      placeholder: 1.8.3, Pixel 8, Android 16
+      placeholder: 1.8.4, Pixel 8, Android 16

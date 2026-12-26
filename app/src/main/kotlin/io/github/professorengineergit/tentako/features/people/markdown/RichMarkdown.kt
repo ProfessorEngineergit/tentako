@@ -189,7 +189,7 @@ object RichMarkdown {
     fun imagesAsLinks(markdown: String): String = if ("![" !in markdown) markdown else outsideCode(markdown.split('\n')) { chunk ->
         fun name(alt: String, src: String) = alt.ifBlank { InlineSize.split(src).first.substringBefore('?').substringAfterLast('/').ifEmpty { "…" } }
         val linked = linkedImage.replace(chunk) { m -> "[${name(m.groupValues[1], m.groupValues[2])}](${m.groupValues[3]})" }
-        bareImage.replace(linked) { m -> "[${name(m.groupValues[1], m.groupValues[2])}](${InlineSize.split(m.groupValues[2]).first})" }
+        bareImage.replace(linked) { m -> if (InlineMath.isFormula(m.groupValues[2])) m.value else "[${name(m.groupValues[1], m.groupValues[2])}](${InlineSize.split(m.groupValues[2]).first})" }
     }
 
     /** text of a `# heading`, null for other lines */
@@ -382,7 +382,18 @@ object RichMarkdown {
                 i = end
                 continue
             }
-            text.append(inline(line, options)).append('\n')
+            // a formula over several lines of a quote
+            if (options.math && quotedMath.matches(line)) {
+                var end = i + 1
+                while (end < lines.size && lines[end].trimStart().startsWith(">") && !lines[end].trimEnd().endsWith("$$")) end++
+                if (end < lines.size && lines[end].trimStart().startsWith(">")) {
+                    val whole = line.trimEnd() + lines.subList(i + 1, end + 1).joinToString("") { " " + it.trimStart().removePrefix(">").trim() }
+                    text.append(inline(whole, options)).append('\n')
+                    i = end + 1
+                    continue
+                }
+            }
+            text.append(inline(line, options, heading?.let { line.trimStart().takeWhile { c -> c == '#' }.length } ?: 0)).append('\n')
             i++
         }
         flush()
@@ -397,6 +408,7 @@ object RichMarkdown {
         return k < 0 || this[k] == '\n'
     }
 
+    private val quotedMath = Regex("""^ {0,3}>\s*\$\$[^$]*$""")
     private val tableRule = Regex("""^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$""")
 
     // splits on pipes that aren't escaped or inside code
@@ -431,16 +443,26 @@ object RichMarkdown {
             "|<[^<>\\n]{1,2000}>",
     )
     private val inlineMathDollarCode = Regex("\\\$`([^`]+)`\\\$")
-    private val inlineMath = Regex("(?<![\\\\$\\w])\\$(?=\\S)([^$\\n]+?)(?<=\\S)\\$(?![\\w$])")
+    private val mathOrAddress = Regex(
+        "\\]\\([^)\\s]{0,2000}+\\)|https?://[^\\s<>()]+" +
+            "|(?<![\\\\$])\\$\\$([^$\\n]+)\\$\\$(?!\\$)" +
+            "|(?<![\\\\$\\w])\\$(?=\\S)([^$\\n]+?)(?<=\\S)\\$(?![\\w$])",
+    )
     private val mention = Regex("(?<![\\w/@.`\\[])@([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})(?:/([A-Za-z0-9][A-Za-z0-9_.-]*))?(?![\\w-])")
     private val crossRef = Regex("(?<![\\w/.#])([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100})#(\\d{1,7})\\b")
     private val localRef = Regex("(?<![\\w/&#])(?:#(?!0|123456\\b|(\\d)\\1{5}\\b)|GH-)(\\d{1,7})\\b")
 
-    fun inline(line: String, options: MdOptions): String {
+    fun inline(line: String, options: MdOptions, heading: Int = 0): String {
         // $`...`$ is GitHub's code-safe math, has to go before code spans hide it
-        val withMath = if (options.math && line.contains("\$`")) inlineMathDollarCode.replace(line) { escape(MathText.toUnicode(it.groupValues[1])) } else line
         val code = ArrayList<String>()
-        val text = if ('`' in withMath) mapSpans(withMath, comment = { it }, code = { hide(it, code) }) else withMath
+        val withMath = if (options.math && line.contains("\$`")) inlineMathDollarCode.replace(line) { hide(InlineMath.markdown(it.groupValues[1], heading), code) } else line
+        var text = if ('`' in withMath) mapSpans(withMath, comment = { it }, code = { hide(it, code) }) else withMath
+        // before links and tags are looked for: $a < b$ and $f[x](y)$ are neither. An address may hold a $ itself
+        if (options.math && '$' in text) text = mathOrAddress.replace(text) { m ->
+            val (display, tex) = m.destructured
+            if ((display.isEmpty() && tex.isEmpty()) || '\u0003' in m.value) m.value
+            else hide(InlineMath.markdown(display.ifEmpty { tex }, heading, display.isNotEmpty()), code)
+        }
         val out = StringBuilder()
         var last = 0
         for (m in protectedSpans.findAll(text)) {
@@ -455,7 +477,6 @@ object RichMarkdown {
     private fun plain(text: String, options: MdOptions): String {
         if (text.isEmpty()) return text
         var t = text
-        if (options.math && '$' in t) t = inlineMath.replace(t) { escape(MathText.toUnicode(it.groupValues[1])) }
         if (!options.smart) return t
         t = Emoji.replace(t)
         if ('@' in t) {
@@ -497,7 +518,7 @@ object RichMarkdown {
         return out.append(change(text.substring(last))).toString()
     }
 
-    private fun escape(text: String) = text.replace(Regex("([\\\\*_\\[\\]`<>])"), "\\\\$1")
+    internal fun escape(text: String) = text.replace(Regex("([\\\\*_\\[\\]`<>])"), "\\\\$1")
 
     private fun numberFootnotes(blocks: List<MdBlock>, notes: List<Pair<String, String>>): List<MdBlock> {
         val index = notes.mapIndexed { i, (id, _) -> id to i + 1 }.toMap()

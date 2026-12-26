@@ -1,7 +1,7 @@
 package io.github.professorengineergit.tentako.features.people.markdown
 
 import android.content.Context
-import android.graphics.drawable.Drawable
+import android.graphics.Canvas as AndroidCanvas
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -29,19 +29,24 @@ import ru.noties.jlatexmath.JLatexMathDrawable
 private sealed interface Formula {
     data object Working : Formula
     data object Failed : Formula
-    class Ready(val drawable: Drawable) : Formula
+    class Ready(val drawing: Latex.Drawing) : Formula
 }
 
-private object Latex {
-    @Volatile private var ready = false
+/** one formula at a time, the library keeps its state in statics */
+internal object Latex {
+    private var letters: HiddenLetters? = null
 
-    fun init(context: Context) {
-        if (ready) return
-        synchronized(this) {
-            if (!ready) {
-                JLatexMathAndroid.init(context.applicationContext)
-                ready = true
-            }
+    /** in pixels, [baseline] from the top */
+    class Drawing(val width: Int, val height: Int, val baseline: Float, val draw: (AndroidCanvas) -> Unit)
+
+    @Synchronized
+    fun draw(context: Context, tex: String, color: Int, textSize: Float): Drawing {
+        val letters = letters ?: HiddenLetters(context.applicationContext).also { JLatexMathAndroid.init(context.applicationContext); letters = it }
+        val icon = JLatexMathDrawable.builder(tex).textSize(textSize).color(color).padding(0).build().icon()
+        val graphics = letters.graphics()
+        return Drawing(icon.iconWidth, icon.iconHeight, icon.iconHeight * icon.baseLine) {
+            graphics.setCanvas(it)
+            icon.paintIcon(null, graphics, 0, 0)
         }
     }
 }
@@ -54,26 +59,21 @@ fun MathBlock(tex: String, fallback: @Composable () -> Unit, modifier: Modifier 
     val textSize = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.fontSize.toPx() * 1.15f }
     val formula by produceState<Formula>(Formula.Working, tex, color, textSize) {
         value = withContext(Dispatchers.Default) {
-            runCatching {
-                Latex.init(context)
-                val drawable = JLatexMathDrawable.builder(tex)
-                    .textSize(textSize)
-                    .color(color)
-                    .padding(0)
-                    .build()
-                Formula.Ready(drawable)
-            }.getOrElse { Formula.Failed }
+            runCatching { Formula.Ready(Latex.draw(context, tex, color, textSize)) }.getOrElse { Formula.Failed }
         }
     }
     when (val f = formula) {
         is Formula.Ready -> {
             val density = LocalDensity.current
-            val w = with(density) { f.drawable.intrinsicWidth.coerceAtLeast(1).toDp() }
-            val h = with(density) { f.drawable.intrinsicHeight.coerceAtLeast(1).toDp() }
+            val w = with(density) { f.drawing.width.coerceAtLeast(1).toDp() }
+            val h = with(density) { f.drawing.height.coerceAtLeast(1).toDp() }
             Box(modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp).semantics { contentDescription = tex }) {
                 Canvas(Modifier.size(w, h)) {
-                    f.drawable.setBounds(0, 0, f.drawable.intrinsicWidth, f.drawable.intrinsicHeight)
-                    drawIntoCanvas { f.drawable.draw(it.nativeCanvas) }
+                    drawIntoCanvas {
+                        val at = it.nativeCanvas.save()
+                        f.drawing.draw(it.nativeCanvas)
+                        it.nativeCanvas.restoreToCount(at)
+                    }
                 }
             }
         }

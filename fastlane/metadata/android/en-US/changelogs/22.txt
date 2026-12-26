@@ -1,0 +1,9 @@
+Photos and videos go straight into issues and comments: tap the paperclip.
+
+Tap "Open" on an issue to set its status, like In progress, or to close it.
+
+LaTeX is drawn properly inside sentences, lists and tables.
+
+New issues keep the labels of their template.
+
+All found or suggested by @PumpkinJui, except the status.

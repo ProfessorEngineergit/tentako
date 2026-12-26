@@ -29,6 +29,11 @@ object IssuesDemo {
 
     val types = listOf(IssueTypeInfo("Bug", "red"), IssueTypeInfo("Feature", "blue"), IssueTypeInfo("Task", "yellow"))
 
+    private val statuses = listOf(
+        IssueStatus("demo-backlog", "Backlog", open = true, plain = true), IssueStatus("demo-todo", "Todo", open = true),
+        IssueStatus("demo-progress", "In progress", open = true), IssueStatus("demo-review", "In review", open = true), IssueStatus("demo-done", "Done", open = false),
+    )
+
     fun meta(number: Int) = ThreadMeta(
         nodeId = "demo-$number",
         repositoryId = "demo-repo",
@@ -45,6 +50,8 @@ object IssuesDemo {
         subscription = Subscription.SUBSCRIBED,
         reactions = Reactions(mapOf(Reaction.THUMBS_UP to 5, Reaction.HOORAY to 2, Reaction.EYES to 1), setOf(Reaction.THUMBS_UP)),
         types = types,
+        status = if (number == 42 || number == 57) null else statuses[0],
+        statuses = if (number == 42 || number == 57) emptyList() else statuses,
         relations = if (number == 42 || number == 57) Relations() else Relations(
             parent = RelatedIssue("demo-p", "example/reef", 9, "Offline mode", ItemState.OPEN),
             subIssues = listOf(

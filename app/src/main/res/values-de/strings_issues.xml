@@ -345,4 +345,8 @@
     <string name="issues_sort_stale">Am längsten nicht aktualisiert</string>
     <string name="issues_snack_assigned_many">Zuweisung gespeichert (%1$d)</string>
     <string name="issues_find_hint">Nummer oder Wörter aus dem Titel</string>
+    <string name="issues_status">Status</string>
+    <string name="issues_status_change">Status ändern</string>
+    <string name="issues_status_now">Aktueller Status</string>
+    <string name="issues_snack_status">Status: %1$s</string>
 </resources>

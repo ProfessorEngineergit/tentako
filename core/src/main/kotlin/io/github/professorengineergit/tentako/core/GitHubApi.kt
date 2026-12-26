@@ -17,6 +17,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.CacheControl
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -87,6 +88,7 @@ class GitHubApi(
     /** fixed base, or null to follow the active account's server ([Hosts]) */
     private val fixedApi: String? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val uploads: String = "https://uploads.github.com",
 ) {
     private val api: String get() = fixedApi ?: Hosts.api
 
@@ -279,6 +281,19 @@ class GitHubApi(
             }
             Writes.note(path.takeIf { it != "/graphql" })
             text
+        }
+    }
+
+    /** a picture or video for a text, answers with its address. Only github.com has this, and only for repositories one may write to */
+    suspend fun attach(repositoryId: Long, name: String, type: String, file: java.io.File): String {
+        check(fixedApi != null || !Hosts.enterprise) { "Not on this server" }
+        val url = "$uploads/user-attachments/assets".toHttpUrl().newBuilder()
+            .addQueryParameter("name", name).addQueryParameter("content_type", type).addQueryParameter("repository_id", "$repositoryId").build()
+        val request = request(url.toString()).header("Accept", JSON).post(Once(file.asRequestBody("application/octet-stream".toMediaType()))).build()
+        return client.newCall(request).executeAsync().use { response ->
+            val text = withContext(Dispatchers.IO) { response.body.string() }
+            if (!response.isSuccessful) throw failure(response, text)
+            json.decodeFromString<AttachmentDto>(text).url
         }
     }
 
@@ -539,6 +554,7 @@ class GitHubApi(
         @SerialName("latest_comment_url") val latestCommentUrl: String? = null,
     )
     @Serializable private data class RepositoryDto(@SerialName("full_name") val fullName: String)
+    @Serializable private data class AttachmentDto(val url: String)
     @Serializable private data class UserDto(val login: String, val type: String? = null)
     @Serializable private data class LabelDto(val name: String, val color: String = "888888")
     @Serializable private data class PullRequestRef(@SerialName("merged_at") val mergedAt: String? = null)

@@ -112,7 +112,14 @@
     <string name="draft_saved">草稿已保存</string>
     <string name="comment">评论</string>
     <string name="attach_title">添加文件</string>
-    <string name="attach_text">GitHub 不允许应用上传文件。你可以添加指向其他位置文件的链接，或在支持上传的网页上继续撰写。你的文字会被复制，可以直接粘贴过去。</string>
+    <string name="attach_media">照片或视频</string>
+    <string name="attach_other">在网页上添加其他文件</string>
+    <string name="attach_busy">正在上传第 %1$d 个，共 %2$d 个…</string>
+    <string name="attach_through">你没有此仓库的写入权限，已通过你的仓库 %1$s 上传</string>
+    <string name="attach_no_place">GitHub 只接受应用向你有写入权限的仓库上传文件。对于公开仓库，Tentako 可以借用你自己的公开仓库，但没有找到可用的。你可以在网页上上传。</string>
+    <string name="attach_unsupported">无法在此添加 %1$s。GitHub 只接受应用上传图片以及 MP4、MOV 或 WebM 视频，其他文件请在网页上添加。</string>
+    <string name="attach_too_large">%1$s 太大。图片最大 10 MB，视频最大 100 MB。</string>
+    <string name="attach_unreadable">无法读取 %1$s。</string>
     <string name="attach_on_web">在网页上继续</string>
     <string name="attach_link">插入链接</string>
     <string name="copied_for_web">文字已复制，请在网页上粘贴。</string>

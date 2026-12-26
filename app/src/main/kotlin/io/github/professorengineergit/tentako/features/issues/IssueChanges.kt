@@ -105,6 +105,15 @@ sealed interface Change {
         override fun apply(meta: ThreadMeta) = meta.copy(pinned = pinned)
     }
 
+    @Serializable @SerialName("status")
+    data class SetStatus(override val repository: String, override val number: Int, val nodeId: String, val statusId: String, val name: String) : Change {
+        override fun request() = graphQl(
+            "mutation(\$id: ID!, \$status: ID!) { setIssueStatus(input: {issueId: \$id, statusId: \$status}) { clientMutationId } }",
+            buildJsonObject { put("id", nodeId); put("status", statusId) },
+        )
+        override fun apply(meta: ThreadMeta) = meta.copy(status = meta.statuses.firstOrNull { it.id == statusId } ?: IssueStatus(statusId, name, open = true))
+    }
+
     @Serializable @SerialName("subIssue")
     data class SubIssue(
         override val repository: String, override val number: Int, val issueId: String,
@@ -236,8 +245,18 @@ sealed interface Change {
         /** what was typed and where that draft lives, to put it back when this is not sent */
         val draftKey: String? = null,
         val draft: String? = null,
+        /** name of the template and the repository it is in: GitHub sets the labels of a template itself, also for people who may not set any */
+        val template: String? = null,
+        val repositoryId: String? = null,
     ) : Change {
-        override fun request() = Request(
+        override fun request() = if (template != null && repositoryId != null) fromTemplate(template, repositoryId) else plain()
+
+        private fun fromTemplate(name: String, repository: String) = graphQl(
+            "mutation(\$repo: ID!, \$title: String!, \$body: String!, \$template: String!) { createIssue(input: {repositoryId: \$repo, title: \$title, body: \$body, issueTemplate: \$template}) { issue { number } } }",
+            buildJsonObject { put("repo", repository); put("title", title); put("body", body); put("template", name) },
+        ).copy(idempotent = false)
+
+        fun plain() = Request(
             "POST", "/repos/$repository/issues",
             buildJsonObject {
                 put("title", title)
@@ -294,6 +313,10 @@ sealed interface Change {
     companion object {
         const val PREFIX = "issues:"
         private val json = Json { classDiscriminator = "change"; ignoreUnknownKeys = true }
+
+        /** the same issue without its template, for when GitHub does not know that one. Nothing was created then */
+        fun withoutTemplate(tag: String?, refusal: String?): Request? =
+            (fromTag(tag) as? Create)?.takeIf { it.template != null && refusal?.contains("issue template", ignoreCase = true) == true }?.plain()
 
         fun tag(change: Change): String = PREFIX + json.encodeToString(serializer(), change)
 

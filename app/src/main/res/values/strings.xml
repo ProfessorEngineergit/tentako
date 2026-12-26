@@ -113,7 +113,14 @@
     <string name="draft_saved">Draft saved</string>
     <string name="comment">Comment</string>
     <string name="attach_title">Adding files</string>
-    <string name="attach_text">GitHub does not let apps upload files. You can add a link to a file stored elsewhere, or finish writing on the website, where uploading works. Your text is copied so you can paste it there.</string>
+    <string name="attach_media">Photo or video</string>
+    <string name="attach_other">Other files on the web</string>
+    <string name="attach_busy">Uploading %1$d of %2$d …</string>
+    <string name="attach_through">Uploaded through your repository %1$s, because you cannot write to this one</string>
+    <string name="attach_no_place">From apps, GitHub only takes files for repositories you can write to. For public ones Tentako can go through a public repository of yours, but there is none it can use. Uploading works on the website.</string>
+    <string name="attach_unsupported">%1$s does not work here. GitHub takes pictures and MP4, MOV or WebM videos from apps, everything else only on the website.</string>
+    <string name="attach_too_large">%1$s is too large. Pictures can have 10 MB, videos 100 MB.</string>
+    <string name="attach_unreadable">%1$s could not be read.</string>
     <string name="attach_on_web">Continue on the web</string>
     <string name="attach_link">Insert a link</string>
     <string name="copied_for_web">Text copied. Paste it on the website.</string>

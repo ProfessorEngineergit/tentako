@@ -86,5 +86,5 @@ As of December 2026. ✅ native in the app · 🟡 partly · 🌐 opens the web 
 
 ## Not possible through GitHub's public API
 
-Instant push straight from GitHub, attaching files to issues, reading job summaries, approving
+Instant push straight from GitHub, attaching other files than pictures and videos, reading job summaries, approving
 GitHub sign-ins, and voting in discussion polls. Tentako cannot offer these as long as there is no API.

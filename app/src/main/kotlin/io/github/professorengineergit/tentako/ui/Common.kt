@@ -1,13 +1,5 @@
 package io.github.professorengineergit.tentako.ui
 
-import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.BoxWithConstraints
 import android.content.Context
 import android.os.SystemClock
 import android.text.format.DateUtils
@@ -16,29 +8,40 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import io.github.professorengineergit.tentako.R
@@ -263,12 +266,16 @@ fun runOutcome(title: String): Boolean? = when (Regex("\\bworkflow run\\b.*?\\b(
 
 /** icon + text so colour is never the only hint */
 @Composable
-fun StatePill(state: ItemState, isPullRequest: Boolean) {
+fun StatePill(state: ItemState, isPullRequest: Boolean, more: String? = null, modifier: Modifier = Modifier, menu: Boolean = false) {
     val color = LocalStateColors.current.of(state, isPullRequest)
-    Surface(color = color, contentColor = inkOn(color), shape = CircleShape) {
+    Surface(color = color, contentColor = inkOn(color), shape = CircleShape, modifier = modifier) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(stateIcon(state, isPullRequest), null, Modifier.size(16.dp))
-            Text(stringResource(stateText(state)), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+            Text(
+                stringResource(stateText(state)) + more?.let { " · $it" }.orEmpty(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp).weight(1f, fill = false),
+            )
+            if (menu) Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(18.dp))
         }
     }
 }

@@ -336,4 +336,8 @@
     <string name="issues_sort_stale">Ít được cập nhật gần đây nhất</string>
     <string name="issues_snack_assigned_many">Đã lưu người được giao (%1$d)</string>
     <string name="issues_find_hint">Số hoặc từ trong tiêu đề</string>
+    <string name="issues_status">Trạng thái</string>
+    <string name="issues_status_change">Đổi trạng thái</string>
+    <string name="issues_status_now">Trạng thái hiện tại</string>
+    <string name="issues_snack_status">Trạng thái: %1$s</string>
 </resources>

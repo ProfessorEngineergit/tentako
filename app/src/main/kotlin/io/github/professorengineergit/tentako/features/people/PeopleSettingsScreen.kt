@@ -59,6 +59,8 @@ private val SAMPLE = """
 
     Euler: ${'$'}e^{i\pi} + 1 = 0${'$'}
 
+    ${'$'}${'$'}\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}${'$'}${'$'}
+
     ```mermaid
     graph LR
       A[Write] --> B[Preview] --> C((Send))

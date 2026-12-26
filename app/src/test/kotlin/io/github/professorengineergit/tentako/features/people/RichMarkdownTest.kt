@@ -2,6 +2,7 @@ package io.github.professorengineergit.tentako.features.people
 
 import io.github.professorengineergit.tentako.features.people.markdown.AlertKind
 import io.github.professorengineergit.tentako.features.people.markdown.Emoji
+import io.github.professorengineergit.tentako.features.people.markdown.InlineMath
 import io.github.professorengineergit.tentako.features.people.markdown.MathText
 import io.github.professorengineergit.tentako.features.people.markdown.InlineSize
 import io.github.professorengineergit.tentako.features.people.markdown.MdBlock
@@ -91,14 +92,30 @@ class RichMarkdownTest {
     }
 
     @Test fun inlineMath() {
-        assertEquals("Area A = πr², done", text("Area \$A = \\pi r^2\$, done"))
+        assertEquals("Area ${InlineMath.markdown("A = \\pi r^2")}, done", text("Area \$A = \\pi r^2\$, done"))
         assertEquals("costs \$5 and \$10", text("costs \$5 and \$10"))
-        assertEquals("x² code-safe", text("\$`x^2`\$ code-safe"))
+        assertEquals("${InlineMath.markdown("x^2")} code-safe", text("\$`x^2`\$ code-safe"))
+        assertEquals("a ${InlineMath.markdown("x", display = true)} b", text("a \$\$x\$\$ b"))
+        assertEquals("# On ${InlineMath.markdown("x_1", heading = 1)}", text("# On \$x_1\$"))
+        assertEquals("> ${InlineMath.markdown("a + b", display = true)}", text("> \$\$\n> a + b\n> \$\$"))
+        assertEquals("`\$x\$` and \\\$5\$", text("`\$x\$` and \\\$5\$"))
         assertEquals("√(x+1)", MathText.toUnicode("\\sqrt{x+1}"))
         assertEquals("(a+b)/2", MathText.toUnicode("\\frac{a+b}{2}"))
         assertEquals("xᵢ ≤ ∑ yⁿ", MathText.toUnicode("x_i \\leq \\sum y^n"))
         assertEquals("ℝ", MathText.toUnicode("\\mathbb{R}"))
         assertEquals("e^(iπ)", MathText.toUnicode("e^{i\\pi}"))
+    }
+
+    @Test fun formulasSurviveTheTrip() {
+        val tex = "\\frac{a_1}{b} @user #12 :tada: [x](y) | \\| ü"
+        val md = InlineMath.markdown(tex)
+        val link = md.substringAfter("](").removeSuffix(")")
+        assertTrue(InlineMath.isFormula(link))
+        assertEquals(tex, InlineMath.tex(link))
+        assertEquals(md, RichMarkdown.imagesAsLinks(md))
+        assertEquals("see $md now", text("see \$$tex\$ now"))
+        assertEquals("${InlineMath.markdown("a < b")}, ${InlineMath.markdown("c > d")}", text("\$a < b\$, \$c > d\$"))
+        assertEquals("[a](https://x.test/\$b\$/c)", text("[a](https://x.test/\$b\$/c)"))
     }
 
     @Test fun footnotes() {

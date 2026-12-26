@@ -345,4 +345,8 @@
     <string name="issues_sort_stale">Least recently updated</string>
     <string name="issues_snack_assigned_many">Assignees saved (%1$d)</string>
     <string name="issues_find_hint">Number or words from the title</string>
+    <string name="issues_status">Status</string>
+    <string name="issues_status_change">Change status</string>
+    <string name="issues_status_now">Current status</string>
+    <string name="issues_snack_status">Status: %1$s</string>
 </resources>
