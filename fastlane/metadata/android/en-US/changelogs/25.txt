@@ -1,0 +1,3 @@
+My work has a new tab: "My issues" shows every issue you opened, in all repositories, closed ones too.
+
+Idea by @PumpkinJui.
