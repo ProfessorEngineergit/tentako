@@ -1,5 +1,10 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.core.GitHubException
+import io.github.professorengineergit.tentako.core.Loaded
+import io.github.professorengineergit.tentako.core.OfflineException
+import io.github.professorengineergit.tentako.core.RateLimitException
+import io.github.professorengineergit.tentako.core.Staleness
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -121,5 +126,31 @@ class OfflineReposTest {
         repos.hide("o/r").finish()
         repos.reload()
         assertNull(repos.find("o/r"))
+    }
+
+    private suspend fun open(path: String, load: suspend () -> Loaded<Contents>) =
+        OfflineRepos.orCopy({ repos.contents("o/r", "feature/x", path)?.let { it to 5L } }, load)
+
+    private fun text(c: Loaded<Contents>) = (c.value as Contents.File).blob.bytes!!.decodeToString()
+    private fun answer(text: String, at: Long, stale: Staleness?) =
+        Loaded<Contents>(Contents.File(FileBlob("a", "a", text.length.toLong(), "", text.toByteArray(), null, null)), at, stale)
+
+    @Test fun withoutAConnectionFilesComeFromTheCopy() = runTest {
+        save("a" to "copy")
+        val offline = open("a") { throw OfflineException() }
+        assertEquals("copy", text(offline))
+        assertEquals(Staleness.OFFLINE, offline.stale)
+        assertEquals(5L, offline.fetchedAt)
+        assertEquals(Staleness.RATE_LIMITED, open("a") { throw RateLimitException(0) }.stale)
+        assertTrue(runCatching { open("nope") { throw OfflineException() } }.exceptionOrNull() is OfflineException)
+        // deleted on GitHub is deleted
+        assertTrue(runCatching { open("a") { throw GitHubException(404, "Not Found") } }.exceptionOrNull() is GitHubException)
+    }
+
+    @Test fun theNewerOfTwoSavedOnesWins() = runTest {
+        save("a" to "copy")
+        assertEquals("copy", text(open("a") { answer("cached", 4, Staleness.OFFLINE) }))
+        assertEquals("cached", text(open("a") { answer("cached", 6, Staleness.OFFLINE) }))
+        assertEquals("live", text(open("a") { answer("live", 4, null) }))
     }
 }
