@@ -100,7 +100,7 @@ If Tentako is useful to you, a star helps other people find it. And if you want 
 
 ### Contributors
 
-A big thank you to [lone-blank](https://github.com/lone-blank), who had 9 ideas, all of which I implemented, and found 4 bugs.
+A big thank you to [lone-blank](https://github.com/lone-blank), who had 9 ideas, all of which I implemented, and found 4 bugs. Thanks also to [WinterWolfVN](https://github.com/WinterWolfVN) for Vietnamese and new icons, and to [PumpkinJui](https://github.com/PumpkinJui) for finding the missing emoji.
 
 ## Build
 

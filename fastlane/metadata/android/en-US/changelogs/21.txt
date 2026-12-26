@@ -1,3 +1,5 @@
-Tentako starts to speak Vietnamese, thanks to @WinterWolfVN. It is a beta: what is not translated yet stays English.
+All of GitHub's emoji codes show as emoji now, in your status too (found by @PumpkinJui).
+
+Tentako starts to speak Vietnamese, thanks to @WinterWolfVN. It is a beta, partly machine translated.
 
 The icon on Android 7 is bigger and sharper.

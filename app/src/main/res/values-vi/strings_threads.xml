@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="threads_inbox_missing">Chưa tải: %1$s</string>
+    <string name="threads_unread">Chưa đọc</string>
+    <string name="threads_wake">thức dậy</string>
+    <string name="threads_show_all">Hiển thị mọi thứ</string>
+    <string name="threads_show_less">Hiển thị ít hơn</string>
+    <string name="threads_open_repository">Mở kho lưu trữ</string>
+    <string name="threads_refresh_failed">Không thể làm mới: %1$s</string>
+    <string name="threads_newest_comment">Đi đến bình luận mới nhất</string>
+    <string name="work_without">Không</string>
+    <string name="work_no_bots">Không có bot</string>
+    <plurals name="thread_left_out">
+        <item quantity="other">Khoảng %d nhận xét ở giữa chưa được tải.</item>
+    </plurals>
+    <string name="thread_left_out_load">Tải chúng</string>
+    <string name="thread_left_out_loading">Đang tải…</string>
+</resources>

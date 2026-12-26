@@ -4,8 +4,4 @@
     <issue id="UseAppTint">
         <ignore path="src/main/res/layout/widget_*.xml" />
     </issue>
-    <!-- Vietnamese is still being translated, the app shows English for the rest. -->
-    <issue id="MissingTranslation">
-        <ignore regexp="in &quot;vi&quot;" />
-    </issue>
 </lint>

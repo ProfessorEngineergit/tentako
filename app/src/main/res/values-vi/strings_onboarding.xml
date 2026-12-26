@@ -29,7 +29,6 @@
     <string name="signin_how_2">Sao chép nó và dán nó dưới đây.</string>
     <string name="signin_how_3">Nó được lưu trữ dưới dạng mã hóa trên thiết bị này và chỉ được gửi tới GitHub.</string>
     <plurals name="sign_out_unsent">
-        <item quantity="one">%1$d thay đổi chưa được gửi và sẽ bị mất.</item>
         <item quantity="other">%1$d thay đổi chưa được gửi đi và sẽ bị mất.</item>
     </plurals>
     <string name="leave_demo_title">Rời bản demo?</string>

@@ -6,12 +6,10 @@
     <string name="bg_channel_checks">Kiểm tra</string>
     <string name="bg_channel_yours">Các vấn đề và PR của bạn</string>
     <string name="bg_channel_watching">Đang xem</string>
-    <!-- Notification text: "owner/repo #12 · Review requested" -->
     <string name="bg_text">%1$s · %2$s</string>
     <string name="bg_action_done">Xong</string>
     <string name="bg_action_read">Đánh dấu đã đọc</string>
     <plurals name="bg_summary">
-        <item quantity="one">%d thông báo mới</item>
         <item quantity="other">%d thông báo mới</item>
     </plurals>
     <string name="bg_action_reply">Trả lời</string>
@@ -23,11 +21,9 @@
     <string name="bg_reply_sending">Gửi trả lời của bạn…</string>
     <string name="bg_reply_waiting">Thư trả lời của bạn sẽ xuất hiện sau khi bạn\ trực tuyến</string>
     <plurals name="bg_run_passed">
-        <item quantity="one">Đã xong, %d việc</item>
         <item quantity="other">Đã xong, tất cả %d việc</item>
     </plurals>
     <plurals name="bg_run_failed">
-        <item quantity="one">Thất bại, %d việc</item>
         <item quantity="other">Thất bại, %d việc</item>
     </plurals>
 </resources>

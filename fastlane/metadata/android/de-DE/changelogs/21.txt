@@ -1,3 +1,5 @@
-Tentako lernt Vietnamesisch, dank @WinterWolfVN. Es ist eine Beta: Was noch nicht übersetzt ist, bleibt Englisch.
+Alle Emoji-Codes von GitHub werden jetzt als Emoji angezeigt, auch im Status (gefunden von @PumpkinJui).
+
+Tentako lernt Vietnamesisch, dank @WinterWolfVN. Es ist eine Beta, zum Teil maschinell übersetzt.
 
 Das Icon auf Android 7 ist größer und schärfer.

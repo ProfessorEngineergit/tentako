@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recap_look_tiles">Gạch lát</string>
+    <string name="recap_look_space">không gian</string>
+    <string name="recap_look_sea">Biển sâu</string>
+    <string name="recap_mood_happy">hạnh phúc</string>
+    <string name="recap_mood_calm">Thư giãn</string>
+    <string name="recap_mood_epic">sử thi</string>
+    <string name="recap_mood_driving">lái xe</string>
+    <string name="recap_mood_arcade">8-bit</string>
+    <string name="recap_opening">Năm của tôi vào GitHub</string>
+    <string name="recap_languages">Ngôn ngữ hàng đầu của tôi</string>
+    <string name="recap_language">Ngôn ngữ của tôi</string>
+    <string name="recap_every_day">Mỗi ngày</string>
+    <string name="recap_best_day">Ngày tốt nhất</string>
+    <string name="recap_streak">Chuỗi dài nhất</string>
+    <string name="recap_weekday">Hầu hết vào %1$s giây</string>
+    <string name="recap_repos">Hầu hết nó đã đi vào</string>
+    <string name="recap_goodbye">Hẹn gặp bạn ở %1$s</string>
+    <string name="recap_made">Được thực hiện trên điện thoại của tôi bằng Tentako</string>
+    <string name="recap_music">Âm nhạc: %1$s</string>
+    <string name="recap_title">%1$d của bạn dưới dạng video</string>
+    <string name="recap_card_text">Thực hiện trên điện thoại của bạn, với âm nhạc. Của bạn để chia sẻ</string>
+    <string name="recap_watch">Xem</string>
+    <string name="recap_dismiss">Ẩn</string>
+    <string name="recap_look">phong cách</string>
+    <string name="recap_track">Âm nhạc</string>
+    <string name="recap_share">Chia sẻ video</string>
+    <string name="recap_save">Lưu</string>
+    <string name="recap_again">Ngay từ đầu</string>
+    <string name="recap_play">Chơi</string>
+    <string name="recap_pause">Tạm dừng</string>
+    <string name="recap_making">Đang tạo video của bạn… %1$d %%</string>
+    <string name="recap_making_text">Trong lúc đó bạn có thể rời khỏi Tentako</string>
+    <string name="recap_ready">Video của bạn đã sẵn sàng</string>
+    <string name="recap_ready_text">Nhấn để xem và chia sẻ nó</string>
+    <string name="recap_saved">Đã lưu trong Phim/Tentako</string>
+    <string name="recap_failed">Không thể thực hiện được video này</string>
+    <string name="recap_no_gl">Điện thoại của bạn không thể quay video này</string>
+    <string name="recap_empty">Chưa có gì trên GitHub trong %1$d, vì vậy không có gì để hiển thị</string>
+    <string name="recap_channel">Năm xem xét</string>
+    <string name="recap_private">Kho riêng có số lượng nhưng tên của chúng không bao giờ xuất hiện</string>
+    <string name="recap_credits">Nhìn lại âm nhạc trong năm</string>
+    <string name="recap_shared_text">%1$d của tôi trên GitHub, được tạo bằng Tentako. Âm nhạc: %2$s</string>
+    <plurals name="recap_contributions">
+        <item quantity="other">đóng góp</item>
+    </plurals>
+    <plurals name="recap_active_days">
+        <item quantity="other">vào %1$s ngày</item>
+    </plurals>
+    <plurals name="recap_days">
+        <item quantity="other">%1$s ngày</item>
+    </plurals>
+    <plurals name="recap_commits">
+        <item quantity="other">cam kết</item>
+    </plurals>
+    <plurals name="recap_pulls">
+        <item quantity="other">pull requests</item>
+    </plurals>
+    <plurals name="recap_issues">
+        <item quantity="other">vấn đề</item>
+    </plurals>
+    <plurals name="recap_reviews">
+        <item quantity="other">đánh giá</item>
+    </plurals>
+    <plurals name="recap_repositories">
+        <item quantity="other">trong kho lưu trữ %1$s</item>
+    </plurals>
+    <plurals name="recap_repo_commits">
+        <item quantity="other">%1$s cam kết</item>
+    </plurals>
+    <string name="recap_saved_there">Đã lưu video</string>
+    <string name="recap_credit">%1$s · %2$s, rút gọn</string>
+    <string name="recap_opening_other">Một năm vào GitHub</string>
+    <string name="recap_languages_other">Ngôn ngữ hàng đầu</string>
+    <string name="recap_language_other">Ngôn ngữ hàng đầu</string>
+    <string name="recap_made_other">Được thực hiện trên điện thoại với Tentako</string>
+    <string name="recap_shared_other">%1$s trong %2$d trên GitHub, được tạo bằng Tentako. Âm nhạc: %3$s</string>
+    <string name="recap_who">Năm của ai</string>
+    <string name="recap_who_you">của bạn</string>
+    <string name="recap_who_title">Năm của ai vào GitHub?</string>
+    <string name="recap_who_field">tên người dùng GitHub</string>
+    <string name="recap_who_text">Bất kỳ hồ sơ công khai nào cũng hoạt động. Để trống cho năm của riêng bạn</string>
+    <string name="recap_who_missing">Không ai trên GitHub có tên này</string>
+    <string name="recap_who_make">sử dụng</string>
+    <string name="recap_year">Năm</string>
+    <string name="recap_tongue">Ngôn ngữ của video</string>
+    <string name="recap_names">Hiển thị tên kho lưu trữ</string>
+    <string name="recap_names_text">Tắt: chỉ có bao nhiêu</string>
+    <string name="recap_adjust">Những gì nó cho thấy</string>
+    <string name="recap_videos">Video của bạn · %1$s</string>
+    <string name="recap_videos_hint">Nhấn để xem và chia sẻ, giữ để xóa</string>
+    <string name="recap_video_open">Xem</string>
+    <string name="recap_video_delete">Xóa</string>
+    <string name="recap_video_delete_title">Xóa video này?</string>
+    <string name="recap_video_delete_text">Nó giải phóng %1$s. Video bạn đã lưu vào điện thoại vẫn ở lại</string>
+    <string name="recap_close">Đóng</string>
+</resources>

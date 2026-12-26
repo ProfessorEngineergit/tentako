@@ -1,3 +1,5 @@
-Tentako 开始支持越南语，感谢 @WinterWolfVN。目前是测试版，尚未翻译的部分仍显示英语。
+GitHub 的所有表情代码现在都会显示为表情，状态中也一样（感谢 @PumpkinJui 发现）。
+
+Tentako 开始支持越南语，感谢 @WinterWolfVN。目前是测试版，部分内容为机器翻译。
 
 Android 7 上的图标更大、更清晰。

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="projects_as_board">Hiển thị dưới dạng bảng</string>
+    <string name="projects_as_table">Hiển thị dưới dạng bảng</string>
+    <string name="projects_add_draft">Thêm bản nháp</string>
+    <string name="projects_draft_added">Đã thêm “%1$s”</string>
+    <string name="projects_draft_saved">Đã lưu “%1$s”</string>
+    <string name="projects_changed">%1$s trong số “%2$s” đã thay đổi</string>
+    <string name="projects_unfiltered">GitHub đã từ chối bộ lọc của chế độ xem này (%1$s), vì vậy mọi thứ đều được hiển thị.</string>
+    <string name="projects_part">Đang hiển thị %1$d trong số %2$d mục</string>
+    <string name="projects_empty">Chưa có gì ở đây</string>
+    <string name="projects_title">Tiêu đề</string>
+    <string name="projects_text">Mô tả</string>
+    <string name="projects_no_value">Không %1$s</string>
+    <string name="projects_sort">Sắp xếp</string>
+    <string name="projects_sorted_up">Tăng dần</string>
+    <string name="projects_sorted_down">Giảm dần</string>
+    <string name="projects_hidden">Không có quyền truy cập vào mục này</string>
+    <string name="projects_change">Thay đổi %1$s</string>
+    <string name="projects_save">Lưu</string>
+    <string name="projects_remove">Xóa</string>
+    <string name="projects_not_a_number">Không phải là một con số</string>
+</resources>

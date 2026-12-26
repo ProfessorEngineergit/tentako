@@ -19,6 +19,7 @@ class RichMarkdownTest {
 
     @Test fun emojiShortcodes() {
         assertEquals("Ship it 🎉🚀", Emoji.replace("Ship it :tada::rocket:"))
+        assertEquals("🦦 👨\u200D💻", Emoji.replace(":otter: :man_technologist:"))
         assertEquals("at 10:30:00 :not_an_emoji:", Emoji.replace("at 10:30:00 :not_an_emoji:"))
         assertEquals("👍 done", text(":+1: done"))
     }
