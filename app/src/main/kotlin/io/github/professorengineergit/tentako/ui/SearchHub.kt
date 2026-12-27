@@ -211,6 +211,7 @@ internal fun <T> SearchHubScreen(
     val items = shown[state.tab].orEmpty()
     val bots = remember(state.results) { state.results.values.any { found -> found.loaded.value.any { it.byBot } } }
     val rows = rememberListPlaces().of(state.tab)
+    KeepTop(rows, items)
     BarComesBack(rows, scroll.state)
     PreloadRows(rows, remember(items) { items.associate { it.key to PreloadTarget(it.repository, it.number, it.updatedAt) } })
     // a rotation starts this again without a change

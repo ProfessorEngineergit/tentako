@@ -97,6 +97,7 @@ import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.features.repos.Avatar
 import io.github.professorengineergit.tentako.ui.GroupGap
 import io.github.professorengineergit.tentako.ui.MainViewModel
+import io.github.professorengineergit.tentako.ui.MarkdownFile
 import io.github.professorengineergit.tentako.ui.MarkdownText
 import io.github.professorengineergit.tentako.ui.Marked
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
@@ -334,7 +335,7 @@ private fun GistFileCard(file: GistFile, wrap: Boolean, main: MainViewModel) {
             val content = file.content
             when {
                 content == null -> Text(stringResource(R.string.people_file_not_loaded), Modifier.padding(12.dp))
-                file.isMarkdown -> Box(Modifier.padding(12.dp)) { MarkdownText(content) }
+                file.isMarkdown -> Box(Modifier.padding(12.dp)) { MarkdownFile(content) }
                 else -> CodeView(content, file.filename, wrap)
             }
             if (file.truncated && file.rawUrl != null) {

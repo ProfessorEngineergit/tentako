@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -49,6 +50,15 @@ fun ToTop(state: LazyListState, modifier: Modifier = Modifier, hidden: Boolean =
         }
     }
     ToTop(far && !hidden, state, modifier) { state.scrollToItem(0) }
+}
+
+/** a list holds on to its first row, so what arrives above it is out of sight. At the very top it should show instead */
+@Composable
+fun KeepTop(state: LazyListState, content: Any?) {
+    val seen = remember(state) { arrayOf(content) }
+    if (seen[0] == content) return
+    seen[0] = content
+    if (Snapshot.withoutReadObservation { !state.canScrollBackward }) state.requestScrollToItem(0)
 }
 
 /** appears after scrolling down a long page. Touching the page on the way up stops it right there */

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.KeepTop
 import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.ui.Initial
 import androidx.compose.material.icons.outlined.Clear
@@ -165,6 +166,7 @@ fun <T> PagedList(
     // loaded ahead by someone who had no key
     val shown = remember(state.items) { if (key == null) state.items else state.items.distinctBy(key) }.filter(visible)
     KeepFresh(state.fetchedAt, failed = !state.loadedOnce && state.problem != null, busy = state.loading, scopes = scopes) { model.revalidate(it) }
+    KeepTop(listState, shown)
     val nearEnd by remember(listState) {
         derivedStateOf {
             val info = listState.layoutInfo
@@ -182,7 +184,8 @@ fun <T> PagedList(
                 // the last rows must get above the keyboard
                 contentPadding = listEnd(bottom + WindowInsets.ime.exclude(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()),
             ) {
-                item { StaleBanner(state.stale, state.fetchedAt, Modifier.widthIn(max = ReadableWidth).padding(horizontal = 16.dp, vertical = 4.dp)) }
+                // an empty row on top would count as scrolled past
+                if (state.stale != null) item { StaleBanner(state.stale, state.fetchedAt, Modifier.widthIn(max = ReadableWidth).padding(horizontal = 16.dp, vertical = 4.dp)) }
                 if (state.problem != null && state.refreshFailed) item { ProblemLine(state.problem!!) { model.retry() } }
                 header()
                 if (shown.isEmpty() && state.end) {

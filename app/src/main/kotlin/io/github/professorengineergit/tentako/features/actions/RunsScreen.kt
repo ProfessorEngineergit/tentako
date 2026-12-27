@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.ui.KeepTop
 import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
@@ -146,6 +147,7 @@ fun RunsScreen(repository: String, initialFilter: String?, workflowFile: String?
 @Composable
 private fun RunsList(state: RunsState, model: RunsViewModel, modifier: Modifier, selected: Long?, onOpen: (WorkflowRun) -> Unit) {
     val list = rememberLazyListState()
+    KeepTop(list, state.runs)
     LaunchedEffect(list, state.canLoadMore) {
         snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .distinctUntilChanged()

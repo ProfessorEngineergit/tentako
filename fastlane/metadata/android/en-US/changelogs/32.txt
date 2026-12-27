@@ -1,0 +1,4 @@
+– New entries show at the top of a list right away
+– Line breaks in issues, comments and release notes look like on github.com
+
+Thanks to PumpkinJui.

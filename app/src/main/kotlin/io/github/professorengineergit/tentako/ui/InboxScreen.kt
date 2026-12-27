@@ -110,6 +110,7 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
     val selection = rememberSelection()
     val confirm = rememberConfirm()
     val rows = rememberListPlaces().of(state.filter)
+    KeepTop(rows, state.sections)
     BarComesBack(rows, scroll.state)
     // ids, so the question is still there after a rotation
     var snoozing by rememberSaveable { mutableStateOf<List<String>?>(null) }
