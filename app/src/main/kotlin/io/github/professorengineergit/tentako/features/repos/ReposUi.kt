@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.ui.Initial
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material3.LocalContentColor
@@ -433,7 +434,7 @@ fun PillField(
     imeAction: androidx.compose.ui.text.input.ImeAction = androidx.compose.ui.text.input.ImeAction.Search,
     onAction: () -> Unit = {},
 ) = androidx.compose.material3.TextField(
-    value, onValueChange, singleLine = true, modifier = modifier, shape = CircleShape, placeholder = { Text(placeholder, maxLines = 1) },
+    value, { onValueChange(it.oneLine()) }, singleLine = true, modifier = modifier, shape = CircleShape, placeholder = { Text(placeholder, maxLines = 1) },
     leadingIcon = leading, trailingIcon = trailing, colors = pillColors(),
     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = imeAction),
     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onAny = { onAction() }),
@@ -450,7 +451,7 @@ fun PillField(
     trailing: (@Composable () -> Unit)? = null,
     onAction: () -> Unit = {},
 ) = androidx.compose.material3.TextField(
-    value, onValueChange, singleLine = true, modifier = modifier, shape = CircleShape, placeholder = { Text(placeholder, maxLines = 1) },
+    value, { onValueChange(it.copy(text = it.text.oneLine())) }, singleLine = true, modifier = modifier, shape = CircleShape, placeholder = { Text(placeholder, maxLines = 1) },
     leadingIcon = leading, trailingIcon = trailing, colors = pillColors(),
     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onAny = { onAction() }),

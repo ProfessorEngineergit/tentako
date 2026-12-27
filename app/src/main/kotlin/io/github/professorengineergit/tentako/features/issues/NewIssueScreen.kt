@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.runtime.MutableState
 import androidx.activity.compose.BackHandler
@@ -549,7 +550,7 @@ private fun FormField(element: FormElement, values: FormValues, repository: Stri
             is FormElement.Input -> {
                 Label(element.label, element.required, element.description)
                 OutlinedTextField(
-                    value = values.text[element.id].orEmpty(), onValueChange = { onChange(values.copy(text = values.text + (element.id to it))) },
+                    value = values.text[element.id].orEmpty(), onValueChange = { onChange(values.copy(text = values.text + (element.id to it.oneLine()))) },
                     placeholder = element.placeholder?.let { { Text(it) } }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
             }

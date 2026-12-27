@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
@@ -429,7 +430,7 @@ private fun RelateDialog(title: String, repository: String, self: Int, onDismiss
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = text, onValueChange = { text = it; notFound = false }, singleLine = true,
+                    value = text, onValueChange = { text = it.oneLine(); notFound = false }, singleLine = true,
                     label = { Text(stringResource(R.string.issues_relation_hint)) },
                     isError = notFound,
                     supportingText = if (notFound) ({ Text(stringResource(R.string.issues_relation_not_found)) }) else null,

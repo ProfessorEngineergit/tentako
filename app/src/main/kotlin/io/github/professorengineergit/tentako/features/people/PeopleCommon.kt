@@ -309,6 +309,7 @@ fun EditorScaffold(
     actionEnabled: Boolean,
     onAction: () -> Boolean,
     onDiscard: () -> Unit = {},
+    onKeep: (() -> Unit)? = null,
     content: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit,
 ) {
     var confirm by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -319,8 +320,19 @@ fun EditorScaffold(
         done[0] = true
         main.back()
     }
-    fun close() = if (dirty) confirm = true else leave()
-    androidx.activity.compose.BackHandler(enabled = dirty) { confirm = true }
+    fun close() = when {
+        !dirty -> leave()
+        onKeep == null -> confirm = true
+        !done[0] -> {
+            onKeep()
+            leave()
+            Snacks.show(Snack(R.string.draft_saved, action = R.string.people_discard, onAction = onDiscard))
+        }
+        else -> Unit
+    }
+    androidx.activity.compose.BackHandler(enabled = dirty) { close() }
+    // its Discard would mean the text that is open again
+    if (onKeep != null) androidx.compose.runtime.LaunchedEffect(Unit) { Snacks.current.value?.takeIf { it.snack.text == R.string.draft_saved }?.let(Snacks::gone) }
     androidx.compose.material3.Scaffold(
         topBar = {
             androidx.compose.material3.TopAppBar(
@@ -350,4 +362,10 @@ fun EditorScaffold(
             dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.people_keep_editing)) } },
         )
     }
+}
+
+@Composable
+fun DraftRestored(startOver: () -> Unit) = androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Text(stringResource(R.string.people_draft_restored), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+    TextButton(onClick = startOver) { Text(stringResource(R.string.issues_draft_start_over)) }
 }

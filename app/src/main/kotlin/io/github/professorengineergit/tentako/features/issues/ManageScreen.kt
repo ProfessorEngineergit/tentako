@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.ui.PillField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -217,7 +218,7 @@ private fun DuplicateForm(repository: String, number: Int, meta: ThreadMeta, unm
     }
     Text(stringResource(if (unmark) R.string.issues_unmark_duplicate_text else R.string.issues_duplicate_text))
     OutlinedTextField(
-        value = text, onValueChange = { text = it }, singleLine = true, label = { Text(stringResource(R.string.issues_duplicate_of)) },
+        value = text, onValueChange = { text = it.oneLine() }, singleLine = true, label = { Text(stringResource(R.string.issues_duplicate_of)) },
         supportingText = { Text(stringResource(R.string.issues_find_hint)) }, modifier = Modifier.fillMaxWidth(),
     )
     IssueMatches(repository, number, text) { text = "#${it.number}" }
@@ -254,7 +255,7 @@ private fun DeleteForm(repository: String, number: Int, meta: ThreadMeta, main: 
     }
     Text(stringResource(R.string.issues_delete_text, "$repository #$number"), color = MaterialTheme.colorScheme.error)
     OutlinedTextField(
-        value = typed, onValueChange = { typed = it }, singleLine = true,
+        value = typed, onValueChange = { typed = it.oneLine() }, singleLine = true,
         label = { Text(stringResource(R.string.issues_delete_type_number, number)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
     )

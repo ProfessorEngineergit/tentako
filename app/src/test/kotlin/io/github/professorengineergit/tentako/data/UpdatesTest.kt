@@ -1,8 +1,11 @@
 package io.github.professorengineergit.tentako.data
 
+import io.github.professorengineergit.tentako.features.repos.Release
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,6 +36,17 @@ class UpdatesTest {
         assertTrue(wanted("1.8.1", 113 * hour))
         assertTrue(wanted("1.8.2", 101 * hour))
         assertFalse(wanted("1.8.0", 500 * hour))
+    }
+
+    @Test
+    fun aLateCheckLeavesTheOpenSheetAlone() {
+        val release = Release("v1", null, "", draft = false, prerelease = false, publishedAt = 1, author = null, assets = emptyList(), webUrl = "")
+        fun version(name: String) = Updates.Available(name, release, "")
+        val open = version("1.8.1")
+        assertSame(open, Updates.shown(open, version("1.8.1"), wanted = false))
+        assertEquals("1.8.2", Updates.shown(open, version("1.8.2"), wanted = true)?.version)
+        assertNull(Updates.shown(null, version("1.8.1"), wanted = false))
+        assertNull(Updates.shown(open, null, wanted = false))
     }
 
     @Test

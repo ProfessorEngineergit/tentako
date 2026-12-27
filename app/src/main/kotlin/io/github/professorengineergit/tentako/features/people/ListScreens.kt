@@ -62,6 +62,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.core.GitHubException
 import io.github.professorengineergit.tentako.core.Staleness
 import io.github.professorengineergit.tentako.data.AppGraph
@@ -257,6 +259,7 @@ fun <T> PagedList(
             }
             if (footer != null && (state.pages > 0 || state.problem != null)) item { Box(readable) { footer() } }
         }
+        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
     }
 }
 

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.FlowRow
@@ -595,7 +596,7 @@ private fun ListNameDialog(lists: List<StarList>, renamed: StarList? = null, onD
         title = { Text(stringResource(if (renamed == null) R.string.repos_list_new else R.string.repos_list_rename)) },
         text = {
             OutlinedTextField(
-                name, { name = it.take(32) }, singleLine = true, label = { Text(stringResource(R.string.repos_list_name)) }, isError = taken,
+                name, { name = it.oneLine().take(32) }, singleLine = true, label = { Text(stringResource(R.string.repos_list_name)) }, isError = taken,
                 supportingText = if (taken) ({ Text(stringResource(R.string.repos_list_taken)) }) else null,
             )
         },

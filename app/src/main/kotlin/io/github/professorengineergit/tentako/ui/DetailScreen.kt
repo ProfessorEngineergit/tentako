@@ -81,7 +81,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -384,7 +383,7 @@ private fun Conversation(
         // the description is the first row
         if (i >= 0) { list.animateScrollToItem(i + 1); focused = true }
     }
-    val comments = remember(list) { CommentList(list) }
+    val comments = rememberCommentList(list)
     Box(Modifier.fillMaxSize()) {
         // the last lines end above the buttons
         LazyColumn(Modifier.fillMaxSize().then(comments.viewport), state = list, contentPadding = PaddingValues(bottom = 88.dp)) {
@@ -534,11 +533,9 @@ private fun Opening(state: DetailState, thread: Thread, model: DetailViewModel, 
         ThreadLabels(thread, main)
         val ticks = rememberTicks(thread.repository, thread.number, null, thread.author, thread.written)
         if (thread.body.isBlank()) Text(stringResource(R.string.no_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else if (thread.isPullRequest && isLong(thread.body)) {
+        else if (thread.isPullRequest) {
             // merge state and reviews come below, don't bury them
-            var all by rememberSaveable { mutableStateOf(false) }
-            Box(if (all) Modifier else Modifier.heightIn(max = 360.dp).clipToBounds()) { MarkdownText(thread.body, ticks = ticks) }
-            TextButton(onClick = { all = !all }) { Text(stringResource(if (all) R.string.threads_show_less else R.string.threads_show_all)) }
+            io.github.professorengineergit.tentako.features.people.Collapsible(360.dp) { MarkdownText(thread.body, ticks = ticks) }
         } else MarkdownText(thread.body, ticks = ticks)
         TaskProgress(thread)
         ThreadReactions(thread)

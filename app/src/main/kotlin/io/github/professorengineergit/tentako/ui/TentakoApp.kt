@@ -194,8 +194,8 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
                 first()
                 SnackSlot(snackbar, atTop = false)
             }
-        } else key(identity) {
-            CompositionLocalProvider(LocalViewModelStoreOwner provides screens) {
+        } else {
+            key(identity) { CompositionLocalProvider(LocalViewModelStoreOwner provides screens) {
                 MainFrame(main, snackbar)
                 if (main.arranging) TabArranger(main)
                 if (main.layoutSheet) LayoutSheet(main)
@@ -203,8 +203,8 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
                 ImageViewerOverlay()
                 AccountSheet(main)
                 AddAccountScreen(main)
-                UpdateSheet()
-            }
+            } }
+            UpdateSheet()
         }
         val listHint by StarsSource.hint.collectAsStateWithLifecycle()
         if (!locked) listHint?.let { hint -> ListHintDialog(hint) { main.webLink = it } }

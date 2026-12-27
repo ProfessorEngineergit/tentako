@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -239,9 +240,9 @@ private fun General(repo: String, s: JsonObject) {
     var description by rememberSaveable(description0) { mutableStateOf(description0) }
     var homepage by rememberSaveable(homepage0) { mutableStateOf(homepage0) }
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(description, { description = it }, label = { Text(stringResource(R.string.repos_description)) }, modifier = Modifier.fillMaxWidth(), maxLines = 4)
+        OutlinedTextField(description, { description = it.oneLine() }, label = { Text(stringResource(R.string.repos_description)) }, modifier = Modifier.fillMaxWidth(), maxLines = 4)
         OutlinedTextField(
-            homepage, { homepage = it.trim() }, label = { Text(stringResource(R.string.repos_website)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            homepage, { homepage = it.oneLine().trim() }, label = { Text(stringResource(R.string.repos_website)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
         )
         // the switches below act at once, text waits for this
@@ -273,7 +274,7 @@ private fun Topics(repo: String, topics: List<String>) {
             }
         }
         OutlinedTextField(
-            input, { input = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.repos_add_topic)) },
+            input, { input = it.oneLine() }, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.repos_add_topic)) },
             trailingIcon = if (topic.isEmpty()) null else { { IconButton(onClick = ::add) { Icon(Icons.Outlined.Add, stringResource(R.string.repos_add)) } } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions { add() },
@@ -348,7 +349,7 @@ private fun InviteDialog(repo: String, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    login, { login = it }, singleLine = true, label = { Text(stringResource(R.string.repos_user_name)) }, modifier = Modifier.fillMaxWidth(),
+                    login, { login = it.oneLine() }, singleLine = true, label = { Text(stringResource(R.string.repos_user_name)) }, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
                 )
                 Text(stringResource(R.string.repos_role), style = MaterialTheme.typography.labelLarge)
@@ -428,11 +429,11 @@ private fun DangerDialog(repo: String, kind: Danger, isPrivate: Boolean, archive
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(text, repo))
                 if (kind == Danger.RENAME) {
-                    OutlinedTextField(newName, { newName = it.trim() }, singleLine = true, label = { Text(stringResource(R.string.repos_repo_name)) }, isError = !validName)
+                    OutlinedTextField(newName, { newName = it.oneLine().trim() }, singleLine = true, label = { Text(stringResource(R.string.repos_repo_name)) }, isError = !validName)
                 } else {
                     Text(stringResource(R.string.repos_type_to_confirm, repo), style = MaterialTheme.typography.labelLarge)
                     OutlinedTextField(
-                        typed, { typed = it }, singleLine = true, placeholder = { Text(repo) },
+                        typed, { typed = it.oneLine() }, singleLine = true, placeholder = { Text(repo) },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
                     )
                 }

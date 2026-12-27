@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.recap
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.ui.Problem
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -303,7 +304,7 @@ private fun WhoRow(recap: Recap, enabled: Boolean, onWho: (String?) -> Unit) {
         title = { Text(stringResource(R.string.recap_who_title)) },
         text = {
             OutlinedTextField(
-                text, { text = it; wrong = null }, Modifier.fillMaxWidth(), singleLine = true, isError = wrong != null, prefix = { Text("@") },
+                text, { text = it.oneLine(); wrong = null }, Modifier.fillMaxWidth(), singleLine = true, isError = wrong != null, prefix = { Text("@") },
                 label = { Text(stringResource(R.string.recap_who_field)) }, supportingText = { Text(wrong?.message() ?: stringResource(R.string.recap_who_text)) },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions { take() },

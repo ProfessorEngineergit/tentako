@@ -122,6 +122,13 @@ object Updates {
     internal fun wanted(version: String, skipped: String?, later: String?, laterAt: Long, now: Long): Boolean =
         version != skipped && (version != later || due(now, laterAt, LATER_MS))
 
+    /** a check that ends late must not close the sheet somebody has just opened */
+    internal fun shown(open: Available?, latest: Available?, wanted: Boolean): Available? = when {
+        latest == null -> null
+        open?.version == latest.version -> open
+        else -> latest.takeIf { wanted }
+    }
+
     /** file name -> SHA-256 */
     internal fun digests(body: String): Map<String, String> = runCatching {
         Json.parseToJsonElement(body).jsonObject.getValue("assets").jsonArray.map { it.jsonObject }.mapNotNull { asset ->
@@ -155,7 +162,7 @@ object Updates {
         val newer = apk != null && !release.draft && !release.prerelease && newer(version, BuildConfig.VERSION_NAME)
         _newest.value = version.takeIf { newer }
         val found = newer && (force || wanted(version, prefs.getString("skipped", null), prefs.getString("later", null), prefs.getLong("laterAt", 0), now))
-        if (job?.isActive != true) _offer.value = if (found) Available(version, release, apk!!.url, sums[apk.name]) else null
+        if (job?.isActive != true) _offer.value = shown(_offer.value, if (newer) Available(version, release, apk!!.url, sums[apk.name]) else null, found)
         return if (found) Check.Found else Check.None
     }
 

@@ -4,7 +4,7 @@ import androidx.compose.runtime.LaunchedEffect
 import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.ToTop
-import io.github.professorengineergit.tentako.ui.CommentList
+import io.github.professorengineergit.tentako.ui.rememberCommentList
 import io.github.professorengineergit.tentako.ui.FoldButton
 import io.github.professorengineergit.tentako.ui.LongComment
 import io.github.professorengineergit.tentako.ui.isLong
@@ -84,6 +84,7 @@ import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.ui.LocalStateColors
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.Marked
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.timeText
@@ -256,7 +257,7 @@ private fun DiscussionBody(d: Discussion, own: List<Outbox.Pending>, tag: String
             Snacks.show(Snack(R.string.people_comment_not_loaded, action = R.string.open_in_web) { main.webLink = "${d.url}#discussioncomment-$comment" })
         }
     }
-    val comments = remember(list) { CommentList(list) }
+    val comments = rememberCommentList(list)
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().then(comments.viewport), state = list, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "head", contentType = "head") {
@@ -425,7 +426,7 @@ private fun CommentMenu(c: DiscussionComment, d: Discussion, parent: DiscussionC
             if (!d.readOnly) entry(R.string.issues_quote_reply) {
                 val key = PeopleDrafts.comment(tag, parent.id)
                 val before = AppGraph.drafts.get(key)
-                AppGraph.drafts.put(key, (if (before.isBlank()) "" else before.trimEnd() + "\n\n") + IssueActions.quoted(c.body))
+                AppGraph.drafts.put(key, (if (before.isBlank()) "" else before.trimEnd() + "\n\n") + IssueActions.quoted(Marked.partOf(c.body)))
                 write(Writing(parent.id, parent.author))
             }
             entry(R.string.copy_text) { copyText(context, "comment", c.body) }

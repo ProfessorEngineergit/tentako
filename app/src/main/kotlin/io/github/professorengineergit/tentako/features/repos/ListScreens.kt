@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.oneLine
+import io.github.professorengineergit.tentako.features.people.Collapsible
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.rememberCoroutineScope
 import io.github.professorengineergit.tentako.features.issues.MarkdownField
 import io.github.professorengineergit.tentako.ui.askForUpdate
@@ -37,6 +40,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -77,6 +82,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Outbox
 import io.github.professorengineergit.tentako.ui.LocalStateColors
@@ -272,79 +279,95 @@ fun ReleaseScreen(repo: String, tag: String?, draft: Long?, main: MainViewModel)
         Loadable(model, Modifier.underBars(padding), onWeb = { main.webLink = "${Hosts.web}/$repo/releases" }) { loaded ->
             val r = shown(loaded)
             val abis = android.os.Build.SUPPORTED_ABIS.toList()
-            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
-                item {
-                    Column(Modifier.readable().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(RepoIcons.Tag, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            // a draft has no tag to look at yet
-                            Text(
-                                r.tag, Modifier.weight(1f, fill = false).then(if (r.draft) Modifier else Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.repos_code)) { main.repos(RepoPaths.code(repo, CodeKind.TREE, r.tag)) }).padding(vertical = 8.dp),
-                                fontFamily = CodeFont, style = MaterialTheme.typography.labelLarge, color = if (r.draft) Color.Unspecified else MaterialTheme.colorScheme.primary,
-                            )
-                            ReleaseBadges(r, if (tag == null && draft == null) r.tag else latest)
-                        }
-                        NameAndDate(r.author, r.publishedAt?.let { timeText(it) }.orEmpty())
-                    }
-                }
-                // Tentako's own page installs, it doesn't only download
-                val own = Updates.ownRepo(repo) && !r.draft && Updates.supported(context)
-                if (own) item(key = "own-update") { OwnUpdate(r) }
-                ApkPicker.best(r.assets, { it.name }, abis)?.takeUnless { own }?.let { pick ->
-                    item(key = "apk-pick") {
-                        Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
-                            androidx.compose.material3.Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                            ) {
-                                Row(Modifier.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(stringResource(R.string.repos_apk_for_device, abis.first()), style = MaterialTheme.typography.labelLarge)
-                                        Text(pick.name, style = MaterialTheme.typography.titleSmall)
-                                        if (pick.size >= 0) Text(fileSize(context, pick.size), style = MaterialTheme.typography.labelMedium)
-                                    }
-                                    androidx.compose.material3.Button(onClick = { fetch(pick) }) {
-                                        Icon(RepoIcons.Download, null, Modifier.size(18.dp))
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(stringResource(R.string.repos_apk_get))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if (r.body.isNotBlank()) item(key = "notes") {
-                    MarkdownText(ReadmeLinks.rewrite(r.body, repo, r.tag, "", false), Modifier.readable().padding(horizontal = 20.dp, vertical = 8.dp), repository = repo)
-                }
-                item { Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) { io.github.professorengineergit.tentako.ui.SectionHeader(stringResource(R.string.repos_assets)) } }
-                // no tag yet, so no source to pack
-                val sources = if (r.draft) emptyList() else listOf(
-                    Asset(zipName, -1, -1, "${Hosts.web}/$repo/archive/refs/tags/${RepoPaths.encodePath(r.tag)}.zip"),
-                    Asset(tarName, -1, -1, "${Hosts.web}/$repo/archive/refs/tags/${RepoPaths.encodePath(r.tag)}.tar.gz"),
-                )
-                val all = r.assets + sources
-                itemsIndexed(all, key = { _, it -> it.url }) { index, asset ->
-                    Listed(index, all.size) {
-                        Row(Modifier.fillMaxWidth().clickable { download = asset }.rowPadding(), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(RepoIcons.Download, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(asset.name, style = MaterialTheme.typography.bodyLarge)
-                                val abi = if (ApkPicker.isApk(asset.name)) ApkPicker.abiOf(asset.name) else null
-                                if (abi != null && abi !in abis) Text(
-                                    stringResource(R.string.repos_apk_other_abi, abi), style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.error,
+            val list = rememberLazyListState()
+            var kind by rememberSaveable { mutableStateOf<String?>(null) }
+            Box(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    item {
+                        Column(Modifier.readable().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(RepoIcons.Tag, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                // a draft has no tag to look at yet
+                                Text(
+                                    r.tag, Modifier.weight(1f, fill = false).then(if (r.draft) Modifier else Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.repos_code)) { main.repos(RepoPaths.code(repo, CodeKind.TREE, r.tag)) }).padding(vertical = 8.dp),
+                                    fontFamily = CodeFont, style = MaterialTheme.typography.labelLarge, color = if (r.draft) Color.Unspecified else MaterialTheme.colorScheme.primary,
                                 )
-                                if (asset.size >= 0) {
-                                    Text(
-                                        "${fileSize(context, asset.size)} · ${pluralStringResource(R.plurals.repos_downloads, asset.downloads, compactCount(asset.downloads))}",
-                                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ReleaseBadges(r, if (tag == null && draft == null) r.tag else latest)
+                            }
+                            NameAndDate(r.author, r.publishedAt?.let { timeText(it) }.orEmpty())
+                        }
+                    }
+                    // Tentako's own page installs, it doesn't only download
+                    val own = Updates.ownRepo(repo) && !r.draft && Updates.supported(context)
+                    if (own) item(key = "own-update") { OwnUpdate(r) }
+                    ApkPicker.best(r.assets, { it.name }, abis)?.takeUnless { own }?.let { pick ->
+                        item(key = "apk-pick") {
+                            Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
+                                androidx.compose.material3.Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                ) {
+                                    Row(Modifier.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(stringResource(R.string.repos_apk_for_device, abis.first()), style = MaterialTheme.typography.labelLarge)
+                                            Text(pick.name, style = MaterialTheme.typography.titleSmall)
+                                            if (pick.size >= 0) Text(fileSize(context, pick.size), style = MaterialTheme.typography.labelMedium)
+                                        }
+                                        androidx.compose.material3.Button(onClick = { fetch(pick) }) {
+                                            Icon(RepoIcons.Download, null, Modifier.size(18.dp))
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(stringResource(R.string.repos_apk_get))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (r.body.isNotBlank()) item(key = "notes") {
+                        Collapsible(360.dp, Modifier.readable().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                            MarkdownText(ReadmeLinks.rewrite(r.body, repo, r.tag, "", false), repository = repo)
+                        }
+                    }
+                    item { Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) { io.github.professorengineergit.tentako.ui.SectionHeader(stringResource(R.string.repos_assets)) } }
+                    // no tag yet, so no source to pack
+                    val sources = if (r.draft) emptyList() else listOf(
+                        Asset(zipName, -1, -1, "${Hosts.web}/$repo/archive/refs/tags/${RepoPaths.encodePath(r.tag)}.zip"),
+                        Asset(tarName, -1, -1, "${Hosts.web}/$repo/archive/refs/tags/${RepoPaths.encodePath(r.tag)}.tar.gz"),
+                    )
+                    val files = r.assets + sources
+                    val kinds = AssetKinds.of(files.map { it.name })
+                    val chosen = kind.takeIf { k -> kinds.any { it.first == k } }
+                    if (kinds.isNotEmpty()) item(key = "kinds") {
+                        Row(Modifier.readable().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(chosen == null, { kind = null }, { Text(stringResource(R.string.filter_all)) })
+                            kinds.forEach { (name, count) -> FilterChip(chosen == name, { kind = if (chosen == name) null else name }, { Text(".$name $count") }) }
+                        }
+                    }
+                    val all = if (chosen == null) files else files.filter { AssetKinds.kind(it.name) == chosen }
+                    itemsIndexed(all, key = { _, it -> it.url }) { index, asset ->
+                        Listed(index, all.size) {
+                            Row(Modifier.fillMaxWidth().clickable { download = asset }.rowPadding(), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(RepoIcons.Download, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(asset.name, style = MaterialTheme.typography.bodyLarge)
+                                    val abi = if (ApkPicker.isApk(asset.name)) ApkPicker.abiOf(asset.name) else null
+                                    if (abi != null && abi !in abis) Text(
+                                        stringResource(R.string.repos_apk_other_abi, abi), style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.error,
                                     )
+                                    if (asset.size >= 0) {
+                                        Text(
+                                            "${fileSize(context, asset.size)} · ${pluralStringResource(R.plurals.repos_downloads, asset.downloads, compactCount(asset.downloads))}",
+                                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
             }
         }
     }
@@ -542,7 +565,7 @@ private fun NewBranchDialog(repo: String, branches: List<Branch>, default: Strin
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    name, { name = it.trim() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.repos_branch_name)) },
+                    name, { name = it.oneLine().trim() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.repos_branch_name)) },
                     isError = name.isNotEmpty() && !valid,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
                 )
@@ -625,7 +648,7 @@ private fun EditReleaseSheet(repo: String, form: ReleaseEdit, release: Release, 
             Button(onClick = onSave) { Text(stringResource(R.string.repos_lists_save)) }
         },
     ) {
-        OutlinedTextField(form.title, { onChange(form.copy(title = it)) }, label = { Text(stringResource(R.string.repos_release_title)) }, placeholder = { Text(release.tag) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(form.title, { onChange(form.copy(title = it.oneLine())) }, label = { Text(stringResource(R.string.repos_release_title)) }, placeholder = { Text(release.tag) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         MarkdownField(form.notes, { onChange(form.copy(notes = it)) }, stringResource(R.string.repos_release_notes), repo, minLines = 4)
         ReleaseToggle(stringResource(R.string.repos_prerelease), null, form.prerelease) { onChange(form.copy(prerelease = it)) }
         if (!release.draft && !form.prerelease) ReleaseToggle(stringResource(R.string.repos_release_latest), null, form.latest) { onChange(form.copy(latest = it)) }
@@ -689,18 +712,18 @@ private fun NewReleaseSheet(
         ) {
             Text(stringResource(R.string.repos_new_release), style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(
-                form.tag, { onChange(form.copy(tag = it.trim())) }, label = { Text(stringResource(R.string.repos_release_tag)) }, singleLine = true,
+                form.tag, { onChange(form.copy(tag = it.oneLine().trim())) }, label = { Text(stringResource(R.string.repos_release_tag)) }, singleLine = true,
                 placeholder = { Text(latest?.let { stringResource(R.string.repos_release_tag_after, it) } ?: "v1.0.0") },
                 isError = form.tag.isNotEmpty() && !form.validTag, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
             )
             OutlinedTextField(
-                form.target, { onChange(form.copy(target = it.trim())) }, label = { Text(stringResource(R.string.repos_release_target)) }, singleLine = true,
+                form.target, { onChange(form.copy(target = it.oneLine().trim())) }, label = { Text(stringResource(R.string.repos_release_target)) }, singleLine = true,
                 placeholder = { Text(defaultBranch) }, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
                 supportingText = { Text(stringResource(R.string.repos_release_target_hint)) },
             )
-            OutlinedTextField(form.title, { onChange(form.copy(title = it)) }, label = { Text(stringResource(R.string.repos_release_title)) }, placeholder = { Text(form.tag.ifBlank { "v1.0.0" }) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(form.title, { onChange(form.copy(title = it.oneLine())) }, label = { Text(stringResource(R.string.repos_release_title)) }, placeholder = { Text(form.tag.ifBlank { "v1.0.0" }) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             MarkdownField(form.notes, { onChange(form.copy(notes = it)) }, stringResource(R.string.repos_release_notes), repo, minLines = 4)
             ReleaseToggle(stringResource(R.string.repos_release_generate), stringResource(R.string.repos_release_generate_hint), form.generate) { onChange(form.copy(generate = it)) }
             ReleaseToggle(stringResource(R.string.repos_prerelease), null, form.prerelease) { onChange(form.copy(prerelease = it)) }
