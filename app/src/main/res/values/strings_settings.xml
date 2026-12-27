@@ -186,7 +186,7 @@
     <string name="search_terms_dates">time relative exact ago format</string>
     <string name="search_terms_text">font size large small zoom accessibility</string>
     <string name="search_terms_motion">animation reduce motion accessibility bounce</string>
-    <string name="search_terms_start">first screen tab inbox work default</string>
+    <string name="search_terms_start">first screen tab inbox work starred feed default</string>
     <string name="search_terms_cache">cache offline saved copies storage space clear</string>
     <string name="search_version">Version</string>
     <string name="set_layout_summary">Tab layout, order and labels; switch between standard, top tabs, maintainer and minimal</string>

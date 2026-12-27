@@ -1,0 +1,7 @@
+Deine Sterne können jetzt ein eigener Tab sein. Halte die Tableiste gedrückt, um ihn hinzuzufügen.
+
+Die App kann mit jedem deiner Tabs starten, nicht nur mit Posteingang oder Meine Arbeit. Das stellst du in den Einstellungen beim Start ein.
+
+Der Feed merkt sich, was du zuletzt gewählt hast, zum Beispiel nur Releases.
+
+Vorgeschlagen von sivajipro.

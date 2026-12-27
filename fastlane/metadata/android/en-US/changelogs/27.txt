@@ -1,0 +1,7 @@
+Starred can be a tab of its own now. Touch and hold the tab bar to add it.
+
+The app can open on any of your tabs, not just Inbox or My work: Settings, Start and confirmations.
+
+The feed remembers what you picked last, for example only releases.
+
+Suggested by sivajipro.

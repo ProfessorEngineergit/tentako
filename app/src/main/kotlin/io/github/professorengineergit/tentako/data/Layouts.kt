@@ -15,7 +15,7 @@ enum class TabLabels { ALWAYS, SELECTED, NEVER }
 
 /** [choosable] = user can pick and reorder it */
 enum class TabId(val choosable: Boolean = true) {
-    INBOX, WORK, EXPLORE, YOU, PULLS, ACTIONS, FEED,
+    INBOX, WORK, EXPLORE, YOU, PULLS, ACTIONS, FEED, STARRED,
     /** added by the maintainer layout, never chosen */
     DASHBOARD(choosable = false),
 }
@@ -80,11 +80,10 @@ object Tabs {
         return if (layout == LayoutMode.MAINTAINER) listOf(TabId.DASHBOARD) + tabs else tabs
     }
 
-    fun start(layout: LayoutMode, chosen: List<TabId>, startTab: StartTab): TabId {
+    fun start(layout: LayoutMode, chosen: List<TabId>, startTab: TabId): TabId {
         val tabs = visible(layout, chosen)
         if (layout == LayoutMode.MAINTAINER) return TabId.DASHBOARD
-        val preferred = if (startTab == StartTab.WORK) TabId.WORK else TabId.INBOX
-        return if (preferred in tabs) preferred else tabs.first()
+        return if (startTab in tabs) startTab else tabs.first()
     }
 
     /** rail for wide windows and phones on their side, where a bar would eat what little height there is */

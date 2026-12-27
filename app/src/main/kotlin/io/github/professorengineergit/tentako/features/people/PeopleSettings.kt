@@ -21,6 +21,9 @@ data class PeopleOptions(
     val wrapCode: Boolean = false,
     /** among the releases in the feed */
     val feedPreReleases: Boolean = false,
+    /** the feed opens the way it was left */
+    val feedSource: FeedSource = FeedSource.FOLLOWING,
+    val feedFilter: FeedFilter = FeedFilter.ALL,
 )
 
 /** own SharedPreferences, separate from the main settings */
@@ -43,6 +46,8 @@ object PeopleSettings {
                 showProfileReadme = prefs.getBoolean("showProfileReadme", d.showProfileReadme),
                 wrapCode = prefs.getBoolean("wrapCode", d.wrapCode),
                 feedPreReleases = prefs.getBoolean("feedPreReleases", d.feedPreReleases),
+                feedSource = prefs.getString("feedSource", null)?.let { n -> FeedSource.entries.firstOrNull { it.name == n } } ?: d.feedSource,
+                feedFilter = prefs.getString("feedFilter", null)?.let { n -> FeedFilter.entries.firstOrNull { it.name == n } } ?: d.feedFilter,
             )
         }
 
@@ -55,6 +60,8 @@ object PeopleSettings {
             putBoolean("showProfileReadme", o.showProfileReadme)
             putBoolean("wrapCode", o.wrapCode)
             putBoolean("feedPreReleases", o.feedPreReleases)
+            putString("feedSource", o.feedSource.name)
+            putString("feedFilter", o.feedFilter.name)
         }
     }
 

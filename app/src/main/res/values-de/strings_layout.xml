@@ -43,6 +43,7 @@
     <string name="actions_hub_empty_text">Hier stehen Repositorys aus deinem Posteingang, aus „Meine Arbeit“ und „Entdecken“, jedes mit seinen Workflow-Läufen.</string>
     <string name="actions_hub_note">GitHub hat keine Liste aller Läufe über alle Repositorys, also wähle eins.</string>
     <string name="tab_feed">Feed</string>
+    <string name="tab_starred">Sterne</string>
     <string name="arrange_title">Tabs anordnen</string>
     <string name="arrange_hint">Ziehe Tabs, um sie umzusortieren. Zieh einen nach oben, um ihn wegzulegen, oder von oben in die Leiste, um ihn hinzuzufügen.</string>
     <string name="arrange_tray">Nicht in der Leiste</string>
