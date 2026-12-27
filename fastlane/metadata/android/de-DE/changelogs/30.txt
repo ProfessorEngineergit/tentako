@@ -1,0 +1,5 @@
+Lange Kommentare lassen sich mit dem Pfeil neben dem Namen einklappen, in Issues, Pull Requests und Diskussionen.
+
+Beim Scrollen durch einen langen Kommentar bleibt oben stehen, von wem er ist. Ein Tipp auf die Leiste springt zurück zum Anfang des Kommentars.
+
+Idee von lone-blank.
