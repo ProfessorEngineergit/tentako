@@ -77,7 +77,7 @@ import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.ui.EmptyState
 import io.github.professorengineergit.tentako.ui.LocalSettings
 import io.github.professorengineergit.tentako.ui.MainViewModel
-import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.MarkdownFile
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.Snacks
@@ -354,7 +354,7 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
                     val markdown = remember(text, dark) { ReadmeLinks.rewrite(text, repo, ref, path.substringBeforeLast('/', ""), dark) }
                     val scroll = rememberScrollState()
                     io.github.professorengineergit.tentako.ui.ProvideAnchors(scroll) {
-                        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp).padding(bottom = LocalCoveredEnd.current)) { MarkdownText(markdown, repository = null) }
+                        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp).padding(bottom = LocalCoveredEnd.current)) { MarkdownFile(markdown, repository = null) }
                         PageButtons(scroll)
                     }
                 }

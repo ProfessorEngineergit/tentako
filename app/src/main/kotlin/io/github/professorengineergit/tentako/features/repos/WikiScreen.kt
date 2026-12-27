@@ -34,7 +34,7 @@ import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.EmptyState
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.ProvideAnchors
-import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.MarkdownFile
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 
@@ -117,7 +117,7 @@ fun WikiScreen(repo: String, page: String?, main: MainViewModel) {
             val scroll = rememberScrollState()
             if (wiki == null) EmptyState(RepoIcons.Wiki, stringResource(R.string.repos_wiki_missing), action = stringResource(R.string.open_in_web)) { main.webLink = Wiki.web(repo, page) }
             else ProvideAnchors(scroll) {
-                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 12.dp).padding(bottom = LocalCoveredEnd.current)) { MarkdownText(wiki.markdown, repository = repo) }
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 12.dp).padding(bottom = LocalCoveredEnd.current)) { MarkdownFile(wiki.markdown, repository = repo) }
                 PageButtons(scroll)
             }
         }
@@ -127,7 +127,7 @@ fun WikiScreen(repo: String, page: String?, main: MainViewModel) {
             Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.repos_wiki_pages), style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                MarkdownText(sidebar, repository = repo)
+                MarkdownFile(sidebar, repository = repo)
             }
         }
     }

@@ -1,0 +1,4 @@
+– 列表里的新内容会直接显示在顶部
+– Issue、评论和发行说明中的换行与 github.com 一致
+
+感谢 PumpkinJui。

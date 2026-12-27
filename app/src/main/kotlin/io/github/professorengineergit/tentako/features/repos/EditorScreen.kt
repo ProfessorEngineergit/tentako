@@ -24,7 +24,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.isSystemInDarkTheme
 import io.github.professorengineergit.tentako.ui.LocalSettings
 import io.github.professorengineergit.tentako.ui.isDark
-import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.MarkdownFile
 import io.github.professorengineergit.tentako.ui.ProvideAnchors
 import io.github.professorengineergit.tentako.ui.PageButtons
 import androidx.compose.foundation.background
@@ -334,7 +334,7 @@ private fun Editor(model: EditorModel, title: String, fileName: String, isBranch
                 val page by produceState<String?>(null, text, dark) { this.value = withContext(Dispatchers.Default) { ReadmeLinks.rewrite(text, model.repo, model.ref, dir, dark) } }
                 val scroll = rememberScrollState()
                 ProvideAnchors(scroll, Modifier.weight(1f)) {
-                    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) { page?.let { MarkdownText(it, repository = null) } }
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) { page?.let { MarkdownFile(it, repository = null) } }
                     // the page ends above the bar already
                     androidx.compose.runtime.CompositionLocalProvider(LocalCoveredEnd provides 0.dp) { PageButtons(scroll) }
                 }

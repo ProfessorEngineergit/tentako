@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -149,7 +150,7 @@ private fun NotificationSection(items: List<Notification>, state: InboxState, in
                 TentakoIcons.CloudOff, state.problem.message(), action = stringResource(R.string.retry),
             ) { inbox.load(refresh = true) }
             items.isEmpty() -> EmptyState(TentakoIcons.Done, stringResource(R.string.dash_empty), stringResource(R.string.dash_empty_text))
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = listEnd()) {
+            else -> LazyColumn(Modifier.fillMaxSize(), rememberLazyListState().also { KeepTop(it, items) }, contentPadding = listEnd()) {
                 itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
                     SwipeRow(
                         item = item,

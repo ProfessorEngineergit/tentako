@@ -54,7 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.MainViewModel
-import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.MarkdownFile
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
@@ -221,7 +221,7 @@ private fun GistForm(gist: Gist?, loader: Loader<Gist>?, main: MainViewModel) {
                             val isMd = file.filename.endsWith(".md", true) || file.filename.endsWith(".markdown", true)
                             when {
                                 file.content.isBlank() -> Text(stringResource(R.string.nothing_to_preview), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                isMd -> MarkdownText(file.content)
+                                isMd -> MarkdownFile(file.content)
                                 else -> CodeView(file.content, file.filename, wrap = true, maxLines = 400)
                             }
                         } else {

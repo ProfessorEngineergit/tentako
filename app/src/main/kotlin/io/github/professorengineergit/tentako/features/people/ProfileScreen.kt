@@ -54,7 +54,7 @@ import io.github.professorengineergit.tentako.features.repos.RepoIcons
 import io.github.professorengineergit.tentako.features.repos.shareText
 import io.github.professorengineergit.tentako.ui.GroupCard
 import io.github.professorengineergit.tentako.ui.MainViewModel
-import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.MarkdownFile
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.SectionHeader
 import io.github.professorengineergit.tentako.ui.TentakoIcons
@@ -112,7 +112,7 @@ fun ReadmeSection(login: String, readme: Loader<String?>, modifier: Modifier = M
     Column(modifier) {
         SectionHeader("README.md")
         Collapsible((window * 0.8f).coerceAtLeast(320.dp), Modifier.padding(horizontal = 20.dp)) {
-            MarkdownText(text, repository = "$login/$login")
+            MarkdownFile(text, repository = "$login/$login")
         }
     }
 }

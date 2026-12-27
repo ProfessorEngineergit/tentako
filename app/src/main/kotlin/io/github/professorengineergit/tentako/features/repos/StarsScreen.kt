@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.KeepTop
 import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -615,6 +616,7 @@ private fun ListNameDialog(lists: List<StarList>, renamed: StarList? = null, onD
 @Composable
 private fun RepoCards(repos: List<RepoSummary>, empty: String, list: LazyListState, row: @Composable (RepoSummary) -> Unit) {
     val shown = remember(repos) { repos.distinctBy { it.fullName } }
+    KeepTop(list, shown)
     LazyColumn(Modifier.fillMaxSize(), list, horizontalAlignment = Alignment.CenterHorizontally, contentPadding = listEnd()) {
         if (shown.isEmpty()) item { Text(empty, Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         itemsIndexed(shown, key = { _, it -> it.fullName }) { index, repo -> Listed(index, shown.size) { row(repo) } }

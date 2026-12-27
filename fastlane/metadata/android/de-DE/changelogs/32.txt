@@ -1,0 +1,4 @@
+– Neue Einträge stehen in Listen sofort oben
+– Zeilenumbrüche in Issues, Kommentaren und Release-Notes wie auf github.com
+
+Danke an PumpkinJui.

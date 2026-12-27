@@ -131,7 +131,7 @@ import io.github.professorengineergit.tentako.ui.GroupCard
 import io.github.professorengineergit.tentako.ui.ProvideAnchors
 import io.github.professorengineergit.tentako.ui.LocalSettings
 import io.github.professorengineergit.tentako.ui.MainViewModel
-import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.MarkdownFile
 import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.SectionHeader
@@ -654,7 +654,7 @@ private fun Readme(r: Repo, main: MainViewModel, pulls: Int) {
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).padding(bottom = 24.dp),
     ) {
-        MarkdownText(text, Modifier.padding(16.dp), repository = null)
+        MarkdownFile(text, Modifier.padding(16.dp), repository = null)
     }
 }
 
