@@ -45,7 +45,8 @@ You need Android 7 or newer.
 
 - **APK:** download it from the [latest release](https://github.com/ProfessorEngineergit/tentako/releases/latest). Tentako tells you when a new version is out and can update itself.
 - **Obtainium:** [add Tentako](https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/ProfessorEngineergit/tentako) and let Obtainium handle the updates.
-- **F-Droid and Google Play:** planned, not there yet.
+- **F-Droid:** accepted, it shows up there with one of the next F-Droid updates.
+- **Google Play:** planned, not there yet.
 
 ### Try it without an account
 

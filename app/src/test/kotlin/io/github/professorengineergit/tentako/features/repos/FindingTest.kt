@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.features.pulls.PullParse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,6 +29,21 @@ class FindingTest {
         assertFalse(SearchQuery.lacksWords("std::move", SearchScope.CODE))
         assertFalse(SearchQuery.lacksWords("repo:o/r", SearchScope.ISSUES))
         assertTrue(SearchQuery.lacksWords(" ", SearchScope.ISSUES))
+    }
+
+    @Test fun pastedLinks() {
+        assertEquals("https://github.com/o/r/issues/12", SearchQuery.link(" https://github.com/o/r/issues/12 "))
+        assertEquals("https://github.com/o/r", SearchQuery.link("github.com/o/r"))
+        assertEquals("https://www.github.com/o/r/releases/tag/v1?a=b#c", SearchQuery.link("http://www.github.com/o/r/releases/tag/v1?a=b#c"))
+        assertEquals("https://gist.github.com/o/abc", SearchQuery.link("HTTPS://gist.github.com/o/abc"))
+        listOf("", "o/r", "github.com", "github.com/", "fix github.com/o/r please", "https://example.com/github.com/o/r", "https://github.com.example.org/o/r").forEach { assertEquals(null, SearchQuery.link(it)) }
+    }
+
+    @Test fun commitsShowWhenTheyLanded() {
+        val rebased = """[{"sha":"a1","commit":{"message":"m","author":{"name":"M","date":"2026-11-15T13:12:20Z"},"committer":{"name":"F","date":"2026-12-26T21:03:08Z"}}}]"""
+        val landed = java.time.Instant.parse("2026-12-26T21:03:08Z").toEpochMilli()
+        assertEquals(landed, ReposJson.commits(rebased).single().date)
+        assertEquals(landed, PullParse.commits(rebased).single().date)
     }
 
     @Test fun onlyFiltersThatCount() {

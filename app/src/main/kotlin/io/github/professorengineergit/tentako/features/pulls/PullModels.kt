@@ -258,14 +258,14 @@ object PullParse {
 
     private fun commit(it: CommitDto) = CommitInfo(
         it.sha, it.commit.message, it.commit.author?.name ?: it.author?.login ?: "?", it.author?.login,
-        it.commit.author?.date?.let(GitHubApi::time) ?: 0, avatar = it.author?.avatar, verified = it.commit.verification?.verified == true,
+        it.commit.date, avatar = it.author?.avatar, verified = it.commit.verification?.verified == true,
     )
 
     fun commitDetail(body: String): CommitDetail {
         val dto = json.decodeFromString<CommitDetailDto>(body)
         val info = CommitInfo(
             dto.sha, dto.commit.message, dto.commit.author?.name ?: dto.author?.login ?: "?", dto.author?.login,
-            dto.commit.author?.date?.let(GitHubApi::time) ?: 0, avatar = dto.author?.avatar, verified = dto.commit.verification?.verified == true,
+            dto.commit.date, avatar = dto.author?.avatar, verified = dto.commit.verification?.verified == true,
         )
         return CommitDetail(info, dto.parents.firstOrNull()?.sha, dto.stats?.additions ?: 0, dto.stats?.deletions ?: 0, dto.files.map(::file), dto.htmlUrl)
     }
@@ -495,7 +495,12 @@ object PullParse {
 
     @Serializable private class GitPersonDto(val name: String? = null, val date: String? = null)
     @Serializable private class VerificationDto(val verified: Boolean = false)
-    @Serializable private class GitCommitDto(val message: String = "", val author: GitPersonDto? = null, val verification: VerificationDto? = null)
+    @Serializable private class GitCommitDto(
+        val message: String = "", val author: GitPersonDto? = null, val committer: GitPersonDto? = null, val verification: VerificationDto? = null,
+    ) {
+        /** like github.com: when it landed, a rebased commit can be written long before */
+        val date get() = (committer?.date ?: author?.date)?.let(GitHubApi::time) ?: 0
+    }
     @Serializable private class ShaDto(val sha: String)
     @Serializable private class CommitDto(val sha: String, val commit: GitCommitDto, val author: UserDto? = null)
     @Serializable private class StatsDto(val additions: Int = 0, val deletions: Int = 0)

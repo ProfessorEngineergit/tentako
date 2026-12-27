@@ -279,7 +279,7 @@ object IssuesParsing {
     fun parseTimeline(body: String): List<TimelineEvent> = json.decodeFromString<List<TimelineDto>>(body).mapNotNull { e ->
         val kind = e.event ?: return@mapNotNull null
         val actor = e.actor?.login ?: e.user?.login ?: e.author?.name ?: "ghost"
-        val at = millis(e.createdAt ?: e.submittedAt ?: e.author?.date) ?: return@mapNotNull null
+        val at = millis(e.createdAt ?: e.submittedAt ?: e.committer?.date ?: e.author?.date) ?: return@mapNotNull null
         when (kind) {
             "labeled", "unlabeled" -> TimelineEvent(kind, actor, at, e.label?.name.orEmpty(), e.label?.color.orEmpty())
             "assigned", "unassigned" -> TimelineEvent(kind, actor, at, e.assignee?.login.orEmpty())
@@ -442,6 +442,7 @@ object IssuesParsing {
         val actor: UserDto? = null,
         val user: UserDto? = null,
         val author: GitAuthor? = null,
+        val committer: GitAuthor? = null,
         @SerialName("created_at") val createdAt: String? = null,
         @SerialName("submitted_at") val submittedAt: String? = null,
         val label: LabelDto? = null,
