@@ -186,7 +186,7 @@
     <string name="search_terms_dates">zeit relativ genau vor format datum</string>
     <string name="search_terms_text">schrift größe groß klein zoom barrierefreiheit</string>
     <string name="search_terms_motion">animation bewegung reduzieren barrierefreiheit federn</string>
-    <string name="search_terms_start">erster bildschirm tab posteingang arbeit standard</string>
+    <string name="search_terms_start">erster bildschirm startseite tab posteingang arbeit sterne feed standard</string>
     <string name="search_terms_cache">cache offline gespeicherte kopien speicher platz leeren</string>
     <string name="search_version">Version</string>
     <string name="set_layout_summary">Tab-Layout, Reihenfolge und Beschriftung; Standard, obere Tabs, Maintainer und Minimal</string>

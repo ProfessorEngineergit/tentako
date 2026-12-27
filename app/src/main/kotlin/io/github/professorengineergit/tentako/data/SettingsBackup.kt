@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 object SettingsBackup {
     /** returns the number of values written */
     suspend fun export(context: Context, uri: Uri): Int = withContext(Dispatchers.IO) {
+        writeDefaults()
         val files = SettingsJson.FILES.keys.associateWith { name ->
             context.getSharedPreferences(name, Context.MODE_PRIVATE).all
         }
@@ -24,6 +25,17 @@ object SettingsBackup {
         val stream = context.contentResolver.openOutputStream(uri, "wt") ?: error("cannot write")
         stream.bufferedWriter().use { it.write(text) }
         SettingsJson.select(files).values.sumOf { it.size }
+    }
+
+    /** a store writes all of its values with every change, before the first one its file is empty */
+    internal fun writeDefaults() {
+        AppGraph.settings.update { it }
+        IssuesSettings.update { it }
+        PullsSettings.update { it }
+        ActionsSettingsStore.update { it }
+        ReposSettings.update { it }
+        PeopleSettings.update { it }
+        ReleaseWatch.update { it }
     }
 
     /** read-only. Throws [SettingsJson.BadFile] for files that aren't ours */

@@ -23,7 +23,6 @@ enum class ImageMode { ALWAYS, UNMETERED, NEVER }
 /** SMART: also a little on mobile data */
 enum class PreloadMode { SMART, WIFI, OFF }
 enum class WebMode { IN_APP_TAB, BROWSER }
-enum class StartTab { INBOX, WORK }
 
 // defaults should be fine without touching anything
 data class Settings(
@@ -33,7 +32,7 @@ data class Settings(
     val pureBlack: Boolean = false,
     val density: RowDensity = RowDensity.COMFORTABLE,
     val dates: DateStyle = DateStyle.RELATIVE,
-    val startTab: StartTab = StartTab.INBOX,
+    val startTab: TabId = TabId.INBOX,
     // Layout (see Layouts.kt)
     val layout: LayoutMode = LayoutMode.DEFAULT,
     /** display order, never empty */

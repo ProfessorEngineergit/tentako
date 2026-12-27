@@ -66,16 +66,18 @@ class TabsTest {
     fun maintainerLayoutStartsOnTheDashboard() {
         val chosen = listOf(TabId.INBOX, TabId.PULLS)
         assertEquals(listOf(TabId.DASHBOARD, TabId.INBOX, TabId.PULLS), Tabs.visible(LayoutMode.MAINTAINER, chosen))
-        assertEquals(TabId.DASHBOARD, Tabs.start(LayoutMode.MAINTAINER, chosen, StartTab.WORK))
+        assertEquals(TabId.DASHBOARD, Tabs.start(LayoutMode.MAINTAINER, chosen, TabId.WORK))
         assertEquals(chosen, Tabs.visible(LayoutMode.DEFAULT, chosen))
     }
 
     @Test
     fun startFallsBackWhenThePreferredTabIsHidden() {
-        assertEquals(TabId.WORK, Tabs.start(LayoutMode.DEFAULT, Tabs.DEFAULT, StartTab.WORK))
-        assertEquals(TabId.PULLS, Tabs.start(LayoutMode.TOP_TABS, listOf(TabId.PULLS, TabId.YOU), StartTab.INBOX))
-        assertEquals(TabId.WORK, Tabs.start(LayoutMode.MINIMAL, Tabs.DEFAULT, StartTab.WORK))
-        assertEquals(TabId.PULLS, Tabs.start(LayoutMode.MINIMAL, listOf(TabId.PULLS, TabId.YOU), StartTab.INBOX))
+        assertEquals(TabId.WORK, Tabs.start(LayoutMode.DEFAULT, Tabs.DEFAULT, TabId.WORK))
+        assertEquals(TabId.PULLS, Tabs.start(LayoutMode.TOP_TABS, listOf(TabId.PULLS, TabId.YOU), TabId.INBOX))
+        assertEquals(TabId.WORK, Tabs.start(LayoutMode.MINIMAL, Tabs.DEFAULT, TabId.WORK))
+        assertEquals(TabId.PULLS, Tabs.start(LayoutMode.MINIMAL, listOf(TabId.PULLS, TabId.YOU), TabId.INBOX))
+        assertEquals(TabId.STARRED, Tabs.start(LayoutMode.DEFAULT, listOf(TabId.INBOX, TabId.STARRED), TabId.STARRED))
+        assertEquals(TabId.INBOX, Tabs.start(LayoutMode.DEFAULT, Tabs.DEFAULT, TabId.STARRED))
     }
 
     @Test

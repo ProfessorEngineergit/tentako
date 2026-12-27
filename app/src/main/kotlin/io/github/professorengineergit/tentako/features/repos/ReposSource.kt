@@ -7,6 +7,8 @@ import io.github.professorengineergit.tentako.core.GitHubException
 import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.data.AppGraph
 import java.net.URLEncoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -25,14 +27,27 @@ object ReposSource {
     private fun q(text: String) = URLEncoder.encode(text, "UTF-8")
     private fun p(path: String) = RepoPaths.encodePath(path)
 
-    suspend fun repo(repo: String, refresh: Boolean): Loaded<Repo> =
-        if (demo) now(ReposDemo.repo(repo)) else api.read("/repos/$repo", refresh, parse = ReposJson::repo)
+    /** null if the copy doesn't have it, or can't be read */
+    private suspend fun <T> copied(repo: String, read: OfflineRepos.(OfflineRepos.Saved) -> T?): Pair<T, Long>? {
+        val saved = AppGraph.offline.find(repo) ?: return null
+        return withContext(Dispatchers.IO) { runCatching { AppGraph.offline.read(saved) }.getOrNull() }?.let { it to saved.savedAt }
+    }
+
+    private fun about(saved: OfflineRepos.Saved): Repo? = saved.about?.let { runCatching { ReposJson.repo(it) }.getOrNull() }
+
+    suspend fun repo(repo: String, refresh: Boolean): Loaded<Repo> {
+        if (demo) return now(ReposDemo.repo(repo))
+        return OfflineRepos.orCopy({ copied(repo) { about(it) } }) { api.read("/repos/$repo", refresh, parse = ReposJson::repo) }
+    }
 
     /** (path, markdown), null if no README */
     suspend fun readme(repo: String, refresh: Boolean): Loaded<Pair<String, String>?> {
         if (demo) return now("README.md" to ReposDemo.readme)
         return try {
-            api.read("/repos/$repo/readme", refresh) { ReposJson.readme(it) }
+            // GitHub shows the one of the default branch, another branch may be the saved one
+            OfflineRepos.orCopy<Pair<String, String>?>({ copied(repo) { saved -> if ((about(saved)?.defaultBranch ?: saved.ref) == saved.ref) readme(repo) else null } }) {
+                api.read("/repos/$repo/readme", refresh) { ReposJson.readme(it) }
+            }
         } catch (e: GitHubException) {
             if (e.code == 404) now(null) else throw e
         }
@@ -95,24 +110,24 @@ object ReposSource {
     suspend fun contents(repo: String, ref: String, path: String, refresh: Boolean): Loaded<Contents> {
         if (demo) return now(ReposDemo.contents(path) ?: throw GitHubException(404, "Not Found"))
         val at = if (path.isEmpty()) "" else "/${p(path)}"
-        return api.read("/repos/$repo/contents$at?ref=${q(ref)}", refresh, parse = ReposJson::contents)
+        return OfflineRepos.orCopy({ copied(repo) { contents(repo, ref, path) } }) {
+            api.read("/repos/$repo/contents$at?ref=${q(ref)}", refresh, parse = ReposJson::contents)
+        }
     }
 
-    /** a copy on the device has all names too, for when there is no connection */
     suspend fun tree(repo: String, ref: String, refresh: Boolean): Loaded<FileTree> {
         if (demo) return now(FileTree(ReposDemo.paths(), false))
-        return try {
+        return OfflineRepos.orCopy({ copied(repo) { saved -> if (saved.ref == ref) FileTree(paths(repo), false) else null } }) {
             api.read("/repos/$repo/git/trees/${q(ref)}?recursive=1", refresh, parse = ReposJson::tree)
-        } catch (e: java.io.IOException) {
-            val copy = AppGraph.offline.find(repo)?.takeIf { it.ref == ref } ?: throw e
-            Loaded(FileTree(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AppGraph.offline.paths(repo) }, false), copy.savedAt, null)
         }
     }
 
     // contents API leaves out files > 1 MB
     suspend fun rawText(repo: String, ref: String, path: String): Loaded<String> {
         if (demo) return now("")
-        return api.read("/repos/$repo/contents/${p(path)}?ref=${q(ref)}", accept = GitHubApi.RAW) { it }
+        return OfflineRepos.orCopy({ copied(repo) { text(repo, ref, path) } }) {
+            api.read("/repos/$repo/contents/${p(path)}?ref=${q(ref)}", accept = GitHubApi.RAW) { it }
+        }
     }
 
     // for links that survive the branch moving
@@ -174,7 +189,7 @@ object ReposSource {
         else listOf("heads", "tags").flatMap { kind ->
             runCatching { api.read("/repos/$repo/git/matching-refs/$kind/${p(segments[0])}", parse = ReposJson::refNames).value }.getOrDefault(emptyList())
         }
-        return RepoPaths.splitRef(segments, candidates)
+        return RepoPaths.splitRef(segments, candidates.ifEmpty { listOfNotNull(AppGraph.offline.find(repo)?.ref) })
     }
 
     suspend fun branches(repo: String, page: Int, refresh: Boolean): Loaded<List<Branch>> =

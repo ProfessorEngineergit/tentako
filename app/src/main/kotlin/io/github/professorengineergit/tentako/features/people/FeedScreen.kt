@@ -121,8 +121,9 @@ fun FeedScreen(main: MainViewModel) {
         meProblem = null
         runCatching { AppGraph.login?.takeIf(PeopleRoutes::isLogin) ?: PeopleApi.me(meTry > 0).value.login }.onSuccess { value = it }.onFailure { if (value == null) meProblem = it }
     }
-    var source by rememberSaveable { mutableStateOf(FeedSource.FOLLOWING) }
-    var filter by rememberSaveable { mutableStateOf(FeedFilter.ALL) }
+    val options by PeopleSettings.state.collectAsStateWithLifecycle()
+    val source = options.feedSource
+    val filter = options.feedFilter
     var filterMenu by remember { mutableStateOf(false) }
     // rows that show all their repositories
     var unfolded by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -137,7 +138,7 @@ fun FeedScreen(main: MainViewModel) {
     val onReleases = source == FeedSource.RELEASES
     val starReleases: StarReleases = viewModel(key = "feed:releases:${Starred.account()}") { StarReleases() }
     val releases by starReleases.state.collectAsStateWithLifecycle()
-    val preReleases = PeopleSettings.state.collectAsStateWithLifecycle().value.feedPreReleases
+    val preReleases = options.feedPreReleases
     val versions = remember(releases.releases, preReleases) { releases.releases.filter { preReleases || !it.pre } }
     if (onReleases) {
         LaunchedEffect(starReleases) { starReleases.load(false) }
@@ -176,11 +177,11 @@ fun FeedScreen(main: MainViewModel) {
                             DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                                 if (onReleases) listOf(false, true).forEach { pre ->
                                     FilterItem(releasesLabel(pre), preReleases == pre) { PeopleSettings.update { it.copy(feedPreReleases = pre) }; filterMenu = false }
-                                } else FeedFilter.entries.forEach { f -> FilterItem(filterLabel(f), filter == f) { filter = f; filterMenu = false } }
+                                } else FeedFilter.entries.forEach { f -> FilterItem(filterLabel(f), filter == f) { PeopleSettings.update { it.copy(feedFilter = f) }; filterMenu = false } }
                             }
                         }
                         FeedSource.entries.forEach { s ->
-                            FilterChip(source == s, onClick = { source = s }, label = { Text(stringResource(s.label)) })
+                            FilterChip(source == s, onClick = { PeopleSettings.update { it.copy(feedSource = s) } }, label = { Text(stringResource(s.label)) })
                         }
                     }
                 }

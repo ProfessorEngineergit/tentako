@@ -1,6 +1,10 @@
 package io.github.professorengineergit.tentako.features.repos
 
 import io.github.professorengineergit.tentako.core.GitHubLinks
+import io.github.professorengineergit.tentako.core.Loaded
+import io.github.professorengineergit.tentako.core.OfflineException
+import io.github.professorengineergit.tentako.core.RateLimitException
+import io.github.professorengineergit.tentako.core.Staleness
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -251,6 +255,24 @@ class OfflineRepos(private val dir: File, private val account: () -> String?, pr
     }
 
     companion object {
+        /** GitHub's answer, or the [copy] on the device when GitHub can't be reached and nothing newer is saved */
+        suspend fun <T> orCopy(copy: suspend () -> Pair<T, Long>?, load: suspend () -> Loaded<T>): Loaded<T> {
+            val answer = try {
+                load()
+            } catch (e: IOException) {
+                val why = when (e) {
+                    is OfflineException -> Staleness.OFFLINE
+                    is RateLimitException -> Staleness.RATE_LIMITED
+                    else -> throw e
+                }
+                val (value, savedAt) = copy() ?: throw e
+                return Loaded(value, savedAt, why)
+            }
+            if (answer.stale == null) return answer
+            val (value, savedAt) = copy() ?: return answer
+            return if (savedAt > answer.fetchedAt) Loaded(value, savedAt, answer.stale) else answer
+        }
+
         /** above that the contents API leaves the bytes out too */
         const val INLINE = 1024L * 1024
         const val MAX_TEXT = 8L * 1024 * 1024

@@ -115,13 +115,13 @@ fun OwnChanges.over(rows: List<IssueRow>, fetchedAt: Long, keep: (before: IssueR
     }
 }
 
-/** the same for searches of open issues and pull requests across repositories */
-fun OwnChanges.overOpen(items: List<WorkItem>, fetchedAt: Long): List<WorkItem> {
+/** the same for searches across repositories. With [openOnly] what was closed since drops out */
+fun OwnChanges.over(items: List<WorkItem>, fetchedAt: Long, openOnly: Boolean = true): List<WorkItem> {
     val from = fetchedAt - SEARCH_LAG
     if (since(from).isEmpty()) return items
     return items.mapNotNull { item ->
         val now = applyTo(item, from)
-        if (gone(item.repository, item.number, from) || now !== item && now.state != ItemState.OPEN && now.state != ItemState.DRAFT) null else now
+        if (gone(item.repository, item.number, from) || openOnly && now !== item && now.state != ItemState.OPEN && now.state != ItemState.DRAFT) null else now
     }
 }
 

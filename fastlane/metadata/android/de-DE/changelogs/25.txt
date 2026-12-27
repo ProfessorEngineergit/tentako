@@ -1,0 +1,3 @@
+„Meine Arbeit“ hat einen neuen Reiter: „Meine Issues“ zeigt alle Issues, die du erstellt hast, in allen Repositories, auch geschlossene.
+
+Idee von @PumpkinJui.

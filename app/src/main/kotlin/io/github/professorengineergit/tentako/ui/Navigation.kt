@@ -93,6 +93,7 @@ import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.LayoutMode
 import io.github.professorengineergit.tentako.data.TabId
 import io.github.professorengineergit.tentako.data.TabLabels
+import io.github.professorengineergit.tentako.features.repos.RepoIcons
 
 class TabSpec(val id: TabId, @StringRes val label: Int, val icon: ImageVector, val badge: Int = 0) {
     val route: Route get() = Route.of(id)
@@ -107,6 +108,7 @@ fun tabLabel(id: TabId): Int = when (id) {
     TabId.PULLS -> R.string.tab_pulls
     TabId.ACTIONS -> R.string.tab_actions
     TabId.FEED -> R.string.tab_feed
+    TabId.STARRED -> R.string.tab_starred
     TabId.DASHBOARD -> R.string.tab_dashboard
 }
 
@@ -118,6 +120,7 @@ fun tabIcon(id: TabId): ImageVector = when (id) {
     TabId.PULLS -> TentakoIcons.PullRequest
     TabId.ACTIONS -> TentakoIcons.Checks
     TabId.FEED -> TentakoIcons.Feed
+    TabId.STARRED -> RepoIcons.Star
     TabId.DASHBOARD -> LayoutIcons.Dashboard
 }
 
