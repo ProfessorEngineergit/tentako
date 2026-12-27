@@ -185,7 +185,7 @@
     <string name="search_terms_dates">时间 相对 精确 之前 格式 time format</string>
     <string name="search_terms_text">字体 大小 大 小 缩放 无障碍 font size zoom</string>
     <string name="search_terms_motion">动画 减弱 动效 无障碍 弹跳 animation motion</string>
-    <string name="search_terms_start">首屏 标签页 收件箱 工作 默认 tab inbox</string>
+    <string name="search_terms_start">首屏 标签页 收件箱 工作 星标 动态 默认 tab inbox</string>
     <string name="search_terms_cache">缓存 离线 已保存 副本 存储 空间 清除 cache offline</string>
     <string name="search_version">版本</string>
     <string name="set_layout_summary">标签页布局、顺序和名称；可在标准、顶部标签、维护者和极简之间切换</string>

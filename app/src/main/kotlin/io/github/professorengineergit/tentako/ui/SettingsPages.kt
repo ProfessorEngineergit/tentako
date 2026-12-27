@@ -66,7 +66,6 @@ import io.github.professorengineergit.tentako.data.MotionLevel
 import io.github.professorengineergit.tentako.data.Palette
 import io.github.professorengineergit.tentako.data.RowDensity
 import io.github.professorengineergit.tentako.data.Settings
-import io.github.professorengineergit.tentako.data.StartTab
 import io.github.professorengineergit.tentako.data.SwipeAction
 import io.github.professorengineergit.tentako.data.TEXT_SCALES
 import io.github.professorengineergit.tentako.data.TEXT_SCALE_STEP
@@ -219,10 +218,10 @@ internal fun GeneralPage(main: MainViewModel) {
         }
         row("startTab") {
             // this layout has a start of its own
-            val fixed = s.layout == LayoutMode.MAINTAINER
-            SegmentRow(stringResource(R.string.set_start), if (fixed) stringResource(R.string.set_start_fixed) else null, s.startTab, StartTab.entries, {
-                stringResource(if (it == StartTab.WORK) R.string.tab_work else R.string.tab_inbox)
-            }, enabled = !fixed) { v -> set { it.copy(startTab = v) } }
+            if (s.layout == LayoutMode.MAINTAINER) NavRow(stringResource(R.string.set_start), stringResource(R.string.set_start_fixed), trailing = null) { main.layoutSheet = true }
+            else ChoiceRow(stringResource(R.string.set_start), Tabs.start(s.layout, s.tabs, s.startTab), Tabs.visible(s.layout, s.tabs), { stringResource(tabLabel(it)) }) { v ->
+                set { it.copy(startTab = v) }
+            }
         }
     }
     SettingsGroup(title = stringResource(R.string.settings_header_confirm)) {
