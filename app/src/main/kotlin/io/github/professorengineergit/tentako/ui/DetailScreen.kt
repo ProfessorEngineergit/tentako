@@ -83,6 +83,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -383,9 +384,10 @@ private fun Conversation(
         // the description is the first row
         if (i >= 0) { list.animateScrollToItem(i + 1); focused = true }
     }
+    val comments = remember(list) { CommentList(list) }
     Box(Modifier.fillMaxSize()) {
         // the last lines end above the buttons
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 88.dp)) {
+        LazyColumn(Modifier.fillMaxSize().then(comments.viewport), state = list, contentPadding = PaddingValues(bottom = 88.dp)) {
             item(key = "top") {
                 Column(Modifier.readable()) {
                     Opening(state, thread, model, main, onSheet)
@@ -397,12 +399,12 @@ private fun Conversation(
             }
             items(
                 rows.size,
-                key = { i -> rows[i].let { (comment, entry) -> entry ?: thread.comments[comment!!].id.takeIf { it != 0L } ?: "own:$comment" } },
+                key = { i -> rowKey(thread, rows[i]) },
                 contentType = { i -> if (rows[i].first != null) "comment" else "entry" },
             ) { i ->
                 Column(Modifier.readable()) {
                     val (comment, entry) = rows[i]
-                    if (comment != null) CommentRow(thread, thread.comments[comment], focusComment, main, onSheet) else byKey[entry]?.content?.invoke()
+                    if (comment != null) CommentRow(thread, thread.comments[comment], rememberLongComment(comments, rowKey(thread, rows[i])), focusComment, main, onSheet) else byKey[entry]?.content?.invoke()
                     thread.leftOut?.takeIf { comment != null && thread.comments[comment].id == it.after }?.let { LeftOutRow(it.count, state.loading) { model.loadWhole() } }
                     if (i < rows.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
@@ -416,6 +418,8 @@ private fun Conversation(
         ToTop(list, Modifier.align(Alignment.BottomEnd).padding(end = if (low && block == null) 72.dp else 0.dp))
     }
 }
+
+private fun rowKey(thread: Thread, row: Pair<Int?, String?>): Any = row.second ?: thread.comments[row.first!!].id.takeIf { it != 0L } ?: "own:${row.first}"
 
 /** the middle of a very long thread */
 @Composable
@@ -546,9 +550,9 @@ internal fun isLong(body: String): Boolean = body.length > 1_500 || body.count {
 /** who and when, the same above the description and every comment. [menu] always keeps its place */
 @Composable
 private fun PostHeader(
-    author: String, at: Long?, edited: Boolean = false, association: String = "NONE", isAuthor: Boolean = false, menu: (@Composable () -> Unit)? = null,
+    author: String, at: Long?, edited: Boolean = false, association: String = "NONE", isAuthor: Boolean = false, modifier: Modifier = Modifier, menu: (@Composable () -> Unit)? = null,
 ) {
-    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.clip(RoundedCornerShape(12.dp)).profileTap(author, true).padding(vertical = 4.dp),
@@ -576,22 +580,28 @@ private fun PostHeader(
 }
 
 @Composable
-private fun CommentRow(thread: Thread, comment: Comment, focusComment: Long?, main: MainViewModel, onSheet: (Action) -> Unit) {
-    Column(
-        Modifier.then(if (comment.id != 0L && comment.id == focusComment) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)) else Modifier)
-            .fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
+private fun CommentRow(thread: Thread, comment: Comment, long: LongComment, focusComment: Long?, main: MainViewModel, onSheet: (Action) -> Unit) {
+    val plain = MaterialTheme.colorScheme.background
+    val background = if (comment.id != 0L && comment.id == focusComment) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f).compositeOver(plain) else plain
+    val meta by remember(thread.repository, thread.number) { IssuesStore.meta(thread.repository, thread.number) }.collectAsState(IssuesStore.MetaState())
+    val hidden = meta.loaded?.value?.comments?.get(comment.id)?.minimized == true
+    val foldable = !hidden && isLong(comment.body)
+    Column(long.block.background(background).fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PostHeader(
             comment.author, comment.createdAt, comment.edited, comment.association, isAuthor = comment.author == thread.author,
+            modifier = long.header(background).padding(start = 20.dp, end = 20.dp, top = 10.dp),
+        ) {
+            if (foldable) FoldButton(long)
             // just sent, GitHub's version with its id follows in a moment
-            menu = if (comment.id == 0L && !AppGraph.session.demo) null else ({ CommentMenu(Features.all.flatMap { it.commentActions(thread, comment) }, main, onSheet) }),
-        )
-        val body: @Composable () -> Unit = {
-            MarkdownText(comment.body, ticks = rememberTicks(thread.repository, thread.number, comment.id, comment.author, comment.written))
+            if (comment.id != 0L || AppGraph.session.demo) CommentMenu(Features.all.flatMap { it.commentActions(thread, comment) }, main, onSheet)
         }
-        if (Features.all.none { it.CommentBody(thread, comment, body) }) body()
-        Features.all.forEach { it.CommentFooter(thread, comment, main) }
+        if (!foldable || !long.folded) Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val body: @Composable () -> Unit = {
+                MarkdownText(comment.body, ticks = rememberTicks(thread.repository, thread.number, comment.id, comment.author, comment.written))
+            }
+            if (Features.all.none { it.CommentBody(thread, comment, body) }) body()
+            Features.all.forEach { it.CommentFooter(thread, comment, main) }
+        }
     }
 }
 
