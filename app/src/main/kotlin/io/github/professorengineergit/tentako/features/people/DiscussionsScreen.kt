@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,12 +38,18 @@ import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 
-/** [repository] null = discussions you're part of */
+/** [repository] null = discussions you're part of. [slug]: category from a link */
 @Composable
-fun DiscussionsScreen(repository: String?, main: MainViewModel) {
+fun DiscussionsScreen(repository: String?, main: MainViewModel, slug: String? = null) {
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     val categories = repository?.let { r -> rememberLoader("categories:$r") { PeopleApi.categories(r, it) } }
     val categoryState = categories?.state?.collectAsStateWithLifecycle()?.value
+    var asked by rememberSaveable { mutableStateOf(slug) }
+    LaunchedEffect(categoryState?.loaded) {
+        val cats = categoryState?.loaded?.value ?: return@LaunchedEffect
+        cats.firstOrNull { it.slug == asked }?.let { category = it.id }
+        asked = null
+    }
     val model: PagedModel<DiscussionSummary> = viewModel(key = "discussions:${repository ?: "@me"}:${category.orEmpty()}") {
         PagedModel { page, _ -> if (repository == null) PeopleApi.myDiscussions(page) else PeopleApi.discussions(repository, category, page) }
     }

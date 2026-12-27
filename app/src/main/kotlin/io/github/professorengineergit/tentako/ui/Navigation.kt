@@ -232,7 +232,7 @@ fun TabBar(tabs: List<TabSpec>, selected: TabId?, labels: TabLabels, onSelect: (
     }
     Surface(color = colors.surfaceContainer, tonalElevation = 0.dp) {
         Box(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(horizontal = 4.dp).height(80.dp)
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(horizontal = 4.dp).height(if (labels == TabLabels.NEVER) 56.dp else 80.dp)
                 .onSizeChanged { width = it.width }
                 .longPressAnywhere(ARRANGE_HOLD) { longPress() },
         ) {

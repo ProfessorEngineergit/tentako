@@ -65,7 +65,7 @@ As of December 2026. ✅ native in the app · 🟡 partly · 🌐 opens the web 
 
 ## Next
 
-1. Google Play and F-Droid
+1. Google Play
 2. A website for Tentako
 3. Push through UnifiedPush with a relay you can host yourself
 4. GitHub Enterprise Server, later Forgejo and GitLab

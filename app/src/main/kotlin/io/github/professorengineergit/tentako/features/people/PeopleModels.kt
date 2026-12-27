@@ -114,7 +114,7 @@ data class GistComment(val id: Long, val author: String, val body: String, val c
 
 data class GistRevision(val version: String, val committedAt: Long, val additions: Int, val deletions: Int, val user: String?)
 
-data class DiscussionCategory(val id: String, val name: String, val emoji: String?, val answerable: Boolean)
+data class DiscussionCategory(val id: String, val name: String, val emoji: String?, val answerable: Boolean, val slug: String = name.lowercase())
 
 data class DiscussionSummary(
     val repository: String,
@@ -306,7 +306,7 @@ object PeopleParse {
 
     fun categories(body: String): List<DiscussionCategory> =
         root(body).at("data", "repository", "discussionCategories", "nodes").a().mapNotNull { it.o() }.mapNotNull {
-            DiscussionCategory(it.at("id").s() ?: return@mapNotNull null, it.at("name").s().orEmpty(), it.at("emoji").s(), it.at("isAnswerable").b())
+            DiscussionCategory(it.at("id").s() ?: return@mapNotNull null, it.at("name").s().orEmpty(), it.at("emoji").s(), it.at("isAnswerable").b(), it.at("slug").s().orEmpty())
         }
 
     fun repositoryId(body: String): String? = root(body).at("data", "repository", "id").s()

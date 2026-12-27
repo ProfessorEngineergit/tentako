@@ -1,0 +1,7 @@
+Paste a GitHub link into the search in Explore and Tentako opens that page: a repository, an issue, a release and more.
+
+Commits now show when they landed, like on github.com, not when they were first written.
+
+The tab bar is lower when the labels are hidden.
+
+Suggested by PumpkinJui, commit time found by sivajipro.

@@ -1,0 +1,5 @@
+Long comments can be folded with the arrow next to the name, in issues, pull requests and discussions.
+
+While you scroll through a long comment, its author stays at the top. Tap that bar to jump back to the start of the comment.
+
+Idea by lone-blank.

@@ -1,0 +1,5 @@
+Links to a new discussion open in Tentako now, with the category, title and text from the link already filled in.
+
+Links to a single discussion category open in the app too.
+
+Found by PumpkinJui.

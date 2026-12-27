@@ -224,7 +224,7 @@ object PeopleApi {
         val (owner, name) = repo(repository).split('/')
         val page = api.query(
             "query(\$owner: String!, \$name: String!) { repository(owner: \$owner, name: \$name) { id " +
-                "discussionCategories(first: 25) { nodes { id name emoji isAnswerable } } } }",
+                "discussionCategories(first: 25) { nodes { id name slug emoji isAnswerable } } } }",
             buildJsonObject { put("owner", owner); put("name", name) }, "people:categories:$repository",
         )
         return Loaded(PeopleParse.categories(page.value), page.fetchedAt, page.stale)

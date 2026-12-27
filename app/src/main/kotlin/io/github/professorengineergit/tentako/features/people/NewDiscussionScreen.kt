@@ -50,17 +50,23 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** drafts survive closing the app */
+/** drafts survive closing the app. [params] from a link: category, title, body */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NewDiscussionScreen(repository: String, main: MainViewModel) {
+fun NewDiscussionScreen(repository: String, main: MainViewModel, params: Map<String, String> = emptyMap()) {
     val categories = rememberLoader("categories:$repository") { PeopleApi.categories(repository, it) }
     val categoryState by categories.state.collectAsStateWithLifecycle()
     val cats = categoryState.loaded?.value.orEmpty()
     val prefix = "discussion:new:$repository"
     var category by rememberSaveable { mutableStateOf(AppGraph.drafts.get("$prefix:category").ifEmpty { null }) }
-    var title by rememberSaveable { mutableStateOf(AppGraph.drafts.get("$prefix:title")) }
-    var body by rememberSaveable { mutableStateOf(AppGraph.drafts.get("$prefix:body")) }
+    var title by rememberSaveable { mutableStateOf(AppGraph.drafts.get("$prefix:title").ifEmpty { params["title"].orEmpty() }) }
+    var body by rememberSaveable { mutableStateOf(AppGraph.drafts.get("$prefix:body").ifEmpty { params["body"].orEmpty() }) }
+    var asked by rememberSaveable { mutableStateOf(params["category"]) }
+    LaunchedEffect(cats) {
+        if (asked == null || cats.isEmpty()) return@LaunchedEffect
+        cats.firstOrNull { it.slug == asked }?.let { category = it.id }
+        asked = null
+    }
     var preview by rememberSaveable { mutableStateOf(false) }
     // not kept over a rotation, that ends the request too
     var sending by remember { mutableStateOf(false) }

@@ -15,7 +15,8 @@ import io.github.professorengineergit.tentako.features.recap.RecapScreen
  * Paths: `[]` You, `["user", login]`, `["org", login]`, `["edit"]`, `["recap"]`, `["repos"(, login)]`,
  * `["starred"(, login)]`, `["followers"(, login)]`, `["following"(, login)]`, `["orgs"(, login)]`,
  * `["members", org]`, `["gists"(, login)]`, `["gist-new"]`, `["gist", id(, "edit" | "revisions" | "rev", sha)]`,
- * `["discussions"]`, `["owner/repo", "discussions"(, number(, comment) | "new")]`, `["settings"]`.
+ * `["discussions"]`, `["owner/repo", "discussions"(, number(, comment) | "new"(, "category=ideas", "title=…", "body=…") | "category", slug)]`,
+ * `["settings"]`.
  */
 object PeopleFeature : Feature {
     override val id = "people"
@@ -54,7 +55,8 @@ object PeopleFeature : Feature {
             first == "settings" -> PeopleSettingsScreen(main)
             first != null && GitHubLinks.isRepository(first) && second == "discussions" -> when (val third = path.getOrNull(2)) {
                 null -> DiscussionsScreen(first, main)
-                "new" -> NewDiscussionScreen(first, main)
+                "new" -> NewDiscussionScreen(first, main, path.drop(3).associate { it.substringBefore('=') to it.substringAfter('=') })
+                "category" -> DiscussionsScreen(first, main, path.getOrNull(3))
                 "titled" -> TitledDiscussion(first, path.getOrNull(3).orEmpty(), main)
                 else -> third.toIntOrNull()?.let { DiscussionScreen(first, it, main, comment = path.getOrNull(3)) } ?: ComingSoon(main)
             }
