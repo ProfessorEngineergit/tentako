@@ -1,0 +1,9 @@
+– Statistics on every profile: tap the contribution graph for streaks, activity, languages and more, for any year
+– New charts for repositories: last 7 days, lines of code, commit hours, visitors
+– Newest stars first, with the date
+– Replies you started with a quote are easy to continue
+– Snooze until something new happens
+– Collapse long texts from the top too
+– Check for notifications every 5 minutes, if you like
+
+Thanks to lone-blank and PumpkinJui.

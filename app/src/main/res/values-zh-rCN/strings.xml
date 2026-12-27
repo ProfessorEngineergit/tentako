@@ -396,4 +396,8 @@
     <string name="snack_sending_reopen">正在发送评论并重新打开…</string>
     <string name="selected_of">%1$d / %2$d</string>
     <string name="live_run_result_channel">运行结束</string>
+    <string name="snooze_news">直到有新动态</string>
+    <string name="snooze_news_text">移出收件箱，但不算完成</string>
+    <string name="snooze_back_news">有新动态时返回</string>
+    <string name="snack_snoozed_news">已收起，有新动态时返回</string>
 </resources>

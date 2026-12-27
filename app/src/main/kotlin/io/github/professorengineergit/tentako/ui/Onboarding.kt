@@ -106,6 +106,10 @@ object Onboarding {
 
     /** the pick between the winters was made, or there was no older version to come from */
     val winterSeen: StateFlow<Boolean> = winterFlow.asStateFlow()
+    private val statsFlow = MutableStateFlow(true)
+
+    /** false once after the update that brought the statistics */
+    val statsSeen: StateFlow<Boolean> = statsFlow.asStateFlow()
     private val filmFlow = MutableStateFlow(true)
 
     /** false while the film about the snow has to be shown */
@@ -129,15 +133,19 @@ object Onboarding {
         filmFlow.value = !welcomedFlow.value || !setupFlow.value || prefs.getBoolean("film", false)
         // asked in the cold months only, out of season it would show nothing that is there
         winterFlow.value = !welcomedFlow.value || prefs.getBoolean("winter", false) || !io.github.professorengineergit.tentako.data.WinterSeason.NORTH.covers(java.time.LocalDate.now())
+        // whoever still has another one to see gets it the next time
+        statsFlow.value = !welcomedFlow.value || !setupFlow.value || !newsFlow.value || !winterFlow.value || prefs.getBoolean("stats", false)
     }
+
+    fun finishStats() { prefs.edit().putBoolean("stats", true).apply(); statsFlow.value = true }
 
     fun finishFilm() { prefs.edit().putBoolean("film", true).apply(); filmFlow.value = true; askedFlow.value = false }
     fun playFilm() { askedFlow.value = true }
 
-    fun finishWelcome() { prefs.edit().putBoolean("welcomed", true).putInt("news", NEWS).putBoolean("winter", true).apply(); welcomedFlow.value = true }
+    fun finishWelcome() { prefs.edit().putBoolean("welcomed", true).putInt("news", NEWS).putBoolean("winter", true).putBoolean("stats", true).apply(); welcomedFlow.value = true }
 
     /** nobody goes through two introductions in a row */
-    fun finishSetup() { prefs.edit().putBoolean("setup", true).putInt("news", NEWS).putBoolean("winter", true).apply(); setupFlow.value = true; newsFlow.value = true; winterFlow.value = true }
+    fun finishSetup() { prefs.edit().putBoolean("setup", true).putInt("news", NEWS).putBoolean("winter", true).putBoolean("stats", true).apply(); setupFlow.value = true; newsFlow.value = true; winterFlow.value = true }
 
     /** true the first time on [day], for the New Year greeting */
     fun greet(day: java.time.LocalDate): Boolean {

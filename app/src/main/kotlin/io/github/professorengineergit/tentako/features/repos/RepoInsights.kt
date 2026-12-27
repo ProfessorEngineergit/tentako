@@ -49,6 +49,14 @@ import io.github.professorengineergit.tentako.ui.Problem
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.problem
 import io.github.professorengineergit.tentako.ui.timeText
+import io.github.professorengineergit.tentako.core.GitHubLinks
+import androidx.compose.runtime.remember
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.temporal.TemporalAdjusters
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -76,11 +84,23 @@ sealed interface Stat<out T> {
 /** traffic is null without push access */
 data class RepoInsightsData(
     val weeklyCommits: Stat<List<Int>>,
-    val views: Pair<Int, Int>?, val clones: Pair<Int, Int>?, val dailyViews: List<Int>,
+    val views: Traffic?, val clones: Traffic?,
     val contributors: Stat<List<Pair<String, Int>>>,
+    val code: Stat<List<CodeWeek>>,
+    /** commits for every hour of the week, Sunday first. empty: none */
+    val hours: Stat<List<Int>>,
+    val sources: List<Visited>, val pages: List<Visited>,
+    val pulse: Pulse?,
 ) {
-    val counting get() = weeklyCommits == Stat.Counting || contributors == Stat.Counting
+    val counting get() = listOf(weeklyCommits, contributors, code, hours).any { it == Stat.Counting }
 }
+
+data class Traffic(val count: Int, val uniques: Int, val days: List<Pair<LocalDate, Int>>)
+data class CodeWeek(val start: LocalDate, val added: Int, val removed: Int)
+data class Visited(val name: String, val count: Int, val uniques: Int, val path: String? = null)
+
+/** the last seven days */
+data class Pulse(val merged: Int, val proposed: Int, val closed: Int, val opened: Int)
 
 object InsightsSource {
     private val json = Json { ignoreUnknownKeys = true }
@@ -167,12 +187,61 @@ object InsightsSource {
         Loaded(Stat.Failed(e.problem(AppGraph.context)), System.currentTimeMillis(), null)
     }
 
+    private suspend fun <T> orNone(block: suspend () -> Loaded<Stat<List<T>>>): Loaded<Stat<List<T>>> = try {
+        block()
+    } catch (e: GitHubException) {
+        if (e.code == 422) Loaded(Stat.Known(emptyList()), System.currentTimeMillis(), null) else throw e
+    }
+
     fun weekly(body: String): List<Int> = json.parseToJsonElement(body).arr().orEmpty().mapNotNull { it.obj()?.get("total").int() }
 
-    fun traffic(body: String): Triple<Int, Int, List<Int>> {
+    fun traffic(body: String): Traffic {
         val o = json.parseToJsonElement(body).obj()
-        val days = (o?.get("views") ?: o?.get("clones")).arr().orEmpty().mapNotNull { it.obj()?.get("count").int() }
-        return Triple(o?.get("count").int() ?: 0, o?.get("uniques").int() ?: 0, days)
+        val days = (o?.get("views") ?: o?.get("clones")).arr().orEmpty().mapNotNull { d ->
+            val day = d.obj()?.get("timestamp").str()?.take(10)?.let(LocalDate::parse) ?: return@mapNotNull null
+            day to (d.obj()?.get("count").int() ?: 0)
+        }
+        return Traffic(o?.get("count").int() ?: 0, o?.get("uniques").int() ?: 0, days)
+    }
+
+    /** the last year of it */
+    fun code(body: String): List<CodeWeek> = json.parseToJsonElement(body).arr().orEmpty().mapNotNull { w ->
+        val (at, added, removed) = w.arr()?.takeIf { it.size >= 3 } ?: return@mapNotNull null
+        val start = (at as? JsonPrimitive)?.content?.toLongOrNull() ?: return@mapNotNull null
+        CodeWeek(Instant.ofEpochSecond(start).atZone(ZoneOffset.UTC).toLocalDate(), added.int() ?: 0, abs(removed.int() ?: 0))
+    }.takeLast(52)
+
+    fun hours(body: String): List<Int> {
+        val all = IntArray(7 * 24)
+        json.parseToJsonElement(body).arr().orEmpty().forEach { h ->
+            val (day, hour, n) = h.arr()?.map { it.int() ?: 0 }?.takeIf { it.size >= 3 } ?: return@forEach
+            if (day in 0..6 && hour in 0..23) all[day * 24 + hour] = n
+        }
+        return if (all.any { it > 0 }) all.toList() else emptyList()
+    }
+
+    fun visited(body: String): List<Visited> = json.parseToJsonElement(body).arr().orEmpty().mapNotNull { v ->
+        val o = v.obj() ?: return@mapNotNull null
+        val path = o["path"].str()
+        Visited(o["referrer"].str() ?: path?.split('/', limit = 4)?.getOrNull(3)?.let { "/$it" } ?: "/", o["count"].int() ?: 0, o["uniques"].int() ?: 0, path)
+    }
+
+    fun pulseOf(body: String): Pulse? {
+        val data = json.parseToJsonElement(body).obj()?.get("data").obj() ?: return null
+        fun n(key: String) = data[key].obj()?.get("issueCount").int() ?: 0
+        return Pulse(n("merged"), n("proposed"), n("closed"), n("opened"))
+    }
+
+    private suspend fun pulse(repo: String): Loaded<Pulse?>? {
+        if (AppGraph.session.guest || !GitHubLinks.isRepository(repo)) return null
+        val since = LocalDate.now().minusDays(7)
+        fun count(name: String, what: String) = "$name: search(type: ISSUE, query: \"repo:$repo $what:>=$since\") { issueCount }"
+        val query = "query { ${count("merged", "is:pr merged")} ${count("proposed", "is:pr is:open created")} ${count("closed", "is:issue closed")} ${count("opened", "is:issue is:open created")} }"
+        return try {
+            AppGraph.api.query(query, key = "repos:pulse:$repo").let { Loaded(pulseOf(it.value), it.fetchedAt, it.stale) }
+        } catch (_: java.io.IOException) {
+            null
+        }
     }
 
     fun contributors(body: String): List<Pair<String, Int>> =
@@ -181,28 +250,45 @@ object InsightsSource {
             (o["author"].obj()?.get("login").str() ?: return@mapNotNull null) to (o["total"].int() ?: 0)
         }.sortedByDescending { it.second }.take(10)
 
+    internal fun demo(repo: String): RepoInsightsData {
+        val weeks = List(52) { i -> ((kotlin.math.sin(i / 5.0) + 1.3) * 9).toInt() + (i % 7) }
+        val today = LocalDate.now()
+        val hours = List(7 * 24) { i -> val h = i % 24; if (i / 24 in 1..5 && h in 9..18) 3 + i * 7 % 11 else if (h in 19..23) i * 5 % 6 else 0 }
+        return RepoInsightsData(
+            Stat.Known(weeks), Traffic(1840, 412, List(14) { today.minusDays(13L - it) to 90 + (it * 37 % 80) }), Traffic(96, 31, List(14) { today.minusDays(13L - it) to it * 5 % 12 }),
+            Stat.Known(listOf("coral" to 412, "drift" to 188, "tide" to 61)),
+            Stat.Known(weeks.mapIndexed { i, n -> CodeWeek(today.minusWeeks(51L - i), n * 90 + i * 37 % 400, n * 40 + i * 53 % 300) }), Stat.Known(hours),
+            listOf(Visited("github.com", 614, 120), Visited("Google", 322, 98), Visited("reddit.com", 87, 60)),
+            listOf(Visited("/", 903, 301, "/$repo"), Visited("/releases", 260, 118, "/$repo/releases"), Visited("/issues", 144, 52, "/$repo/issues")),
+            Pulse(9, 4, 12, 5),
+        )
+    }
+
     suspend fun insights(repo: String, refresh: Boolean): Loaded<RepoInsightsData> {
-        val now = System.currentTimeMillis()
-        if (AppGraph.session.demo) {
-            val weeks = List(52) { i -> ((kotlin.math.sin(i / 5.0) + 1.3) * 9).toInt() + (i % 7) }
-            return Loaded(RepoInsightsData(Stat.Known(weeks), 1840 to 412, 96 to 31, List(14) { 90 + (it * 37 % 80) }, Stat.Known(listOf("coral" to 412, "drift" to 188, "tide" to 61))), now, null)
-        }
+        if (AppGraph.session.demo) return Loaded(demo(repo), System.currentTimeMillis(), null)
         val api = AppGraph.api
         return coroutineScope {
             val weekly = async { statOf { api.read("/repos/$repo/stats/commit_activity", refresh) { stat(it, ::weekly) } } }
             val people = async { statOf { api.read("/repos/$repo/stats/contributors", refresh) { stat(it, ::contributors) } } }
+            // GitHub refuses it for very large repositories, those go without
+            val code = async { statOf { orNone { api.read("/repos/$repo/stats/code_frequency", refresh) { stat(it, ::code) } } } }
+            val hours = async { statOf { orNone { api.read("/repos/$repo/stats/punch_card", refresh) { stat(it, ::hours) } } } }
             // extra, shown only to people who can push
-            suspend fun traffic(kind: String) = try {
-                api.read("/repos/$repo/traffic/$kind", refresh, parse = ::traffic)
+            suspend fun <T> traffic(kind: String, parse: (String) -> T) = try {
+                api.read("/repos/$repo/traffic/$kind", refresh, parse = parse)
             } catch (_: java.io.IOException) {
                 null
             }
-            val views = async { traffic("views") }
-            val clones = async { traffic("clones") }
-            val v = views.await()
-            val c = clones.await()
-            val data = RepoInsightsData(weekly.await().value, v?.value?.let { it.first to it.second }, c?.value?.let { it.first to it.second }, v?.value?.third.orEmpty(), people.await().value)
-            joined(data, listOf(weekly.await(), people.await(), v, c))
+            val views = async { traffic("views", ::traffic) }
+            val clones = async { traffic("clones", ::traffic) }
+            val sources = async { traffic("popular/referrers", ::visited) }
+            val pages = async { traffic("popular/paths", ::visited) }
+            val pulse = async { pulse(repo) }
+            val data = RepoInsightsData(
+                weekly.await().value, views.await()?.value, clones.await()?.value, people.await().value, code.await().value, hours.await().value,
+                sources.await()?.value.orEmpty(), pages.await()?.value.orEmpty(), pulse.await()?.value,
+            )
+            joined(data, listOf(weekly.await(), people.await(), code.await(), hours.await(), views.await(), clones.await()))
         }
     }
 }
@@ -286,31 +372,31 @@ fun InsightsScreen(repo: String, main: MainViewModel) {
                 model.revalidate(true)
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = LocalCoveredEnd.current + 24.dp).wrapContentWidth().readable()) {
+                data.pulse?.let { PulseCard(it) { page -> main.openLink("${Hosts.web}/$repo/$page") } }
                 Heading(R.string.repos_insights_commits)
                 GroupCard {
                     StatBody(data.weeklyCommits, looks < 5, R.string.repos_insights_no_commits, { it.sum() == 0 }, { model.load(true) }) { weeks ->
                         Column(Modifier.padding(16.dp)) {
                             Text(stringResource(R.string.repos_insights_commits_year, weeks.sum()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(12.dp))
-                            Bars(weeks, MaterialTheme.colorScheme.primary)
+                            val sunday = remember(weeks) { LocalDate.now(ZoneOffset.UTC).with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY)) }
+                            BarChart(weeks) { weekText(sunday.minusWeeks(weeks.lastIndex - it.toLong())) }
                         }
                     }
                 }
+                CodeCard(data.code, looks < 5) { model.load(true) }
+                HoursCard(data.hours, looks < 5) { model.load(true) }
                 if (data.views != null || data.clones != null) {
                     Heading(R.string.repos_insights_traffic)
                     GroupCard {
-                        Column(Modifier.padding(16.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                                data.views?.let { Figure(stringResource(R.string.repos_insights_views), it.first, it.second) }
-                                data.clones?.let { Figure(stringResource(R.string.repos_insights_clones), it.first, it.second) }
-                            }
-                            if (data.dailyViews.isNotEmpty()) {
-                                Spacer(Modifier.height(12.dp))
-                                Bars(data.dailyViews, MaterialTheme.colorScheme.primary)
-                            }
+                        Column(Modifier.padding(16.dp), Arrangement.spacedBy(16.dp)) {
+                            data.views?.let { TrafficPart(stringResource(R.string.repos_insights_views), it) }
+                            data.clones?.let { TrafficPart(stringResource(R.string.repos_insights_clones), it) }
                         }
                     }
                 }
+                VisitedCard(R.string.repos_insights_sources, data.sources) {}
+                VisitedCard(R.string.repos_insights_pages, data.pages) { v -> v.path?.let { main.openLink(Hosts.web + it) } }
                 Heading(R.string.repos_contributors)
                 GroupCard {
                     StatBody(data.contributors, looks < 5, R.string.repos_none_yet, { it.isEmpty() }, { model.load(true) }) { people ->
@@ -338,7 +424,7 @@ fun InsightsScreen(repo: String, main: MainViewModel) {
 
 /** counting, refused and empty say different things */
 @Composable
-private fun <T> StatBody(stat: Stat<T>, soon: Boolean, none: Int, empty: (T) -> Boolean, onRetry: () -> Unit, content: @Composable (T) -> Unit) {
+internal fun <T> StatBody(stat: Stat<T>, soon: Boolean, none: Int, empty: (T) -> Boolean, onRetry: () -> Unit, content: @Composable (T) -> Unit) {
     when (stat) {
         is Stat.Failed -> ProblemLine(stat.problem, onRetry = onRetry)
         Stat.Counting -> Hint(if (soon) R.string.repos_insights_computing else R.string.repos_insights_later)
@@ -347,10 +433,10 @@ private fun <T> StatBody(stat: Stat<T>, soon: Boolean, none: Int, empty: (T) -> 
 }
 
 @Composable
-private fun Hint(text: Int) = Text(stringResource(text), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+internal fun Hint(text: Int) = Text(stringResource(text), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
 
 @Composable
-private fun Heading(text: Int) {
+internal fun Heading(text: Int) {
     Text(
         stringResource(text), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp),
@@ -358,24 +444,10 @@ private fun Heading(text: Int) {
 }
 
 @Composable
-private fun Figure(label: String, total: Int, unique: Int) {
+internal fun Figure(label: String, total: Int, unique: Int) {
     Column {
         Text(compactCount(total), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(label, style = MaterialTheme.typography.labelMedium)
         Text(stringResource(R.string.repos_insights_unique, compactCount(unique)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun Bars(values: List<Int>, color: Color) {
-    val max = (values.maxOrNull() ?: 0).coerceAtLeast(1)
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    Canvas(Modifier.fillMaxWidth().height(72.dp)) {
-        val slot = size.width / values.size
-        val bar = (slot * 0.7f).coerceAtLeast(1f)
-        values.forEachIndexed { i, v ->
-            val h = (size.height * v / max).coerceAtLeast(2f)
-            drawRoundRect(if (v == 0) track else color, Offset(i * slot, size.height - h), Size(bar, h), CornerRadius(bar / 2))
-        }
     }
 }

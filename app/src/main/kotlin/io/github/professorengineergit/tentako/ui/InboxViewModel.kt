@@ -22,6 +22,7 @@ import io.github.professorengineergit.tentako.data.DoneThreads
 import io.github.professorengineergit.tentako.data.Grouping
 import io.github.professorengineergit.tentako.data.Outbox
 import io.github.professorengineergit.tentako.data.Session
+import io.github.professorengineergit.tentako.data.Snoozes
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -358,7 +359,7 @@ class InboxViewModel : ViewModel() {
 
     fun snooze(item: Notification, until: Long) {
         graph.snoozes.snooze(item, until)
-        Snacks.show(Snack(R.string.snack_snoozed, listOf(backAt(graph.context, until)), R.string.undo) { graph.snoozes.wake(item.id) })
+        Snacks.show(snoozed(until) { graph.snoozes.wake(item.id) })
         shade()
     }
 
@@ -408,7 +409,7 @@ class InboxViewModel : ViewModel() {
 
     fun snooze(items: List<Notification>, until: Long) {
         items.forEach { graph.snoozes.snooze(it, until) }
-        Snacks.show(Snack(R.string.snack_snoozed, listOf(backAt(graph.context, until)), R.string.undo) { items.forEach { graph.snoozes.wake(it.id) } })
+        Snacks.show(snoozed(until) { items.forEach { graph.snoozes.wake(it.id) } })
         shade()
     }
 
@@ -446,3 +447,7 @@ internal object Arrivals {
         return now.any { it.unread && known[it.account to it.id].let { at -> at == null || at < it.updatedAt } }
     }
 }
+
+private fun snoozed(until: Long, undo: () -> Unit) =
+    if (until == Snoozes.UNTIL_NEWS) Snack(R.string.snack_snoozed_news, action = R.string.undo, onAction = undo)
+    else Snack(R.string.snack_snoozed, listOf(backAt(AppGraph.context, until)), R.string.undo, onAction = undo)

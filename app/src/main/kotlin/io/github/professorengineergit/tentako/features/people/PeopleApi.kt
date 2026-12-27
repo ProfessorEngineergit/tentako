@@ -124,8 +124,10 @@ object PeopleApi {
         }
     }
 
+    internal fun demoContributions(login: String?) = io.github.professorengineergit.tentako.data.Demo.contributions(login)
+
     suspend fun contributions(login: String?): Loaded<ContributionCalendar> =
-        if (demo) now(io.github.professorengineergit.tentako.data.Demo.contributions(login)) else api.contributions(login)
+        if (demo) now(demoContributions(login)) else api.contributions(login)
 
     /** "owner/name#7" -> title, for issues and pull requests alike. names are checked, so they can stand in the query */
     suspend fun titles(refs: List<String>): Map<String, String> {

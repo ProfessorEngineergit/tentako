@@ -61,4 +61,9 @@
     <string name="onb_load">Load settings from a file</string>
     <string name="signin_browser_why">GitHub\'s page asks for a lot because there are no smaller permissions for private repositories and notifications. Tentako only does what you tap.</string>
     <string name="signin_other_account">In the browser you have to be signed in to GitHub as the other account, or you end up with this one again.</string>
+    <string name="news_stats_title">Statistics for everyone</string>
+    <string name="news_stats_text">Streaks, languages, busiest days and more: tap the contribution graph on any profile.</string>
+    <string name="news_stats_open">See my statistics</string>
+    <string name="news_insights_title">Insights for repositories</string>
+    <string name="news_insights_text">Lines of code, commit hours, the last 7 days and, for your own ones, where visitors come from. Open Insights in any repository.</string>
 </resources>

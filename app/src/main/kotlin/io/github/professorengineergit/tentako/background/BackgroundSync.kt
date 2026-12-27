@@ -19,6 +19,8 @@ object BackgroundSync {
     private const val WORK = "background-check"
     private const val KEY_SCHEDULE = "schedule"
     private const val OFF = "off"
+    private const val SOON = "background-check-soon"
+    private const val SHORTEST = 15
 
     /** signed out: nothing of [account] stays in the shade, and signing in again starts afresh. null = all accounts */
     fun forgetAccount(context: Context, account: String? = null) {
@@ -30,7 +32,7 @@ object BackgroundSync {
     // only touches WorkManager when the schedule key changed, so unrelated settings don't push the next check back
     fun schedule(context: Context, settings: Settings, signedIn: Boolean) {
         val minutes = settings.backgroundMinutes
-        val key = if (!signedIn || minutes <= 0) OFF else "${minutes.coerceAtLeast(15)}:${settings.onlyUnmetered}"
+        val key = if (!signedIn || minutes <= 0) OFF else "$minutes:${settings.onlyUnmetered}"
         val state = BackgroundState(context)
         if (!signedIn) {
             // a previous account's threads must not stay in the shade or count as notified
@@ -39,26 +41,45 @@ object BackgroundSync {
         val work = WorkManager.getInstance(context)
         if (state.scheduleKey == key) {
             // KEEP: same next run, but back if the system dropped it
-            if (key != OFF) work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request(settings, minutes))
+            if (key != OFF) {
+                work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request(settings, minutes))
+                soon(context, settings)
+            }
             return
         }
+        // the old one has the old pace and network
+        work.cancelUniqueWork(SOON)
         if (key == OFF) {
             work.cancelUniqueWork(WORK)
         } else {
             work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request(settings, minutes))
+            soon(context, settings)
         }
         state.scheduleKey = key
     }
 
-    private fun request(settings: Settings, minutes: Int) =
-        PeriodicWorkRequestBuilder<CheckWorker>(minutes.coerceAtLeast(15).toLong(), TimeUnit.MINUTES)
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(if (settings.onlyUnmetered) NetworkType.UNMETERED else NetworkType.CONNECTED)
-                    .setRequiresBatteryNotLow(true)
-                    .build(),
-            )
+    /**
+     * Android repeats nothing more often than every [SHORTEST] minutes, so below that each check asks for the next one.
+     * The repeating one stays and picks it up again should the chain ever break. [chained]: called by such a check
+     */
+    fun soon(context: Context, settings: Settings, chained: Boolean = false) {
+        val minutes = settings.backgroundMinutes
+        if (minutes !in 1 until SHORTEST) return
+        val request = OneTimeWorkRequestBuilder<CheckWorker>()
+            .setInitialDelay(minutes.toLong(), TimeUnit.MINUTES)
+            .setConstraints(constraints(settings))
+            .setInputData(workDataOf(CheckWorker.CHAINED to true))
             .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(SOON, if (chained) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP, request)
+    }
+
+    private fun constraints(settings: Settings) = Constraints.Builder()
+        .setRequiredNetworkType(if (settings.onlyUnmetered) NetworkType.UNMETERED else NetworkType.CONNECTED)
+        .setRequiresBatteryNotLow(true)
+        .build()
+
+    private fun request(settings: Settings, minutes: Int) =
+        PeriodicWorkRequestBuilder<CheckWorker>(minutes.coerceAtLeast(SHORTEST).toLong(), TimeUnit.MINUTES).setConstraints(constraints(settings)).build()
 }
 
 // "check now" from settings

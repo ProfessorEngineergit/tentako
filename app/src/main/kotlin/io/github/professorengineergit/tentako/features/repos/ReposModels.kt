@@ -115,7 +115,7 @@ data class Tag(val name: String, val sha: String, val detail: RefDetail? = null)
 /** last commit of a branch or tag. [pull] is the open pull request from it */
 data class RefDetail(val date: Long, val author: String?, val pull: Int? = null)
 
-data class Person(val login: String, val avatar: String?, val isOrganization: Boolean = false, val contributions: Int? = null)
+data class Person(val login: String, val avatar: String?, val isOrganization: Boolean = false, val contributions: Int? = null, /** when the star was given */ val since: Long? = null)
 
 /** asked to join, has not answered yet */
 data class Invited(val id: Long, val person: Person)

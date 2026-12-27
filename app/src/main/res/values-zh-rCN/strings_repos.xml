@@ -564,4 +564,15 @@
     <string name="repos_in_lists">已在列表中：%1$s</string>
     <string name="repos_stars_unlisted">未加入列表</string>
     <string name="repos_stars_all_listed">所有星标都已加入列表</string>
+    <string name="repos_newest_first">最新在前</string>
+    <string name="repos_oldest_first">最早在前</string>
+    <string name="repos_insights_code">代码行数</string>
+    <string name="repos_insights_hours">提交时间分布</string>
+    <string name="repos_insights_sources">访客来源</string>
+    <string name="repos_insights_pages">热门页面</string>
+    <string name="repos_insights_pulse">最近 7 天</string>
+    <string name="repos_insights_merged">个已合并的拉取请求</string>
+    <string name="repos_insights_proposed">个新建且仍开放</string>
+    <string name="repos_insights_closed">个已关闭的议题</string>
+    <string name="repos_insights_opened">个新建且仍开放</string>
 </resources>

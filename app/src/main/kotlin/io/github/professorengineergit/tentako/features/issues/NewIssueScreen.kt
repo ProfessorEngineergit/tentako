@@ -331,7 +331,10 @@ private fun Chooser(repository: String, t: Templates, main: MainViewModel, onRet
             ListItem(
                 headlineContent = { Text(link.name) },
                 supportingContent = link.about.takeIf { it.isNotBlank() }?.let { { Text(it) } },
-                trailingContent = { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) },
+                trailingContent = {
+                    if (main.opensHere(link.url)) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                    else Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web))
+                },
                 colors = colors, modifier = Modifier.grouped(count - t.config.contactLinks.size + i, count).clickable { main.openLink(link.url) },
             )
         }

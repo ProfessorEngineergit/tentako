@@ -300,4 +300,21 @@
     <string name="feed_releases_empty_text">Đánh dấu sao các kho lưu trữ để xem phiên bản mới của chúng tại đây.</string>
     <string name="feed_releases_stable">Ổn định</string>
     <string name="feed_releases_pre">Với các bản phát hành trước</string>
+    <string name="people_stats_show">Hiển thị thống kê</string>
+    <string name="people_stats_last_year">12 tháng qua</string>
+    <string name="people_stats_current">Chuỗi hiện tại</string>
+    <string name="people_stats_active">Ngày hoạt động</string>
+    <string name="people_stats_activity">Loại đóng góp</string>
+    <string name="people_stats_commits">Commit</string>
+    <string name="people_stats_pulls">Pull request</string>
+    <string name="people_stats_reviews">Đánh giá</string>
+    <string name="people_stats_issues">Issue</string>
+    <string name="people_stats_months">Theo tháng</string>
+    <string name="people_stats_weekdays">Theo ngày trong tuần</string>
+    <plurals name="people_contributions_in">
+        <item quantity="other">%1$s đóng góp trong năm %2$d</item>
+    </plurals>
+    <plurals name="people_stats_hidden">
+        <item quantity="other">%1$s đóng góp khác trong kho lưu trữ riêng tư</item>
+    </plurals>
 </resources>

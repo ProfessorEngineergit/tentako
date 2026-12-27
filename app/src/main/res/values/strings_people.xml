@@ -318,4 +318,23 @@
     <string name="feed_releases_empty_text">Star repositories to see their new versions here.</string>
     <string name="feed_releases_stable">Stable</string>
     <string name="feed_releases_pre">With pre-releases</string>
+    <string name="people_stats_show">Show statistics</string>
+    <string name="people_stats_last_year">Last 12 months</string>
+    <string name="people_stats_current">Current streak</string>
+    <string name="people_stats_active">Active days</string>
+    <string name="people_stats_activity">What it was</string>
+    <string name="people_stats_commits">Commits</string>
+    <string name="people_stats_pulls">Pull requests</string>
+    <string name="people_stats_reviews">Reviews</string>
+    <string name="people_stats_issues">Issues</string>
+    <string name="people_stats_months">By month</string>
+    <string name="people_stats_weekdays">By weekday</string>
+    <plurals name="people_contributions_in">
+        <item quantity="one">%1$s contribution in %2$d</item>
+        <item quantity="other">%1$s contributions in %2$d</item>
+    </plurals>
+    <plurals name="people_stats_hidden">
+        <item quantity="one">%1$s more in private repositories</item>
+        <item quantity="other">%1$s more in private repositories</item>
+    </plurals>
 </resources>

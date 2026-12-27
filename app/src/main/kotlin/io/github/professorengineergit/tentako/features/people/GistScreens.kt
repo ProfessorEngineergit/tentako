@@ -483,8 +483,7 @@ private fun GistCommentItem(c: GistComment, mine: Boolean, gist: Gist, loader: L
                     fun entry(text: Int, color: Color = Color.Unspecified, action: () -> Unit) =
                         DropdownMenuItem(text = { Text(stringResource(text), color = color) }, onClick = { menu = false; action() })
                     if (!AppGraph.session.guest) entry(R.string.issues_quote_reply) {
-                        val before = AppGraph.drafts.get(tag)
-                        AppGraph.drafts.put(tag, (if (before.isBlank()) "" else before.trimEnd() + "\n\n") + IssueActions.quoted(Marked.partOf(c.body)))
+                        AppGraph.drafts.put(tag, IssueActions.withQuote(AppGraph.drafts.get(tag), IssueActions.quoted(Marked.partOf(c.body))))
                         reply()
                     }
                     entry(R.string.copy_text) { copyText(context, "comment", c.body) }
