@@ -39,13 +39,13 @@ fun ToTop(state: ScrollState, modifier: Modifier = Modifier) {
 
 @Composable
 fun ToTop(state: LazyListState, modifier: Modifier = Modifier, hidden: Boolean = false) {
+    val sizes = remember(state) { HashMap<Int, Int>() }
     val far by remember(state) {
         derivedStateOf {
             val info = state.layoutInfo
             val shown = info.visibleItemsInfo
-            // items above aren't measured, the visible ones are a good guess
-            val average = if (shown.isEmpty()) 0f else shown.sumOf { it.size }.toFloat() / shown.size
-            state.firstVisibleItemIndex * average + state.firstVisibleItemScrollOffset > info.viewportSize.height * SHOW_AFTER
+            shown.forEach { sizes[it.index] = it.size }
+            farDown(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, sizes, if (shown.isEmpty()) 0 else shown.sumOf { it.size } / shown.size, info.viewportSize.height * SHOW_AFTER)
         }
     }
     ToTop(far && !hidden, state, modifier) { state.scrollToItem(0) }
@@ -84,3 +84,11 @@ private suspend fun ScrollableState.glideToTop(page: Float) = scroll {
 
 /** screens per second */
 internal fun glideSpeed(seconds: Float): Float = 4f + 20f * seconds
+
+/** items above aren't measured any more. One that was seen has its [sizes], the others are guessed to be [usual] */
+internal fun farDown(first: Int, offset: Int, sizes: Map<Int, Int>, usual: Int, limit: Float): Boolean {
+    var above = offset
+    var i = first
+    while (above <= limit && i > 0) above += sizes[--i] ?: usual
+    return above > limit
+}

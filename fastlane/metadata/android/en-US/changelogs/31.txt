@@ -1,0 +1,9 @@
+– The update sheet no longer closes on its own
+– New discussions and gists keep a draft when you leave
+– Quote only the part you selected
+– Folded comments open where you stopped reading
+– Files from Actions download in the app
+– Releases: long notes are shortened, files can be filtered by type, and there is a button back to the top
+– Pasting several lines into a one-line field keeps all of them
+
+Thanks to lone-blank and WinterWolfVN.

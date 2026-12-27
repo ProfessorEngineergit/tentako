@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.layout.FlowRow
@@ -297,7 +298,7 @@ private fun RunFilters(state: RunsState, model: RunsViewModel) {
         AlertDialog(
             onDismissRequest = { branchDialog = false },
             title = { Text(stringResource(R.string.actions_filter_branch)) },
-            text = { OutlinedTextField(text, { text = it }, singleLine = true, label = { Text(stringResource(R.string.actions_branch_name)) }) },
+            text = { OutlinedTextField(text, { text = it.oneLine() }, singleLine = true, label = { Text(stringResource(R.string.actions_branch_name)) }) },
             confirmButton = {
                 TextButton(onClick = {
                     branchDialog = false

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.more
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.features.repos.rememberListStateOf
 import androidx.compose.foundation.layout.size
 import kotlinx.coroutines.launch
@@ -303,7 +304,7 @@ fun OfflineSearchScreen(repo: String, main: MainViewModel) {
     ScreenScaffold(stringResource(R.string.more_offline_search), main, subtitle = repo) { padding ->
         Column(Modifier.fillMaxSize().underBars(padding), horizontalAlignment = Alignment.CenterHorizontally) {
             OutlinedTextField(
-                words, { words = it }, Modifier.widthIn(max = ReadableWidth).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(focus),
+                words, { words = it.oneLine() }, Modifier.widthIn(max = ReadableWidth).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(focus),
                 placeholder = { Text(stringResource(R.string.more_find_hint)) }, singleLine = true, shape = CircleShape,
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = if (words.isEmpty()) null else ({ IconButton(onClick = { words = "" }) { Icon(TentakoIcons.Close, stringResource(R.string.clear)) } }),

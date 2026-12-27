@@ -6,6 +6,7 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.features.issues.MarkdownField
 import io.github.professorengineergit.tentako.ui.rememberConfirm
 import androidx.compose.foundation.selection.selectableGroup
@@ -154,7 +155,7 @@ fun MergeSheet(model: PullModel, state: PullState, onDismiss: () -> Unit) {
             }))
             AnimatedVisibility(method != MergeMethod.REBASE) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(titles[method.name] ?: usual?.title.orEmpty(), { type(PullModel.TITLE, it) }, label = { Text(stringResource(R.string.pulls_commit_title)) }, placeholder = { Text(stringResource(R.string.pulls_commit_message_default)) }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(titles[method.name] ?: usual?.title.orEmpty(), { type(PullModel.TITLE, it.oneLine()) }, label = { Text(stringResource(R.string.pulls_commit_title)) }, placeholder = { Text(stringResource(R.string.pulls_commit_message_default)) }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(
                         messages[method.name] ?: usual?.message.orEmpty(), { type(PullModel.MESSAGE, it) }, label = { Text(stringResource(R.string.pulls_commit_message)) },
                         placeholder = if (usual?.message.isNullOrBlank()) ({ Text(stringResource(R.string.pulls_commit_message_default)) }) else null, minLines = 3, maxLines = 8, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),

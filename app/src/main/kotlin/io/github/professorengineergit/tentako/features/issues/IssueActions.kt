@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Drafts
+import io.github.professorengineergit.tentako.ui.Marked
 import java.net.URLEncoder
 
 object IssueActions {
@@ -13,9 +14,9 @@ object IssueActions {
     /** key of the draft that just got a quote, its thread opens the comment box */
     val quoted = MutableStateFlow<String?>(null)
 
-    /** The comment box lives on the issue screen, so the text waits there as a draft. */
-    fun quote(repository: String, number: Int, body: String) {
-        val text = quoted(body)
+    /** Only the selected part of it, if there is one. The comment box lives on the issue screen, so the text waits there as a draft. */
+    fun quote(repository: String, number: Int, shown: String, written: String) {
+        val text = quoted(Marked.partOf(shown).takeIf { it != shown } ?: written)
         val key = Drafts.comment(repository, number)
         val draft = AppGraph.drafts.get(key)
         val joined = when {

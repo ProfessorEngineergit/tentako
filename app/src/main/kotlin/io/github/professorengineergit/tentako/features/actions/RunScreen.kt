@@ -82,6 +82,10 @@ import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.SectionHeader
 import io.github.professorengineergit.tentako.ui.StaleBanner
+import io.github.professorengineergit.tentako.features.repos.Downloads
+import io.github.professorengineergit.tentako.features.repos.RepoIcons
+import io.github.professorengineergit.tentako.ui.Snack
+import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
@@ -152,6 +156,7 @@ private sealed interface Confirm {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RunDetail(repository: String, runId: Long, attempt: Int?, main: MainViewModel, modifier: Modifier = Modifier, titled: Boolean = true, onDeleted: () -> Unit = {}) {
+    val context = LocalContext.current
     val model = runModel(repository, runId, attempt)
     val state by model.state.collectAsStateWithLifecycle()
     var confirm by rememberSaveable(stateSaver = Confirm.Saver) { mutableStateOf<Confirm?>(null) }
@@ -223,7 +228,10 @@ fun RunDetail(repository: String, runId: Long, attempt: Int?, main: MainViewMode
                     }
                     itemsIndexed(state.artifacts, key = { _, it -> "artifact:${it.id}" }) { i, artifact ->
                         Column(Modifier.grouped(i, state.artifacts.size)) {
-                            ArtifactRow(artifact) { main.webLink = "${Hosts.web}/$repository/actions/runs/${run.id}/artifacts/${artifact.id}" }
+                            ArtifactRow(artifact) {
+                                if (Downloads.artifact(context, repository, artifact.id, artifact.name)) Snacks.show(Snack(R.string.repos_snack_downloading, listOf(artifact.name)))
+                                else main.webLink = "${Hosts.web}/$repository/actions/runs/${run.id}/artifacts/${artifact.id}"
+                            }
                         }
                     }
                 }
@@ -586,7 +594,7 @@ private fun ArtifactRow(artifact: Artifact, onOpen: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant,
             )
         }
-        if (!artifact.expired) Icon(TentakoIcons.OpenInNew, stringResource(R.string.actions_download_on_web), Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+        if (!artifact.expired) Icon(RepoIcons.Download, stringResource(R.string.repos_download), Modifier.size(18.dp), tint = colors.onSurfaceVariant)
     }
 }
 

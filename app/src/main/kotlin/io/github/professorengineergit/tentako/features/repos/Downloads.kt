@@ -37,7 +37,7 @@ object Downloads {
                 val api = apiUrl(url)
                 val direct = if (api == null) null else redirect(api, accept, token)
                 val ok = when {
-                    direct != null -> start(context, direct, name, accept, null)
+                    direct != null -> start(context, direct, fileName(direct) ?: name, accept, null)
                     api != null -> start(context, api, name, accept, token)
                     else -> start(context, url, name, accept, null)
                 }
@@ -50,6 +50,12 @@ object Downloads {
             }
         }
         return true
+    }
+
+    /** a file an Actions run left behind. false: the browser has to do it */
+    fun artifact(context: Context, repo: String, id: Long, name: String): Boolean {
+        if (AppGraph.session.token == null || AppGraph.session.demo) return false
+        return enqueue(context, "${Hosts.api}/repos/$repo/actions/artifacts/$id/zip", "$name.zip", JSON)
     }
 
     private fun start(context: Context, url: String, name: String, accept: String, token: String?): Boolean {
@@ -117,6 +123,14 @@ object Downloads {
         return Triple("${p[0]}/${p[1]}", p.subList(4, p.size - 1).joinToString("/"), p.last())
     }
 
+    /** Actions can also keep a file as it is, then only the address says that it's no ZIP */
+    internal fun fileName(address: String): String? {
+        val query = runCatching { URI(address).rawQuery }.getOrNull() ?: return null
+        val header = query.split('&').firstOrNull { it.startsWith("rscd=") } ?: return null
+        val name = java.net.URLDecoder.decode(header.removePrefix("rscd="), "UTF-8").substringAfter("filename=\"", "").substringBefore('"')
+        return name.takeIf { it.isNotBlank() }?.let(::safeName)
+    }
+
     /** only what file systems forbid goes */
     internal fun safeName(name: String): String =
         name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trim().ifEmpty { "download" }
@@ -128,5 +142,6 @@ object Downloads {
         "${Hosts.api}/repos/$repo/contents/${RepoPaths.encodePath(path)}?ref=${java.net.URLEncoder.encode(ref, "UTF-8")}"
 
     const val RAW = "application/vnd.github.raw"
+    private const val JSON = "application/vnd.github+json"
     private const val OCTETS = "application/octet-stream"
 }

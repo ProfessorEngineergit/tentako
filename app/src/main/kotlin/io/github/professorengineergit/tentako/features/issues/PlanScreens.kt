@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -216,10 +217,10 @@ private fun LabelSheet(repository: String, label: LabelInfo?, all: List<LabelInf
         // as it will look
         LabelChip(name.ifBlank { stringResource(R.string.issues_label_name) }, color.takeIf(::isHexColor) ?: "888888")
         OutlinedTextField(
-            name, { name = it.take(50) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.issues_label_name)) }, isError = taken,
+            name, { name = it.oneLine().take(50) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.issues_label_name)) }, isError = taken,
             supportingText = if (taken) ({ Text(stringResource(R.string.issues_label_taken)) }) else null,
         )
-        OutlinedTextField(about, { about = it.take(100) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.issues_about)) }, maxLines = 3)
+        OutlinedTextField(about, { about = it.oneLine().take(100) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.issues_about)) }, maxLines = 3)
         FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             LabelColors.forEach { hex ->
                 val on = color.equals(hex, ignoreCase = true)
@@ -364,7 +365,7 @@ private fun MilestoneSheet(repository: String, milestone: MilestoneInfo?, all: L
         },
     ) {
         OutlinedTextField(
-            title, { title = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.issues_milestone_title)) }, isError = taken,
+            title, { title = it.oneLine() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.issues_milestone_title)) }, isError = taken,
             supportingText = if (taken) ({ Text(stringResource(R.string.issues_milestone_taken)) }) else null,
         )
         OutlinedTextField(about, { about = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.issues_about)) }, minLines = 2, maxLines = 6)

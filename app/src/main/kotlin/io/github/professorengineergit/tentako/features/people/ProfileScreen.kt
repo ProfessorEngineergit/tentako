@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.saveable.rememberSaveable
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.features.more.BlockDialog
@@ -42,6 +43,8 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.features.issues.IssueIcons
@@ -122,57 +125,61 @@ private fun ProfileBody(p: Profile, loader: Loader<Profile>, readme: Loader<Stri
     val pending = pendingWith(tag).lastOrNull { it.error == null }
     val following = pending?.let { it.method == "PUT" } ?: p.viewerIsFollowing
     val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
-    LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, contentPadding = listEnd()) {
-        item(key = "head") {
-            Column(readable.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ProfileHeader(p, main, showLogin = false, extraFollowers = if (following == p.viewerIsFollowing) 0 else if (following) 1 else -1)
-                if (!p.isOrganization && !p.isViewer && (p.viewerCanFollow || p.viewerIsFollowing || PeopleApi.demo)) FollowButton(p, following, loader)
-                FailedChanges(tag)
-            }
-        }
-        if (readme != null) item(key = "readme") { ReadmeSection(p.login, readme, readable) }
-        if (p.pinned.isNotEmpty()) {
-            item(key = "pinned") {
-                Column(readable) {
-                    SectionHeader(stringResource(R.string.people_pinned))
-                    PinnedCards(p.pinned, p.login, main, Modifier.padding(horizontal = 12.dp))
+    val list = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), list, horizontalAlignment = Alignment.CenterHorizontally, contentPadding = listEnd()) {
+            item(key = "head") {
+                Column(readable.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProfileHeader(p, main, showLogin = false, extraFollowers = if (following == p.viewerIsFollowing) 0 else if (following) 1 else -1)
+                    if (!p.isOrganization && !p.isViewer && (p.viewerCanFollow || p.viewerIsFollowing || PeopleApi.demo)) FollowButton(p, following, loader)
+                    FailedChanges(tag)
                 }
             }
-        } else if (p.popular.isNotEmpty()) {
-            // instead of pinned ones, as on github.com: together they show the same repositories twice
-            item(key = "popular") { Box(readable) { SectionHeader(stringResource(R.string.people_popular)) } }
-            itemsIndexed(p.popular, key = { _, it -> "popular:" + it.fullName }) { index, repo ->
-                Box(readable.grouped(index, p.popular.size)) { RepoRow(repo, main, owner = p.login) }
-            }
-        }
-        if (!p.isOrganization && options.showContributions) {
-            item(key = "contributions") {
-                ContributionSection(p.login) { graph ->
+            if (readme != null) item(key = "readme") { ReadmeSection(p.login, readme, readable) }
+            if (p.pinned.isNotEmpty()) {
+                item(key = "pinned") {
                     Column(readable) {
-                        SectionHeader(stringResource(R.string.people_contributions_title))
-                        Box(Modifier.padding(horizontal = 20.dp)) { graph() }
+                        SectionHeader(stringResource(R.string.people_pinned))
+                        PinnedCards(p.pinned, p.login, main, Modifier.padding(horizontal = 12.dp))
+                    }
+                }
+            } else if (p.popular.isNotEmpty()) {
+                // instead of pinned ones, as on github.com: together they show the same repositories twice
+                item(key = "popular") { Box(readable) { SectionHeader(stringResource(R.string.people_popular)) } }
+                itemsIndexed(p.popular, key = { _, it -> "popular:" + it.fullName }) { index, repo ->
+                    Box(readable.grouped(index, p.popular.size)) { RepoRow(repo, main, owner = p.login) }
+                }
+            }
+            if (!p.isOrganization && options.showContributions) {
+                item(key = "contributions") {
+                    ContributionSection(p.login) { graph ->
+                        Column(readable) {
+                            SectionHeader(stringResource(R.string.people_contributions_title))
+                            Box(Modifier.padding(horizontal = 20.dp)) { graph() }
+                        }
+                    }
+                }
+            }
+            if (!p.isOrganization) item(key = "orgs") { Box(readable) { OrganizationSection(p, p.isViewer, main) } }
+            item(key = "more") {
+                Column(readable) {
+                    SectionHeader(stringResource(R.string.people_more))
+                    GroupCard {
+                        LinkRow(stringResource(R.string.people_repositories), RepoIcons.Repo, p.repositoryCount) { main.navigate(PeopleFeature.screen("repos", p.login)) }
+                        if (!p.isViewer) LinkRow(stringResource(R.string.people_projects), IssueIcons.Project) { main.repos(listOf("projects", if (p.isOrganization) "org" else "user", p.login)) }
+                        if (p.isOrganization) {
+                            LinkRow(stringResource(R.string.people_people), TentakoIcons.Accounts) { main.navigate(PeopleFeature.screen("members", p.login)) }
+                            if (p.viewerIsMember) LinkRow(stringResource(R.string.people_teams), RepoIcons.People) { main.navigate(MoreFeature.screen("teams", p.login)) }
+                        } else {
+                            LinkRow(stringResource(R.string.people_starred), RepoIcons.Star, p.starredCount) { main.navigate(PeopleFeature.screen("starred", p.login)) }
+                            LinkRow(stringResource(R.string.people_gists), RepoIcons.Code, p.gistCount) { main.navigate(PeopleFeature.screen("gists", p.login)) }
+                            LinkRow(stringResource(R.string.people_achievements), PeopleIcons.Trophy, web = true) { main.webLink = "${Hosts.web}/${p.login}?tab=achievements" }
+                        }
                     }
                 }
             }
         }
-        if (!p.isOrganization) item(key = "orgs") { Box(readable) { OrganizationSection(p, p.isViewer, main) } }
-        item(key = "more") {
-            Column(readable) {
-                SectionHeader(stringResource(R.string.people_more))
-                GroupCard {
-                    LinkRow(stringResource(R.string.people_repositories), RepoIcons.Repo, p.repositoryCount) { main.navigate(PeopleFeature.screen("repos", p.login)) }
-                    if (!p.isViewer) LinkRow(stringResource(R.string.people_projects), IssueIcons.Project) { main.repos(listOf("projects", if (p.isOrganization) "org" else "user", p.login)) }
-                    if (p.isOrganization) {
-                        LinkRow(stringResource(R.string.people_people), TentakoIcons.Accounts) { main.navigate(PeopleFeature.screen("members", p.login)) }
-                        if (p.viewerIsMember) LinkRow(stringResource(R.string.people_teams), RepoIcons.People) { main.navigate(MoreFeature.screen("teams", p.login)) }
-                    } else {
-                        LinkRow(stringResource(R.string.people_starred), RepoIcons.Star, p.starredCount) { main.navigate(PeopleFeature.screen("starred", p.login)) }
-                        LinkRow(stringResource(R.string.people_gists), RepoIcons.Code, p.gistCount) { main.navigate(PeopleFeature.screen("gists", p.login)) }
-                        LinkRow(stringResource(R.string.people_achievements), PeopleIcons.Trophy, web = true) { main.webLink = "${Hosts.web}/${p.login}?tab=achievements" }
-                    }
-                }
-            }
-        }
+        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
     }
 }
 

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,7 +59,7 @@ fun IssuesSettingsScreen(main: MainViewModel) {
                 row {
                     var label by rememberSaveable { mutableStateOf(prefs.triageLabel) }
                     OutlinedTextField(
-                        value = label, onValueChange = { label = it; IssuesSettings.update { p -> p.copy(triageLabel = it.trim()) } },
+                        value = label, onValueChange = { label = it.oneLine(); IssuesSettings.update { p -> p.copy(triageLabel = label.trim()) } },
                         singleLine = true, label = { Text(stringResource(R.string.issues_settings_triage_label)) },
                         supportingText = { Text(stringResource(R.string.issues_settings_triage_label_help)) },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -84,7 +85,7 @@ fun IssuesHub(main: MainViewModel) {
     ScreenScaffold(stringResource(R.string.issues_title_list), main) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             OutlinedTextField(
-                value = repo, onValueChange = { repo = it }, singleLine = true,
+                value = repo, onValueChange = { repo = it.oneLine() }, singleLine = true,
                 label = { Text(stringResource(R.string.issues_repository)) }, placeholder = { Text("owner/repo") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { if (valid) main.navigate(IssuesFeature.screen(repo.trim(), "issues")) }),

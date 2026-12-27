@@ -6,6 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Rect
+import kotlinx.coroutines.launch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,12 +33,14 @@ import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
 import kotlin.math.min
 
-/** long content stops after [limit] with a button for the rest. A little more than that is shown whole. */
+/** long content stops after [limit] with a button for the rest. A little more than that is shown whole. Closing goes back to its start */
 @Composable
 fun Collapsible(limit: Dp, modifier: Modifier = Modifier, fade: Color = MaterialTheme.colorScheme.surface, content: @Composable () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     var long by rememberSaveable { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val start = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    Column(modifier.fillMaxWidth().bringIntoViewRequester(start), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth()) {
             Box(
                 Modifier.fillMaxWidth().animateContentSize().clipToBounds().layout { measurable, constraints ->
@@ -47,6 +55,9 @@ fun Collapsible(limit: Dp, modifier: Modifier = Modifier, fade: Color = Material
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Brush.verticalGradient(listOf(fade.copy(alpha = 0f), fade))))
             }
         }
-        if (long) TextButton(onClick = { open = !open }) { Text(stringResource(if (open) R.string.people_show_less else R.string.people_show_more)) }
+        if (long) TextButton(onClick = {
+            if (!open) open = true
+            else scope.launch { start.bringIntoView(Rect(0f, 0f, 1f, 1f)); open = false }
+        }) { Text(stringResource(if (open) R.string.people_show_less else R.string.people_show_more)) }
     }
 }

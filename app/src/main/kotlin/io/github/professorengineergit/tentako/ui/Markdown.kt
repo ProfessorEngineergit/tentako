@@ -33,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -57,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -214,10 +216,13 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier, repository: St
             }
         }
     }
+    val selection = rememberSelectionState()
+    LaunchedEffect(selection, markdown) { snapshotFlow { selection.selectedTexts.isNotEmpty() }.collect { if (it) Marked.set(markdown, selection) else Marked.gone(selection) } }
+    DisposableEffect(selection) { onDispose { Marked.gone(selection) } }
     // while a new text is still being read the old one stays, but not tappable
     val same = remember(blocks, ticks?.tasks) { ticks != null && sameBoxes(blocks, ticks.tasks) }
     val boxes = if (ticks != null && same) Boxes(ticks) else null
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides handler, LocalBoxes provides boxes) { SelectionContainer {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides handler, LocalBoxes provides boxes) { SelectionContainer(selection) {
         val only = blocks.singleOrNull() as? MdBlock.Text
         if (only != null) PlainMarkdown(only.markdown, modifier, TextAlign.Center.takeIf { only.center })
         else Blocks(blocks, options.diagramsOnTap, modifier, gradually = true)

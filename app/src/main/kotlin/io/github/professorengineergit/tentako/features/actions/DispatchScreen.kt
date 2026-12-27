@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.material.icons.filled.Search
 import io.github.professorengineergit.tentako.ui.PillField
 import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
@@ -321,7 +322,7 @@ private fun InputField(input: DispatchInput, value: String, problem: InputProble
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
         else -> OutlinedTextField(
-            value, onChange,
+            value, { onChange(it.oneLine()) },
             label = { Text(label) },
             // red only once something was typed, before that it is just a hint
             supportingText = (error.takeIf { touched } ?: help ?: error)?.let { { Text(it) } },

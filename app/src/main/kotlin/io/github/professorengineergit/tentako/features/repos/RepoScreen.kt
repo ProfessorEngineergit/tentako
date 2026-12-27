@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.features.people.PeopleDemo
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -769,7 +770,7 @@ private fun ForkDialog(repo: String, main: MainViewModel, onDismiss: () -> Unit)
                             }
                         }
                         OutlinedTextField(
-                            name, { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.repos_repo_name)) },
+                            name, { name = it.oneLine() }, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.repos_repo_name)) },
                             isError = !RepoNames.isValid(finalName), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
                             supportingText = if (finalName != name.trim() && RepoNames.isValid(finalName)) ({ Text(stringResource(R.string.repos_name_becomes, finalName)) }) else null,
                         )

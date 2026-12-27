@@ -147,7 +147,7 @@ fun CommentScreen(repository: String, number: Int, ref: String, mode: String?, m
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         ActionRow(TentakoIcons.Discussion, stringResource(R.string.issues_quote_reply)) {
-                            IssueActions.quote(repository, number, c.body)
+                            IssueActions.quote(repository, number, c.body, c.body)
                             main.back()
                         }
                         ActionRow(TentakoIcons.Copy, stringResource(R.string.issues_copy_text)) { copyText(c.body) }

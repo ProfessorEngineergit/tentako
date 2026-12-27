@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.TextRange
@@ -335,7 +336,7 @@ private fun FiltersSheet(scope: SearchScope, current: SearchFilters, onDismiss: 
             if (scope in LANGUAGE_SCOPES) {
                 Text(stringResource(R.string.repos_language), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 OutlinedTextField(
-                    draft.language, { draft = draft.copy(language = it) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    draft.language, { draft = draft.copy(language = it.oneLine()) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text(stringResource(R.string.repos_language_hint)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onApply(draft) }),

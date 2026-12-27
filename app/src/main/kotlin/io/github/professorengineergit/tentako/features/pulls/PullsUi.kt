@@ -6,6 +6,7 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.core.SavedFirst
 import io.github.professorengineergit.tentako.core.CheckState
 import io.github.professorengineergit.tentako.ui.TentakoLoader
@@ -319,7 +320,7 @@ fun Hint(text: String, modifier: Modifier = Modifier) = Text(
 @Composable
 fun SearchField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
     androidx.compose.material3.TextField(
-        query, onQuery, singleLine = true, modifier = modifier.fillMaxWidth(),
+        query, { onQuery(it.oneLine()) }, singleLine = true, modifier = modifier.fillMaxWidth(),
         shape = androidx.compose.material3.SearchBarDefaults.inputFieldShape,
         leadingIcon = { Icon(Icons.Filled.Search, null) },
         trailingIcon = {

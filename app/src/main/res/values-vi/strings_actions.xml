@@ -98,10 +98,9 @@
     <string name="actions_level_error">Lỗi</string>
     <string name="actions_level_warning">Cảnh báo</string>
     <string name="actions_level_notice">Thông báo</string>
-    <string name="actions_artifacts_note">Tải xuống các thành phần lạ trên web: GitHub chỉ phân phối chúng cho các trình duyệt đã đăng nhập hoặc dưới dạng zip cần mã thông báo của bạn.</string>
+    <string name="actions_artifacts_note">GitHub đóng gói chúng thành tệp ZIP. Tệp nằm trong thư mục tải xuống của bạn.</string>
     <string name="actions_artifact_expired">Đã hết hạn</string>
     <string name="actions_artifact_expires">Hết hạn %1$s</string>
-    <string name="actions_download_on_web">Tải xuống trên web</string>
     <string name="actions_log_running">Công việc này vẫn đang chạy</string>
     <string name="actions_log_running_text">GitHub chỉ đưa ra nhật ký sau khi công việc hoàn thành. Trang web hiển thị nó trực tiếp.</string>
     <string name="actions_log_empty">Nhật ký này trống</string>
