@@ -244,7 +244,7 @@ object PeopleDemo {
 
     val categories = listOf(
         DiscussionCategory("C1", "Announcements", ":mega:", false),
-        DiscussionCategory("C2", "Q&A", ":pray:", true),
+        DiscussionCategory("C2", "Q&A", ":pray:", true, "q-a"),
         DiscussionCategory("C3", "Ideas", ":bulb:", false),
         DiscussionCategory("C4", "Polls", ":bar_chart:", false),
     )
