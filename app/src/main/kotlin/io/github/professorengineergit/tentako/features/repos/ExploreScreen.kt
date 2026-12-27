@@ -132,6 +132,10 @@ fun ExploreScreen(main: MainViewModel) {
     fun search(q: String = query, s: SearchScope = scope) {
         val text = q.trim()
         if (text.isEmpty()) return
+        SearchQuery.link(text)?.let { url ->
+            query = ""
+            return main.openLink(url, here = true)
+        }
         ReposHistory.addSearch(s, text)
         main.repos(RepoPaths.search(s, text))
     }

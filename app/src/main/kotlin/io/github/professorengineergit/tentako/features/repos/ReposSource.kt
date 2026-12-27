@@ -427,7 +427,7 @@ object ReposSource {
             SearchScope.ISSUES -> api.read(path, refresh, parse = ReposJson::searchIssues)
             SearchScope.USERS -> api.read(path, refresh, parse = ReposJson::searchUsers)
             SearchScope.CODE -> api.read(path, refresh, accept = TEXT_MATCH, parse = ReposJson::searchCode)
-            SearchScope.COMMITS -> api.read(path, refresh, parse = ReposJson::searchCommits)
+            SearchScope.COMMITS -> api.read(path, refresh, parse = { ReposJson.searchCommits(it, written = sort == "author-date:desc") })
             SearchScope.DISCUSSIONS -> searchDiscussions(query, sort, page)
         }
     }

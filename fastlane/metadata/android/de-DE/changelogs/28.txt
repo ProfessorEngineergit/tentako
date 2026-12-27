@@ -1,0 +1,7 @@
+Füge einen GitHub-Link in die Suche unter Entdecken ein und Tentako öffnet die Seite: ein Repository, ein Issue, ein Release und mehr.
+
+Bei Commits steht jetzt wie auf github.com, wann sie übernommen wurden, nicht wann sie zuerst geschrieben wurden.
+
+Die Tableiste ist niedriger, wenn die Beschriftung ausgeblendet ist.
+
+Vorgeschlagen von PumpkinJui, Commit-Zeit gefunden von sivajipro.

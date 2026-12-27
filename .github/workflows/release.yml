@@ -13,6 +13,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -57,6 +59,12 @@ jobs:
           sign fdroid "tentako-$TAG.fdroid"
           sha256sum "tentako-$TAG.apk" > "tentako-$TAG.apk.sha256"
           rm release.jks
+      # gh attestation verify <file> --repo ProfessorEngineergit/tentako
+      - uses: actions/attest@v4
+        with:
+          subject-path: |
+            tentako-${{ env.TAG }}.apk
+            tentako-${{ env.TAG }}.fdroid
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

@@ -120,6 +120,11 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
     fun type(next: String) { typed = TextFieldValue(next, TextRange(next.length)) }
     fun search(kind: SearchScope = scope) {
         val next = typed.text.trim()
+        SearchQuery.link(next)?.let { url ->
+            focus.clearFocus()
+            type(text)
+            return main.openLink(url, here = true)
+        }
         if (next.isNotEmpty()) text = next
         scope = kind
         if (SearchQuery.lacksWords(text, kind)) return

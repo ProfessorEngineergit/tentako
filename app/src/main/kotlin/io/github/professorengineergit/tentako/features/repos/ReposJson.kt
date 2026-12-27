@@ -109,7 +109,7 @@ object ReposJson {
             authorName = d.commit.author?.name ?: d.author?.login ?: "?",
             authorLogin = d.author?.login,
             authorAvatar = d.author?.avatarUrl,
-            date = time(d.commit.author?.date) ?: time(d.commit.committer?.date) ?: 0,
+            date = time(d.commit.committer?.date) ?: time(d.commit.author?.date) ?: 0,
             verified = d.commit.verification?.verified == true,
         )
     }
@@ -210,7 +210,8 @@ object ReposJson {
 
     fun searchRepos(body: String): SearchPage<SearchHit> = search(body) { SearchHit.RepoHit(summary(json.decodeFromJsonElement(RepoDto.serializer(), it))) }
 
-    fun searchCommits(body: String): SearchPage<SearchHit> = search(body) { element ->
+    /** [written]: sorted by that date, so show it too */
+    fun searchCommits(body: String, written: Boolean = false): SearchPage<SearchHit> = search(body) { element ->
         val o = element.jsonObject
         val d = json.decodeFromJsonElement(CommitDto.serializer(), element)
         val repo = (o["repository"] as? JsonObject)?.get("full_name")?.jsonPrimitive?.contentOrNull ?: error("no repository")
@@ -219,7 +220,7 @@ object ReposJson {
             CommitItem(
                 sha = d.sha, message = d.commit.message, authorName = d.commit.author?.name ?: d.author?.login ?: "?",
                 authorLogin = d.author?.login, authorAvatar = d.author?.avatarUrl,
-                date = time(d.commit.author?.date) ?: time(d.commit.committer?.date) ?: 0, verified = d.commit.verification?.verified == true,
+                date = time(d.commit.author?.date.takeIf { written }) ?: time(d.commit.committer?.date) ?: time(d.commit.author?.date) ?: 0, verified = d.commit.verification?.verified == true,
             ),
         )
     }

@@ -50,6 +50,13 @@ object SearchQuery {
     /** GitHub looks through code only for words, a place alone is refused */
     fun lacksWords(text: String, scope: SearchScope): Boolean = text.isBlank() || (scope == SearchScope.CODE && text.replace(place, " ").isBlank())
 
+    /** a pasted link is opened, not searched for */
+    fun link(text: String): String? {
+        val typed = text.trim()
+        val address = Regex("(https?://)?((www\\.|gist\\.)?github\\.com|${Regex.escape(Hosts.webHost)})/\\S+", RegexOption.IGNORE_CASE)
+        return if (address.matches(typed)) "https://" + typed.replace(Regex("^https?://", RegexOption.IGNORE_CASE), "") else null
+    }
+
     /** for "open on the web" */
     fun webUrl(query: String, scope: SearchScope): String {
         val type = when (scope) {
