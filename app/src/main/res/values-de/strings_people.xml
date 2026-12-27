@@ -318,4 +318,23 @@
     <string name="feed_releases_empty_text">Gib Repositorys einen Stern, dann siehst du ihre neuen Versionen hier.</string>
     <string name="feed_releases_stable">Stabil</string>
     <string name="feed_releases_pre">Mit Vorabversionen</string>
+    <string name="people_stats_show">Statistiken zeigen</string>
+    <string name="people_stats_last_year">Letzte 12 Monate</string>
+    <string name="people_stats_current">Aktuelle Serie</string>
+    <string name="people_stats_active">Aktive Tage</string>
+    <string name="people_stats_activity">Was es war</string>
+    <string name="people_stats_commits">Commits</string>
+    <string name="people_stats_pulls">Pull Requests</string>
+    <string name="people_stats_reviews">Reviews</string>
+    <string name="people_stats_issues">Issues</string>
+    <string name="people_stats_months">Nach Monat</string>
+    <string name="people_stats_weekdays">Nach Wochentag</string>
+    <plurals name="people_contributions_in">
+        <item quantity="one">%1$s Beitrag in %2$d</item>
+        <item quantity="other">%1$s Beiträge in %2$d</item>
+    </plurals>
+    <plurals name="people_stats_hidden">
+        <item quantity="one">%1$s weiterer in privaten Repositorys</item>
+        <item quantity="other">%1$s weitere in privaten Repositorys</item>
+    </plurals>
 </resources>

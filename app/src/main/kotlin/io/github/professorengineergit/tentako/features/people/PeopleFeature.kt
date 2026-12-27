@@ -12,7 +12,7 @@ import io.github.professorengineergit.tentako.features.recap.RecapScreen
 /**
   * "You" tab and people stuff: profiles, orgs, gists, discussions, rich Markdown options.
  *
- * Paths: `[]` You, `["user", login]`, `["org", login]`, `["edit"]`, `["recap"]`, `["repos"(, login)]`,
+ * Paths: `[]` You, `["user", login]`, `["org", login]`, `["edit"]`, `["recap"]`, `["stats"(, login)]`, `["repos"(, login)]`,
  * `["starred"(, login)]`, `["followers"(, login)]`, `["following"(, login)]`, `["orgs"(, login)]`,
  * `["members", org]`, `["gists"(, login)]`, `["gist-new"]`, `["gist", id(, "edit" | "revisions" | "rev", sha)]`,
  * `["discussions"]`, `["owner/repo", "discussions"(, number(, comment) | "new"(, "category=ideas", "title=…", "body=…") | "category", slug)]`,
@@ -33,6 +33,7 @@ object PeopleFeature : Feature {
             first == "org" && second != null -> ProfileScreen(second, main)
             first == "edit" -> EditProfileScreen(main)
             first == "recap" -> RecapScreen(main)
+            first == "stats" -> ContributionStatsScreen(second, main)
             first == "feed" -> FeedScreen(main)
             first == "repos" -> RepoListScreen(RepoList.REPOS, second, main)
             // your own stars have lists and search

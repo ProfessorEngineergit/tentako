@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import io.github.professorengineergit.tentako.core.Hosts
+import io.github.professorengineergit.tentako.core.Loaded
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -587,7 +588,20 @@ private fun NewBranchDialog(repo: String, branches: List<Branch>, default: Strin
 
 @Composable
 fun PeopleScreen(repo: String, section: RepoSection, main: MainViewModel) {
-    val model: PagedModel<Person> = viewModel(key = "repos:people:$repo:${section.key}") { PagedModel { p, r -> if (section == RepoSection.CONTRIBUTORS) ReposSource.contributors(repo, p, r) else ReposSource.people(repo, section, p, r).chunk() } }
+    // without an account GitHub only gives the oldest first
+    val sortable = section == RepoSection.STARGAZERS && !AppGraph.session.guest
+    var oldest by rememberSaveable { mutableStateOf(false) }
+    val newest = sortable && !oldest
+    val model: PagedModel<Person> = viewModel(key = "repos:people:$repo:${section.key}:$newest") {
+        val after = HashMap<Int, String?>()
+        PagedModel { p, r ->
+            when {
+                newest && !ReposSource.demo -> ReposSource.newestStargazers(repo, after[p]).let { (chunk, next) -> after[p + 1] = next; chunk }
+                section == RepoSection.CONTRIBUTORS -> ReposSource.contributors(repo, p, r)
+                else -> ReposSource.people(repo, section, p, r).chunk().let { if (newest) Loaded(Chunk(it.value.items.reversed()), it.fetchedAt, it.stale) else it }
+            }
+        }
+    }
     val title = when (section) {
         RepoSection.FORKS -> R.string.repos_forks
         RepoSection.STARGAZERS -> R.string.repos_stargazers
@@ -601,11 +615,16 @@ fun PeopleScreen(repo: String, section: RepoSection, main: MainViewModel) {
         RepoSection.WATCHERS -> RepoIcons.Eye
         else -> RepoIcons.People
     }
-    ScreenScaffold(stringResource(title), main, subtitle = repo, actions = { WebMenu(main, web) }) { padding ->
+    ScreenScaffold(stringResource(title), main, subtitle = repo, actions = {
+        WebMenu(main, web, extra = { close ->
+            if (sortable) ReposMenuItem(if (oldest) R.string.repos_newest_first else R.string.repos_oldest_first) { close(); oldest = !oldest }
+        })
+    }) { padding ->
         PagedList(model, stringResource(R.string.repos_none_yet), Modifier.underBars(padding), key = { it.login }, icon = icon, onWeb = { main.webLink = web }) { person ->
             val detail = when (section) {
                 RepoSection.CONTRIBUTORS -> person.contributions?.let { pluralStringResource(R.plurals.repos_contributions, it, it) }
                 RepoSection.FORKS -> person.contributions?.let { stringResource(R.string.repos_count_stars, compactCount(it)) }
+                RepoSection.STARGAZERS -> person.since?.let { timeText(it) }
                 else -> null
             }
             PersonRow(person, detail) {

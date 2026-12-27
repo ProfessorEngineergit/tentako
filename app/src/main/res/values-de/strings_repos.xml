@@ -577,4 +577,15 @@
     <string name="repos_in_lists">In %1$s</string>
     <string name="repos_stars_unlisted">Ohne Liste</string>
     <string name="repos_stars_all_listed">Alle deine Sterne sind in einer Liste</string>
+    <string name="repos_newest_first">Neueste zuerst</string>
+    <string name="repos_oldest_first">Älteste zuerst</string>
+    <string name="repos_insights_code">Codezeilen</string>
+    <string name="repos_insights_hours">Wann committet wird</string>
+    <string name="repos_insights_sources">Woher Besucher kommen</string>
+    <string name="repos_insights_pages">Beliebte Seiten</string>
+    <string name="repos_insights_pulse">Letzte 7 Tage</string>
+    <string name="repos_insights_merged">gemergte Pull Requests</string>
+    <string name="repos_insights_proposed">neu, noch offen</string>
+    <string name="repos_insights_closed">geschlossene Issues</string>
+    <string name="repos_insights_opened">neu, noch offen</string>
 </resources>

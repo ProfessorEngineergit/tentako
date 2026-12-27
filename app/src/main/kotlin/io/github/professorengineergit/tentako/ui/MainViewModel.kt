@@ -281,6 +281,12 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
     }
 
     /** github.com pages that are tabs here. with a search in the link it is not the plain page */
+    /** false: [openLink] leaves for the browser */
+    fun opensHere(url: String): Boolean {
+        val native = graph.settings.value.linksInApp
+        return tabOf(url, native) != null || (native && (GitHubLinks.route(url) is Destination.Thread || featureRoute(url, native) != null))
+    }
+
     private fun tabOf(url: String, native: Boolean): Route? {
         val path = listOf(Hosts.web, "https://www.github.com", "https://github.com").firstOrNull { url.startsWith("$it/") }?.let { url.removePrefix("$it/").trimEnd('/') }
         return when {

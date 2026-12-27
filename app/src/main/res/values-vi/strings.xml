@@ -396,4 +396,8 @@
     <string name="snack_sending_reopen">Đang gửi nhận xét và mở lại…</string>
     <string name="selected_of">%1$d trong số %2$d</string>
     <string name="live_run_result_channel">Chạy xong</string>
+    <string name="snooze_news">Cho đến khi có hoạt động mới</string>
+    <string name="snooze_news_text">Không chiếm chỗ, nhưng chưa xong</string>
+    <string name="snooze_back_news">Quay lại khi có hoạt động mới</string>
+    <string name="snack_snoozed_news">Đã tạm ẩn cho đến khi có hoạt động mới</string>
 </resources>

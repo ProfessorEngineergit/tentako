@@ -188,6 +188,23 @@ object ReposJson {
     /** list shows the owners */
     fun forks(body: String): List<RepoSummary> = repos(body)
 
+    fun stargazers(body: String): List<Person> = json.decodeFromString<List<StarDto>>(list(body)).mapNotNull { s -> s.user?.let { person(it).copy(since = time(s.at)) } }
+
+    /** and where the next page starts */
+    fun newestStargazers(body: String): Pair<List<Person>, String?> {
+        val stars = json.decodeFromString<StarsDto>(body).data?.repository?.stargazers ?: return emptyList<Person>() to null
+        return stars.edges.map { Person(it.node.login, it.node.avatarUrl, since = time(it.at)) } to stars.pageInfo.endCursor.takeIf { stars.pageInfo.hasNextPage }
+    }
+
+    @Serializable private data class StarDto(@SerialName("starred_at") val at: String? = null, val user: UserDto? = null)
+    @Serializable private data class StarsDto(val data: StarsData? = null)
+    @Serializable private data class StarsData(val repository: StarsRepo? = null)
+    @Serializable private data class StarsRepo(val stargazers: StarsPage)
+    @Serializable private data class StarsPage(val pageInfo: StarsInfo, val edges: List<StarEdge> = emptyList())
+    @Serializable private data class StarsInfo(val hasNextPage: Boolean = false, val endCursor: String? = null)
+    @Serializable private data class StarEdge(@SerialName("starredAt") val at: String? = null, val node: StarUser)
+    @Serializable private data class StarUser(val login: String, val avatarUrl: String? = null)
+
     private fun person(d: UserDto) = Person(d.login, d.avatarUrl, d.type == "Organization", d.contributions)
 
     fun pulls(body: String): List<PullItem> = json.decodeFromString<List<PullDto>>(body).map { d ->

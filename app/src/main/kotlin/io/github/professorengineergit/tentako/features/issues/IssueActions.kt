@@ -11,6 +11,23 @@ object IssueActions {
     /** like GitHub's "Quote reply" */
     fun quoted(text: String): String = text.trim().lines().joinToString("\n") { if (it.isEmpty()) ">" else "> $it" } + "\n\n"
 
+    /** the same quote again only leads back to the draft */
+    fun withQuote(draft: String, quote: String): String {
+        if (draft.isBlank()) return quote
+        return if (quote.trim() in quotesIn(draft)) draft else draft.trimEnd() + "\n\n" + quote
+    }
+
+    private fun quotesIn(text: String): List<String> {
+        val blocks = mutableListOf<MutableList<String>>()
+        var inside = false
+        for (line in text.lines()) {
+            val quoted = line.startsWith(">")
+            if (quoted && inside) blocks.last() += line else if (quoted) blocks += mutableListOf(line)
+            inside = quoted
+        }
+        return blocks.map { it.joinToString("\n").trim() }
+    }
+
     /** key of the draft that just got a quote, its thread opens the comment box */
     val quoted = MutableStateFlow<String?>(null)
 
@@ -18,14 +35,7 @@ object IssueActions {
     fun quote(repository: String, number: Int, shown: String, written: String) {
         val text = quoted(Marked.partOf(shown).takeIf { it != shown } ?: written)
         val key = Drafts.comment(repository, number)
-        val draft = AppGraph.drafts.get(key)
-        val joined = when {
-            draft.isBlank() -> text
-            draft.endsWith("\n\n") -> draft + text
-            draft.endsWith("\n") -> draft + "\n" + text
-            else -> draft + "\n\n" + text
-        }
-        AppGraph.drafts.put(key, joined)
+        AppGraph.drafts.put(key, withQuote(AppGraph.drafts.get(key), text))
         quoted.value = key
     }
 

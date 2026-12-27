@@ -51,6 +51,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
@@ -132,7 +133,7 @@ fun DiscussionScreen(repository: String, number: Int, main: MainViewModel, comme
                 }
             }
         },
-        bottomBar = { if (discussion != null) CommentBar(discussion, PeopleDrafts.comment(tag, null)) { writing = Writing() } },
+        bottomBar = { if (discussion != null) CommentBar(discussion, tag) { writing = it } },
     ) { padding ->
         LoadedBody(loader, main, webUrl, Modifier.padding(padding)) { d -> DiscussionBody(discussion ?: d, own, tag, main, comment, state.loaded?.fetchedAt, ::send) { writing = it } }
     }
@@ -202,20 +203,37 @@ private fun Discussion.all() = comments.flatMap { listOf(it) + it.replies }
 private val Discussion.readOnly get() = locked && !canWrite
 
 @Composable
-private fun CommentBar(d: Discussion, draftKey: String, write: () -> Unit) {
+private fun CommentBar(d: Discussion, tag: String, write: (Writing) -> Unit) {
     val changes by AppGraph.drafts.changes.collectAsStateWithLifecycle()
-    val draft = remember(changes, draftKey) { AppGraph.drafts.get(draftKey).isNotBlank() }
+    val draft = remember(changes, tag) { AppGraph.drafts.get(PeopleDrafts.comment(tag, null)).isNotBlank() }
+    // a quote waits as a reply to its comment, which may be far away by now
+    val reply = remember(changes, tag, d.comments) { d.comments.lastOrNull { AppGraph.drafts.get(PeopleDrafts.comment(tag, it.id)).isNotBlank() } }
     Surface(tonalElevation = 3.dp, modifier = Modifier.navigationBarsPadding()) {
         if (d.readOnly) Text(
             stringResource(R.string.issues_locked_notice), Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        else Row(Modifier.fillMaxWidth().clickable(onClick = write).padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(if (draft) R.string.continue_draft else R.string.write_comment), modifier = Modifier.weight(1f),
-                color = if (draft) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Icon(Icons.AutoMirrored.Filled.Send, null, tint = MaterialTheme.colorScheme.primary)
+        else Column {
+            if (reply != null) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { write(Writing(reply.id, reply.author)) }.padding(horizontal = 20.dp, vertical = 12.dp),
+                    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.continue_draft), color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.people_replying_to, reply.author), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Outlined.Edit, null, tint = MaterialTheme.colorScheme.primary)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            Row(Modifier.fillMaxWidth().clickable { write(Writing()) }.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(if (draft) R.string.continue_draft else R.string.write_comment), modifier = Modifier.weight(1f),
+                    color = if (draft) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Icon(Icons.AutoMirrored.Filled.Send, null, tint = MaterialTheme.colorScheme.primary)
+            }
         }
     }
 }
@@ -258,6 +276,8 @@ private fun DiscussionBody(d: Discussion, own: List<Outbox.Pending>, tag: String
         }
     }
     val comments = rememberCommentList(list)
+    val changes by AppGraph.drafts.changes.collectAsStateWithLifecycle()
+    val drafted = remember(changes, tag, d.comments) { d.comments.filter { AppGraph.drafts.get(PeopleDrafts.comment(tag, it.id)).isNotBlank() }.mapTo(HashSet()) { it.id } }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().then(comments.viewport), state = list, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "head", contentType = "head") {
@@ -268,13 +288,13 @@ private fun DiscussionBody(d: Discussion, own: List<Outbox.Pending>, tag: String
             }
             d.comments.forEachIndexed { index, c ->
                 if (d.missing > 0 && index == d.gap) item(key = "gap", contentType = "more") { MoreOnWeb(R.plurals.people_more_comments, d.missing, readable) { main.webLink = d.url } }
-                item(key = c.id, contentType = "comment") { Box(readable) { CommentItem(c, d, c, rememberLongComment(comments, c.id), send, write) } }
-                items(c.replies, key = { it.id }, contentType = { "comment" }) { r -> Box(readable) { CommentItem(r, d, c, rememberLongComment(comments, r.id), send, write) } }
+                item(key = c.id, contentType = "comment") { Box(readable) { CommentItem(c, d, c, rememberLongComment(comments, c.id), tag, send, write) } }
+                items(c.replies, key = { it.id }, contentType = { "comment" }) { r -> Box(readable) { CommentItem(r, d, c, rememberLongComment(comments, r.id), tag, send, write) } }
                 items(waiting.filter { it.second["replyToId"] == c.id }, key = { it.first.id }, contentType = { "waiting" }) { (p, m) -> Box(readable) { PendingNote(p, m["body"].orEmpty(), d.repository, 1) } }
                 item(key = "end:${c.id}", contentType = "end") {
                     Column(readable) {
                         if (c.moreReplies > 0) MoreOnWeb(R.plurals.people_more_replies, c.moreReplies, Modifier.padding(start = 32.dp)) { main.webLink = c.url ?: d.url }
-                        if (!d.readOnly) TextButton(onClick = { write(Writing(c.id, c.author)) }, modifier = Modifier.padding(start = 44.dp)) { Text(stringResource(R.string.people_reply)) }
+                        if (!d.readOnly) TextButton(onClick = { write(Writing(c.id, c.author)) }, modifier = Modifier.padding(start = 44.dp)) { Text(stringResource(if (c.id in drafted) R.string.continue_draft else R.string.people_reply)) }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
@@ -360,7 +380,7 @@ private fun PendingNote(item: Outbox.Pending, text: String, repository: String, 
 /** [parent] is [c] itself for a comment, for a reply the comment above it: GitHub has one level only */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CommentItem(c: DiscussionComment, d: Discussion, parent: DiscussionComment, long: LongComment, send: Send, write: (Writing) -> Unit) {
+private fun CommentItem(c: DiscussionComment, d: Discussion, parent: DiscussionComment, long: LongComment, tag: String, send: Send, write: (Writing) -> Unit) {
     val answerColor = LocalStateColors.current.open
     val reply = c.id != parent.id
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -383,7 +403,7 @@ private fun CommentItem(c: DiscussionComment, d: Discussion, parent: DiscussionC
                 }
             }
             if (foldable) FoldButton(long)
-            CommentMenu(c, d, parent, send, write)
+            CommentMenu(c, d, parent, tag, send, write)
         }
         if (foldable && long.folded) return@Column
         if (c.isAnswer) HorizontalDivider(side.padding(end = 12.dp), thickness = 2.dp, color = answerColor)
@@ -392,7 +412,7 @@ private fun CommentItem(c: DiscussionComment, d: Discussion, parent: DiscussionC
             TextButton(onClick = { open = !open }) { Text(stringResource(if (open) R.string.issues_hide_again else R.string.issues_show_hidden)) }
         }
         if (c.hidden == null || open) {
-            val save = remember(c.id) { { body: String, _: String? -> sendTick(PeopleBodies.editComment(c.id, body), "discussion:${d.repository}#${d.number}", R.string.issues_snack_comment_saved, send) } }
+            val save = remember(c.id, tag) { { body: String, _: String? -> sendTick(PeopleBodies.editComment(c.id, body), tag, R.string.issues_snack_comment_saved, send) } }
             Box(side.padding(end = 12.dp)) { MarkdownText(c.body, repository = d.repository, ticks = rememberTextTicks(c.id, c.body, c.viewerCanUpdate, save)) }
             FlowRow(side, itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!reply) Upvote(c.upvotes, c.viewerHasUpvoted, c.viewerCanUpvote) { vote(c.id, it, send) }
@@ -412,9 +432,8 @@ private fun CommentItem(c: DiscussionComment, d: Discussion, parent: DiscussionC
 }
 
 @Composable
-private fun CommentMenu(c: DiscussionComment, d: Discussion, parent: DiscussionComment, send: Send, write: (Writing) -> Unit) {
+private fun CommentMenu(c: DiscussionComment, d: Discussion, parent: DiscussionComment, tag: String, send: Send, write: (Writing) -> Unit) {
     val context = LocalContext.current
-    val tag = "discussion:${d.repository}#${d.number}"
     var menu by remember { mutableStateOf(false) }
     var confirm by rememberSaveable(c.id) { mutableStateOf(false) }
     Box {
@@ -425,8 +444,7 @@ private fun CommentMenu(c: DiscussionComment, d: Discussion, parent: DiscussionC
                 DropdownMenuItem(text = { Text(stringResource(text), color = color) }, onClick = { menu = false; action() })
             if (!d.readOnly) entry(R.string.issues_quote_reply) {
                 val key = PeopleDrafts.comment(tag, parent.id)
-                val before = AppGraph.drafts.get(key)
-                AppGraph.drafts.put(key, (if (before.isBlank()) "" else before.trimEnd() + "\n\n") + IssueActions.quoted(Marked.partOf(c.body)))
+                AppGraph.drafts.put(key, IssueActions.withQuote(AppGraph.drafts.get(key), IssueActions.quoted(Marked.partOf(c.body))))
                 write(Writing(parent.id, parent.author))
             }
             entry(R.string.copy_text) { copyText(context, "comment", c.body) }

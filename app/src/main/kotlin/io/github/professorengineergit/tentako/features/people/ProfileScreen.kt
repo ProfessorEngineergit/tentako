@@ -152,7 +152,7 @@ private fun ProfileBody(p: Profile, loader: Loader<Profile>, readme: Loader<Stri
             }
             if (!p.isOrganization && options.showContributions) {
                 item(key = "contributions") {
-                    ContributionSection(p.login) { graph ->
+                    ContributionSection(p.login, main) { graph ->
                         Column(readable) {
                             SectionHeader(stringResource(R.string.people_contributions_title))
                             Box(Modifier.padding(horizontal = 20.dp)) { graph() }

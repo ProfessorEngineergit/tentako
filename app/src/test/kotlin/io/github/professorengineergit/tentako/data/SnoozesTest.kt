@@ -71,4 +71,13 @@ class SnoozesTest {
         now = 5_001
         assertFalse(s.isSnoozed(thread("old")))
     }
+
+    @Test fun withoutATimeOnlyNewActivityBringsItBack() {
+        snoozes().snooze(thread("quiet"), Snoozes.UNTIL_NEWS)
+        now = 1_000L * 60 * 60 * 24 * 3650
+        val s = snoozes()
+        s.prune(listOf(thread("quiet")), complete = setOf("ann"))
+        assertTrue(s.isSnoozed(thread("quiet")))
+        assertFalse(s.isSnoozed(thread("quiet", at = 11)))
+    }
 }

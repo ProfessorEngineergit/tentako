@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.Snoozes
 import io.github.professorengineergit.tentako.data.WinterEffect
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -474,7 +475,7 @@ private fun NotificationRow(item: Notification, highlighted: Boolean, onOpen: ()
                 maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
             )
             if (snoozedUntil != null) Text(
-                stringResource(R.string.snooze_back, backAt(LocalContext.current, snoozedUntil)), style = MaterialTheme.typography.labelSmall, color = colors.primary,
+                if (snoozedUntil == Snoozes.UNTIL_NEWS) stringResource(R.string.snooze_back_news) else stringResource(R.string.snooze_back, backAt(LocalContext.current, snoozedUntil)), style = MaterialTheme.typography.labelSmall, color = colors.primary,
             )
             else if (!compact) {
                 Text(
@@ -502,6 +503,7 @@ internal fun SnoozeSheet(onDismiss: () -> Unit, onPick: (Long) -> Unit) {
         if (now.isBefore(evening.minusHours(1))) add(R.string.snooze_evening to at(evening))
         add(R.string.snooze_tomorrow to at(now.plusDays(1).with(LocalTime.of(8, 0))))
         add(R.string.snooze_monday to at(now.with(TemporalAdjusters.next(DayOfWeek.MONDAY)).with(LocalTime.of(8, 0))))
+        add(R.string.snooze_news to Snoozes.UNTIL_NEWS)
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -509,7 +511,12 @@ internal fun SnoozeSheet(onDismiss: () -> Unit, onPick: (Long) -> Unit) {
             options.forEach { (label, until) ->
                 ListItem(
                     headlineContent = { Text(stringResource(label)) },
-                    supportingContent = { Text(formatTime(androidx.compose.ui.platform.LocalContext.current, until, io.github.professorengineergit.tentako.data.DateStyle.EXACT)) },
+                    supportingContent = {
+                        Text(
+                            if (until == Snoozes.UNTIL_NEWS) stringResource(R.string.snooze_news_text)
+                            else formatTime(androidx.compose.ui.platform.LocalContext.current, until, io.github.professorengineergit.tentako.data.DateStyle.EXACT),
+                        )
+                    },
                     leadingContent = { Icon(TentakoIcons.Snooze, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable { onPick(until) },

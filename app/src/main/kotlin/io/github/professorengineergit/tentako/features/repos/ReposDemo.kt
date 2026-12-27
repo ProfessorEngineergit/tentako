@@ -184,6 +184,8 @@ object ReposDemo {
 
     fun people(): List<Person> = listOf(Person("coral", null, contributions = 412), Person("drift", null, contributions = 87), Person("dependabot[bot]", null, contributions = 31), Person("example", null, isOrganization = true))
 
+    fun stargazers(): List<Person> = people().filter { !it.isOrganization && !isBot(it.login) }.mapIndexed { i, p -> p.copy(contributions = null, since = ago(200 - i * 170)) }
+
     fun pulls(state: String): List<PullItem> = listOf(
         PullItem(42, "Render SVG images in markdown", ItemState.OPEN, "coral", ago(1), false),
         PullItem(57, "Bump coil to 3.7.0", ItemState.MERGED, "dependabot[bot]", ago(40), false),

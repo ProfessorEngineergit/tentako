@@ -564,4 +564,15 @@
     <string name="repos_in_lists">Ở %1$s</string>
     <string name="repos_stars_unlisted">Không có trong danh sách</string>
     <string name="repos_stars_all_listed">Tất cả các ngôi sao của bạn đều có trong một danh sách</string>
+    <string name="repos_newest_first">Mới nhất trước</string>
+    <string name="repos_oldest_first">Cũ nhất trước</string>
+    <string name="repos_insights_code">Số dòng mã</string>
+    <string name="repos_insights_hours">Thời điểm commit</string>
+    <string name="repos_insights_sources">Nguồn khách truy cập</string>
+    <string name="repos_insights_pages">Trang phổ biến</string>
+    <string name="repos_insights_pulse">7 ngày qua</string>
+    <string name="repos_insights_merged">pull request đã hợp nhất</string>
+    <string name="repos_insights_proposed">mới, còn mở</string>
+    <string name="repos_insights_closed">issue đã đóng</string>
+    <string name="repos_insights_opened">mới, còn mở</string>
 </resources>

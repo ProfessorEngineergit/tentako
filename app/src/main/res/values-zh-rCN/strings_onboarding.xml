@@ -60,4 +60,9 @@
     <string name="onb_load">从文件加载设置</string>
     <string name="signin_browser_why">GitHub 页面请求的权限较多，因为私有仓库和通知没有更小的权限可选。Tentako 只执行你点按的操作。</string>
     <string name="signin_other_account">浏览器中必须以另一个账户登录 GitHub，否则添加的仍是当前账户。</string>
+    <string name="news_stats_title">人人都有统计</string>
+    <string name="news_stats_text">连续天数、语言、最活跃的日子等等：在任意个人资料上点按贡献图即可查看。</string>
+    <string name="news_stats_open">查看我的统计</string>
+    <string name="news_insights_title">仓库洞察</string>
+    <string name="news_insights_text">代码行数、提交时间、最近 7 天的动态，自己的仓库还能看到访客来源。在任意仓库中打开“洞察”即可。</string>
 </resources>
