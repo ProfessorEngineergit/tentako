@@ -60,6 +60,12 @@ class PeopleRoutesTest {
         assertEquals(listOf("octo/repo", "discussions", "42", "123"), linked("discussioncomment-123"))
         assertEquals(listOf("octo/repo", "discussions", "42"), linked("discussion-42"))
         assertNull(route("octo", "repo", "discussions", "categories"))
+        assertEquals(listOf("octo/repo", "discussions", "new"), route("octo", "repo", "discussions", "new"))
+        assertEquals(
+            listOf("octo/repo", "discussions", "new", "category=ideas", "title=a b"),
+            route("octo", "repo", "discussions", "new", query = mapOf("category" to "ideas", "title" to "a+b", "?" to "category=ideas&title=a+b")),
+        )
+        assertEquals(listOf("octo/repo", "discussions", "category", "q-a"), route("octo", "repo", "discussions", "categories", "q-a"))
         assertNull(route("octo", "repo", "discussions", "0"))
         assertNull(route("octo", "repo", "issues"))
         assertNull(route("octo", "repo"))

@@ -51,7 +51,14 @@ object PeopleRoutes {
                 val number = parts[3].toIntOrNull()
                 if (parts[2] == "discussions" && number != null && number > 0 && GitHubLinks.isRepository(repository)) {
                     listOf(repository, "discussions", number.toString()) + listOfNotNull(query["#"]?.let(discussionComment::matchEntire)?.groupValues?.get(1))
+                } else if (parts[2] == "discussions" && parts[3] == "new" && GitHubLinks.isRepository(repository)) {
+                    // values come decoded except "+", the website's space
+                    listOf(repository, "discussions", "new") + listOf("category", "title", "body").mapNotNull { key -> query[key]?.let { "$key=${it.replace('+', ' ')}" } }
                 } else null
+            }
+            5 -> {
+                val repository = "${parts[0]}/${parts[1]}"
+                if (parts[2] == "discussions" && parts[3] == "categories" && GitHubLinks.isRepository(repository)) listOf(repository, "discussions", "category", parts[4]) else null
             }
             else -> null
         }
