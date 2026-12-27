@@ -14,6 +14,9 @@
   <a href="https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/ProfessorEngineergit/tentako"><img src="https://img.shields.io/badge/Add%20to-Obtainium-2f8f5b?style=for-the-badge" alt="Add to Obtainium"></a>
 </p>
 
+> [!NOTE]
+> **Help me get Tentako on Google Play!** Google wants 12 testers for 14 days first. [Join the group](https://groups.google.com/g/tentako-testers), then [join the test](https://play.google.com/apps/testing/io.github.professorengineergit.tentako). Questions go [here](https://github.com/ProfessorEngineergit/tentako/discussions/95).
+
 <p align="center">
   <a href="#try-it-without-an-account">Try it without an account</a> ·
   <a href="#everything-it-can-do">All features</a> ·
@@ -46,7 +49,7 @@ You need Android 7 or newer.
 - **APK:** download it from the [latest release](https://github.com/ProfessorEngineergit/tentako/releases/latest). Tentako tells you when a new version is out and can update itself.
 - **Obtainium:** [add Tentako](https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/ProfessorEngineergit/tentako) and let Obtainium handle the updates.
 - **F-Droid:** accepted, it shows up there with one of the next F-Droid updates.
-- **Google Play:** planned, not there yet.
+- **Google Play:** in closed testing. [Join the group](https://groups.google.com/g/tentako-testers), then [install it from Play](https://play.google.com/apps/testing/io.github.professorengineergit.tentako).
 
 ### Try it without an account
 
