@@ -4,6 +4,11 @@ import androidx.compose.runtime.LaunchedEffect
 import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.Snack
 import io.github.professorengineergit.tentako.ui.ToTop
+import io.github.professorengineergit.tentako.ui.CommentList
+import io.github.professorengineergit.tentako.ui.FoldButton
+import io.github.professorengineergit.tentako.ui.LongComment
+import io.github.professorengineergit.tentako.ui.isLong
+import io.github.professorengineergit.tentako.ui.rememberLongComment
 import io.github.professorengineergit.tentako.ui.RoleBadge
 import io.github.professorengineergit.tentako.ui.LabelChip
 import io.github.professorengineergit.tentako.features.repos.shareText
@@ -251,8 +256,9 @@ private fun DiscussionBody(d: Discussion, own: List<Outbox.Pending>, tag: String
             Snacks.show(Snack(R.string.people_comment_not_loaded, action = R.string.open_in_web) { main.webLink = "${d.url}#discussioncomment-$comment" })
         }
     }
+    val comments = remember(list) { CommentList(list) }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        LazyColumn(Modifier.fillMaxSize().then(comments.viewport), state = list, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "head", contentType = "head") {
                 Column(readable) {
                     Head(d, tag, main, send)
@@ -261,8 +267,8 @@ private fun DiscussionBody(d: Discussion, own: List<Outbox.Pending>, tag: String
             }
             d.comments.forEachIndexed { index, c ->
                 if (d.missing > 0 && index == d.gap) item(key = "gap", contentType = "more") { MoreOnWeb(R.plurals.people_more_comments, d.missing, readable) { main.webLink = d.url } }
-                item(key = c.id, contentType = "comment") { Box(readable) { CommentItem(c, d, c, send, write) } }
-                items(c.replies, key = { it.id }, contentType = { "comment" }) { r -> Box(readable) { CommentItem(r, d, c, send, write) } }
+                item(key = c.id, contentType = "comment") { Box(readable) { CommentItem(c, d, c, rememberLongComment(comments, c.id), send, write) } }
+                items(c.replies, key = { it.id }, contentType = { "comment" }) { r -> Box(readable) { CommentItem(r, d, c, rememberLongComment(comments, r.id), send, write) } }
                 items(waiting.filter { it.second["replyToId"] == c.id }, key = { it.first.id }, contentType = { "waiting" }) { (p, m) -> Box(readable) { PendingNote(p, m["body"].orEmpty(), d.repository, 1) } }
                 item(key = "end:${c.id}", contentType = "end") {
                     Column(readable) {
@@ -353,16 +359,15 @@ private fun PendingNote(item: Outbox.Pending, text: String, repository: String, 
 /** [parent] is [c] itself for a comment, for a reply the comment above it: GitHub has one level only */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CommentItem(c: DiscussionComment, d: Discussion, parent: DiscussionComment, send: Send, write: (Writing) -> Unit) {
+private fun CommentItem(c: DiscussionComment, d: Discussion, parent: DiscussionComment, long: LongComment, send: Send, write: (Writing) -> Unit) {
     val answerColor = LocalStateColors.current.open
     val reply = c.id != parent.id
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     var open by rememberSaveable(c.id) { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxWidth().padding(start = if (reply) 52.dp else 20.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    val foldable = c.hidden == null && isLong(c.body)
+    val side = Modifier.padding(start = if (reply) 52.dp else 20.dp, end = 8.dp)
+    Column(long.block.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(long.header(MaterialTheme.colorScheme.background).then(side).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Avatar(c.author, null, 24.dp, Modifier.profileTap(c.author, true))
             FlowRow(Modifier.weight(1f).padding(start = 8.dp), itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(c.author, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.profileTap(c.author, true))
@@ -376,17 +381,19 @@ private fun CommentItem(c: DiscussionComment, d: Discussion, parent: DiscussionC
                     Text(stringResource(R.string.people_answer), color = answerColor, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp))
                 }
             }
+            if (foldable) FoldButton(long)
             CommentMenu(c, d, parent, send, write)
         }
-        if (c.isAnswer) HorizontalDivider(Modifier.padding(end = 12.dp), thickness = 2.dp, color = answerColor)
-        if (c.hidden != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (foldable && long.folded) return@Column
+        if (c.isAnswer) HorizontalDivider(side.padding(end = 12.dp), thickness = 2.dp, color = answerColor)
+        if (c.hidden != null) Row(side, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.issues_hidden_as, hideReasonText(c.hidden)), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = muted)
             TextButton(onClick = { open = !open }) { Text(stringResource(if (open) R.string.issues_hide_again else R.string.issues_show_hidden)) }
         }
         if (c.hidden == null || open) {
             val save = remember(c.id) { { body: String, _: String? -> sendTick(PeopleBodies.editComment(c.id, body), "discussion:${d.repository}#${d.number}", R.string.issues_snack_comment_saved, send) } }
-            Box(Modifier.padding(end = 12.dp)) { MarkdownText(c.body, repository = d.repository, ticks = rememberTextTicks(c.id, c.body, c.viewerCanUpdate, save)) }
-            FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(side.padding(end = 12.dp)) { MarkdownText(c.body, repository = d.repository, ticks = rememberTextTicks(c.id, c.body, c.viewerCanUpdate, save)) }
+            FlowRow(side, itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!reply) Upvote(c.upvotes, c.viewerHasUpvoted, c.viewerCanUpvote) { vote(c.id, it, send) }
                 ReactionBar(c.reactions, enabled = c.viewerCanReact) { r, add -> react(c.id, r, add, send) }
                 if (!reply && d.answerable && (c.viewerCanMarkAsAnswer || c.viewerCanUnmarkAsAnswer)) {
