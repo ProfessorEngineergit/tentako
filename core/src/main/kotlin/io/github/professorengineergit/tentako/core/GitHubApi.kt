@@ -489,6 +489,8 @@ class GitHubApi(
             return (2..minOf(count, maxPages)).map { n -> page.replace(next) { it.groupValues[1] + n } }
         }
 
+        private val commitSha = Regex("[0-9a-f]{7,64}")
+
         /** [api] of the account they belong to, it may not be the one on screen */
         fun parseNotifications(body: String, api: String = Hosts.api): List<Notification> =
             json.decodeFromString<List<NotificationDto>>(body).map { dto ->
@@ -502,7 +504,8 @@ class GitHubApi(
                     "CheckSuite" -> SubjectKind.CHECK_SUITE
                     else -> SubjectKind.OTHER
                 }
-                val number = dto.subject.url?.substringAfterLast('/')?.toIntOrNull()
+                val about = dto.subject.url?.substringAfterLast('/')
+                val number = about?.toIntOrNull()
                     ?.takeIf { kind == SubjectKind.ISSUE || kind == SubjectKind.PULL_REQUEST }
                 val base = "${Hosts.webFor(api)}/$repository"
                 Notification(
@@ -528,8 +531,10 @@ class GitHubApi(
                     webUrl = when {
                         kind == SubjectKind.PULL_REQUEST && number != null -> "$base/pull/$number"
                         kind == SubjectKind.ISSUE && number != null -> "$base/issues/$number"
+                        kind == SubjectKind.DISCUSSION && about?.toIntOrNull() != null -> "$base/discussions/$about"
+                        kind == SubjectKind.COMMIT && about != null && commitSha.matches(about) -> "$base/commit/$about"
                         // on the web both show the list, the app finds the one it is about
-                        kind == SubjectKind.RELEASE -> dto.subject.url?.substringAfterLast('/')?.toLongOrNull()?.let { "$base/releases?release=$it" } ?: "$base/releases"
+                        kind == SubjectKind.RELEASE -> about?.toLongOrNull()?.let { "$base/releases?release=$it" } ?: "$base/releases"
                         kind == SubjectKind.DISCUSSION -> "$base/discussions?discussions_q=" + java.net.URLEncoder.encode(dto.subject.title, "UTF-8")
                         kind == SubjectKind.CHECK_SUITE -> actionsUrl(base, dto.subject.title, millis(dto.updatedAt))
                         else -> base

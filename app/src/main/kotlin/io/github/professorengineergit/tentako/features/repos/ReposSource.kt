@@ -1,6 +1,9 @@
 package io.github.professorengineergit.tentako.features.repos
 
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.serialization.json.Json
 import io.github.professorengineergit.tentako.core.GitHubApi
 import io.github.professorengineergit.tentako.core.GitHubException
@@ -51,6 +54,27 @@ object ReposSource {
         } catch (e: GitHubException) {
             if (e.code == 404) now(null) else throw e
         }
+    }
+
+    /** contributing, license and the like. The folders are only asked when there are any */
+    suspend fun papers(repo: String, branch: String, refresh: Boolean): Loaded<List<Paper>> {
+        fun files(folder: Loaded<Contents>) = (folder.value as? Contents.Folder)?.entries.orEmpty()
+        val root = try {
+            contents(repo, branch, "", refresh)
+        } catch (e: GitHubException) {
+            // nothing committed yet
+            if (e.code == 404 || e.code == 409) return now(emptyList()) else throw e
+        }
+        val entries = files(root)
+        // guests have 60 requests an hour
+        val folders = if (AppGraph.session.guest) emptyList() else RepoPapers.folders.filter { name -> entries.any { it.type == EntryType.DIR && it.path == name } }
+        val all = entries + coroutineScope { folders.map { async { files(contents(repo, branch, it, refresh)) } }.awaitAll() }.flatten()
+        return Loaded(RepoPapers.find(all.filter { it.type == EntryType.FILE }.map { it.path }), root.fetchedAt, root.stale)
+    }
+
+    suspend fun paper(repo: String, branch: String, path: String, refresh: Boolean): Loaded<String> {
+        val file = contents(repo, branch, path, refresh)
+        return Loaded((file.value as? Contents.File)?.blob?.bytes?.decodeToString().orEmpty(), file.fetchedAt, file.stale)
     }
 
     suspend fun languages(repo: String, refresh: Boolean): Loaded<List<Pair<String, Long>>> =

@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.professorengineergit.tentako"
         minSdk = 24
         targetSdk = 36
-        versionCode = 33
-        versionName = "1.8.15"
+        versionCode = 34
+        versionName = "1.8.16"
         buildConfigField("String", "GITHUB_CLIENT_ID", "\"${providers.gradleProperty("tentako.githubClientId").getOrElse("")}\"")
     }
 

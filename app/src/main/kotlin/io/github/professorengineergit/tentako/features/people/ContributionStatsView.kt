@@ -152,8 +152,10 @@ private fun Stats(s: ContributionStats, now: Boolean, main: MainViewModel) {
     }
     if (s.best == null) return
     Part(R.string.people_stats_months) {
+        // the year comes first in some languages
+        val named = remember(locale) { DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "yMMMM"), locale) }
         Columns(s.months.map { (month, n) ->
-            Triple(month.month.getDisplayName(TextStyle.NARROW_STANDALONE, locale), month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale) + " " + month.year, n)
+            Triple(number.format(month.monthValue), month.format(named), n)
         }, number)
     }
     Part(R.string.people_stats_weekdays) {
@@ -266,7 +268,7 @@ private fun Columns(values: List<Triple<String, String, Int>>, number: NumberFor
                             .background(if (i == chosen) colors.primary else colors.primary.copy(alpha = 0.45f), RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
                     )
                 }
-                Text(short, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall, color = if (i == chosen) colors.onSurface else colors.onSurfaceVariant, maxLines = 1)
+                Text(short, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall, color = if (i == chosen) colors.onSurface else colors.onSurfaceVariant, maxLines = 1, softWrap = false)
             }
         }
     }
