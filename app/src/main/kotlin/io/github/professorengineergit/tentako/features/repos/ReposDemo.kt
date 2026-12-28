@@ -134,6 +134,9 @@ object ReposDemo {
         """.trimIndent() + "\n",
         "docs/logo-dark.svg" to LOGO,
         "CHANGELOG.md" to "# Changelog\n\n## 2.1.0\n\n- SVG images\n- Task lists\n",
+        "CONTRIBUTING.md" to "# Contributing\n\nSmall fixes are welcome straight away. For anything larger, please open an issue first.\n\n1. Fork and clone\n2. `./gradlew test`\n3. Open a pull request\n",
+        "LICENSE" to "Apache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nLicensed under the Apache License, Version 2.0 (the \"License\"); you may not use\nthis file except in compliance with the License.\n",
+        "SECURITY.md" to "# Security\n\nPlease report problems in private, under **Security** in this repository.\n",
         ".github/workflows/ci.yml" to "name: CI\non:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: ./gradlew test # all tests\n",
     )
 

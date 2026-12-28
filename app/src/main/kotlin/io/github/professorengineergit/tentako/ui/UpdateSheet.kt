@@ -85,9 +85,19 @@ fun UpdateSheet() {
     var settled by remember { mutableStateOf(false) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || settled })
     LaunchedEffect(sheet) {
-        snapshotFlow { sheet.currentValue }.first { it == SheetValue.Expanded }
+        snapshotFlow { sheet.currentValue == SheetValue.Expanded && !sheet.isAnimationRunning }.first { it }
         delay(300)
         settled = true
+    }
+    // Material opens it only once. Whatever stopped that, only the person may send it away
+    LaunchedEffect(sheet) {
+        val down = { sheet.currentValue == SheetValue.Hidden && !sheet.isAnimationRunning }
+        while (true) {
+            snapshotFlow { down() }.first { it }
+            delay(400)
+            // on its own, being interrupted again must not end this
+            if (down()) launch { sheet.show() }.join()
+        }
     }
     ModalBottomSheet(onDismissRequest = { if (settled) close() }, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

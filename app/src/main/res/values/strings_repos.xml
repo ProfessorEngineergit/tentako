@@ -238,6 +238,10 @@
     <string name="repos_invite">Invite someone</string>
     <string name="repos_invite_send">Invite</string>
     <string name="repos_license">License</string>
+    <string name="repos_open_file">Open file</string>
+    <string name="repos_conduct">Code of conduct</string>
+    <string name="repos_contributing">Contributing</string>
+    <string name="repos_license_named">%1$s license</string>
     <string name="repos_make_private">Make private</string>
     <string name="repos_make_private_text">Only people with access will see %1$s. Stars and watchers from others are removed.</string>
     <string name="repos_make_public">Make public</string>

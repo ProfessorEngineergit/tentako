@@ -238,6 +238,10 @@
     <string name="repos_invite">邀请他人</string>
     <string name="repos_invite_send">邀请</string>
     <string name="repos_license">许可证</string>
+    <string name="repos_open_file">打开文件</string>
+    <string name="repos_conduct">行为准则</string>
+    <string name="repos_contributing">贡献指南</string>
+    <string name="repos_license_named">%1$s 许可证</string>
     <string name="repos_make_private">设为私有</string>
     <string name="repos_make_private_text">只有拥有访问权限的人才能看到 %1$s。其他人的星标和关注将被移除。</string>
     <string name="repos_make_public">设为公开</string>

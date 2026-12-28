@@ -238,6 +238,10 @@
     <string name="repos_invite">Mời ai đó</string>
     <string name="repos_invite_send">Mời</string>
     <string name="repos_license">Giấy phép</string>
+    <string name="repos_open_file">Mở tệp</string>
+    <string name="repos_conduct">Quy tắc ứng xử</string>
+    <string name="repos_contributing">Đóng góp</string>
+    <string name="repos_license_named">Giấy phép %1$s</string>
     <string name="repos_make_private">Đặt ở chế độ riêng tư</string>
     <string name="repos_make_private_text">Chỉ những người có quyền truy cập mới thấy được %1$s. Các ngôi sao và người theo dõi từ những người khác sẽ bị xóa.</string>
     <string name="repos_make_public">Công khai</string>

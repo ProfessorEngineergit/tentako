@@ -1,5 +1,12 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import io.github.professorengineergit.tentako.ui.TentakoLoader
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.LeadingIconTab
+import androidx.compose.material3.SecondaryScrollableTabRow
 import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.features.people.PeopleDemo
 import androidx.compose.foundation.layout.heightIn
@@ -624,38 +631,122 @@ private fun Entry(icon: ImageVector, title: String, detail: String? = null, onCl
     }
 }
 
-private data class ReadmeKey(val repo: String, val branch: String, val dark: Boolean, val text: String)
+private data class ReadmeKey(val repo: String, val branch: String, val dark: Boolean, val path: String, val text: String)
 
 /** the last few, so a page one comes back to has its full height at once and the place in it is kept */
 private val rewrittenReadmes = android.util.LruCache<ReadmeKey, String>(6)
 
+/** the README and, like on the website, what belongs next to it */
 @Composable
 private fun Readme(r: Repo, main: MainViewModel, pulls: Int) {
     val model: LoadModel<Pair<String, String>?> = viewModel(key = RepoModels.readmeKey(r.fullName)) { RepoModels.readme(r.fullName) }
     val state by model.state.collectAsStateWithLifecycle()
+    val more: LoadModel<List<Paper>> = viewModel(key = RepoModels.papersKey(r.fullName)) { RepoModels.papers(r.fullName, r.defaultBranch) }
+    val papers = more.state.collectAsStateWithLifecycle().value.loaded?.value.orEmpty()
     KeepFresh(model, remember(r.fullName) { setOf(Freshness.repo(r.fullName)) })
     PulledWith(pulls, model)
+    PulledWith(pulls, more)
     if (state.loaded == null) state.problem?.let { ProblemLine(it, Modifier.padding(top = 8.dp)) { model.load(true) } }
-    val readme = state.loaded?.value ?: return
+    // the README decides where things are, tabs that come before it would jump
+    if (state.loaded == null && state.problem == null) return
+    val readme = state.loaded?.value
+    var chosen by rememberSaveable(r.fullName) { mutableStateOf<String?>(null) }
+    var switched by rememberSaveable(r.fullName) { mutableStateOf(false) }
+    val paper = papers.firstOrNull { it.path == chosen } ?: papers.firstOrNull().takeIf { readme == null }
+    val path = paper?.path ?: readme?.first ?: return
+    val open = { main.repos(RepoPaths.code(r.fullName, CodeKind.BLOB, r.defaultBranch, path)) }
+    if (papers.isEmpty()) {
+        Row(Modifier.padding(top = 8.dp).fillMaxWidth().clickable(onClick = open).padding(end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            SectionHeader(path.substringAfterLast('/'), Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.padding(top = 10.dp).size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    } else PaperTabs(r, readme != null, papers, paper, open) { chosen = it?.path; switched = true }
+    // a short text would let the page slide down and the tabs away from the finger
+    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    Box(if (switched) Modifier.heightIn(min = window) else Modifier) {
+        Surface(
+            shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).padding(bottom = 24.dp),
+        ) {
+            if (paper != null) key(paper.path) { PaperText(r, paper, pulls) }
+            else if (readme != null) RepoMarkdown(r, readme.first, readme.second)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PaperTabs(r: Repo, readme: Boolean, papers: List<Paper>, chosen: Paper?, onOpen: () -> Unit, onChoose: (Paper?) -> Unit) {
+    val tabs = if (readme) listOf<Paper?>(null) + papers else papers
+    val severalLicenses = papers.count { it.kind == PaperKind.LICENSE } > 1
+    Row(Modifier.padding(top = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        SecondaryScrollableTabRow(
+            tabs.indexOf(chosen).coerceAtLeast(0), Modifier.weight(1f), containerColor = Color.Transparent, edgePadding = 12.dp, divider = {},
+        ) {
+            tabs.forEach { tab ->
+                LeadingIconTab(
+                    selected = tab == chosen, onClick = { onChoose(tab) },
+                    text = { Text(paperTitle(r, tab, severalLicenses), maxLines = 1) },
+                    icon = { Icon(paperIcon(tab), null, Modifier.size(18.dp)) },
+                    selectedContentColor = MaterialTheme.colorScheme.primary, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        IconButton(onClick = onOpen, modifier = Modifier.padding(end = 8.dp)) {
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.repos_open_file), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun paperTitle(r: Repo, paper: Paper?, severalLicenses: Boolean): String = when (paper?.kind) {
+    null -> "README"
+    PaperKind.CONDUCT -> stringResource(R.string.repos_conduct)
+    PaperKind.CONTRIBUTING -> stringResource(R.string.repos_contributing)
+    PaperKind.LICENSE -> when {
+        severalLicenses -> paper.path
+        r.license != null && r.license.length <= 14 -> stringResource(R.string.repos_license_named, r.license)
+        else -> stringResource(R.string.repos_license)
+    }
+    PaperKind.SECURITY -> stringResource(R.string.repos_security)
+}
+
+private fun paperIcon(paper: Paper?): ImageVector = when (paper?.kind) {
+    null -> RepoIcons.Book
+    PaperKind.CONDUCT, PaperKind.CONTRIBUTING -> RepoIcons.People
+    PaperKind.LICENSE -> RepoIcons.Law
+    PaperKind.SECURITY -> RepoIcons.Shield
+}
+
+@Composable
+private fun PaperText(r: Repo, paper: Paper, pulls: Int) {
+    val model: LoadModel<String> = viewModel(key = "repos:paper:${r.fullName}:${paper.path}") { RepoModels.paper(r.fullName, r.defaultBranch, paper.path) }
+    val state by model.state.collectAsStateWithLifecycle()
+    PulledWith(pulls, model)
+    val text = state.loaded?.value
+    when {
+        text == null -> state.problem?.let { ProblemLine(it, Modifier.padding(vertical = 8.dp)) { model.load(true) } }
+            ?: Box(Modifier.fillMaxWidth().height(160.dp), Alignment.Center) { TentakoLoader() }
+        RepoPapers.isMarkdown(paper.path) -> RepoMarkdown(r, paper.path, text)
+        else -> {
+            val paragraphs = remember(text) { RepoPapers.paragraphs(text) }
+            SelectionContainer {
+                Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp)) {
+                    paragraphs.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RepoMarkdown(r: Repo, path: String, source: String) {
     val dark = isDark(LocalSettings.current, isSystemInDarkTheme())
-    val key = remember(r.fullName, r.defaultBranch, dark, readme) { ReadmeKey(r.fullName, r.defaultBranch, dark, readme.second) }
-    val rewritten by produceState(rewrittenReadmes[key], key) {
-        value = rewrittenReadmes[key] ?: withContext(Dispatchers.Default) { ReadmeLinks.rewrite(key.text, key.repo, key.branch, readme.first.substringBeforeLast('/', ""), dark) }.also { rewrittenReadmes.put(key, it) }
+    val key = remember(r.fullName, r.defaultBranch, dark, path, source) { ReadmeKey(r.fullName, r.defaultBranch, dark, path, source) }
+    val text by produceState(rewrittenReadmes[key], key) {
+        value = rewrittenReadmes[key] ?: withContext(Dispatchers.Default) { ReadmeLinks.rewrite(key.text, key.repo, key.branch, path.substringBeforeLast('/', ""), dark) }.also { rewrittenReadmes.put(key, it) }
     }
-    val text = rewritten ?: return
-    Row(
-        Modifier.padding(top = 8.dp).fillMaxWidth().clickable { main.repos(RepoPaths.code(r.fullName, CodeKind.BLOB, r.defaultBranch, readme.first)) }.padding(end = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SectionHeader(readme.first.substringAfterLast('/'), Modifier.weight(1f))
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.padding(top = 10.dp).size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    Surface(
-        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).padding(bottom = 24.dp),
-    ) {
-        MarkdownFile(text, Modifier.padding(16.dp), repository = null)
-    }
+    text?.let { MarkdownFile(it, Modifier.padding(16.dp), repository = null) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

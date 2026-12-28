@@ -223,10 +223,13 @@ object RepoModels {
     fun repoKey(repo: String) = "repos:repo:$repo"
     fun countsKey(repo: String) = "repos:counts:$repo"
     fun readmeKey(repo: String) = "repos:readme:$repo"
+    fun papersKey(repo: String) = "repos:papers:$repo"
     fun branchKey(repo: String, ref: String) = "repos:isbranch:$repo:$ref"
 
     fun repo(repo: String) = LoadModel { ReposSource.repo(repo, it) }
     fun counts(repo: String) = LoadModel { ReposSource.counts(repo) }
     fun isBranch(repo: String, ref: String) = LoadModel { Loaded(ReposSource.isBranch(repo, ref), System.currentTimeMillis(), null) }
+    fun papers(repo: String, branch: String) = LoadModel { ReposSource.papers(repo, branch, it) }
+    fun paper(repo: String, branch: String, path: String) = LoadModel { ReposSource.paper(repo, branch, path, it) }
     fun readme(repo: String) = LoadModel { ReposSource.readme(repo, it) }
 }
