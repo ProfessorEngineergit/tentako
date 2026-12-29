@@ -139,8 +139,8 @@ private fun GraphBlock(
                     Spacer(GlanceModifier.defaultWeight())
                 }
                 if (config.showTotal && entry != null && entry.hasData) {
-                    val all = weeks.size >= entry.weeks.size && weeks.size >= 52
-                    val count = if (all) entry.total else weeks.sumOf { w -> w.sumOf { it.count } }
+                    val all = ContributionGraph.wholeYear(entry, config.weeks)
+                    val count = ContributionGraph.total(entry, config.weeks, weeks)
                     val text = totalText(context, count, weeks.size, all, short = false)
                     // the person's name needs its room too
                     val room = width - (if (refresh) WidgetLayout.BUTTON else 0f) - if (config.showLogin) WidgetLayout.textWidth(name ?: "", 13f, textZoom()).coerceAtLeast(40f) + 8 else 0f

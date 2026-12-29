@@ -105,6 +105,7 @@ internal fun spots(page: Page): List<Spot> = when (page) {
         Spot("preload", R.string.set_preload, R.string.set_preload_smart_text),
         Spot("drafts", R.string.set_drafts, R.string.set_drafts_summary),
         Spot("export", R.string.backup_export, R.string.backup_export_summary),
+        Spot("autobackup", R.string.backup_auto, R.string.backup_auto_summary),
         Spot("import", R.string.backup_import, R.string.backup_import_summary),
         Spot("pending", R.string.header_pending),
         Spot("limits", R.string.header_rate_limits, R.string.rate_note),
