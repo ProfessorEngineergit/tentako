@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.core.GitHubLinks
 import io.github.professorengineergit.tentako.background.ReleaseWatch
 import io.github.professorengineergit.tentako.widget.WidgetStore
 import kotlinx.coroutines.launch
@@ -194,6 +195,14 @@ object ReposHistory {
     }
 
     fun togglePin(fullName: String) = change { if (fullName in it.pinned) it.copy(pinned = it.pinned - fullName) else it.copy(pinned = it.pinned + fullName) }
+
+    /** account -> its pins, for the settings file */
+    fun pins(): Map<String, String> = store.stored("pinned").filterValues { it != "[]" }
+
+    fun addPins(saved: Map<String, Any>) = saved.forEach { (slot, text) ->
+        val names = runCatching { json.decodeFromString<List<String>>(text as String) }.getOrNull().orEmpty().filter(GitHubLinks::isRepository)
+        if (names.isNotEmpty()) store.updateSlot(slot) { it.copy(pinned = (it.pinned + names).distinct()) }
+    }
 
     fun movePin(fullName: String, by: Int) = change { it.copy(pinned = moved(it.pinned, fullName, by)) }
 

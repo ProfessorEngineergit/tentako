@@ -46,6 +46,12 @@ internal object ContributionGraph {
     /** partial weeks at both ends kept, like GitHub */
     fun lastWeeks(weeks: List<List<StoredDay>>, count: Int): List<List<StoredDay>> = weeks.takeLast(count)
 
+    fun wholeYear(entry: CalendarEntry, chosen: Int): Boolean = chosen >= 52 && entry.weeks.size >= 52
+
+    /** with the whole year [chosen] all of it counts, also when the widget is too narrow to draw it */
+    fun total(entry: CalendarEntry, chosen: Int, drawn: List<List<StoredDay>>): Int =
+        if (wholeYear(entry, chosen)) entry.total else drawn.sumOf { week -> week.sumOf { it.count } }
+
     // snap widths: whole steps, fewer bitmaps
     private val steps = listOf(4, 8, 12, 16, 20, 26, 39, 53)
 

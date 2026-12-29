@@ -23,6 +23,10 @@ object SettingsJson {
     const val FORMAT = "tentako-settings"
     const val VERSION = 1
 
+    // not settings, but only on this phone. Keys are accounts and threads, so there is no list of them
+    const val PINS = "pins"
+    const val SNOOZES = "snoozes"
+
     /** pref files with settings; keys listed are history, not choices */
     val FILES: Map<String, Set<String>> = mapOf(
         "settings" to emptySet(),
@@ -33,6 +37,8 @@ object SettingsJson {
         "people_settings" to emptySet(),
         "saved_replies" to emptySet(),
         "release_watch" to emptySet(),
+        PINS to emptySet(),
+        SNOOZES to emptySet(),
     )
 
     /** what a setting may hold. A value of another type would crash the screen, or the start, that reads it */
@@ -86,7 +92,7 @@ object SettingsJson {
     )
 
     /** safe to write for this setting */
-    fun fits(file: String, key: String, value: Any): Boolean = when (val shape = SHAPES[file]?.get(key)) {
+    fun fits(file: String, key: String, value: Any): Boolean = if (file == PINS || file == SNOOZES) value is String else when (val shape = SHAPES[file]?.get(key)) {
         null -> false
         Shape.Switch -> value is Boolean
         Shape.Words -> value is String

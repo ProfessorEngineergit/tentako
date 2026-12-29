@@ -2,6 +2,7 @@ package io.github.professorengineergit.tentako.data
 
 import io.github.professorengineergit.tentako.ui.SavedReplies
 import io.github.professorengineergit.tentako.features.repos.ReposSettings
+import io.github.professorengineergit.tentako.features.repos.ReposHistory
 import io.github.professorengineergit.tentako.features.pulls.PullsSettings
 import io.github.professorengineergit.tentako.features.people.PeopleSettings
 import io.github.professorengineergit.tentako.features.issues.IssuesSettings
@@ -19,7 +20,7 @@ object SettingsBackup {
     suspend fun export(context: Context, uri: Uri): Int = withContext(Dispatchers.IO) {
         writeDefaults()
         val files = SettingsJson.FILES.keys.associateWith { name ->
-            context.getSharedPreferences(name, Context.MODE_PRIVATE).all
+            if (name == SettingsJson.PINS) ReposHistory.pins() else context.getSharedPreferences(name, Context.MODE_PRIVATE).all
         }
         val text = SettingsJson.encode(files)
         val stream = context.contentResolver.openOutputStream(uri, "wt") ?: error("cannot write")
@@ -58,7 +59,7 @@ object SettingsBackup {
 
     /** Only replaces keys present in [files], and applies them now. */
     fun apply(context: Context, files: Map<String, Map<String, Any>>, store: SettingsStore) {
-        (files - REPLIES).forEach { (name, values) ->
+        (files - REPLIES - SettingsJson.PINS - SettingsJson.SNOOZES).forEach { (name, values) ->
             context.getSharedPreferences(name, Context.MODE_PRIVATE).edit {
                 values.forEach { (key, value) ->
                     when (value) {
@@ -81,6 +82,9 @@ object SettingsBackup {
         PeopleSettings.reload()
         ReleaseWatch.reload()
         SavedReplies.bring(files[REPLIES]?.get("own") as? String)
+        // these add to what is here, nothing gets unpinned or woken
+        ReposHistory.addPins(files[SettingsJson.PINS].orEmpty())
+        AppGraph.snoozes.bring(files[SettingsJson.SNOOZES].orEmpty())
     }
 
     private const val REPLIES = "saved_replies"

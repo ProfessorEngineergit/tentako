@@ -1,0 +1,6 @@
+– Settings can save themselves to a file: daily, weekly or monthly (You, gear, Data and storage)
+– That file now includes your pins and snoozed notifications
+– The contributions widget counts the whole year, also when it is too narrow to show it
+– The year video starts together with its music
+
+Thanks to lone-blank!

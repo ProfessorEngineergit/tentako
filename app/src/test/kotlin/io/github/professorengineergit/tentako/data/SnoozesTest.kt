@@ -44,6 +44,18 @@ class SnoozesTest {
         assertEquals(setOf("bobs"), s.state.value.keys)
     }
 
+    @Test fun aSettingsFileBringsSnoozesBack() {
+        three()
+        val saved = prefs.all.mapValues { it.value as Any }
+        val file = SettingsJson.encode(mapOf(SettingsJson.SNOOZES to saved))
+        prefs.edit().clear().commit()
+        val fresh = snoozes()
+        fresh.snooze(thread("new"), 9_000)
+        fresh.bring(SettingsJson.decode(file).getValue(SettingsJson.SNOOZES) + ("over" to "900:10"))
+        assertEquals(setOf("mine", "bobs", "work", "new"), fresh.state.value.keys)
+        assertTrue(snoozes().isSnoozed(thread("work", server)))
+    }
+
     @Test fun nothingIsDroppedWhenNobodySaysWhatLoaded() {
         val s = three()
         s.prune(emptyList())

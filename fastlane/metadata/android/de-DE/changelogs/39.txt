@@ -1,0 +1,6 @@
+– Einstellungen speichern sich auf Wunsch selbst in eine Datei: täglich, wöchentlich oder monatlich (Du, Zahnrad, Daten und Speicher)
+– Angeheftetes und zurückgestellte Benachrichtigungen sind jetzt mit in der Datei
+– Das Beitrags-Widget zählt das ganze Jahr, auch wenn es dafür zu schmal ist
+– Das Jahresvideo startet zusammen mit der Musik
+
+Danke an lone-blank!

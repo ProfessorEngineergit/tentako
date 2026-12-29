@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import io.github.professorengineergit.tentako.core.Hosts
 import android.net.Uri
+import io.github.professorengineergit.tentako.background.BackupEvery
+import io.github.professorengineergit.tentako.background.AutoBackup
+import androidx.compose.runtime.saveable.rememberSaveable
+import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -171,6 +175,16 @@ internal fun DataPage() {
         }
     }
     val import = settingsImport()
+    val auto by AutoBackup.state.collectAsStateWithLifecycle()
+    // kept over the file picker, which can push the app out of memory
+    var wanted by rememberSaveable { mutableStateOf(BackupEvery.DAY) }
+    val autoFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) AppGraph.scope.launch { AutoBackup.use(context.applicationContext, uri, wanted) }
+    }
+    fun chooseFile(every: BackupEvery) {
+        wanted = every
+        autoFile.launch("tentako-backup.json")
+    }
 
     SettingsGroup(title = stringResource(R.string.settings_header_storage)) {
         row("cache") {
@@ -206,6 +220,24 @@ internal fun DataPage() {
             NavRow(stringResource(R.string.backup_export), stringResource(R.string.backup_export_summary), trailing = null) {
                 exporter.launch("tentako-settings-${LocalDate.now()}.json")
             }
+        }
+        row("autobackup") {
+            SegmentRow(stringResource(R.string.backup_auto), stringResource(R.string.backup_auto_summary), auto.every, BackupEvery.entries, {
+                stringResource(when (it) {
+                    BackupEvery.OFF -> R.string.backup_auto_off
+                    BackupEvery.DAY -> R.string.backup_auto_day
+                    BackupEvery.WEEK -> R.string.backup_auto_week
+                    BackupEvery.MONTH -> R.string.backup_auto_month
+                })
+            }) { v -> if (v == BackupEvery.OFF || auto.file != null) AutoBackup.setEvery(context, v) else chooseFile(v) }
+        }
+        if (auto.every != BackupEvery.OFF) row {
+            NavRow(
+                auto.name ?: stringResource(R.string.backup_auto_file),
+                if (auto.failed || auto.savedAt == 0L) stringResource(R.string.backup_auto_failed)
+                else stringResource(R.string.backup_auto_saved, DateUtils.formatDateTime(context, auto.savedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL)),
+                trailing = null,
+            ) { chooseFile(auto.every) }
         }
         row("import") {
             NavRow(stringResource(R.string.backup_import), stringResource(R.string.backup_import_summary), trailing = null, onClick = import.pick)

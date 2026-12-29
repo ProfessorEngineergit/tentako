@@ -48,7 +48,12 @@ class Snoozes(context: Context, private val clock: () -> Long = System::currentT
         }
     }
 
-    private fun read(): Map<String, Entry> = prefs.all.mapNotNull { (id, value) ->
+    /** from a settings file. What is snoozed here already stays as it is */
+    fun bring(saved: Map<String, Any>) = change { here -> parse(saved).filterValues { it.until > clock() } + here }
+
+    private fun read(): Map<String, Entry> = parse(prefs.all)
+
+    private fun parse(saved: Map<String, *>): Map<String, Entry> = saved.mapNotNull { (id, value) ->
         val parts = (value as? String)?.split(':', limit = 3) ?: return@mapNotNull null
         val until = parts.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
         id to Entry(until, parts.getOrNull(1)?.toLongOrNull() ?: 0, parts.getOrNull(2))
