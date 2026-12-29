@@ -431,7 +431,7 @@ private fun IssueEditor(repository: String, template: IssueTemplate?, params: Ma
                 SegmentedButton(!preview, { preview = false }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.write)) }
                 SegmentedButton(preview, { preview = true }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.preview)) }
             }
-            if (preview) MarkdownText(body)
+            if (preview) MarkdownText(body, translate = false)
             else {
                 form.forEach { element -> FormField(element, values, repository, onWeb) { draft = draft.copy(text = it.text, chosen = it.chosen) } }
                 if (draft.body.isNotBlank()) OutlinedTextField(

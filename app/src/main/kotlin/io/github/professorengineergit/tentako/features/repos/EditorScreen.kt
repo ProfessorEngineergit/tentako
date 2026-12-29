@@ -1,5 +1,16 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import io.github.professorengineergit.tentako.ui.fadingEdges
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import io.github.professorengineergit.tentako.ui.oneLine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -162,7 +173,7 @@ fun EditorScreen(repo: String, ref: String, path: String, isNew: Boolean, main: 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Editor(model: EditorModel, title: String, fileName: String, isBranch: Boolean, noRights: Boolean, web: String, main: MainViewModel) {
-    val settings by ReposSettings.state.collectAsStateWithLifecycle()
+    val chosen by ReposSettings.state.collectAsStateWithLifecycle()
     val isNew = model.isNew
     val value = model.value
     var finding by rememberSaveable { mutableStateOf(false) }
@@ -198,9 +209,17 @@ private fun Editor(model: EditorModel, title: String, fileName: String, isBranch
     val markdown = remember(fileName, model.name) { CodeText.kindOf(fileName.ifEmpty { NewFileName.clean(model.name) }, null) == CodeText.Kind.MARKDOWN }
     var previewing by rememberSaveable { mutableStateOf(false) }
     val preview = previewing && markdown
+    // sentences are read from left to right, not by scrolling sideways
+    val settings = if (markdown) chosen.copy(wrap = true) else chosen
 
     ScreenScaffold(
-        if (isNew && squeezed && typing) NewFileName.clean(model.name).ifEmpty { title } else title, main, subtitle = "${model.repo} · ${shownRef(model.ref)}",
+        // the name alone has room next to all the buttons
+        when {
+            isNew && squeezed && typing -> NewFileName.clean(model.name).ifEmpty { title }
+            !isNew && LocalConfiguration.current.screenWidthDp < 480 -> fileName
+            else -> title
+        },
+        main, subtitle = "${model.repo} · ${shownRef(model.ref)}", pinned = true,
         actions = {
             // a phone has no room for all of them next to the file name
             val narrow = LocalConfiguration.current.screenWidthDp < 480
@@ -334,14 +353,17 @@ private fun Editor(model: EditorModel, title: String, fileName: String, isBranch
                 val page by produceState<String?>(null, text, dark) { this.value = withContext(Dispatchers.Default) { ReadmeLinks.rewrite(text, model.repo, model.ref, dir, dark) } }
                 val scroll = rememberScrollState()
                 ProvideAnchors(scroll, Modifier.weight(1f)) {
-                    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) { page?.let { MarkdownFile(it, repository = null) } }
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) { page?.let { MarkdownFile(it, repository = null, translate = false) } }
                     // the page ends above the bar already
                     androidx.compose.runtime.CompositionLocalProvider(LocalCoveredEnd provides 0.dp) { PageButtons(scroll) }
                 }
             } else if (theirs != null && showTheirs) {
                 val shown = remember(theirs) { mutableStateOf(TextFieldValue(theirs.text)) }
                 CodeField(shown.value, { if (it.text == shown.value.text) shown.value = it }, settings, readOnly = true, Modifier.weight(1f), rememberScrollState(), rememberScrollState(), name = colouring) {}
-            } else CodeField(value, model::change, settings, readOnly, Modifier.weight(1f), vertical, horizontal, matches, current, find.length, reveal, colouring) { typing = it }
+            } else {
+                CodeField(value, { model.change(CodeKeys.returned(value, it, colouring)) }, settings, readOnly, Modifier.weight(1f), vertical, horizontal, matches, current, find.length, reveal, colouring) { typing = it }
+                if (typing && !readOnly && !squeezed && WindowInsets.isImeVisible) CodeKeyBar(value, colouring, model::change)
+            }
         }
     }
 
@@ -370,6 +392,32 @@ private fun Banner(text: String, error: Boolean, actions: @Composable () -> Unit
     }
 }
 
+/** what a phone keyboard hides two layers deep, right above it */
+@Composable
+private fun CodeKeyBar(value: TextFieldValue, name: String, onChange: (TextFieldValue) -> Unit) {
+    val scroll = rememberScrollState()
+    val colors = MaterialTheme.colorScheme
+    val comment = remember(name) { CodeKeys.commentSign(name) }
+    val signs = remember(name) { CodeKeys.signs(name) }
+    Surface(color = colors.surfaceContainer) {
+        Row(Modifier.fillMaxWidth().fadingEdges(scroll).horizontalScroll(scroll).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            @Composable
+            fun key(icon: ImageVector, label: Int, change: () -> TextFieldValue) =
+                IconButton(onClick = { onChange(change()) }) { Icon(icon, stringResource(label), Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
+            key(RepoIcons.Indent, R.string.repos_key_indent) { CodeKeys.indent(value, name) }
+            key(RepoIcons.Outdent, R.string.repos_key_outdent) { CodeKeys.outdent(value, name) }
+            if (comment != null) key(RepoIcons.Comment, R.string.repos_key_comment) { CodeKeys.comment(value, comment) }
+            key(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, R.string.repos_key_left) { CodeKeys.move(value, -1) }
+            key(Icons.AutoMirrored.Outlined.KeyboardArrowRight, R.string.repos_key_right) { CodeKeys.move(value, 1) }
+            signs.forEach { sign ->
+                Box(Modifier.size(width = 40.dp, height = 48.dp).clip(CircleShape).clickable(role = Role.Button) { onChange(CodeKeys.type(value, sign)) }, contentAlignment = Alignment.Center) {
+                    Text(sign, style = MaterialTheme.typography.titleMedium, fontFamily = CodeFont, color = colors.onSurface)
+                }
+            }
+        }
+    }
+}
+
 private const val MAX_MARKS = 400
 
 /** follows the code settings */
@@ -386,6 +434,7 @@ private fun CodeField(
     val colors = codeColors(settings.theme)
     val style = TextStyle(fontFamily = CodeFont, fontSize = settings.fontSize.sp, lineHeight = (settings.fontSize * 1.45f).sp, color = colors.text)
     val layout = remember { mutableStateOf<TextLayoutResult?>(null) }
+    var focused by remember { mutableStateOf(false) }
     val edge = with(LocalDensity.current) { 8.dp.roundToPx() }
     // not for one that was asked for before the text was away
     val first = remember { reveal }
@@ -436,7 +485,19 @@ private fun CodeField(
                 onTextLayout = { layout.value = it },
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-                modifier = Modifier.onFocusChanged { onFocus(it.isFocused) }.padding(8.dp).then(if (settings.wrap) Modifier.fillMaxWidth() else Modifier.widthIn(min = 600.dp)),
+                // the margin is part of the field, outside of it the text jumps by it when the field gets the focus
+                decorationBox = { field ->
+                    Box(
+                        Modifier.drawBehind {
+                            val laid = layout.value
+                            if (focused && value.selection.collapsed && laid != null && value.selection.start <= laid.layoutInput.text.length) {
+                                val line = laid.getLineForOffset(value.selection.start)
+                                drawRect(colors.text.copy(alpha = 0.06f), Offset(0f, laid.getLineTop(line) + 8.dp.toPx()), Size(size.width, laid.getLineBottom(line) - laid.getLineTop(line)))
+                            }
+                        }.padding(8.dp),
+                    ) { field() }
+                },
+                modifier = Modifier.onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }.then(if (settings.wrap) Modifier.fillMaxWidth() else Modifier.widthIn(min = 600.dp)),
             )
         }
     }

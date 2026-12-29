@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.ui.fadingEdges
 import androidx.compose.runtime.remember
 import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.Snack
@@ -225,7 +226,8 @@ internal fun MarkdownField(
         else OutlinedTextField(value, { set(continued(value, it)) }, field, enabled = enabled, placeholder = hint, minLines = minLines, shape = MaterialTheme.shapes.large)
         value.ask()?.let { ask -> Suggestions(ask, repository, known) { set(value.answered(ask, it)) } }
         // the first sign lines up with the edge of the field
-        if (marks && enabled) Row(Modifier.offset(x = if (soft) 0.dp else (-14).dp).fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        val scroll = rememberScrollState()
+        if (marks && enabled) Row(Modifier.offset(x = if (soft) 0.dp else (-14).dp).fillMaxWidth().fadingEdges(scroll).horizontalScroll(scroll)) {
             if (attach) AttachButton(repository, text, edit, onWeb)
             Mark.entries.forEach { mark ->
                 IconButton(onClick = { set(value.marked(mark)) }) {

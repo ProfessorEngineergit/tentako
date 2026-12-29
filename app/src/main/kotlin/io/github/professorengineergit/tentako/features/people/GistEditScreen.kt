@@ -221,7 +221,7 @@ private fun GistForm(gist: Gist?, loader: Loader<Gist>?, main: MainViewModel) {
                             val isMd = file.filename.endsWith(".md", true) || file.filename.endsWith(".markdown", true)
                             when {
                                 file.content.isBlank() -> Text(stringResource(R.string.nothing_to_preview), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                isMd -> MarkdownFile(file.content)
+                                isMd -> MarkdownFile(file.content, translate = false)
                                 else -> CodeView(file.content, file.filename, wrap = true, maxLines = 400)
                             }
                         } else {

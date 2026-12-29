@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.features.translate.translatedTitle
 import androidx.compose.runtime.LaunchedEffect
 import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.Snack
@@ -314,7 +315,7 @@ private fun MoreOnWeb(text: Int, count: Int, modifier: Modifier, open: () -> Uni
 @Composable
 private fun Head(d: Discussion, tag: String, main: MainViewModel, send: Send) {
     Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(codeText(d.title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(codeText(translatedTitle(d.title)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Avatar(d.author, null, 24.dp, Modifier.profileTap(d.author, true))
             Text(
@@ -344,7 +345,7 @@ private fun Head(d: Discussion, tag: String, main: MainViewModel, send: Send) {
             }
         }
         val save = remember(d.id, tag) { { body: String, title: String? -> sendTick(PeopleBodies.editDiscussion(d.id, title, body), tag, R.string.people_snack_discussion_saved, send) } }
-        if (d.body.isNotBlank()) MarkdownText(d.body, repository = d.repository, ticks = rememberTextTicks(d.id, d.body, d.viewerCanUpdate, save))
+        if (d.body.isNotBlank()) MarkdownText(d.body, repository = d.repository, title = d.title, ticks = rememberTextTicks(d.id, d.body, d.viewerCanUpdate, save))
         d.poll?.let { Poll(it, main, d.url) }
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Upvote(d.upvotes, d.viewerHasUpvoted, d.viewerCanUpvote) { vote(d.id, it, send) }
@@ -372,7 +373,7 @@ private fun PendingNote(item: Outbox.Pending, text: String, repository: String, 
                 stringResource(if (item.notBefore > System.currentTimeMillis()) R.string.pending_soon else R.string.pending_sending),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            MarkdownText(text, repository = repository)
+            MarkdownText(text, repository = repository, translate = false)
         }
     }
 }

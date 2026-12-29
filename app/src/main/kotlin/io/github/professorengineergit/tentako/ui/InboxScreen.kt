@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.Updates
 import io.github.professorengineergit.tentako.data.Snoozes
 import io.github.professorengineergit.tentako.data.WinterEffect
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -133,6 +134,14 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
     }
     val picked = { shown.filter { it.id in selection } }
 
+    // decided when the screen opens, nothing may move under a finger
+    val starOpen by StarAsk.open.collectAsStateWithLifecycle()
+    var askStar by remember { mutableStateOf(StarAsk.open.value) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { askStar = StarAsk.open.value }
+    val star = askStar && starOpen && !selection.active && state.filter == InboxFilter.ALL && state.problem == null && state.stale == null
+    KeepTop(rows, star)
+    val lookAtTentako = { main.openLink("${Hosts.DOTCOM_WEB}/${Updates.REPO}", here = true) }
+
     val open = (main.stack.last() as? Route.Thread)?.takeIf { main.twoPane }?.let { Motion.threadKey(it.repository, it.number) }
 
     Scaffold(
@@ -163,11 +172,12 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
                     state.sections.isEmpty() && state.problem != null -> EmptyState(
                         TentakoIcons.CloudOff, state.problem!!.message(), action = stringResource(R.string.retry),
                     ) { model.load(refresh = true) }
-                    state.sections.isEmpty() -> InboxZero(cut = state.cut && state.filter != InboxFilter.SNOOZED) { main.webLink = "${Hosts.web}/notifications" }
+                    state.sections.isEmpty() -> InboxZero(cut = state.cut && state.filter != InboxFilter.SNOOZED, star = if (star) lookAtTentako else null) { main.webLink = "${Hosts.web}/notifications" }
                     else -> LazyColumn(Modifier.fillMaxSize(), rows, contentPadding = listEnd()) {
                         state.problem?.let { problem ->
                             item { RefreshFailed(problem, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { model.load(refresh = true) } }
                         }
+                        if (star) item(key = "star") { StarCard(lookAtTentako, Modifier.animateItem()) }
                         state.sections.forEach { section ->
                             if (section.titleRes != null || section.title != null) {
                                 stickyHeader(key = "h:${section.titleRes}:${section.title}") {
@@ -532,19 +542,23 @@ internal fun SnoozeSheet(onDismiss: () -> Unit, onPick: (Long) -> Unit) {
 
 // inbox zero is worth a moment: the particles fly into a check, and you can stir them
 @Composable
-private fun InboxZero(cut: Boolean, onOlder: () -> Unit) {
+private fun InboxZero(cut: Boolean, star: (() -> Unit)?, onOlder: () -> Unit) {
     val snow = winterHas(WinterEffect.INBOX)
-    Box(Modifier.fillMaxSize()) {
-        if (snow) SwarmScene(Modifier.fillMaxSize(), centerFraction = 0.44f, only = 3, sizeFraction = 0.42f, toFloor = true)
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (snow) Spacer(Modifier.weight(1f)) else SwarmScene(Modifier.fillMaxWidth().weight(1f), centerFraction = 0.55f, only = 3, sizeFraction = 0.42f)
-            Text(stringResource(R.string.empty_inbox), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
-            Text(
-                stringResource(R.string.empty_inbox_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = if (cut) 12.dp else 56.dp),
-            )
-            if (cut) OlderOnWeb(Modifier.padding(start = 32.dp, end = 32.dp, bottom = 24.dp), onOlder)
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            if (snow) SwarmScene(Modifier.fillMaxSize(), centerFraction = 0.44f, only = 3, sizeFraction = 0.42f, toFloor = true)
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (snow) Spacer(Modifier.weight(1f)) else SwarmScene(Modifier.fillMaxWidth().weight(1f), centerFraction = 0.55f, only = 3, sizeFraction = 0.42f)
+                Text(stringResource(R.string.empty_inbox), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+                Text(
+                    stringResource(R.string.empty_inbox_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = if (cut) 12.dp else 56.dp),
+                )
+                if (cut) OlderOnWeb(Modifier.padding(start = 32.dp, end = 32.dp, bottom = 24.dp), onOlder)
+            }
         }
+        // on its side the phone has no room for both
+        if (star != null && !lowWindow()) StarCard(star, Modifier.padding(bottom = 12.dp))
     }
 }
 

@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.features.translate.translatedTitle
+import io.github.professorengineergit.tentako.features.translate.TranslateLine
 import io.github.professorengineergit.tentako.features.issues.placed
 import io.github.professorengineergit.tentako.features.issues.FieldEdit
 import androidx.compose.ui.text.input.TextFieldValue
@@ -433,7 +435,7 @@ private fun LeftOutRow(count: Int, loading: Boolean, onLoad: () -> Unit) {
 /** title, state and what is special about the thread */
 @Composable
 private fun ThreadTop(title: String, state: ItemState?, isPullRequest: Boolean, merging: Boolean = false, pill: @Composable (ItemState) -> Unit = { StatePill(it, isPullRequest) }, marks: @Composable () -> Unit = {}) {
-    Text(threadTitle(title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    Text(threadTitle(translatedTitle(title)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (merging) MergingPill() else if (state != null) pill(state)
         marks()
@@ -532,11 +534,14 @@ private fun Opening(state: DetailState, thread: Thread, model: DetailViewModel, 
         )
         ThreadLabels(thread, main)
         val ticks = rememberTicks(thread.repository, thread.number, null, thread.author, thread.written)
-        if (thread.body.isBlank()) Text(stringResource(R.string.no_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (thread.body.isBlank()) {
+            Text(stringResource(R.string.no_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (LocalSettings.current.translate) TranslateLine(thread.title, thread.title, breaks = true)
+        }
         else if (thread.isPullRequest) {
             // merge state and reviews come below, don't bury them
-            io.github.professorengineergit.tentako.features.people.Collapsible(360.dp) { MarkdownText(thread.body, ticks = ticks) }
-        } else MarkdownText(thread.body, ticks = ticks)
+            io.github.professorengineergit.tentako.features.people.Collapsible(360.dp) { MarkdownText(thread.body, ticks = ticks, title = thread.title) }
+        } else MarkdownText(thread.body, ticks = ticks, title = thread.title)
         TaskProgress(thread)
         ThreadReactions(thread)
     }
@@ -625,7 +630,7 @@ private fun PendingItem(item: Outbox.Pending, isPullRequest: Boolean, model: Det
                 item.kind == Outbox.Kind.CLOSE_NOT_PLANNED -> R.string.close_not_planned
                 else -> R.string.close_completed
             }), style = MaterialTheme.typography.bodyMedium)
-            else MarkdownText(item.body.orEmpty())
+            else MarkdownText(item.body.orEmpty(), translate = false)
             FlowRow {
                 if (item.error != null) TextButton(onClick = { model.retry(item.id) }) { Text(stringResource(R.string.retry)) }
                 TextButton(onClick = { model.discard(item) }) { Text(stringResource(if (change) R.string.discard else R.string.back_to_draft)) }
@@ -662,7 +667,7 @@ private fun Composer(model: DetailViewModel, low: Boolean, focus: Boolean, onDis
             if (preview) {
                 Box(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                     if (text.isBlank()) Text(stringResource(R.string.nothing_to_preview), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else MarkdownText(text)
+                    else MarkdownText(text, translate = false)
                 }
             } else {
                 val thread = state.loaded?.value

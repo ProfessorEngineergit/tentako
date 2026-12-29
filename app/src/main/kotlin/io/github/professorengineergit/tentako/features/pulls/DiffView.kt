@@ -810,7 +810,7 @@ private fun DraftCard(draft: DraftComment, actions: DiffActions?) = DraftFrame {
         Pill(stringResource(R.string.pulls_pending), checkColor(CheckState.PENDING))
         if (draft.startLine != null) Hint(stringResource(R.string.pulls_lines_range, draft.startLine, draft.line), Modifier.padding(start = 4.dp))
     }
-    MarkdownText(draft.body, Modifier.padding(top = 4.dp, end = 8.dp))
+    MarkdownText(draft.body, Modifier.padding(top = 4.dp, end = 8.dp), translate = false)
     if (actions != null) Row {
         Spacer(Modifier.weight(1f))
         TextButton(onClick = { actions.onDeleteDraft(draft) }) { Text(stringResource(R.string.pulls_delete)) }
@@ -836,7 +836,7 @@ fun StrayDraftCard(draft: DraftComment, actions: DiffActions, onToSummary: () ->
             modifier = Modifier.padding(top = 4.dp, end = 8.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(8.dp)).padding(8.dp),
         )
     }
-    MarkdownText(draft.body, Modifier.padding(top = 4.dp, end = 8.dp))
+    MarkdownText(draft.body, Modifier.padding(top = 4.dp, end = 8.dp), translate = false)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         TextButton(onClick = { actions.onDeleteDraft(draft) }) { Text(stringResource(R.string.pulls_delete)) }
         TextButton(onClick = { actions.onEditDraft(draft) }) { Text(stringResource(R.string.pulls_edit)) }

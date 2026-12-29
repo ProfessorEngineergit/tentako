@@ -75,6 +75,7 @@ internal fun spots(page: Page): List<Spot> = when (page) {
     Page.READING -> listOf(
         Spot("images", R.string.set_images, R.string.set_images_note),
         Spot("toTop", R.string.set_to_top, R.string.set_to_top_summary),
+        Spot("translate", R.string.set_translate, R.string.set_translate_summary),
         Spot("linksInApp", R.string.set_links_in_app, R.string.set_links_in_app_summary),
         Spot("web", R.string.set_web, R.string.web_browser),
         Spot("openByDefault", R.string.set_open_by_default, R.string.links_free),

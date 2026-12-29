@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.professorengineergit.tentako"
         minSdk = 24
         targetSdk = 36
-        versionCode = 34
-        versionName = "1.8.16"
+        versionCode = 35
+        versionName = "1.9.0"
         buildConfigField("String", "GITHUB_CLIENT_ID", "\"${providers.gradleProperty("tentako.githubClientId").getOrElse("")}\"")
     }
 
@@ -40,6 +40,8 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        // how Offline Translator is asked
+        aidl = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
@@ -128,12 +129,14 @@ fun ScreenScaffold(
     selectionBar: (@Composable () -> Unit)? = null,
     /** what the arrow does if not simply back */
     onUp: (() -> Unit)? = null,
+    /** the bar stays while the page scrolls, unless the window is low */
+    pinned: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // tab root: medium title that stays; deeper screens and low windows: compact bar that slides away
     val depth = depthOf(main)
     val root = depth == 1 && !LocalWindowShape.current.low
-    val scroll = if (root) rootScroll() else TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val scroll = if (root) rootScroll() else if (pinned && !LocalWindowShape.current.low) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -269,6 +272,20 @@ fun Crumb(text: String, main: MainViewModel, style: TextStyle = LocalTextStyle.c
         layout(placed.sumOf { it.width }.coerceIn(limits.minWidth, limits.maxWidth), placed.maxOf { it.height }) {
             var x = 0
             placed.forEach { it.placeRelative(x, 0); x += it.width }
+        }
+    }
+}
+
+/** a full-screen dialog has a window of its own, whose clock and battery would stay white on white */
+@Composable
+fun DialogBars() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    androidx.compose.runtime.SideEffect {
+        val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
+        androidx.core.view.WindowCompat.getInsetsController(window, view).run {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
         }
     }
 }

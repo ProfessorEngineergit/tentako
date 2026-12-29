@@ -74,6 +74,7 @@ object TentakoIcons {
     )
     val MarkRead = icon("read", Line("M3,10 L12,4 L21,10 V19 a1,1 0 0,1 -1,1 H4 a1,1 0 0,1 -1,-1 Z"), Line("M3,10 L12,15 L21,10"))
     val Done = icon("done", Line("M4.5,12.5 L9.5,17.5 L19.5,7"))
+    val Translate = icon("translate", Line("M3,5.5 H13 M8,3 V5.5 M11,5.5 C10,10 7,13 3.5,14.5 M5.5,8.5 C6.8,11.5 9,13.3 11.5,14.5"), Line("M11.5,21 L16,10.5 L20.5,21 M13,17.5 H19"))
     val Palette = icon(
         "palette", Line("M12,3 a9,9 0 1,0 0,18 c1.5,0 2,-1 2,-2 c0,-1.5 -1,-2 0,-3 c0.8,-0.8 2,-0.5 3,-0.5 c2.5,0 4,-1.5 4,-4 C21,6.5 17,3 12,3 Z"),
         Fill(circle(7.5f, 11f, 1.3f)), Fill(circle(10f, 7f, 1.3f)), Fill(circle(14.5f, 7f, 1.3f)),

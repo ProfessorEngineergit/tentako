@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.ui.fadingEdges
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -97,7 +98,8 @@ fun ContributionSection(login: String?, main: MainViewModel, whole: Boolean = fa
                 Text(stringResource(if (open) R.string.people_show_less else R.string.people_stats_show), Modifier.padding(start = 6.dp))
             }
             if (open) Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                if (years.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                val scroll = rememberScrollState()
+                if (years.isNotEmpty()) Row(Modifier.fadingEdges(scroll).horizontalScroll(scroll), Arrangement.spacedBy(8.dp)) {
                     FilterChip(year == 0, { year = 0 }, { Text(stringResource(R.string.people_stats_last_year)) })
                     years.forEach { FilterChip(year == it, { year = it }, { Text("$it") }) }
                 }

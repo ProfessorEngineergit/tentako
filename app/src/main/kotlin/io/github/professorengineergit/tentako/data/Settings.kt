@@ -56,6 +56,12 @@ data class Settings(
     val toTop: Boolean = true,
     /** off by default */
     val copilot: Boolean = false,
+    /** a button to translate below texts, off by default */
+    val translate: Boolean = false,
+    /** package name, empty = Offline Translator, or ask */
+    val translateWith: String = "",
+    /** two letters, empty = language of the app */
+    val translateInto: String = "",
     val web: WebMode = WebMode.IN_APP_TAB,
     // Notifications on this device
     val backgroundMinutes: Int = 30,
@@ -141,6 +147,9 @@ class SettingsStore(context: Context) {
             linksInApp = prefs.getBoolean("linksInApp", d.linksInApp),
             toTop = prefs.getBoolean("toTop", d.toTop),
             copilot = prefs.getBoolean("copilot", d.copilot),
+            translate = prefs.getBoolean("translate", d.translate),
+            translateWith = prefs.getString("translateWith", null) ?: d.translateWith,
+            translateInto = prefs.getString("translateInto", null) ?: d.translateInto,
             web = enum("web", d.web),
             backgroundMinutes = prefs.getInt("backgroundMinutes", d.backgroundMinutes),
             notifyReasons = prefs.getStringSet("notifyReasons", null)
@@ -199,6 +208,9 @@ class SettingsStore(context: Context) {
         putBoolean("linksInApp", s.linksInApp)
         putBoolean("toTop", s.toTop)
         putBoolean("copilot", s.copilot)
+        putBoolean("translate", s.translate)
+        putString("translateWith", s.translateWith)
+        putString("translateInto", s.translateInto)
         putString("web", s.web.name)
         putInt("backgroundMinutes", s.backgroundMinutes)
         putStringSet("notifyReasons", s.notifyReasons.map { it.name }.toSet())

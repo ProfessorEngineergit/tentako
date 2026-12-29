@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.fadingEdges
+import io.github.professorengineergit.tentako.features.translate.translatedTitle
 import androidx.compose.ui.platform.LocalWindowInfo
 import io.github.professorengineergit.tentako.ui.TentakoLoader
 import androidx.compose.runtime.key
@@ -348,7 +350,7 @@ private fun RepoHeader(r: Repo, stars: Int, starred: Boolean?, main: MainViewMod
             )
             if (r.canPush && !r.archived) ForkSync(r, parent)
         }
-        r.description?.let { Text(Emoji.replace(it), style = MaterialTheme.typography.bodyLarge) }
+        r.description?.let { Text(Emoji.replace(translatedTitle(it)), style = MaterialTheme.typography.bodyLarge) }
         r.homepage?.let { site ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { main.openLink(if (site.startsWith("http")) site else "https://$site") }.padding(vertical = 4.dp)) {
                 Icon(RepoIcons.Link, null, Modifier.size(16.dp), tint = colors.primary)
@@ -679,9 +681,10 @@ private fun Readme(r: Repo, main: MainViewModel, pulls: Int) {
 private fun PaperTabs(r: Repo, readme: Boolean, papers: List<Paper>, chosen: Paper?, onOpen: () -> Unit, onChoose: (Paper?) -> Unit) {
     val tabs = if (readme) listOf<Paper?>(null) + papers else papers
     val severalLicenses = papers.count { it.kind == PaperKind.LICENSE } > 1
+    val scroll = rememberScrollState()
     Row(Modifier.padding(top = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SecondaryScrollableTabRow(
-            tabs.indexOf(chosen).coerceAtLeast(0), Modifier.weight(1f), containerColor = Color.Transparent, edgePadding = 12.dp, divider = {},
+            tabs.indexOf(chosen).coerceAtLeast(0), Modifier.weight(1f).fadingEdges(scroll), scroll, containerColor = Color.Transparent, edgePadding = 12.dp, divider = {},
         ) {
             tabs.forEach { tab ->
                 LeadingIconTab(
@@ -746,7 +749,7 @@ private fun RepoMarkdown(r: Repo, path: String, source: String) {
     val text by produceState(rewrittenReadmes[key], key) {
         value = rewrittenReadmes[key] ?: withContext(Dispatchers.Default) { ReadmeLinks.rewrite(key.text, key.repo, key.branch, path.substringBeforeLast('/', ""), dark) }.also { rewrittenReadmes.put(key, it) }
     }
-    text?.let { MarkdownFile(it, Modifier.padding(16.dp), repository = null) }
+    text?.let { MarkdownFile(it, Modifier.padding(16.dp), repository = null, title = r.description?.takeIf(String::isNotBlank)) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
