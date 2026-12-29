@@ -1,0 +1,3 @@
+– Notifications you marked done on github.com or elsewhere no longer stay in the inbox
+
+Thanks to lone-blank!
