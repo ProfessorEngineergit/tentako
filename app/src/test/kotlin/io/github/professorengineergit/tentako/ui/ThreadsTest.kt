@@ -1,6 +1,7 @@
 package io.github.professorengineergit.tentako.ui
 
 import io.github.professorengineergit.tentako.core.ItemState
+import io.github.professorengineergit.tentako.core.SubjectKind
 import io.github.professorengineergit.tentako.data.Demo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +31,26 @@ class ThreadsTest {
         assertTrue(read.covers(item))
         assertFalse(read.covers(item.copy(updatedAt = 101)))
         assertFalse(read.covers(item.copy(id = "2")))
+    }
+
+    @Test fun whatIsOnScreenIsRead() {
+        val item = Demo.notifications().first().copy(updatedAt = 100, unread = true)
+        assertTrue(isReadBy(item, 100, answered = false, openMarksRead = true))
+        // came after the page was loaded
+        assertFalse(isReadBy(item, 99, answered = true, openMarksRead = true))
+        assertFalse(isReadBy(item, 100, answered = false, openMarksRead = false))
+        assertTrue(isReadBy(item, 100, answered = true, openMarksRead = false))
+        assertFalse(isReadBy(item.copy(unread = false), 100, answered = true, openMarksRead = true))
+    }
+
+    @Test fun discussionsAreFoundByTheirTitle() {
+        val item = Demo.notifications().first().copy(kind = SubjectKind.DISCUSSION, repository = "a/b", title = "Hello", number = null)
+        val state = InboxState(listed = listOf(item))
+        assertEquals(item, state.discussionOf("A/b", 5, "Hello "))
+        assertEquals(null, state.discussionOf("a/b", 5, "Other"))
+        assertEquals(null, state.discussionOf("a/c", 5, "Hello"))
+        assertEquals(null, InboxState(listed = listOf(item.copy(number = 6))).discussionOf("a/b", 5, "Hello"))
+        assertEquals(null, InboxState(listed = listOf(item.copy(account = "work"))).discussionOf("a/b", 5, "Hello"))
     }
 
     @Test fun repeatedThreadsAreThereOnce() {

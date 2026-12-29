@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.core.SubjectKind
 import io.github.professorengineergit.tentako.background.checkNow
 import io.github.professorengineergit.tentako.background.BackgroundSync
 import io.github.professorengineergit.tentako.widget.Widgets
@@ -80,6 +81,10 @@ data class InboxState(
     /** the entry of a thread, of the account that is active */
     fun entryOf(repository: String, number: Int): Notification? =
         listed.firstOrNull { it.account == null && it.number == number && it.repository.equals(repository, ignoreCase = true) }
+
+    fun discussionOf(repository: String, number: Int, title: String): Notification? = listed.firstOrNull {
+        it.account == null && it.kind == SubjectKind.DISCUSSION && it.repository.equals(repository, ignoreCase = true) && (it.number == number || it.number == null && it.title.trim() == title.trim())
+    }
 
     fun isSnoozed(item: Notification): Boolean = item.id in snoozed
 }
