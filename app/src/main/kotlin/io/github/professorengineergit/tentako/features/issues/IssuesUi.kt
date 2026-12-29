@@ -114,7 +114,7 @@ fun MarkdownEditor(text: String, onText: (String) -> Unit, placeholder: String, 
                 else MarkdownText(text, translate = false)
             }
         } else {
-            MarkdownField(text, onText, placeholder, repository, minLines = minLines, onWeb = onWeb)
+            MarkdownField(text, onText, placeholder, repository, onWeb, minLines = minLines)
         }
     }
 }

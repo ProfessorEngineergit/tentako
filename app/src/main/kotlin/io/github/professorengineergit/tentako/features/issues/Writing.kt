@@ -193,15 +193,15 @@ internal fun matching(people: List<String>, query: String, me: String?): List<St
  */
 @Composable
 internal fun MarkdownField(
-    text: String, onText: (String) -> Unit, placeholder: String, repository: String, modifier: Modifier = Modifier,
+    text: String, onText: (String) -> Unit, placeholder: String, repository: String,
+    /** opens the page on the website, for files that only go up there. No default, it was forgotten too often */
+    onWeb: (() -> Unit)?, modifier: Modifier = Modifier,
     minLines: Int = 1, marks: Boolean = true, soft: Boolean = false, known: List<String> = emptyList(),
     /** the cursor waits at the end of the text */
     focus: Boolean = false,
     enabled: Boolean = true,
     /** false where the button for files is somewhere else */
     attach: Boolean = true,
-    /** opens the page on the website, for files that only go up there */
-    onWeb: (() -> Unit)? = null,
     outside: FieldEdit? = null,
 ) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }

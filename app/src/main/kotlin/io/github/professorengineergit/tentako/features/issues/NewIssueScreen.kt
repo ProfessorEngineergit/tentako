@@ -565,7 +565,7 @@ private fun FormField(element: FormElement, values: FormValues, repository: Stri
                 if (element.render != null) OutlinedTextField(
                     value = text, onValueChange = set, placeholder = element.placeholder?.let { { Text(it) } }, minLines = 4, modifier = Modifier.fillMaxWidth(),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = io.github.professorengineergit.tentako.ui.CodeFont),
-                ) else MarkdownField(text, set, element.placeholder.orEmpty(), repository, minLines = 4, onWeb = onWeb)
+                ) else MarkdownField(text, set, element.placeholder.orEmpty(), repository, onWeb, minLines = 4)
             }
             is FormElement.Dropdown -> {
                 Label(element.label, element.required, element.description)

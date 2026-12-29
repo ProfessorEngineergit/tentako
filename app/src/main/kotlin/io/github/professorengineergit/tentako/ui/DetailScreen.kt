@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import io.github.professorengineergit.tentako.features.translate.translatedTitle
 import io.github.professorengineergit.tentako.features.translate.TranslateLine
 import io.github.professorengineergit.tentako.features.issues.placed
@@ -436,7 +437,7 @@ private fun LeftOutRow(count: Int, loading: Boolean, onLoad: () -> Unit) {
 /** title, state and what is special about the thread */
 @Composable
 private fun ThreadTop(title: String, state: ItemState?, isPullRequest: Boolean, merging: Boolean = false, pill: @Composable (ItemState) -> Unit = { StatePill(it, isPullRequest) }, marks: @Composable () -> Unit = {}) {
-    Text(threadTitle(translatedTitle(title)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    SelectionContainer { Text(threadTitle(translatedTitle(title)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (merging) MergingPill() else if (state != null) pill(state)
         marks()
@@ -524,7 +525,7 @@ private fun Opening(state: DetailState, thread: Thread, model: DetailViewModel, 
         }
         val opening = remember(thread) { Comment(thread.author, thread.body, thread.createdAt, url = thread.webUrl, raw = thread.raw) }
         PostHeader(
-            thread.author, thread.createdAt, association = thread.authorAssociation,
+            thread.author, thread.createdAt, association = thread.authorAssociation, onMention = IssueActions.mentionIn(thread),
             menu = {
                 // editing appears once it is known who is asking
                 val me by IssuesStore.viewer.collectAsState()
@@ -553,12 +554,12 @@ internal fun isLong(body: String): Boolean = body.length > 1_500 || body.count {
 /** who and when, the same above the description and every comment. [menu] always keeps its place */
 @Composable
 private fun PostHeader(
-    author: String, at: Long?, edited: Boolean = false, association: String = "NONE", isAuthor: Boolean = false, modifier: Modifier = Modifier, menu: (@Composable () -> Unit)? = null,
+    author: String, at: Long?, edited: Boolean = false, association: String = "NONE", isAuthor: Boolean = false, modifier: Modifier = Modifier, onMention: ((String) -> Unit)? = null, menu: (@Composable () -> Unit)? = null,
 ) {
     Row(modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.clip(RoundedCornerShape(12.dp)).profileTap(author, true).padding(vertical = 4.dp),
+                Modifier.clip(RoundedCornerShape(12.dp)).profileTap(author, true, onMention).padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Avatar(author, null, 32.dp)
@@ -592,7 +593,7 @@ private fun CommentRow(thread: Thread, comment: Comment, long: LongComment, focu
     Column(long.block.background(background).fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PostHeader(
             comment.author, comment.createdAt, comment.edited, comment.association, isAuthor = comment.author == thread.author,
-            modifier = long.header(background).padding(start = 20.dp, end = 20.dp, top = 10.dp),
+            modifier = long.header(background).padding(start = 20.dp, end = 20.dp, top = 10.dp), onMention = IssueActions.mentionIn(thread),
         ) {
             if (foldable) FoldButton(long)
             // just sent, GitHub's version with its id follows in a moment
@@ -673,7 +674,7 @@ private fun Composer(model: DetailViewModel, low: Boolean, focus: Boolean, onDis
             } else {
                 val thread = state.loaded?.value
                 MarkdownField(
-                    text, set, stringResource(R.string.comment_placeholder), model.repository, Modifier.weight(1f, fill = false),
+                    text, set, stringResource(R.string.comment_placeholder), model.repository, null, Modifier.weight(1f, fill = false),
                     minLines = if (low) 1 else 6, marks = !low, soft = true, focus = focus, attach = false, outside = field,
                     // whoever wrote last is the most likely one
                     known = remember(thread) { thread?.let { t -> (t.comments.asReversed().map { it.author } + t.author).distinct() }.orEmpty() },

@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.features.people.PeopleFeature
+import io.github.professorengineergit.tentako.ui.Route
 import io.github.professorengineergit.tentako.core.SavedFirst
 import androidx.annotation.StringRes
 import androidx.core.content.edit
@@ -398,6 +400,29 @@ object IssuesStore {
         val (owner, name) = repository.split('/')
         val query = "query(\$owner: String!, \$name: String!) { repository(owner: \$owner, name: \$name) { pinnedIssues(first: 10) { nodes { issue { number } } } } }"
         return IssuesParsing.parsePinned(graph.api.query(query, buildJsonObject { put("owner", owner); put("name", name) }, "issues:pinned:$repository").value)
+    }
+
+    /** the issue, pull request or discussion with this number, they share one count. null = there is none */
+    suspend fun find(repository: String, number: Int): Route? {
+        if (demo) return listOf(false, true).flatMap { IssuesDemo.search(IssueFilter(state = StateFilter.ALL, pulls = it), repository, 1).items }
+            .firstOrNull { it.number == number }?.let { Route.Thread(repository, number, it.title) }
+        try {
+            // moved to another repository, it says so itself
+            val row = graph.api.read("/repos/$repository/issues/$number", false) { IssuesParsing.parseRow(it) }.value
+            return Route.Thread(row.repository.ifEmpty { repository }, row.number, row.title)
+        } catch (e: GitHubException) {
+            if (e.code != 404 && e.code != 410) throw e
+        }
+        if (graph.session.guest) return null
+        val (owner, name) = repository.split('/')
+        val query = "query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { discussion(number: \$number) { id } } }"
+        return try {
+            graph.api.query(query, buildJsonObject { put("owner", owner); put("name", name); put("number", number) }, null)
+            PeopleFeature.screen(repository, "discussions", "$number")
+        } catch (e: GitHubException) {
+            if (e.code != 404) throw e
+            null
+        }
     }
 
     /** node id + title, to confirm a duplicate first */

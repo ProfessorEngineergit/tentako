@@ -2,6 +2,7 @@
 
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import io.github.professorengineergit.tentako.data.WinterEffect
 import io.github.professorengineergit.tentako.features.repos.ListHintDialog
 import io.github.professorengineergit.tentako.features.repos.StarsSource
@@ -198,8 +199,10 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
                 SnackSlot(snackbar, atTop = false)
             }
         } else {
+            val updating = updateShows()
             key(identity) { CompositionLocalProvider(LocalViewModelStoreOwner provides screens) {
-                MainFrame(main, snackbar)
+                // the update lies above it in the same window, a screen reader must not wander behind it
+                Box(if (updating) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) { MainFrame(main, snackbar) }
                 if (main.arranging) TabArranger(main)
                 if (main.layoutSheet) LayoutSheet(main)
                 LinkMenuSheet(main)
@@ -207,7 +210,7 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
                 AccountSheet(main)
                 AddAccountScreen(main)
             } }
-            UpdateSheet()
+            UpdateSheet(updating, main.stack.last())
         }
         val listHint by StarsSource.hint.collectAsStateWithLifecycle()
         if (!locked) listHint?.let { hint -> ListHintDialog(hint) { main.webLink = it } }

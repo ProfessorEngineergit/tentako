@@ -338,6 +338,7 @@
     <string name="update_notes_summary">Những thay đổi trong từng phiên bản</string>
     <string name="update_none">Bạn đang dùng phiên bản mới nhất</string>
     <string name="open_profile">Mở hồ sơ của %1$s</string>
+    <string name="mention_person">Nhắc đến %1$s</string>
     <string name="issues_show_hidden">Hiển thị nhận xét</string>
     <string name="issues_hide_again">Ẩn bình luận</string>
     <string name="issues_locked_notice">Cuộc trò chuyện này đã bị khóa. Chỉ những người có quyền ghi mới có thể bình luận.</string>
@@ -415,7 +416,11 @@
     <string name="translate_no_language">Không nhận ra ngôn ngữ này</string>
     <string name="translate_not_loaded">Hãy tải %1$s trong Offline Translator trước</string>
     <string name="translate_same">Văn bản này đã là ngôn ngữ của bạn</string>
-    <string name="translate_failed">Không dịch được. Bạn đã tải ngôn ngữ trong ứng dụng dịch chưa?</string>
+    <string name="translate_failed">Không dịch được</string>
+    <string name="translate_failed_why">Không dịch được: %1$s</string>
+    <string name="translate_unreachable">Offline Translator không phản hồi. Hãy mở ứng dụng đó một lần rồi thử lại</string>
+    <string name="translate_open">Mở</string>
+    <string name="translate_not_opened">Không mở được %1$s</string>
     <string name="translate_note_offline">Offline Translator chạy trên điện thoại, văn bản không gửi đi đâu khác. Hãy tải ngôn ngữ của bạn trong đó một lần.</string>
     <string name="translate_note_other">%1$s mở lên cùng văn bản và có thể gửi đến máy chủ của họ. Hãy lưu ý với kho riêng tư.</string>
     <string name="repos_key_indent">Thụt vào</string>

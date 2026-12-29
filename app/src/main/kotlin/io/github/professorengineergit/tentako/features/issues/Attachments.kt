@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Deferred
 import androidx.compose.ui.text.input.TextFieldValue
 import android.content.Context
 import android.graphics.Bitmap
@@ -193,23 +195,57 @@ internal object Attachments {
 }
 
 /** goes on over a rotation */
-internal class AttachModel : ViewModel() {
+internal class AttachModel(private val target: suspend (String) -> Attachments.Target = Attachments::target) : ViewModel() {
     /** number of the file on its way, and how many there are */
     var progress by mutableStateOf<Pair<Int, Int>?>(null)
         private set
     var problem by mutableStateOf<Problem?>(null)
     var done by mutableStateOf<List<String>>(emptyList())
+    /** the picker may open */
+    var ready by mutableStateOf(false)
+    var checking by mutableStateOf(false)
+        private set
+    private var place: Deferred<Result<Attachments.Target>>? = null
     private var job: Job? = null
+
+    /** already while the menu is open, then the picker rarely has to wait */
+    fun ask(repository: String) {
+        if (place?.isActive != true) place = viewModelScope.async { runCatching { target(repository) } }
+    }
+
+    /** nobody should look for a picture first and hear afterwards that it cannot go up */
+    fun pick(repository: String) {
+        if (checking || progress != null) return
+        checking = true
+        job = viewModelScope.launch {
+            try {
+                if (place == null) ask(repository)
+                place?.await()?.getOrThrow()
+                ready = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                problem = why(e)
+            } finally {
+                checking = false
+            }
+        }
+    }
+
+    private fun why(e: Exception): Problem = when {
+        e is Attachments.Refused -> e.problem
+        e is GitHubException && e.code in setOf(403, 404) -> Problem(R.string.attach_no_place)
+        else -> e.problem(AppGraph.context)
+    }
 
     fun send(repository: String, uris: List<Uri>) {
         if (uris.isEmpty() || progress != null) return
-        if (AppGraph.session.demo) return Snacks.show(Snack(R.string.repos_demo_not_sent))
         progress = 1 to uris.size
         job = viewModelScope.launch {
             val folder = File(AppGraph.context.cacheDir, "attach-" + UUID.randomUUID())
             val links = mutableListOf<String>()
             try {
-                val target = Attachments.target(repository)
+                val target = place?.await()?.getOrThrow() ?: target(repository)
                 uris.forEachIndexed { i, uri ->
                     progress = i + 1 to uris.size
                     val ready = withContext(Dispatchers.IO) { folder.mkdirs(); Attachments.prepare(AppGraph.context, uri, folder) }
@@ -219,10 +255,8 @@ internal class AttachModel : ViewModel() {
                 target.own?.let { Snacks.show(Snack(R.string.attach_through, listOf(it))) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Attachments.Refused) {
-                problem = e.problem
             } catch (e: Exception) {
-                problem = if (e is GitHubException && e.code in setOf(403, 404)) Problem(R.string.attach_no_place) else e.problem(AppGraph.context)
+                problem = why(e)
             } finally {
                 folder.deleteRecursively()
                 done = done + links
@@ -238,12 +272,21 @@ internal class AttachModel : ViewModel() {
 @Composable
 internal fun AttachButton(repository: String, text: String, edit: ((TextFieldValue) -> TextFieldValue) -> Unit, onWeb: (() -> Unit)?) {
     val key = rememberSaveable { UUID.randomUUID().toString() }
-    val model: AttachModel = viewModel(key = "attach:$key") { AttachModel() }
+    AttachButton(viewModel(key = "attach:$key") { AttachModel() }, repository, text, edit, demo = AppGraph.session.demo, onWeb)
+}
+
+@Composable
+internal fun AttachButton(model: AttachModel, repository: String, text: String, edit: ((TextFieldValue) -> TextFieldValue) -> Unit, demo: Boolean, onWeb: (() -> Unit)?) {
     var menu by rememberSaveable { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { model.send(repository, it) }
     val leave = {
         copyForWeb(text)
         onWeb?.invoke()
+    }
+    LaunchedEffect(model.ready) {
+        if (!model.ready) return@LaunchedEffect
+        model.ready = false
+        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
     }
     LaunchedEffect(model.done) {
         if (model.done.isEmpty()) return@LaunchedEffect
@@ -252,11 +295,11 @@ internal fun AttachButton(repository: String, text: String, edit: ((TextFieldVal
         model.done = emptyList()
     }
     Box {
-        IconButton(onClick = { menu = true }) { Icon(TentakoIcons.Attach, stringResource(R.string.attach), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        IconButton(onClick = { menu = true; if (!demo && !Hosts.enterprise) model.ask(repository) }) { Icon(TentakoIcons.Attach, stringResource(R.string.attach), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (!Hosts.enterprise) DropdownMenuItem(text = { Text(stringResource(R.string.attach_media)) }, onClick = {
                 menu = false
-                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                if (demo) model.problem = Problem(R.string.repos_demo_not_sent) else model.pick(repository)
             })
             DropdownMenuItem(text = { Text(stringResource(R.string.attach_link)) }, onClick = {
                 menu = false
@@ -265,29 +308,31 @@ internal fun AttachButton(repository: String, text: String, edit: ((TextFieldVal
             if (onWeb != null) DropdownMenuItem(text = { Text(stringResource(R.string.attach_other)) }, onClick = { menu = false; leave() })
         }
     }
-    model.progress?.let { (at, of) ->
+    val busy = model.progress?.let { (at, of) -> stringResource(R.string.attach_busy, at, of) } ?: if (model.checking) stringResource(R.string.update_checking) else null
+    busy?.let { now ->
         AlertDialog(
             onDismissRequest = {},
             title = { Text(stringResource(R.string.attach_title)) },
             text = {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                    Text(stringResource(R.string.attach_busy, at, of))
+                    Text(now)
                 }
             },
             confirmButton = { TextButton(onClick = model::cancel) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    val web = onWeb != null && !demo
     model.problem?.let { problem ->
         AlertDialog(
             onDismissRequest = { model.problem = null },
             title = { Text(stringResource(R.string.attach_title)) },
             text = { Text(problem.message()) },
             confirmButton = {
-                if (onWeb != null) TextButton(onClick = { model.problem = null; leave() }) { Text(stringResource(R.string.attach_on_web)) }
+                if (web) TextButton(onClick = { model.problem = null; leave() }) { Text(stringResource(R.string.attach_on_web)) }
                 else TextButton(onClick = { model.problem = null }) { Text(stringResource(android.R.string.ok)) }
             },
-            dismissButton = if (onWeb == null) null else ({ TextButton(onClick = { model.problem = null }) { Text(stringResource(R.string.cancel)) } }),
+            dismissButton = if (!web) null else ({ TextButton(onClick = { model.problem = null }) { Text(stringResource(R.string.cancel)) } }),
         )
     }
 }

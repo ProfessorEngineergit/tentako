@@ -57,6 +57,10 @@ object SearchQuery {
         return if (address.matches(typed)) "https://" + typed.replace(Regex("^https?://", RegexOption.IGNORE_CASE), "") else null
     }
 
+    /** "owner/name#12", also the way a search in one repository looks: "repo:owner/name #12" */
+    fun reference(text: String): Pair<String, Int>? =
+        Regex("(?:repo:)?([A-Za-z0-9-]+/[A-Za-z0-9._-]+)\\s*#(\\d+)").matchEntire(text.trim())?.let { m -> m.groupValues[2].toIntOrNull()?.let { m.groupValues[1] to it } }
+
     /** for "open on the web" */
     fun webUrl(query: String, scope: SearchScope): String {
         val type = when (scope) {

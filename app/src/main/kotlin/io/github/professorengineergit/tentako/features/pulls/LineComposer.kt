@@ -83,6 +83,7 @@ fun LineComposer(
     target: ComposerTarget,
     reviewStarted: Boolean,
     onDismiss: () -> Unit,
+    onWeb: () -> Unit,
     onAddToReview: (String) -> Unit,
     onSendNow: (String) -> Unit,
 ) {
@@ -140,7 +141,7 @@ fun LineComposer(
                 MarkdownPreview(text)
             } else {
                 MarkdownField(
-                    text, { text = it }, stringResource(R.string.comment_placeholder), repository, minLines = 4, outside = field,
+                    text, { text = it }, stringResource(R.string.comment_placeholder), repository, { drafts.put(target.draftKey, text); onWeb() }, minLines = 4, outside = field,
                     known = (target as? ComposerTarget.Reply)?.thread?.comments.orEmpty().map { it.author }.distinct(),
                 )
             }

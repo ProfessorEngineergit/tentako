@@ -1,5 +1,14 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import kotlin.coroutines.cancellation.CancellationException
+import io.github.professorengineergit.tentako.ui.problem
+import io.github.professorengineergit.tentako.ui.Snacks
+import io.github.professorengineergit.tentako.ui.Snack
+import io.github.professorengineergit.tentako.ui.MainViewModel
+import io.github.professorengineergit.tentako.features.repos.shownLogin
+import io.github.professorengineergit.tentako.core.Thread
+import io.github.professorengineergit.tentako.R
+import androidx.compose.runtime.Composable
 import kotlinx.coroutines.flow.MutableStateFlow
 import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.data.AppGraph
@@ -37,6 +46,41 @@ object IssueActions {
         val key = Drafts.comment(repository, number)
         AppGraph.drafts.put(key, withQuote(AppGraph.drafts.get(key), text))
         quoted.value = key
+    }
+
+    /** "@login " at the end, unless the draft already has it */
+    fun withMention(draft: String, login: String): String {
+        val mention = "@" + shownLogin(login)
+        if (Regex("(?<![\\w/])" + Regex.escape(mention) + "(?![\\w-])", RegexOption.IGNORE_CASE).containsMatchIn(draft)) return draft
+        return draft + (if (draft.isEmpty() || draft.last().isWhitespace()) "" else " ") + mention + " "
+    }
+
+    /** opens the comment box like a quote does */
+    fun mention(repository: String, number: Int, login: String) {
+        val key = Drafts.comment(repository, number)
+        AppGraph.drafts.put(key, withMention(AppGraph.drafts.get(key), login))
+        quoted.value = key
+    }
+
+    /** what a long press on somebody does in [thread], null where nobody may write */
+    @Composable
+    fun mentionIn(thread: Thread): ((String) -> Unit)? {
+        if (AppGraph.session.guest || IssuesFeature.commentBlock(thread) != null) return null
+        return { login -> mention(thread.repository, thread.number, login) }
+    }
+
+    /** goes to #[number], or says why not */
+    suspend fun open(repository: String, number: Int, main: MainViewModel): Boolean {
+        val there = try {
+            IssuesStore.find(repository, number)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.problem(AppGraph.context).let { Snacks.show(Snack(it.text, listOfNotNull(it.arg))) }
+            return false
+        }
+        if (there == null) Snacks.show(Snack(R.string.issues_no_number, listOf("#$number", repository))) else main.navigate(there)
+        return there != null
     }
 
     /** reporting has no API */

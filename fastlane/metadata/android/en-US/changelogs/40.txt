@@ -1,0 +1,8 @@
+– Search for #123 in the issues of a repository to open it directly
+– Press and hold a picture or name to mention that person
+– Titles can be selected, lists have "Copy link"
+– Files that cannot be uploaded: you hear it before choosing one, with a button to the website everywhere
+– The update window no longer closes by itself when its content changes
+– Translation errors show their real reason
+
+Thanks to lone-blank and PumpkinJui!

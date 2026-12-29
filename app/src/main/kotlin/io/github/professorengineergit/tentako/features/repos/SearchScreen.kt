@@ -1,5 +1,9 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.features.issues.IssueActions
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import androidx.compose.runtime.rememberCoroutineScope
 import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -118,6 +122,8 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
     val focus = LocalFocusManager.current
     val field = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (waiting) runCatching { field.requestFocus() } }
+    val coroutines = rememberCoroutineScope()
+    var jump by remember { mutableStateOf<Job?>(null) }
     fun type(next: String) { typed = TextFieldValue(next, TextRange(next.length)) }
     fun search(kind: SearchScope = scope) {
         val next = typed.text.trim()
@@ -125,6 +131,12 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
             focus.clearFocus()
             type(text)
             return main.openLink(url, here = true)
+        }
+        SearchQuery.reference(next)?.let { (repository, number) ->
+            focus.clearFocus()
+            jump?.cancel()
+            jump = coroutines.launch { if (IssueActions.open(repository, number, main)) type(text) }
+            return
         }
         if (next.isNotEmpty()) text = next
         scope = kind

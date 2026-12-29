@@ -1,0 +1,8 @@
+– #123 in der Issue-Suche eines Repositorys öffnet den Eintrag direkt
+– Bild oder Name lange drücken, um die Person zu erwähnen
+– Titel lassen sich markieren, Listen haben „Link kopieren“
+– Geht das Hochladen nicht, steht das schon vor der Auswahl da, überall mit Knopf zur Website
+– Das Update-Fenster schließt sich nicht mehr, wenn sich sein Inhalt ändert
+– Übersetzungsfehler nennen den echten Grund
+
+Danke an lone-blank und PumpkinJui!

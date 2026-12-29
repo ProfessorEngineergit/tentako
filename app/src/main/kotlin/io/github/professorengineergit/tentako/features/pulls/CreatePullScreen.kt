@@ -164,7 +164,8 @@ fun CreatePullScreen(repository: String, base: String?, head: String?, main: Mai
             )
             WritePreview(preview) { preview = it }
             if (preview) MarkdownPreview(form.body) else MarkdownField(
-                form.body, { v -> model.edit { it.copy(body = v) } }, stringResource(R.string.pulls_new_pr_body), into, enabled = !state.locked, minLines = 6, known = state.people,
+                form.body, { v -> model.edit { it.copy(body = v) } }, stringResource(R.string.pulls_new_pr_body), into,
+                onWeb = { main.webLink = "${Hosts.web}/$into/compare" + if (form.base.isBlank() || form.head.isBlank()) "" else "/${form.base}...${CreateLogic.head(form, repository)}" }, enabled = !state.locked, minLines = 6, known = state.people,
             )
             if (state.template != null && form.body.isBlank()) {
                 TextButton(onClick = { model.edit { it.copy(body = state.template!!) } }) { Text(stringResource(R.string.pulls_use_template)) }

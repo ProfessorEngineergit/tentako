@@ -345,6 +345,7 @@
     <string name="update_notes_summary">What changed in each of them</string>
     <string name="update_none">You\'re on the newest version</string>
     <string name="open_profile">Open %1$s\'s profile</string>
+    <string name="mention_person">Mention %1$s</string>
     <string name="issues_show_hidden">Show comment</string>
     <string name="issues_hide_again">Hide comment</string>
     <string name="issues_locked_notice">This conversation is locked. Only people with write access can comment.</string>
@@ -435,7 +436,11 @@
     <string name="translate_no_language">Could not tell which language this is</string>
     <string name="translate_not_loaded">Download %1$s in Offline Translator first</string>
     <string name="translate_same">This is in your language already</string>
-    <string name="translate_failed">Could not translate this. Are the languages downloaded in the translator?</string>
+    <string name="translate_failed">Could not translate this</string>
+    <string name="translate_failed_why">Could not translate this: %1$s</string>
+    <string name="translate_unreachable">Offline Translator did not answer. Open it once, then try again</string>
+    <string name="translate_open">Open</string>
+    <string name="translate_not_opened">Could not open %1$s</string>
     <string name="translate_note_offline">Offline Translator works on your phone, the text goes nowhere else. Download your languages in it once.</string>
     <string name="translate_note_other">%1$s opens on top with the text, and may send it to its own servers. Keep that in mind for private repositories.</string>
     <string name="repos_key_indent">Indent</string>
