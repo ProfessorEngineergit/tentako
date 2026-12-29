@@ -1,0 +1,2 @@
+– Issues, pull requests and discussions you open from a link, search or list are marked as read in the inbox
+– Answering one marks it as read too

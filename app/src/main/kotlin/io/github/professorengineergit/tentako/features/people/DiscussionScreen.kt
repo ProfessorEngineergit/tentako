@@ -113,6 +113,7 @@ fun DiscussionScreen(repository: String, number: Int, main: MainViewModel, comme
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
     OnSent(tag) { loader.load(true) }
+    if (loaded != null) io.github.professorengineergit.tentako.ui.MarksRead(repository, number, state.loaded?.fetchedAt, answered = own.isNotEmpty(), discussion = loaded.title)
     var deleting by rememberSaveable { mutableStateOf(false) }
 
     fun send(body: String, snack: Int, idempotent: Boolean = true, onUndo: () -> Unit = {}) {

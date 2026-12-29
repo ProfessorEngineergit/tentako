@@ -114,6 +114,7 @@ fun FilesScreen(repository: String, number: Int, main: MainViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
     val pullState by pullModel.state.collectAsStateWithLifecycle()
     val prefs by PullsSettings.state.collectAsStateWithLifecycle()
+    io.github.professorengineergit.tentako.ui.MarksRead(repository, number, state.files?.fetchedAt)
     val web = "${Hosts.web}/$repository/pull/$number/files"
     var filtering by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
