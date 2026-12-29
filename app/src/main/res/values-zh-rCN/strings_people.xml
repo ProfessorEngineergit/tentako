@@ -184,7 +184,9 @@
     <string name="feed_filter_code">代码</string>
     <string name="feed_filter_issues">Issue 和 PR</string>
     <string name="feed_empty">这里还没有内容</string>
-    <string name="feed_empty_text">关注用户，即可看到他们的动态。</string>
+    <string name="feed_empty_text">关注用户或仓库，即可看到那里的动态。</string>
+    <string name="feed_source_for_you">为你</string>
+    <string name="feed_for_you_empty_text">为仓库加星标或关注用户，新动态就会显示在这里。</string>
     <string name="feed_starred">%1$s 星标了 %2$s</string>
     <plurals name="feed_starred_people">
         <item quantity="other">%1$s 和另外 %2$d 人星标了 %3$s</item>

@@ -1,6 +1,15 @@
 package io.github.professorengineergit.tentako.ui
 
 import android.content.Context
+import android.view.MotionEvent
+import android.view.View
+import android.view.Window
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,7 +108,13 @@ fun UpdateSheet() {
             if (down()) launch { sheet.show() }.join()
         }
     }
-    ModalBottomSheet(onDismissRequest = { if (settled) close() }, sheetState = sheet) {
+    // some phones close it on their own. Only a touch or the back button counts, everything else brings it back
+    var touched by remember { mutableStateOf(false) }
+    ModalBottomSheet(
+        onDismissRequest = { if (settled && touched) close() }, sheetState = sheet, properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
+    ) {
+        OnTouch { if (settled) touched = true }
+        BackHandler { if (settled) scope.launch { touched = true; sheet.hide() }.invokeOnCompletion { if (!sheet.isVisible) close() } }
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.update_title, available.version), style = MaterialTheme.typography.headlineSmall)
             Text(
@@ -164,6 +179,24 @@ fun UpdateSheet() {
                 }
             }
         }
+    }
+}
+
+/** a finger anywhere in this window, also beside the sheet */
+@Composable
+private fun OnTouch(touched: () -> Unit) {
+    val view = LocalView.current
+    val now by rememberUpdatedState(touched)
+    DisposableEffect(view) {
+        val window = generateSequence(view as Any?) { (it as? View)?.parent }.filterIsInstance<DialogWindowProvider>().firstOrNull()?.window
+        val before = window?.callback
+        if (before != null) window.callback = object : Window.Callback by before {
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) now()
+                return before.dispatchTouchEvent(event)
+            }
+        }
+        onDispose { if (before != null) window.callback = before }
     }
 }
 

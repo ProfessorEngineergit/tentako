@@ -28,13 +28,19 @@ class StarReleasesTest {
         assertEquals("c1", page.next)
     }
 
-    @Test fun notesWithoutHeadingsAndMarks() {
-        assertEquals(
-            "Fixes & speed See #12",
-            StarReleases.plainNotes("<h2 dir=\"auto\">What's\nchanged</h2>\n<ul>\n<li>Fixes &amp; <b>speed</b></li>\n</ul><p>See <a href=\"https://github.com/a/a/12\">#12</a></p>").replace("\u2022", "").trim(),
-        )
-        assertEquals("", StarReleases.plainNotes(""))
-        assertEquals(mapOf("RE_1" to "Hi", "RE_2" to ""), StarReleases.parseNotes("""{"data":{"nodes":[{"id":"RE_1","shortDescriptionHTML":"<p>Hi</p>"},null,{},{"id":"RE_2","shortDescriptionHTML":null}]}}"""))
+    @Test fun readsTheNotes() {
+        assertEquals(mapOf("RE_1" to "Hi", "RE_2" to ""), StarReleases.parseNotes("""{"data":{"nodes":[{"id":"RE_1","description":"Hi"},null,{},{"id":"RE_2","description":null}]}}"""))
+    }
+
+    @Test fun previewIsWholeBlocks() {
+        assertEquals(NotesPreview("- one\n- **two**", false), notesPreview("<!-- made by a bot -->\r\n## What's Changed\r\n- one\r\n- **two**\r\n"))
+        assertEquals(NotesPreview("Hi", true), notesPreview("Hi\n\n```kotlin\nval a = 1\n```"))
+        // a heading with nothing under it
+        assertEquals(NotesPreview("a\nb", true), notesPreview("a\nb\n## Next\n|x|y|"))
+        assertEquals(6, notesPreview((1..20).joinToString("\n") { "- $it" }).text.lines().size)
+        val long = notesPreview("word ".repeat(300))
+        assertEquals(true, long.cut && long.text.length < 430 && long.text.endsWith("…"))
+        assertEquals(NotesPreview("", false), notesPreview("![shot](https://x.y/z.png)"))
     }
 
     @Test fun titleNamesTheVersionOnce() {

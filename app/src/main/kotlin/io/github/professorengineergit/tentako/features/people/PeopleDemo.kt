@@ -59,8 +59,8 @@ object PeopleDemo {
     }
 
     fun releaseNotes(): Map<String, String> = mapOf(
-        "example/ink@v2.1.0" to "SVG images render everywhere, and task lists look like task lists.",
-        "example/kelp@v5.4.0" to "Large diffs open without a crash.",
+        "example/ink@v2.1.0" to "## Pictures and lists\n\n- SVG images render **everywhere**\n- Task lists look like task lists\n- Tables scroll sideways instead of cutting off\n\n## Fixed\n\n- Footnotes jump back to where they came from\n- `code` in headings keeps its size\n- Long links no longer push the text out of the screen\n- Alerts have their colours in dark mode\n\nThanks to @coral and @drift.",
+        "example/kelp@v5.4.0" to "## What's Changed\n\n- Large diffs open without a crash (#31)\n- Faster start on old phones",
         "example/reef@1.12.0" to "A swipe has to be a little longer now before it counts.",
     )
 
