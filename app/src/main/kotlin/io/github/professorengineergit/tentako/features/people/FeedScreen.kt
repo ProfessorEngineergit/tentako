@@ -34,6 +34,11 @@ import androidx.compose.foundation.layout.widthIn
 import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.ui.RefreshBox
 import androidx.annotation.StringRes
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import io.github.professorengineergit.tentako.ui.LocalSettings
+import io.github.professorengineergit.tentako.ui.Motion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +100,8 @@ import io.github.professorengineergit.tentako.ui.grouped
 import io.github.professorengineergit.tentako.ui.timeText
 
 enum class FeedSource(@StringRes val label: Int) {
+    /** everything together, see [FeedRank] */
+    FOR_YOU(R.string.feed_source_for_you),
     FOLLOWING(R.string.feed_source_following),
     /** not from events, see [StarReleases] */
     RELEASES(R.string.feed_source_releases),
@@ -103,7 +110,7 @@ enum class FeedSource(@StringRes val label: Int) {
     ;
 
     fun path(login: String) = when (this) {
-        FOLLOWING -> "/users/$login/received_events"
+        FOR_YOU, FOLLOWING -> "/users/$login/received_events"
         MINE -> "/users/$login/events"
         REPOS -> "${FeedOwn.PREFIX}$login"
         RELEASES -> null
@@ -133,19 +140,61 @@ fun FeedScreen(main: MainViewModel) {
     val pager = rememberPager("feed", FeedParse::events, PeopleDemo::feed, whole = FeedOwn::load)
     LaunchedEffect(me, source) { me?.let { login -> source.path(login)?.let(pager::show) } }
     val state by pager.state.collectAsStateWithLifecycle()
+    val forYou = source == FeedSource.FOR_YOU
+    val ownPager = rememberPager("feed:own", FeedParse::events, PeopleDemo::feed, whole = FeedOwn::load)
+    LaunchedEffect(me, forYou) { if (forYou) me?.let { login -> FeedSource.REPOS.path(login)?.let(ownPager::show) } }
+    val own by ownPager.state.collectAsStateWithLifecycle()
+    val visit: FeedVisit = viewModel(key = "feed:visit") { FeedVisit() }
     val groups = remember(state.items, filter) { FeedParse.group(state.items.distinctBy { it.id }.filter(filter::shows)) }
     val titles by rememberTitles(state.items)
-    val cards by rememberCards(groups, unfolded)
     val list = rememberLazyListState()
     val onReleases = source == FeedSource.RELEASES
     val starReleases: StarReleases = viewModel(key = "feed:releases:${Starred.account()}") { StarReleases() }
     val releases by starReleases.state.collectAsStateWithLifecycle()
     val preReleases = options.feedPreReleases
     val versions = remember(releases.releases, preReleases) { releases.releases.filter { preReleases || !it.pre } }
-    if (onReleases) {
+    // a slow list of stars must not hold up the rest
+    var waited by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(2_500); waited = true }
+    val ready = waited || ((releases.problem != null || releases.fetchedAt != null && !releases.loading) && (own.problem != null || own.pages > 0))
+    val eventsEnd = state.end || state.pages >= MAX_PAGES || state.problem != null
+    LaunchedEffect(visit.refreshing) {
+        if (!visit.refreshing) return@LaunchedEffect
+        combine(pager.state, ownPager.state, starReleases.state) { a, b, c -> !a.loading && !b.loading && !c.loading }.first { it }
+        visit.refreshing = false
+    }
+    val fresh = remember(forYou, ready, state.items, eventsEnd, own.items, versions, filter, visit.taste, me, visit.refreshing) {
+        if (!forYou || !ready || visit.refreshing || state.pages == 0 && state.problem == null) null
+        else FeedRank.rank(state.items, eventsEnd, own.items, versions, visit.taste, me.orEmpty()) { filter.shows(it) }
+    }
+    // the old list stays until all of the new one is here, it changes once and not in three steps
+    LaunchedEffect(fresh) { if (fresh != null) visit.shown = fresh }
+    val ranked = fresh ?: if (forYou) visit.shown else emptyList()
+    val refreshAll = {
+        visit.again()
+        starReleases.load(true)
+        ownPager.refresh()
+        pager.refresh()
+    }
+    // coming back after a while is a new visit
+    LaunchedEffect(forYou) {
+        if (forYou && System.currentTimeMillis() - (pager.state.value.fetchedAt ?: return@LaunchedEffect) > FeedTaste.AGAIN_MS) {
+            list.scrollToItem(0)
+            refreshAll()
+        }
+    }
+    val cards by rememberCards(if (forYou) remember(ranked) { ranked.filterIsInstance<FeedItem.Story>().map { it.group } } else groups, unfolded)
+    val open = { repo: String, actor: String? -> FeedTaste.opened(repo, actor) }
+    if (forYou) LaunchedEffect(starReleases, ranked) {
+        // well ahead of the finger, a card that grows on screen pushes the rest away
+        snapshotFlow { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) / NOTES_AT_ONCE }.collect { block ->
+            starReleases.notes(ranked.drop((block - 1).coerceAtLeast(0) * NOTES_AT_ONCE).take(4 * NOTES_AT_ONCE).filterIsInstance<FeedItem.Version>().map { it.release })
+        }
+    }
+    if (onReleases || forYou) {
         LaunchedEffect(starReleases) { starReleases.load(false) }
         KeepFresh(releases.fetchedAt, failed = releases.problem != null, busy = releases.loading, scopes = remember { setOf(Freshness.STARRED) }) { starReleases.load(it) }
-        LaunchedEffect(starReleases, versions) {
+        if (onReleases) LaunchedEffect(starReleases, versions) {
             // a block at a time, not a request per row
             snapshotFlow { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) / NOTES_AT_ONCE }.collect { block ->
                 starReleases.notes(versions.drop((block - 1).coerceAtLeast(0) * NOTES_AT_ONCE).take(3 * NOTES_AT_ONCE))
@@ -157,10 +206,11 @@ fun FeedScreen(main: MainViewModel) {
     people?.let { PeopleSheet(it, main) { people = null } }
     ScreenScaffold(stringResource(R.string.feed_title), main) { padding ->
         RefreshBox(
-            isRefreshing = if (onReleases) releases.loading && versions.isNotEmpty() else state.loading && state.items.isNotEmpty(),
-            onRefresh = { if (onReleases) starReleases.load(true) else if (me == null) meTry++ else pager.refresh() },
+            isRefreshing = if (forYou) visit.refreshing else if (onReleases) releases.loading && versions.isNotEmpty() else state.loading && state.items.isNotEmpty(),
+            onRefresh = { if (onReleases) starReleases.load(true) else if (me == null) meTry++ else if (forYou) refreshAll() else pager.refresh() },
             modifier = Modifier.fillMaxSize().underBars(padding),
         ) {
+            val level = LocalSettings.current.motion
             val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
             LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
                 item(key = "chips") {
@@ -204,6 +254,20 @@ fun FeedScreen(main: MainViewModel) {
                             TextButton(onClick = { starReleases.load(true) }, modifier = Modifier.padding(16.dp)) { Text(stringResource(R.string.retry)) }
                         }
                     }
+                } else if (forYou && ranked.isNotEmpty()) {
+                    itemsIndexed(ranked, key = { _, it -> it.key }, contentType = { _, it -> it::class }) { index, item ->
+                        Box(readable.animateItem(Motion.itemFade(level), Motion.itemPlacement(level), Motion.itemFade(level)).grouped(index, ranked.size)) {
+                            when (item) {
+                                is FeedItem.Version -> ReleaseRow(item.release, releases.notes[item.release.node], main) { open(item.release.repo, null) }
+                                is FeedItem.Story -> FeedRow(item.group, titles, cards, main, all = item.key in unfolded, unfold = { unfolded = unfolded + item.key }, onOpen = open) { people = item.group.accounts }
+                            }
+                        }
+                    }
+                    if (state.problem != null) item(key = "retry") {
+                        TextButton(onClick = { pager.more() }, modifier = Modifier.padding(16.dp)) { Text(stringResource(R.string.retry)) }
+                    } else if (!eventsEnd) item(key = "more") {
+                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                    }
                 } else when {
                     me == null && meProblem != null -> item(key = "me") {
                         Failure(meProblem!!.problem(AppGraph.context), (meProblem as? GitHubException)?.code == 403, "${Hosts.web}/", main) { meTry++ }
@@ -211,13 +275,17 @@ fun FeedScreen(main: MainViewModel) {
                     state.items.isEmpty() && state.problem != null -> item(key = "problem") {
                         Failure(state.problem!!, state.forbidden, "${Hosts.web}/", main) { pager.refresh() }
                     }
-                    state.items.isEmpty() && (state.loading || state.pages == 0) -> item(key = "loading") {
+                    (state.items.isEmpty() && (state.loading || state.pages == 0)) || (forYou && (!ready || !eventsEnd)) -> item(key = "loading") {
                         Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
                     }
-                    groups.isEmpty() -> item(key = "empty") {
+                    groups.isEmpty() || forYou -> item(key = "empty") {
                         // a filter that hides everything is not an empty feed
                         if (state.items.isNotEmpty()) EmptyState(RepoIcons.Filter, stringResource(R.string.people_nothing_matches))
-                        else EmptyState(TentakoIcons.Feed, stringResource(R.string.feed_empty), if (source == FeedSource.FOLLOWING) stringResource(R.string.feed_empty_text) else null)
+                        else EmptyState(TentakoIcons.Feed, stringResource(R.string.feed_empty), when (source) {
+                            FeedSource.FOR_YOU -> stringResource(R.string.feed_for_you_empty_text)
+                            FeedSource.FOLLOWING -> stringResource(R.string.feed_empty_text)
+                            else -> null
+                        })
                     }
                     else -> {
                         itemsIndexed(groups, key = { _, it -> it.key }) { index, group ->
@@ -265,11 +333,11 @@ private fun filterLabel(filter: FeedFilter) = when (filter) {
 }
 
 @Composable
-private fun FeedRow(group: FeedGroup, titles: Map<String, String>, cards: Map<String, RepoSummary>, main: MainViewModel, all: Boolean, unfold: () -> Unit, who: () -> Unit) {
+private fun FeedRow(group: FeedGroup, titles: Map<String, String>, cards: Map<String, RepoSummary>, main: MainViewModel, all: Boolean, unfold: () -> Unit, onOpen: (String, String?) -> Unit = { _, _ -> }, who: () -> Unit) {
     val event = group.lead
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clickable { main.openLink(if (group.isMany) profileUrl(event.actor) else event.url) }
+        Modifier.fillMaxWidth().clickable { onOpen(event.repo, event.actor); main.openLink(if (group.isMany) profileUrl(event.actor) else event.url) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Avatar(
@@ -288,7 +356,7 @@ private fun FeedRow(group: FeedGroup, titles: Map<String, String>, cards: Map<St
             }
             if (group.showsRepos) {
                 if (group.accounts.size > 1) Faces(group.accounts, who)
-                group.repos.take(if (all) Int.MAX_VALUE else CARDS).forEach { RepoCard(it, cards[it], main) }
+                group.repos.take(if (all) Int.MAX_VALUE else CARDS).forEach { RepoCard(it, cards[it], main) { onOpen(it, null) } }
                 val more = group.repos.drop(CARDS)
                 if (more.isNotEmpty() && !all) {
                     Text(more.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -328,11 +396,11 @@ private fun Faces(people: List<AccountRef>, onClick: () -> Unit) {
 
 /** the repository an entry is about: what it is, and our star right there */
 @Composable
-private fun RepoCard(repo: String, card: RepoSummary?, main: MainViewModel) {
+private fun RepoCard(repo: String, card: RepoSummary?, main: MainViewModel, onOpen: () -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
     val starred = rememberStarred(repo, load = false)
     Surface(
-        onClick = { main.openLink("${Hosts.web}/$repo") }, color = colors.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        onClick = { onOpen(); main.openLink("${Hosts.web}/$repo") }, color = colors.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
     ) {
         Row(Modifier.padding(start = 14.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {

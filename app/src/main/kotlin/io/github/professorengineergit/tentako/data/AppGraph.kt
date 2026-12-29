@@ -160,6 +160,7 @@ object AppGraph {
     fun clearAccountData(othersLeft: Boolean = false, gone: String? = null) {
         outbox.clear(gone.takeIf { othersLeft })
         drafts.clear(gone.takeIf { othersLeft })
+        io.github.professorengineergit.tentako.features.people.FeedTaste.forget(gone.takeIf { othersLeft })
         if (!othersLeft) {
             doneThreads.clear()
             ReleaseWatch.clear()

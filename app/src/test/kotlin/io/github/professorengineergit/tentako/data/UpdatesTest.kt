@@ -46,7 +46,8 @@ class UpdatesTest {
         assertSame(open, Updates.shown(open, version("1.8.1"), wanted = false))
         assertEquals("1.8.2", Updates.shown(open, version("1.8.2"), wanted = true)?.version)
         assertNull(Updates.shown(null, version("1.8.1"), wanted = false))
-        assertNull(Updates.shown(open, null, wanted = false))
+        assertSame(open, Updates.shown(open, null, wanted = false))
+        assertNull(Updates.shown(null, null, wanted = false))
     }
 
     @Test

@@ -79,7 +79,7 @@ object SettingsJson {
         "repos_settings" to switches("wrap", "lineNumbers", "highlight", "keepHistory", "sectionBar", "doubleTapUp", "arrowLeavesCode", "starHideForks", "starHideArchived", "ownHideForks", "ownHideArchived") +
             words("theme", "defaultScope", "starSort", "ownSort", "ownAffiliation") +
             mapOf("fontSize" to Shape.Whole(8..28), "tabWidth" to Shape.Whole(1..8), "folded" to Shape.Several),
-        "people_settings" to switches("mermaid", "math", "diagramsOnTap", "smartText", "showContributions", "showProfileReadme", "feedPreReleases", "wrapCode") + words("feedSource", "feedFilter"),
+        "people_settings" to switches("mermaid", "math", "diagramsOnTap", "smartText", "showContributions", "showProfileReadme", "feedPreReleases", "wrapCode") + words("feedView", "feedFilter"),
         "saved_replies" to words("own"),
         "release_watch" to switches("preReleases") + words("starred") +
             mapOf("lists" to Shape.Several, "repos" to Shape.Several, "hours" to Shape.Whole(1..168)),

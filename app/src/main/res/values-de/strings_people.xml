@@ -190,7 +190,9 @@
     <string name="feed_filter_code">Code</string>
     <string name="feed_filter_issues">Issues und PRs</string>
     <string name="feed_empty">Noch nichts da</string>
-    <string name="feed_empty_text">Folge Leuten, um zu sehen, was sie machen.</string>
+    <string name="feed_empty_text">Folge Leuten oder beobachte Repositorys, um zu sehen, was dort passiert.</string>
+    <string name="feed_source_for_you">Für dich</string>
+    <string name="feed_for_you_empty_text">Gib Repositorys einen Stern oder folge Leuten, dann steht hier, was es Neues gibt.</string>
     <string name="feed_starred">%1$s hat %2$s einen Stern gegeben</string>
     <plurals name="feed_starred_people">
         <item quantity="one">%1$s und %2$d weitere Person haben %3$s einen Stern gegeben</item>

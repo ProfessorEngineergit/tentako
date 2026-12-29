@@ -124,7 +124,8 @@ object Updates {
 
     /** a check that ends late must not close the sheet somebody has just opened */
     internal fun shown(open: Available?, latest: Available?, wanted: Boolean): Available? = when {
-        latest == null -> null
+        // a release whose file is still being uploaded looks like none
+        latest == null -> open
         open?.version == latest.version -> open
         else -> latest.takeIf { wanted }
     }

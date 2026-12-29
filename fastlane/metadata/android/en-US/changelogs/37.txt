@@ -1,0 +1,6 @@
+– New in the feed: "For you" mixes releases of your starred repositories with news from people you follow and stars on your own repositories, the interesting things first
+– Release notes can be read right in the feed
+– The feed keeps its place and loads more smoothly
+– The update sheet no longer closes by itself
+
+Thanks to TechSwarty51 and lone-blank!
