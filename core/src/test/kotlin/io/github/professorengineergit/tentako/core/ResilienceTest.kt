@@ -110,6 +110,16 @@ class ResilienceTest {
         assertNull(api.notifications(includeRead = true, refresh = true).stale)
     }
 
+    @Test fun theInboxLeavesOutWhatIsDoneOnGitHub() = runTest {
+        for (read in listOf(true, false)) {
+            server.enqueue(ok(notification))
+            api.notifications(includeRead = read)
+            val asked = server.takeRequest().url
+            assertEquals("$read", asked.queryParameter("all"))
+            assertEquals("false", asked.queryParameter("is_done"))
+        }
+    }
+
     @Test fun followsPages() = runTest {
         server.enqueue(MockResponse.Builder().code(200).body(notification).addHeader("Link", "<${server.url("/next")}>; rel=\"next\"").build())
         server.enqueue(MockResponse.Builder().code(200).body(notification.replace("\"1\"", "\"2\"")).build())

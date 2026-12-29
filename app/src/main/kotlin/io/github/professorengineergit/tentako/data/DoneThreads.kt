@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Threads marked done here. GitHub still lists them when read ones are asked for and doesn't say
- * they are done, so they are remembered. New activity brings a thread back.
+ * Threads marked done here, for as long as GitHub's list (or the saved copy of it) still has them.
+ * New activity brings a thread back.
  */
 class DoneThreads(context: Context) {
     private val prefs = context.getSharedPreferences("done_threads", Context.MODE_PRIVATE)

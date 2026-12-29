@@ -1,0 +1,3 @@
+– Benachrichtigungen, die du auf github.com oder anderswo als erledigt markiert hast, bleiben nicht mehr im Posteingang
+
+Danke an lone-blank!
