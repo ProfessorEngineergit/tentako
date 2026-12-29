@@ -51,11 +51,11 @@ object SettingsJson {
     /** every setting the app writes. A test fails when one is missing here */
     private val SHAPES: Map<String, Map<String, Shape>> = mapOf(
         "settings" to switches(
-            "pureBlack", "showRead", "openMarksRead", "combinedInbox", "linksInApp", "toTop", "copilot", "reasonsV2", "reasonsV3",
+            "pureBlack", "showRead", "openMarksRead", "combinedInbox", "linksInApp", "toTop", "copilot", "translate", "reasonsV2", "reasonsV3",
             "notifyOwnRepos", "quietBots", "onlyUnmetered", "haptics", "winterNewYear", "confirmBulk", "confirmSend", "appLock",
         ) + words(
             "theme", "palette", "density", "dates", "startTab", "layout", "tabs", "tabLabels", "grouping", "swipeRight", "swipeLeft",
-            "images", "preload", "web", "corners", "motion", "winterAmount", "winterSeason", "accent",
+            "images", "preload", "web", "translateWith", "translateInto", "corners", "motion", "winterAmount", "winterSeason", "accent",
         ) + mapOf(
             "undoSeconds" to Shape.Whole(0..60),
             "backgroundMinutes" to Shape.Whole(0..24 * 60),

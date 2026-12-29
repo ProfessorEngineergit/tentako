@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.features.translate.translationKey
+import io.github.professorengineergit.tentako.features.translate.Translations
+import io.github.professorengineergit.tentako.features.translate.TranslateLine
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Checkbox
 import com.mikepenz.markdown.compose.elements.MarkdownCheckBox
@@ -195,12 +198,31 @@ private val LocalBreaks = androidx.compose.runtime.compositionLocalOf { true }
 
 /** a README, a wiki page or another .md file */
 @Composable
-fun MarkdownFile(markdown: String, modifier: Modifier = Modifier, repository: String? = LocalMarkdownRepository.current) =
-    androidx.compose.runtime.CompositionLocalProvider(LocalBreaks provides false) { MarkdownText(markdown, modifier, repository) }
+fun MarkdownFile(markdown: String, modifier: Modifier = Modifier, repository: String? = LocalMarkdownRepository.current, title: String? = null, translate: Boolean = true) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalBreaks provides false) { MarkdownText(markdown, modifier, repository, title = title, translate = translate) }
 
-/** GFM plus GitHub's extras (alerts, details, Mermaid, math, footnotes, ...). With [repository], `#123` links to its issues/PRs */
+/**
+ * GFM plus GitHub's extras (alerts, details, Mermaid, math, footnotes, ...). With [repository], `#123` links to its issues/PRs.
+ * [title] is translated together with it. [translate] is false for what the reader is writing
+ */
 @Composable
-fun MarkdownText(markdown: String, modifier: Modifier = Modifier, repository: String? = LocalMarkdownRepository.current, ticks: Ticks? = null) {
+fun MarkdownText(
+    markdown: String, modifier: Modifier = Modifier, repository: String? = LocalMarkdownRepository.current, ticks: Ticks? = null, title: String? = null, translate: Boolean = true,
+) {
+    if (!translate || !LocalSettings.current.translate) return MarkdownBody(markdown, modifier, repository, ticks)
+    val breaks = LocalBreaks.current
+    val translated = Translations.of(translationKey(markdown))
+    // nobody scrolls through a whole README to find the button
+    val above = !breaks || isLong(markdown)
+    Column(modifier) {
+        if (above) TranslateLine(markdown, title, breaks)
+        MarkdownBody(translated ?: markdown, Modifier, repository, ticks.takeIf { translated == null })
+        if (!above) TranslateLine(markdown, title, breaks)
+    }
+}
+
+@Composable
+private fun MarkdownBody(markdown: String, modifier: Modifier, repository: String?, ticks: Ticks?) {
     val options by PeopleSettings.state.collectAsStateWithLifecycle()
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val blocks = rememberBlocks(markdown, MdOptions(repository, dark, options.mermaid, options.math, options.smartText))

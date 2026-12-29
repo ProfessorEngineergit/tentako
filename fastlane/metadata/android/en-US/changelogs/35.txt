@@ -1,0 +1,7 @@
+– Translate issues, comments, discussions, releases and READMEs. Off by default: Settings › Reading and links
+– Code editor: keys for indenting, comments and signs above the keyboard, Return keeps the indentation, Markdown has colors
+– Undo and commit stay in reach while you type
+– Blame has the colors of the file view
+– Tabs, code and wide tables fade out where more follows
+– Asks once for a star on GitHub, then never again
+Thanks to kirschbaumrolf-maker.

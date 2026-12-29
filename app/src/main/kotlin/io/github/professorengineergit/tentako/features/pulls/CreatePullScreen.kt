@@ -219,7 +219,7 @@ fun CreatePullScreen(repository: String, base: String?, head: String?, main: Mai
                     Text("${form.base} ← ${CreateLogic.head(form, repository)}", fontFamily = CodeFont, style = MaterialTheme.typography.bodySmall)
                     Hint(stringResource(R.string.pulls_create_into, into))
                     if (form.body.isNotBlank()) Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Box(Modifier.padding(10.dp)) { MarkdownText(form.body) }
+                        Box(Modifier.padding(10.dp)) { MarkdownText(form.body, translate = false) }
                     }
                 }
             },

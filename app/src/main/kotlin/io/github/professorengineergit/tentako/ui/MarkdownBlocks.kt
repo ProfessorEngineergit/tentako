@@ -77,11 +77,12 @@ fun CodeBlock(block: MdBlock.Code) {
         }
     }
     Surface(color = colors.background, contentColor = colors.text, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+        val scroll = rememberScrollState()
         // the button has its own column, on top of the code it hid the end of lines
         Row(verticalAlignment = Alignment.Top) {
             Text(
                 text, style = TextStyle(fontFamily = CodeFont, fontSize = 13.sp, lineHeight = 19.sp), softWrap = false,
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
+                modifier = Modifier.weight(1f).fadingInto(colors.background, scroll).horizontalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
             )
             IconButton(
                 onClick = {
@@ -126,7 +127,8 @@ fun MdTable(block: MdBlock.Table) {
         shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, line), modifier = Modifier.widthIn(max = 2000.dp),
     ) {
-        Column(Modifier.horizontalScroll(rememberScrollState())) {
+        val scroll = rememberScrollState()
+        Column(Modifier.fadingInto(MaterialTheme.colorScheme.surface, scroll).horizontalScroll(scroll)) {
             TableRow(block.header, widths, block.align, header = true)
             var all by androidx.compose.runtime.saveable.rememberSaveable(block.rows.size) { androidx.compose.runtime.mutableStateOf(block.rows.size <= 80) }
             block.rows.take(if (all) block.rows.size else 60).forEachIndexed { i, row ->

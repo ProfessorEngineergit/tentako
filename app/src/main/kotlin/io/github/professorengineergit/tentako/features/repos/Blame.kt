@@ -1,5 +1,9 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.lazy.LazyListState
 import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.layout.PaddingValues
@@ -111,7 +115,7 @@ internal fun blockOf(ranges: List<BlameRange>, line: Int): Int = ranges.indexOfL
 /** age bar on the left: warm = recent, cool = old, like github.com */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun BlameView(repo: String, ref: String, path: String, lines: List<String>, list: LazyListState,
+fun BlameView(repo: String, ref: String, path: String, code: PreparedCode, list: LazyListState,
     /** line to begin with, 0 = where [list] is. [onPlaced] once it is there */
     from: Int, onPlaced: () -> Unit, main: MainViewModel, onDismiss: () -> Unit,
 ) {
@@ -130,6 +134,7 @@ fun BlameView(repo: String, ref: String, path: String, lines: List<String>, list
         }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        io.github.professorengineergit.tentako.ui.DialogBars()
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -149,17 +154,18 @@ fun BlameView(repo: String, ref: String, path: String, lines: List<String>, list
                 }
                 else -> {
                     val scroll = rememberScrollState()
-                    val blocks = remember(loaded, lines) {
-                        loaded.filter { it.start <= lines.size }.map { r -> r to lines.subList(r.start - 1, minOf(r.end, lines.size)) }
-                    }
+                    val settings by ReposSettings.state.collectAsStateWithLifecycle()
+                    val look = codeColors(settings.theme)
+                    val digits = "${code.lines.size}".length
+                    val blocks = remember(loaded, code) { loaded.filter { it.start <= code.lines.size } }
                     LaunchedEffect(blocks) {
                         if (from <= 0) return@LaunchedEffect
-                        list.scrollToItem(blockOf(blocks.map { it.first }, from))
+                        list.scrollToItem(blockOf(blocks, from))
                         onPlaced()
                     }
                     LazyColumn(Modifier.fillMaxSize().underBars(padding), list, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp)) {
-                        items(blocks, key = { it.first.start }) { (range, code) ->
-                            BlameBlock(range, code, scroll) { main.openLink("${Hosts.web}/$repo/commit/${range.sha}") }
+                        items(blocks, key = { it.start }) { range ->
+                            BlameBlock(range, code, digits, settings, look, scroll) { main.openLink("${Hosts.web}/$repo/commit/${range.sha}") }
                         }
                     }
                 }
@@ -169,7 +175,7 @@ fun BlameView(repo: String, ref: String, path: String, lines: List<String>, list
 }
 
 @Composable
-private fun BlameBlock(range: BlameRange, code: List<String>, scroll: androidx.compose.foundation.ScrollState, onCommit: () -> Unit) {
+private fun BlameBlock(range: BlameRange, code: PreparedCode, digits: Int, settings: CodeSettings, look: CodeColors, scroll: androidx.compose.foundation.ScrollState, onCommit: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     // 1 = newest: tertiary (warm) -> outline (cool)
     val ageColor = lerp(colors.tertiary, colors.outlineVariant, ((range.age - 1) / 9f).coerceIn(0f, 1f))
@@ -188,20 +194,28 @@ private fun BlameBlock(range: BlameRange, code: List<String>, scroll: androidx.c
                 maxLines = 1, modifier = Modifier.padding(start = 8.dp),
             )
         }
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(look.background)) {
             Box(Modifier.width(3.dp).fillMaxHeight().background(ageColor))
-            Column(Modifier.padding(start = 6.dp).horizontalScroll(scroll)) {
-                code.forEachIndexed { i, line ->
-                    Row {
-                        Text(
-                            (range.start + i).toString().padStart(4), fontFamily = CodeFont, fontSize = 12.sp,
-                            color = colors.onSurfaceVariant.copy(alpha = 0.7f), modifier = Modifier.width(40.dp),
-                        )
-                        Text(line.ifEmpty { " " }, fontFamily = CodeFont, fontSize = 12.sp, softWrap = false)
-                    }
-                }
+            val style = TextStyle(fontFamily = CodeFont, fontSize = settings.fontSize.sp, lineHeight = (settings.fontSize * 1.45f).sp, color = look.text)
+            // the numbers stay put when the code moves sideways. A text can only be so high, so a long block has several
+            val parts = remember(range, code, look) { (range.start - 1 until minOf(range.end, code.lines.size)).chunked(PART).map { part -> part to coloured(code, part, look) } }
+            Column(Modifier.padding(start = 6.dp, end = 10.dp)) {
+                parts.forEach { (part, _) -> Text(part.joinToString("\n") { "${it + 1}".padStart(digits) }, style = style.copy(color = look.lineNumber), softWrap = false) }
+            }
+            Column(Modifier.weight(1f).horizontalScroll(scroll)) {
+                parts.forEach { (_, text) -> Text(text, style = style, softWrap = false) }
             }
         }
     }
 }
 
+private const val PART = 200
+
+private fun coloured(code: PreparedCode, part: List<Int>, look: CodeColors): AnnotatedString = buildAnnotatedString {
+    part.forEachIndexed { n, line ->
+        if (n > 0) append('\n')
+        val at = length
+        append(code.lines[line])
+        code.tokens?.getOrNull(line)?.forEach { t -> addStyle(look.of(t.type), at + t.start, minOf(at + t.end, length)) }
+    }
+}

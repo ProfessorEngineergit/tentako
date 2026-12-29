@@ -108,5 +108,8 @@ fun LockOverlay(onUnlock: () -> Unit) {
     Dialog(
         onDismissRequest = { activity?.moveTaskToBack(true) },
         properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) { LockScreen(onUnlock) }
+    ) {
+        DialogBars()
+        LockScreen(onUnlock)
+    }
 }

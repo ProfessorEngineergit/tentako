@@ -251,7 +251,7 @@ fun WritePreview(preview: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 fun MarkdownPreview(text: String) {
     Box(Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(vertical = 8.dp)) {
-        if (text.isBlank()) Hint(stringResource(R.string.nothing_to_preview)) else MarkdownText(text)
+        if (text.isBlank()) Hint(stringResource(R.string.nothing_to_preview)) else MarkdownText(text, translate = false)
     }
 }
 

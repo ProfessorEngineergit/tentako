@@ -76,7 +76,7 @@ internal fun CommentSheet(key: String, action: String, title: String? = null, st
                 if (preview) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         if (text.isBlank()) Text(stringResource(R.string.nothing_to_preview), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else MarkdownText(text, repository = repository)
+                        else MarkdownText(text, repository = repository, translate = false)
                     }
                 } else {
                     MarkdownField(text, { text = it }, stringResource(R.string.comment_placeholder), repository.orEmpty(), minLines = 5, attach = repository != null)

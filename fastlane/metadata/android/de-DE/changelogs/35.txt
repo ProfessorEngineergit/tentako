@@ -1,0 +1,7 @@
+– Issues, Kommentare, Diskussionen, Releases und READMEs übersetzen. Standardmäßig aus: Einstellungen › Lesen und Links
+– Code-Editor: Tasten zum Einrücken, Auskommentieren und für Zeichen, Return behält die Einrückung, Farben für Markdown
+– Rückgängig und Commit bleiben beim Tippen erreichbar
+– Blame hat die Farben der Dateiansicht
+– Tabs, Code und breite Tabellen blenden am Rand aus
+– Fragt einmal nach einem Stern auf GitHub, dann nie wieder
+Danke an kirschbaumrolf-maker.

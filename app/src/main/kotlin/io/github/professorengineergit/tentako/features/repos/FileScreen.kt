@@ -226,8 +226,8 @@ fun FileScreen(repo: String, ref: String, path: String, blob: FileBlob, lines: L
     val download = { downloadFile(context, repo, ref, path, main) }
 
     // over this page only, not over the one that was opened from it
-    if (blame && text != null && depthOf(main) == main.stack.size) {
-        BlameView(repo, ref, path, remember(text) { text.lines() }, blameList, blameFrom, onPlaced = { blameFrom = 0 }, main) { blame = false }
+    if (blame && prepared != null && depthOf(main) == main.stack.size) {
+        BlameView(repo, ref, path, prepared!!, blameList, blameFrom, onPlaced = { blameFrom = 0 }, main) { blame = false }
     }
     val editable = canPush && !special && (kind == CodeText.Kind.TEXT || kind == CodeText.Kind.MARKDOWN || kind == CodeText.Kind.SVG) && blob.bytes != null
     // the name keeps its room when the letters are large

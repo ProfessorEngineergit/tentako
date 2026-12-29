@@ -75,6 +75,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onStart() {
         super.onStart()
         model.inFront.value = true
+        io.github.professorengineergit.tentako.ui.StarAsk.used()
         if (io.github.professorengineergit.tentako.ui.AppLock.needed(AppGraph.settings.value.appLock, this)) {
             locked = true
             unlock()

@@ -36,7 +36,7 @@ fun PeopleSettingsScreen(main: MainViewModel) {
             Toggle(R.string.people_set_math, R.string.people_set_math_summary, o.math) { v -> PeopleSettings.update { it.copy(math = v) } }
             Toggle(R.string.people_set_smart, R.string.people_set_smart_summary, o.smartText) { v -> PeopleSettings.update { it.copy(smartText = v) } }
             SectionHeader(stringResource(R.string.preview))
-            Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { MarkdownText(SAMPLE, repository = "example/ink") }
+            Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { MarkdownText(SAMPLE, repository = "example/ink", translate = false) }
             SectionHeader(stringResource(R.string.people_settings_profiles))
             Toggle(R.string.people_set_contributions, null, o.showContributions) { v -> PeopleSettings.update { it.copy(showContributions = v) } }
             Toggle(R.string.people_set_readme, R.string.people_set_readme_summary, o.showProfileReadme) { v -> PeopleSettings.update { it.copy(showProfileReadme = v) } }

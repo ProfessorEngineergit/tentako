@@ -90,6 +90,7 @@ object Highlighter {
     private val lua = setOf("and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while")
     private val css = setOf("important", "inherit", "initial", "unset", "none", "auto", "media", "import", "keyframes", "from", "to")
 
+    private val MARKDOWN = Language("markdown")
     private val C = Language("c-like", cLike, listOf("//"), "/*" to "*/", listOf("\"", "'", "`"), metaPrefix = '@')
     private val languages: Map<String, Language> = buildMap {
         val kt = Language("kotlin", kotlin, listOf("//"), "/*" to "*/", listOf("\"\"\"", "\"", "'"), metaPrefix = '@')
@@ -118,6 +119,7 @@ object Highlighter {
         listOf("css", "scss", "less").forEach { put(it, css) }
         val markup = Language("markup", markup = true)
         listOf("xml", "html", "htm", "svg", "xhtml", "plist", "vue", "xaml", "csproj").forEach { put(it, markup) }
+        listOf("md", "markdown", "mdown").forEach { put(it, MARKDOWN) }
     }
     private val byName = mapOf(
         "dockerfile" to Language("docker", setOf("FROM", "RUN", "CMD", "COPY", "ADD", "ENV", "ARG", "WORKDIR", "EXPOSE", "ENTRYPOINT", "USER", "VOLUME", "LABEL", "AS"), listOf("#"), null, listOf("\"", "'"), capitalizedTypes = false),
@@ -137,7 +139,51 @@ object Highlighter {
     }
 
     fun tokenize(text: String, language: Language): List<Token> =
-        if (language.markup) markup(text) else code(text, language)
+        if (language === MARKDOWN) markdown(text) else if (language.markup) markup(text) else code(text, language)
+
+    private val listMark = Regex("""^\s*(?:>\s?)*\s*([-*+]|\d{1,9}[.)])(?=\s)(\s+\[[ xX]])?""")
+    private val inline = Regex("""(`+)(?!`).+?(?<!`)\1(?!`)|<!--.*?-->|</?[a-zA-Z][^<>]*>|!?\[[^\[\]]*]\([^()\s]*(?:\s+"[^"]*")?\)|https?://[^\s<>()]+|\*\*(?=\S).+?(?<=\S)\*\*""")
+
+    private fun markdown(text: String): List<Token> {
+        val out = ArrayList<Token>()
+        var at = 0
+        var fence: String? = null
+        var inside = 0
+        var language: Language? = null
+        for (line in text.split('\n')) {
+            val end = at + line.length
+            val mark = line.trimStart().let { t -> t.takeWhile { it == '`' || it == '~' }.takeIf { it.length >= 3 } }
+            val open = fence
+            when {
+                open != null -> if (mark != null && mark.startsWith(open) && line.trim() == mark) {
+                    language?.takeIf { it !== MARKDOWN }?.let { l -> tokenize(text.substring(inside, at), l).forEach { out += Token(it.start + inside, it.end + inside, it.type) } }
+                    out += Token(at, end, TokenType.META)
+                    fence = null
+                }
+                mark != null -> {
+                    fence = mark
+                    inside = end + 1
+                    language = languageFor("x." + line.trim().drop(mark.length).trim().substringBefore(' ').let { names[it.lowercase()] ?: it })
+                    out += Token(at, end, TokenType.META)
+                }
+                line.startsWith("#") && line.trimStart('#').let { it.startsWith(" ") && line.length - it.length <= 6 } -> out += Token(at, end, TokenType.KEYWORD)
+                line.trimStart().startsWith(">") && listMark.find(line) == null -> out += Token(at, end, TokenType.COMMENT)
+                else -> {
+                    val lead = listMark.find(line)?.range?.last?.plus(1) ?: 0
+                    if (lead > 0) out += Token(at, at + lead, TokenType.NUMBER)
+                    inline.findAll(line, lead).forEach { m ->
+                        val type = when (m.value[0]) { '`' -> TokenType.STRING; '<' -> if (m.value.startsWith("<!--")) TokenType.COMMENT else TokenType.TAG; '*' -> TokenType.TYPE; else -> TokenType.PROPERTY }
+                        out += Token(at + m.range.first, at + m.range.last + 1, type)
+                    }
+                }
+            }
+            at = end + 1
+        }
+        return out
+    }
+
+    /** what people write behind ``` */
+    private val names = mapOf("kotlin" to "kt", "python" to "py", "javascript" to "js", "typescript" to "ts", "ruby" to "rb", "rust" to "rs", "shell" to "sh", "console" to "sh", "csharp" to "cs", "c++" to "cpp")
 
     private fun code(text: String, lang: Language): List<Token> {
         val out = ArrayList<Token>()

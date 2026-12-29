@@ -173,7 +173,7 @@ fun NewDiscussionScreen(repository: String, main: MainViewModel, params: Map<Str
             if (preview) {
                 Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     if (body.isBlank()) Text(stringResource(R.string.nothing_to_preview), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else MarkdownText(body, repository = repository)
+                    else MarkdownText(body, repository = repository, translate = false)
                 }
             } else {
                 MarkdownField(body, { body = it }, stringResource(R.string.people_body), repository, minLines = 8)
