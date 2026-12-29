@@ -46,7 +46,7 @@ import kotlinx.coroutines.delay
 /** the text scrolls and the button stays below it, also in landscape with the keyboard open. [start] = text of an existing comment, [subject] = its title if it has one */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CommentSheet(key: String, action: String, title: String? = null, start: String = "", repository: String? = null, subject: String? = null, onDismiss: () -> Unit, onSend: (text: String, subject: String) -> Unit) {
+internal fun CommentSheet(key: String, action: String, title: String? = null, start: String = "", repository: String? = null, subject: String? = null, onWeb: (() -> Unit)? = null, onDismiss: () -> Unit, onSend: (text: String, subject: String) -> Unit) {
     val drafts = AppGraph.drafts
     var text by rememberSaveable(key) { mutableStateOf(drafts.get(key).ifEmpty { start }) }
     val subjectKey = PeopleDrafts.subject(key)
@@ -79,7 +79,7 @@ internal fun CommentSheet(key: String, action: String, title: String? = null, st
                         else MarkdownText(text, repository = repository, translate = false)
                     }
                 } else {
-                    MarkdownField(text, { text = it }, stringResource(R.string.comment_placeholder), repository.orEmpty(), minLines = 5, attach = repository != null)
+                    MarkdownField(text, { text = it }, stringResource(R.string.comment_placeholder), repository.orEmpty(), onWeb?.let { { save(); it() } }, minLines = 5, attach = repository != null)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

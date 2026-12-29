@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.features.issues.copyText
 import io.github.professorengineergit.tentako.ui.KeepTop
 import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.ui.listEnd
@@ -110,6 +111,10 @@ fun RunsScreen(repository: String, initialFilter: String?, workflowFile: String?
                         trailingIcon = { Checkbox(checked = state.autoRefresh, onCheckedChange = null) },
                         onClick = { menu = false; model.setAutoRefresh(!state.autoRefresh) },
                     )
+                    DropdownMenuItem(text = { Text(stringResource(R.string.copy_link)) }, onClick = {
+                        menu = false
+                        copyText("${Hosts.web}/$repository/actions", "link")
+                    })
                     DropdownMenuItem(text = { Text(stringResource(R.string.open_in_web)) }, onClick = {
                         menu = false
                         main.webLink = "${Hosts.web}/$repository/actions"

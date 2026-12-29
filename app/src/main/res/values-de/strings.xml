@@ -344,6 +344,7 @@
     <string name="update_notes_summary">Was sich jeweils geändert hat</string>
     <string name="update_none">Du hast die neueste Version</string>
     <string name="open_profile">Profil von %1$s öffnen</string>
+    <string name="mention_person">%1$s erwähnen</string>
     <string name="issues_show_hidden">Kommentar zeigen</string>
     <string name="issues_hide_again">Kommentar ausblenden</string>
     <string name="issues_locked_notice">Diese Unterhaltung ist gesperrt. Nur Leute mit Schreibrechten können kommentieren.</string>
@@ -424,7 +425,11 @@
     <string name="translate_no_language">Die Sprache wurde nicht erkannt</string>
     <string name="translate_not_loaded">Lade zuerst %1$s in Offline Translator</string>
     <string name="translate_same">Das ist schon in deiner Sprache</string>
-    <string name="translate_failed">Das ließ sich nicht übersetzen. Sind die Sprachen im Übersetzer geladen?</string>
+    <string name="translate_failed">Das ließ sich nicht übersetzen</string>
+    <string name="translate_failed_why">Das ließ sich nicht übersetzen: %1$s</string>
+    <string name="translate_unreachable">Offline Translator hat nicht geantwortet. Öffne die App einmal und versuch es dann noch mal</string>
+    <string name="translate_open">Öffnen</string>
+    <string name="translate_not_opened">%1$s ließ sich nicht öffnen</string>
     <string name="translate_note_offline">Offline Translator arbeitet auf deinem Handy, der Text geht nirgendwo sonst hin. Lade dort einmal deine Sprachen.</string>
     <string name="translate_note_other">%1$s öffnet sich mit dem Text und schickt ihn vielleicht an eigene Server. Denk bei privaten Repositorys daran.</string>
     <string name="repos_key_indent">Einrücken</string>

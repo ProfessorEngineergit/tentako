@@ -156,6 +156,7 @@
     <string name="issues_reset">Zurücksetzen</string>
     <string name="issues_save">Speichern</string>
     <string name="issues_search_hint">Titel und Text durchsuchen</string>
+    <string name="issues_no_number">%1$s gibt es in %2$s nicht</string>
     <string name="issues_settings">Issue-Einstellungen</string>
     <string name="issues_settings_default_list">Issue-Liste startet mit</string>
     <string name="issues_settings_recent_events">Letzte Ereignisse in der Issue-Ansicht</string>

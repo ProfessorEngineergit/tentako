@@ -338,6 +338,7 @@
     <string name="update_notes_summary">每个版本的变化</string>
     <string name="update_none">已是最新版本</string>
     <string name="open_profile">打开 %1$s 的个人资料</string>
+    <string name="mention_person">提及 %1$s</string>
     <string name="issues_show_hidden">显示评论</string>
     <string name="issues_hide_again">隐藏评论</string>
     <string name="issues_locked_notice">此对话已锁定，只有拥有写入权限的人可以评论。</string>
@@ -415,7 +416,11 @@
     <string name="translate_no_language">无法识别语言</string>
     <string name="translate_not_loaded">请先在 Offline Translator 中下载%1$s</string>
     <string name="translate_same">已经是你的语言</string>
-    <string name="translate_failed">无法翻译。翻译应用中已下载相应语言吗？</string>
+    <string name="translate_failed">无法翻译</string>
+    <string name="translate_failed_why">无法翻译：%1$s</string>
+    <string name="translate_unreachable">Offline Translator 没有响应。请先打开一次，然后重试</string>
+    <string name="translate_open">打开</string>
+    <string name="translate_not_opened">无法打开 %1$s</string>
     <string name="translate_note_offline">Offline Translator 在手机上运行，文本不会发送到别处。请先在其中下载所需语言。</string>
     <string name="translate_note_other">%1$s 会打开并接收文本，可能会将其发送到自己的服务器。查看私有仓库时请留意。</string>
     <string name="repos_key_indent">增加缩进</string>

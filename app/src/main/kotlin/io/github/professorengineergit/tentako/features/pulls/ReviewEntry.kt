@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.features.issues.IssueActions
 import io.github.professorengineergit.tentako.data.AppGraph
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.setValue
@@ -55,7 +56,7 @@ fun ReviewEntry(review: ReviewInfo, thread: Thread, main: MainViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(reviewIcon(review.state), null, tint = reviewColor(review.state), modifier = Modifier.size(18.dp))
             Row(
-                Modifier.padding(start = 8.dp).weight(1f, fill = false).clip(RoundedCornerShape(12.dp)).profileTap(review.author, true).padding(2.dp),
+                Modifier.padding(start = 8.dp).weight(1f, fill = false).clip(RoundedCornerShape(12.dp)).profileTap(review.author, true, IssueActions.mentionIn(thread)).padding(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Avatar(review.author, null, 20.dp)

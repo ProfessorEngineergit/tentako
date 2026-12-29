@@ -257,7 +257,7 @@ fun MarkdownPreview(text: String) {
 
 /** [onOpenFiles] null: they are behind the sheet already */
 @Composable
-fun SubmitReviewSheet(model: PullModel, state: PullState, onDismiss: () -> Unit, onOpenFiles: (() -> Unit)?, onShowNew: () -> Unit) {
+fun SubmitReviewSheet(model: PullModel, state: PullState, onDismiss: () -> Unit, onWeb: () -> Unit, onOpenFiles: (() -> Unit)?, onShowNew: () -> Unit) {
     val pull = state.shown ?: return
     val draft = state.draft
     var summary by rememberSaveable { mutableStateOf(draft?.summary.orEmpty()) }
@@ -312,7 +312,7 @@ fun SubmitReviewSheet(model: PullModel, state: PullState, onDismiss: () -> Unit,
             if (started != null) Notice(stringResource(if (apart) R.string.pulls_review_started_apart else R.string.pulls_review_started), stringResource(R.string.pulls_review_started_discard)) { discardStarted = true }
             WritePreview(preview) { preview = it }
             if (preview) MarkdownPreview(summary) else MarkdownField(
-                summary, { summary = it }, stringResource(R.string.pulls_review_summary), model.repository, minLines = 4,
+                summary, { summary = it }, stringResource(R.string.pulls_review_summary), model.repository, { keep(summary); onWeb() }, minLines = 4,
                 known = (listOf(pull.author) + state.reviewers.filter { !it.isTeam }.map { it.name }).distinct(),
             )
             Column {

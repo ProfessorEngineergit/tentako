@@ -257,12 +257,19 @@ fun Avatar(login: String, url: String?, size: Dp = 32.dp, square: Boolean = fals
 fun profileUrl(login: String): String =
     if (login.endsWith("[bot]")) "${Hosts.web}/apps/${login.removeSuffix("[bot]")}" else "${Hosts.web}/$login"
 
+/** a tap opens the profile, a long press [onMention] */
 @Composable
-fun Modifier.profileTap(login: String, enabled: Boolean): Modifier {
+fun Modifier.profileTap(login: String, enabled: Boolean, onMention: ((String) -> Unit)? = null): Modifier {
     if (!enabled || login.isBlank() || '/' in login) return this
     val links = androidx.compose.ui.platform.LocalUriHandler.current
     val label = androidx.compose.ui.res.stringResource(io.github.professorengineergit.tentako.R.string.open_profile, login)
-    return this.clickable(onClickLabel = label) { links.openUri(profileUrl(login)) }
+    val open = { links.openUri(profileUrl(login)) }
+    val tap = if (onMention == null) Modifier.clickable(onClickLabel = label, onClick = open)
+    else Modifier.combinedClickable(
+        onClickLabel = label, onClick = open, onLongClick = { onMention(login) },
+        onLongClickLabel = androidx.compose.ui.res.stringResource(io.github.professorengineergit.tentako.R.string.mention_person, shownLogin(login)),
+    )
+    return this.then(tap)
         .semantics { contentDescription = label }
 }
 

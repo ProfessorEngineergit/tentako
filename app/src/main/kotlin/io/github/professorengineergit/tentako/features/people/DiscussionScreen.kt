@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import io.github.professorengineergit.tentako.features.translate.translatedTitle
 import androidx.compose.runtime.LaunchedEffect
 import io.github.professorengineergit.tentako.ui.Snacks
@@ -163,7 +164,7 @@ fun DiscussionScreen(repository: String, number: Int, main: MainViewModel, comme
         key, stringResource(if (target.edit) R.string.people_save else if (target.comment == null) R.string.comment else R.string.people_reply),
         title = if (whole) stringResource(R.string.people_edit_discussion) else if (target.edit) stringResource(R.string.issues_edit_comment) else target.author?.let { stringResource(R.string.people_replying_to, it) },
         start = if (whole) d.body else if (target.edit) d.all().firstOrNull { it.id == target.comment }?.body.orEmpty() else "",
-        repository = d.repository, subject = d.title.takeIf { whole }, onDismiss = { writing = null },
+        repository = d.repository, subject = d.title.takeIf { whole }, onWeb = { main.webLink = webUrl }, onDismiss = { writing = null },
     ) { text, title ->
         val undo = {
             AppGraph.drafts.put(key, text)
@@ -247,6 +248,13 @@ private fun sendTick(body: String, tag: String, snack: Int, send: Send) {
     if (PeopleApi.demo) send(body, snack, true) {} else PeopleWrites.graphql(body, tag, snack, idempotent = true, undo = false)
 }
 
+/** into a reply below [parent], or a new comment without one */
+private fun mentioning(d: Discussion, tag: String, parent: DiscussionComment?, write: (Writing) -> Unit): ((String) -> Unit)? = if (d.readOnly) null else ({ login ->
+    val key = PeopleDrafts.comment(tag, parent?.id)
+    AppGraph.drafts.put(key, IssueActions.withMention(AppGraph.drafts.get(key), login))
+    write(Writing(parent?.id, parent?.author))
+})
+
 private fun vote(id: String, up: Boolean, send: Send) = send(
     PeopleBodies.subject(if (up) PeopleBodies.ADD_UPVOTE else PeopleBodies.REMOVE_UPVOTE, "subjectId", id),
     if (up) R.string.people_snack_upvoted else R.string.people_snack_upvote_removed, true,
@@ -284,7 +292,7 @@ private fun DiscussionBody(d: Discussion, own: List<Outbox.Pending>, tag: String
         LazyColumn(Modifier.fillMaxSize().then(comments.viewport), state = list, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "head", contentType = "head") {
                 Column(readable) {
-                    Head(d, tag, main, send)
+                    Head(d, tag, main, send, write)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
@@ -314,11 +322,11 @@ private fun MoreOnWeb(text: Int, count: Int, modifier: Modifier, open: () -> Uni
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Head(d: Discussion, tag: String, main: MainViewModel, send: Send) {
+private fun Head(d: Discussion, tag: String, main: MainViewModel, send: Send, write: (Writing) -> Unit) {
     Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(codeText(translatedTitle(d.title)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        SelectionContainer { Text(codeText(translatedTitle(d.title)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Avatar(d.author, null, 24.dp, Modifier.profileTap(d.author, true))
+            Avatar(d.author, null, 24.dp, Modifier.profileTap(d.author, true, mentioning(d, tag, null, write)))
             Text(
                 listOfNotNull(
                     d.category?.let { c -> listOfNotNull(d.categoryEmoji?.let(Emoji::replace), c).joinToString(" ") },
@@ -389,11 +397,12 @@ private fun CommentItem(c: DiscussionComment, d: Discussion, parent: DiscussionC
     var open by rememberSaveable(c.id) { mutableStateOf(false) }
     val foldable = c.hidden == null && isLong(c.body)
     val side = Modifier.padding(start = if (reply) 52.dp else 20.dp, end = 8.dp)
+    val mention = mentioning(d, tag, parent, write)
     Column(long.block.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(long.header(MaterialTheme.colorScheme.background).then(side).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(c.author, null, 24.dp, Modifier.profileTap(c.author, true))
+            Avatar(c.author, null, 24.dp, Modifier.profileTap(c.author, true, mention))
             FlowRow(Modifier.weight(1f).padding(start = 8.dp), itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(c.author, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.profileTap(c.author, true))
+                Text(c.author, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.profileTap(c.author, true, mention))
                 RoleBadge(c.association, author = c.author == d.author)
                 Text(
                     listOfNotNull(timeText(c.createdAt), if (c.edited) stringResource(R.string.comment_edited) else null).joinToString(" · "),

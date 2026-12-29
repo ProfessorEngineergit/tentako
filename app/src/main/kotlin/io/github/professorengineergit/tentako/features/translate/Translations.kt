@@ -117,11 +117,12 @@ object Translations {
         return Entry(HeadingLinks.repair(key.text, text), if (head != null) title to built(head, answers.take(cut)) else null)
     }
 
-    private fun message(e: TranslationFailed): Snack = when (e.reason) {
+    internal fun message(e: TranslationFailed): Snack = when (e.reason) {
         TranslationFailed.Reason.NO_LANGUAGE -> Snack(R.string.translate_no_language)
         TranslationFailed.Reason.SAME -> Snack(R.string.translate_same)
         TranslationFailed.Reason.NOT_LOADED -> e.language?.let { Snack(R.string.translate_not_loaded, listOf(it)) } ?: Snack(R.string.translate_failed)
-        TranslationFailed.Reason.FAILED -> Snack(R.string.translate_failed)
+        TranslationFailed.Reason.UNREACHABLE -> Snack(R.string.translate_unreachable, action = R.string.translate_open) { Translators.openOffline(AppGraph.context) }
+        TranslationFailed.Reason.FAILED -> e.why?.let { Snack(R.string.translate_failed_why, listOf(it)) } ?: Snack(R.string.translate_failed)
     }
 }
 
@@ -151,7 +152,7 @@ fun TranslateLine(text: String, title: String?, breaks: Boolean, modifier: Modif
     var asking by remember { mutableStateOf(false) }
     fun start(app: Translator) {
         if (app.inPlace) Translations.translate(key, title, breaks)
-        else if (!Translators.open(context, app, listOfNotNull(title.takeIf { it != text }, text).joinToString("\n\n"))) Snacks.show(Snack(R.string.translate_failed))
+        else if (!Translators.open(context, app, listOfNotNull(title.takeIf { it != text }, text).joinToString("\n\n"))) Snacks.show(Snack(R.string.translate_not_opened, listOf(app.label)))
     }
     if (asking) TranslatorDialog({ asking = false }) { app ->
         asking = false

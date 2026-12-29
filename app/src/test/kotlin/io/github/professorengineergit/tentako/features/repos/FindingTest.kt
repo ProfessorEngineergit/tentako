@@ -80,4 +80,10 @@ class FindingTest {
         assertEquals(2, blockOf(ranges, 900))
         assertEquals(0, blockOf(emptyList(), 3))
     }
+
+    @Test fun numbersOfARepository() {
+        assertEquals("o/r" to 12, SearchQuery.reference(" o/r#12 "))
+        assertEquals("o/r.x" to 12, SearchQuery.reference("repo:o/r.x #12"))
+        listOf("#12", "o/r", "o/r 12", "fix o/r#12", "o/r#12 crash").forEach { assertEquals(null, SearchQuery.reference(it)) }
+    }
 }

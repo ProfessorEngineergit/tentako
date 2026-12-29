@@ -151,6 +151,9 @@ object IssueReference {
     private val full = Regex("""^([A-Za-z0-9-]+/[A-Za-z0-9._-]+)#(\d+)$""")
     private val link = Regex("""^https?://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9._-]+)/issues/(\d+)(?:[/?#].*)?$""")
 
+    /** "#12" only, a plain 12 may be meant as a word */
+    fun number(text: String): Int? = text.trim().takeIf { it.startsWith("#") }?.let { short.matchEntire(it) }?.groupValues?.get(1)?.toIntOrNull()
+
     fun parse(text: String, repository: String): Pair<String, Int>? {
         val t = text.trim()
         short.matchEntire(t)?.let { return repository to (it.groupValues[1].toIntOrNull() ?: return null) }

@@ -293,11 +293,11 @@ fun FilesScreen(repository: String, number: Int, main: MainViewModel) {
         }
     }
     if (reviewSheet) {
-        SubmitReviewSheet(pullModel, pullState, onDismiss = { reviewSheet = false }, onOpenFiles = null, onShowNew = { reviewSheet = false; model.load(true) })
+        SubmitReviewSheet(pullModel, pullState, onDismiss = { reviewSheet = false }, onWeb = { main.webLink = web }, onOpenFiles = null, onShowNew = { reviewSheet = false; model.load(true) })
     }
     composer?.let { target ->
         LineComposer(
-            repository, target, reviewStarted = drafted > 0, onDismiss = { model.composer = null },
+            repository, target, reviewStarted = drafted > 0, onDismiss = { model.composer = null }, onWeb = { main.webLink = web },
             onAddToReview = { text ->
                 when (target) {
                     is ComposerTarget.New -> model.addDraft(target, text)

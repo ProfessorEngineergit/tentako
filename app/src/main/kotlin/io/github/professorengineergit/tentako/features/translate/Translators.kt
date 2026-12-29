@@ -27,8 +27,10 @@ data class Translator(val packageName: String, val label: String, val activity: 
     val inPlace get() = packageName == Translators.OFFLINE
 }
 
-class TranslationFailed(val reason: Reason, val language: String? = null) : Exception() {
-    enum class Reason { NO_LANGUAGE, NOT_LOADED, SAME, FAILED }
+/** [why]: what the translator itself says about it */
+class TranslationFailed(val reason: Reason, val language: String? = null, val why: String? = null) : Exception() {
+    /** UNREACHABLE: it could not be started, or never answered */
+    enum class Reason { NO_LANGUAGE, NOT_LOADED, SAME, UNREACHABLE, FAILED }
 }
 
 object Translators {
@@ -64,6 +66,11 @@ object Translators {
 
     /** null = ask. Only the one that works on the phone itself is taken without asking, the others may send the text away */
     fun choose(installed: List<Translator>, setting: String): Translator? = installed.firstOrNull { it.packageName == setting } ?: installed.firstOrNull { it.inPlace }
+
+    fun openOffline(context: Context) {
+        val intent = context.packageManager.getLaunchIntentForPackage(OFFLINE) ?: return
+        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
 
     /** false when the app is gone */
     fun open(context: Context, translator: Translator, text: String): Boolean = try {
@@ -117,7 +124,7 @@ object Translators {
     private class Service(val remote: ITranslationService, val gone: CompletableDeferred<String>) {
         suspend fun ask(text: String, from: String?, to: String): String {
             val answer = CompletableDeferred<String>()
-            gone.invokeOnCompletion { answer.completeExceptionally(TranslationFailed(TranslationFailed.Reason.FAILED)) }
+            gone.invokeOnCompletion { answer.completeExceptionally(TranslationFailed(TranslationFailed.Reason.UNREACHABLE)) }
             remote.translate(text, from, to, object : ITranslationCallback.Stub() {
                 override fun onTranslationResult(translatedText: String?) { answer.complete(translatedText.orEmpty()) }
                 override fun onTranslationError(error: TranslationError?) {
@@ -128,7 +135,7 @@ object Translators {
                                 ErrorType.DETECTED_BUT_UNAVAILABLE -> TranslationFailed.Reason.NOT_LOADED
                                 else -> TranslationFailed.Reason.FAILED
                             },
-                            error?.language,
+                            error?.language, error?.message?.trim()?.ifEmpty { null },
                         ),
                     )
                 }
@@ -141,7 +148,7 @@ object Translators {
         val context = AppGraph.context
         val binder = CompletableDeferred<IBinder>()
         val gone = CompletableDeferred<String>()
-        val failed = TranslationFailed(TranslationFailed.Reason.FAILED)
+        val failed = TranslationFailed(TranslationFailed.Reason.UNREACHABLE)
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, service: IBinder) { binder.complete(service) }
             override fun onServiceDisconnected(name: ComponentName) { gone.complete("") }

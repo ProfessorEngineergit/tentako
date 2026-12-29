@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.features.issues.copyText
+import io.github.professorengineergit.tentako.features.repos.ReposMenuItem
+import io.github.professorengineergit.tentako.features.repos.WebMenu
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.key
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -59,7 +62,7 @@ fun DiscussionsScreen(repository: String?, main: MainViewModel, slug: String? = 
     val webUrl = if (repository == null) "${Hosts.web}/search?q=involves%3A%40me&type=discussions" else "${Hosts.web}/$repository/discussions"
     ScreenScaffold(
         stringResource(R.string.people_discussions), main, subtitle = repository,
-        actions = { IconButton(onClick = { main.webLink = webUrl }) { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) } },
+        actions = { WebMenu(main, webUrl, extra = { close -> ReposMenuItem(R.string.copy_link) { close(); copyText(webUrl, "link") } }) },
         floatingActionButton = {
             if (repository != null) {
                 ExtendedFloatingActionButton(

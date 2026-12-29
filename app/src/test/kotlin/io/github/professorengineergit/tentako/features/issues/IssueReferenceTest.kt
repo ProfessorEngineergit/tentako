@@ -13,4 +13,9 @@ class IssueReferenceTest {
         assertNull(IssueReference.parse("https://github.com/a/b/pull/9", "o/r"))
         assertNull(IssueReference.parse("twelve", "o/r"))
     }
+
+    @Test fun onlyANumberWithItsSignIsOne() {
+        assertEquals(12, IssueReference.number(" #12 "))
+        listOf("12", "#", "#12 crash", "crash #12", "o/r#12", "#99999999999").forEach { assertNull(it, IssueReference.number(it)) }
+    }
 }
