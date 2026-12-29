@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.produceState
@@ -23,7 +24,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.isSystemInDarkTheme
 import io.github.professorengineergit.tentako.ui.LocalSettings
 import io.github.professorengineergit.tentako.ui.isDark
-import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.MarkdownFile
 import io.github.professorengineergit.tentako.ui.ProvideAnchors
 import io.github.professorengineergit.tentako.ui.PageButtons
 import androidx.compose.foundation.background
@@ -252,7 +253,7 @@ private fun Editor(model: EditorModel, title: String, fileName: String, isBranch
             if (isNew && !(squeezed && typing)) {
                 val taken = refusal?.kind == CommitRefusal.EXISTS
                 OutlinedTextField(
-                    model.name, model::rename, singleLine = true, readOnly = model.locked,
+                    model.name, { model.rename(it.oneLine()) }, singleLine = true, readOnly = model.locked,
                     label = { Text(stringResource(R.string.repos_file_name)) },
                     prefix = { if (model.path.isNotEmpty()) Text(model.path + "/") },
                     isError = taken || NewFileName.problem(model.name) != null,
@@ -333,7 +334,7 @@ private fun Editor(model: EditorModel, title: String, fileName: String, isBranch
                 val page by produceState<String?>(null, text, dark) { this.value = withContext(Dispatchers.Default) { ReadmeLinks.rewrite(text, model.repo, model.ref, dir, dark) } }
                 val scroll = rememberScrollState()
                 ProvideAnchors(scroll, Modifier.weight(1f)) {
-                    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) { page?.let { MarkdownText(it, repository = null) } }
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) { page?.let { MarkdownFile(it, repository = null) } }
                     // the page ends above the bar already
                     androidx.compose.runtime.CompositionLocalProvider(LocalCoveredEnd provides 0.dp) { PageButtons(scroll) }
                 }
@@ -496,7 +497,7 @@ fun CommitSheet(
         } else Text(stringResource(R.string.repos_not_a_branch, shownRef(ref)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (toNewBranch) {
             OutlinedTextField(
-                branch, { branch = it.trim() }, singleLine = true, isError = !validBranch,
+                branch, { branch = it.oneLine().trim() }, singleLine = true, isError = !validBranch,
                 label = { Text(stringResource(R.string.repos_branch_name)) },
                 supportingText = { Text(stringResource(if (validBranch) R.string.repos_new_branch_hint else R.string.repos_branch_invalid)) },
                 leadingIcon = { Icon(RepoIcons.Branch, null) },

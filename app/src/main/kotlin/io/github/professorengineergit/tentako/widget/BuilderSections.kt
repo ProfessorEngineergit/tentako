@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.widget
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -188,7 +189,7 @@ internal fun BuilderSections(
             if (style.showHeader && kind != WidgetKind.GRAPH) {
                 OutlinedTextField(
                     value = style.title,
-                    onValueChange = { setStyle(style.copy(title = it.take(WidgetStyle.MAX_TITLE))) },
+                    onValueChange = { setStyle(style.copy(title = it.oneLine().take(WidgetStyle.MAX_TITLE))) },
                     label = { Text(stringResource(R.string.widget_builder_title_text)) },
                     placeholder = { Text(stringResource(R.string.widget_builder_title_hint)) },
                     singleLine = true,
@@ -383,7 +384,7 @@ private fun SearchOptions(config: WidgetConfig, onConfig: (WidgetConfig) -> Unit
     }) { onConfig(config.copy(searchType = it)) }
     OutlinedTextField(
         value = config.query,
-        onValueChange = { onConfig(config.copy(query = it.take(WidgetConfig.MAX_QUERY))) },
+        onValueChange = { onConfig(config.copy(query = it.oneLine().take(WidgetConfig.MAX_QUERY))) },
         label = { Text(stringResource(R.string.widget_builder_query)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
@@ -424,7 +425,7 @@ private fun RepoList(repos: List<String>, max: Int, text: String, onText: (Strin
         }
         Box(Modifier.padding(horizontal = 16.dp)) {
             FieldWithButton({ modifier -> OutlinedTextField(
-                value = text, onValueChange = onText,
+                value = text, onValueChange = { onText(it.oneLine()) },
                 label = { Text(stringResource(R.string.widget_builder_add_repo)) },
                 placeholder = { Text("octocat/hello-world") },
                 singleLine = true,
@@ -479,8 +480,8 @@ private fun RepoField(label: Int, value: String, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = text,
         onValueChange = {
-            text = it
-            onChange(it.trim())
+            text = it.oneLine()
+            onChange(it.oneLine().trim())
         },
         label = { Text(stringResource(label)) },
         placeholder = { Text("octocat/hello-world") },

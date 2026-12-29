@@ -29,6 +29,7 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             // all accounts notify; one failing doesn't stop the others
             check(account, notifier, force)
         }
+        BackgroundSync.soon(applicationContext, AppGraph.settings.value, chained = inputData.getBoolean(CHAINED, false))
         return Result.success()
     }
 
@@ -79,6 +80,7 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
 
     companion object {
         const val FORCE = "force"
+        const val CHAINED = "chained"
     }
 
     /** one small request per thread, newest few only. Failures just mean no text */

@@ -53,4 +53,9 @@ class Snoozes(context: Context, private val clock: () -> Long = System::currentT
         val until = parts.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
         id to Entry(until, parts.getOrNull(1)?.toLongOrNull() ?: 0, parts.getOrNull(2))
     }.toMap()
+
+    companion object {
+        /** no time, only new activity brings it back */
+        const val UNTIL_NEWS = Long.MAX_VALUE
+    }
 }

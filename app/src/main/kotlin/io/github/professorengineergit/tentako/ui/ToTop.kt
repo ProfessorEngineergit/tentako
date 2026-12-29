@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -39,16 +40,25 @@ fun ToTop(state: ScrollState, modifier: Modifier = Modifier) {
 
 @Composable
 fun ToTop(state: LazyListState, modifier: Modifier = Modifier, hidden: Boolean = false) {
+    val sizes = remember(state) { HashMap<Int, Int>() }
     val far by remember(state) {
         derivedStateOf {
             val info = state.layoutInfo
             val shown = info.visibleItemsInfo
-            // items above aren't measured, the visible ones are a good guess
-            val average = if (shown.isEmpty()) 0f else shown.sumOf { it.size }.toFloat() / shown.size
-            state.firstVisibleItemIndex * average + state.firstVisibleItemScrollOffset > info.viewportSize.height * SHOW_AFTER
+            shown.forEach { sizes[it.index] = it.size }
+            farDown(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, sizes, if (shown.isEmpty()) 0 else shown.sumOf { it.size } / shown.size, info.viewportSize.height * SHOW_AFTER)
         }
     }
     ToTop(far && !hidden, state, modifier) { state.scrollToItem(0) }
+}
+
+/** a list holds on to its first row, so what arrives above it is out of sight. At the very top it should show instead */
+@Composable
+fun KeepTop(state: LazyListState, content: Any?) {
+    val seen = remember(state) { arrayOf(content) }
+    if (seen[0] == content) return
+    seen[0] = content
+    if (Snapshot.withoutReadObservation { !state.canScrollBackward }) state.requestScrollToItem(0)
 }
 
 /** appears after scrolling down a long page. Touching the page on the way up stops it right there */
@@ -84,3 +94,11 @@ private suspend fun ScrollableState.glideToTop(page: Float) = scroll {
 
 /** screens per second */
 internal fun glideSpeed(seconds: Float): Float = 4f + 20f * seconds
+
+/** items above aren't measured any more. One that was seen has its [sizes], the others are guessed to be [usual] */
+internal fun farDown(first: Int, offset: Int, sizes: Map<Int, Int>, usual: Int, limit: Float): Boolean {
+    var above = offset
+    var i = first
+    while (above <= limit && i > 0) above += sizes[--i] ?: usual
+    return above > limit
+}

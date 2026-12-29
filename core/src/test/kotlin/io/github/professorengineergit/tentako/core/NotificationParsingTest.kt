@@ -52,6 +52,11 @@ class NotificationParsingTest {
         assertEquals("https://github.com/octo/repo/releases?release=42", release.webUrl)
         val discussion = GitHubApi.parseNotifications(payload("Discussion", "null")).single()
         assertEquals("https://github.com/octo/repo/discussions?discussions_q=Fix+it", discussion.webUrl)
+        val numbered = GitHubApi.parseNotifications(payload("Discussion", "\"https://api.github.com/repos/octo/repo/discussions/105\"")).single()
+        assertEquals("https://github.com/octo/repo/discussions/105", numbered.webUrl)
+        assertNull(numbered.number)
+        val commit = GitHubApi.parseNotifications(payload("Commit", "\"https://api.github.com/repos/octo/repo/commits/2e4b42f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6\"")).single()
+        assertEquals("https://github.com/octo/repo/commit/2e4b42f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6", commit.webUrl)
     }
 
     @Test fun anAnswerWhereYouTookPartIsNotJustWatching() {

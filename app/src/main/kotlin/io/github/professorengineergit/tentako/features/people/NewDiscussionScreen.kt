@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,7 @@ fun NewDiscussionScreen(repository: String, main: MainViewModel, params: Map<Str
     var category by rememberSaveable { mutableStateOf(AppGraph.drafts.get("$prefix:category").ifEmpty { null }) }
     var title by rememberSaveable { mutableStateOf(AppGraph.drafts.get("$prefix:title").ifEmpty { params["title"].orEmpty() }) }
     var body by rememberSaveable { mutableStateOf(AppGraph.drafts.get("$prefix:body").ifEmpty { params["body"].orEmpty() }) }
+    var restored by rememberSaveable { mutableStateOf(listOf("title", "body").any { AppGraph.drafts.get("$prefix:$it").isNotBlank() }) }
     var asked by rememberSaveable { mutableStateOf(params["category"]) }
     LaunchedEffect(cats) {
         if (asked == null || cats.isEmpty()) return@LaunchedEffect
@@ -73,12 +75,14 @@ fun NewDiscussionScreen(repository: String, main: MainViewModel, params: Map<Str
     val left = remember { booleanArrayOf(false) }
     var problem by remember { mutableStateOf<Problem?>(null) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(category, title, body) {
-        delay(300)
-        if (left[0]) return@LaunchedEffect
+    fun saveDraft() {
         AppGraph.drafts.put("$prefix:category", category.orEmpty())
         AppGraph.drafts.put("$prefix:title", title)
         AppGraph.drafts.put("$prefix:body", body)
+    }
+    LaunchedEffect(category, title, body) {
+        delay(300)
+        if (!left[0]) saveDraft()
     }
     fun clearDraft() {
         left[0] = true
@@ -124,11 +128,17 @@ fun NewDiscussionScreen(repository: String, main: MainViewModel, params: Map<Str
         // stays open until the repository is known
         onAction = { confirm.send { create() }; false },
         onDiscard = ::clearDraft,
+        onKeep = ::saveDraft,
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max = ReadableWidth).padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (restored) DraftRestored {
+                title = params["title"].orEmpty()
+                body = params["body"].orEmpty()
+                restored = false
+            }
             Text(repository, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.people_category), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -153,7 +163,7 @@ fun NewDiscussionScreen(repository: String, main: MainViewModel, params: Map<Str
                 Text(stringResource(R.string.people_polls_on_web), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedTextField(
-                title, { title = it }, label = { Text(stringResource(R.string.people_title)) }, singleLine = true,
+                title, { title = it.oneLine() }, label = { Text(stringResource(R.string.people_title)) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {

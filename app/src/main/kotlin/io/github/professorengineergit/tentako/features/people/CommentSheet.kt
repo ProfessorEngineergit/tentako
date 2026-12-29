@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,7 +68,7 @@ internal fun CommentSheet(key: String, action: String, title: String? = null, st
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 title?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
-                if (subject != null) OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.people_title)) }, modifier = Modifier.fillMaxWidth())
+                if (subject != null) OutlinedTextField(name, { name = it.oneLine() }, label = { Text(stringResource(R.string.people_title)) }, modifier = Modifier.fillMaxWidth())
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     SegmentedButton(selected = !preview, onClick = { preview = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.write)) }
                     SegmentedButton(selected = preview, onClick = { preview = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.preview)) }

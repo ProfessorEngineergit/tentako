@@ -132,7 +132,7 @@ fun SignInScreen(main: MainViewModel, modifier: Modifier = Modifier, adding: Boo
                 TextField(
                     shape = MaterialTheme.shapes.extraLarge, colors = softFieldColors(),
                     value = main.tokenDraft,
-                    onValueChange = { main.tokenDraft = it },
+                    onValueChange = { main.tokenDraft = it.oneLine() },
                     label = { Text(stringResource(R.string.token_label)) },
                     supportingText = { Text(stringResource(R.string.token_help)) },
                     visualTransformation = PasswordVisualTransformation(),
@@ -155,7 +155,7 @@ fun SignInScreen(main: MainViewModel, modifier: Modifier = Modifier, adding: Boo
                 }
                 if (enterprise) TextField(
                     shape = MaterialTheme.shapes.extraLarge, colors = softFieldColors(),
-                    value = server, onValueChange = { server = it },
+                    value = server, onValueChange = { server = it.oneLine() },
                     label = { Text(stringResource(R.string.signin_enterprise_server)) },
                     supportingText = { Text(stringResource(if (server.isNotBlank() && !serverKnown) R.string.signin_enterprise_invalid else R.string.signin_enterprise_help)) },
                     isError = server.isNotBlank() && !serverKnown,

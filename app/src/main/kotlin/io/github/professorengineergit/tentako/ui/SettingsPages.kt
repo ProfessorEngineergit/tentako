@@ -422,7 +422,7 @@ internal fun NotificationsPage() {
     }
     SettingsGroup(title = stringResource(R.string.settings_header_checking)) {
         row("interval") {
-            ChoiceRow(stringResource(R.string.set_interval), s.backgroundMinutes, listOf(0, 15, 30, 60, 180), {
+            ChoiceRow(stringResource(R.string.set_interval), s.backgroundMinutes, listOf(0, 5, 15, 30, 60, 180), {
                 if (it == 0) stringResource(R.string.interval_off) else pluralStringResource(R.plurals.interval_minutes, it, it)
             }) { v ->
                 set { it.copy(backgroundMinutes = v) }

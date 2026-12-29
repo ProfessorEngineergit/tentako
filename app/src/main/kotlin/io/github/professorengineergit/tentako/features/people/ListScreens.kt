@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.ui.KeepTop
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.Icons
@@ -20,6 +21,7 @@ import io.github.professorengineergit.tentako.ui.underBars
 import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.ui.RefreshBox
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +64,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.core.GitHubException
 import io.github.professorengineergit.tentako.core.Staleness
 import io.github.professorengineergit.tentako.data.AppGraph
@@ -226,13 +230,15 @@ fun <T> PagedList(
     row: @Composable (T) -> Unit,
 ) {
     val state by pager.state.collectAsStateWithLifecycle()
+    KeepTop(list, state.items)
     LoadMoreWhenNearEnd(list, state.copy(end = state.end || state.pages >= maxPages)) { pager.more() }
     io.github.professorengineergit.tentako.ui.KeepFresh(state.fetchedAt, busy = state.loading) { if (it) pager.refresh() }
     RefreshBox(isRefreshing = state.loading && state.items.isNotEmpty(), onRefresh = { pager.refresh() }, modifier = Modifier.fillMaxSize()) {
         val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
-            item { Box(readable) { header() } }
-            item { StaleBanner(state.stale, state.fetchedAt, readable.padding(horizontal = 16.dp, vertical = 4.dp)) }
+            // never without height, an empty first row would count as scrolled past
+            item { Box(readable.heightIn(min = 1.dp)) { header() } }
+            if (state.stale != null) item { StaleBanner(state.stale, state.fetchedAt, readable.padding(horizontal = 16.dp, vertical = 4.dp)) }
             when {
                 state.items.isEmpty() && state.problem != null -> item {
                     Failure(state.problem!!, state.forbidden, webUrl, main) { pager.refresh() }
@@ -257,6 +263,7 @@ fun <T> PagedList(
             }
             if (footer != null && (state.pages > 0 || state.problem != null)) item { Box(readable) { footer() } }
         }
+        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
     }
 }
 

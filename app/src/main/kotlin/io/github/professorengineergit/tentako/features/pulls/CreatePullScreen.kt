@@ -6,6 +6,7 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.features.issues.MarkdownField
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -235,7 +236,7 @@ private fun BranchField(label: String, value: String, branches: List<String>, en
     val matches = branches.filter { value.isBlank() || it.contains(value.substringAfter(':'), ignoreCase = true) }.take(30)
     Box {
         OutlinedTextField(
-            value, { onChange(it); open = true }, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, enabled = enabled, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+            value, { onChange(it.oneLine()); open = true }, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, enabled = enabled, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = CodeFont),
             supportingText = hint?.let { { Text(it) } },
             isError = value.isNotBlank() && !PullsRoutes.isBranch(value),

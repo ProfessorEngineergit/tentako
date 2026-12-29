@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.runtime.MutableState
 import androidx.activity.compose.BackHandler
@@ -330,7 +331,10 @@ private fun Chooser(repository: String, t: Templates, main: MainViewModel, onRet
             ListItem(
                 headlineContent = { Text(link.name) },
                 supportingContent = link.about.takeIf { it.isNotBlank() }?.let { { Text(it) } },
-                trailingContent = { Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web)) },
+                trailingContent = {
+                    if (main.opensHere(link.url)) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                    else Icon(TentakoIcons.OpenInNew, stringResource(R.string.open_in_web))
+                },
                 colors = colors, modifier = Modifier.grouped(count - t.config.contactLinks.size + i, count).clickable { main.openLink(link.url) },
             )
         }
@@ -549,7 +553,7 @@ private fun FormField(element: FormElement, values: FormValues, repository: Stri
             is FormElement.Input -> {
                 Label(element.label, element.required, element.description)
                 OutlinedTextField(
-                    value = values.text[element.id].orEmpty(), onValueChange = { onChange(values.copy(text = values.text + (element.id to it))) },
+                    value = values.text[element.id].orEmpty(), onValueChange = { onChange(values.copy(text = values.text + (element.id to it.oneLine()))) },
                     placeholder = element.placeholder?.let { { Text(it) } }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
             }

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.ui.CodeFont
 import io.github.professorengineergit.tentako.features.repos.ReadableWidth
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -53,7 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.ui.MainViewModel
-import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.MarkdownFile
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
@@ -100,7 +101,7 @@ private fun GistForm(gist: Gist?, loader: Loader<Gist>?, main: MainViewModel) {
         AppGraph.drafts.get(key).takeIf { it.isNotBlank() }?.let { runCatching { draftJson.decodeFromString<GistDraft>(it) }.getOrNull() }
     }
     val start = saved ?: original
-    val restored = rememberSaveable { saved != null }
+    var restored by rememberSaveable { mutableStateOf(saved != null) }
     var description by rememberSaveable { mutableStateOf(start.description) }
     var public by rememberSaveable { mutableStateOf(start.public) }
     val files = remember { mutableStateListOf<DraftFile>().apply { addAll(start.files) } }
@@ -157,16 +158,21 @@ private fun GistForm(gist: Gist?, loader: Loader<Gist>?, main: MainViewModel) {
         actionEnabled = valid && (dirty || gist == null),
         onAction = ::submit,
         onDiscard = { left[0] = true; AppGraph.drafts.put(key, "") },
+        onKeep = { save() },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max = ReadableWidth).padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (restored) {
-                Text(stringResource(R.string.people_draft_restored), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            if (restored) DraftRestored {
+                description = original.description
+                public = original.public
+                files.clear()
+                files.addAll(original.files)
+                restored = false
             }
             OutlinedTextField(
-                description, { description = it }, label = { Text(stringResource(R.string.people_gist_description)) },
+                description, { description = it.oneLine() }, label = { Text(stringResource(R.string.people_gist_description)) },
                 modifier = Modifier.fillMaxWidth(),
             )
             if (gist == null) {
@@ -203,7 +209,7 @@ private fun GistForm(gist: Gist?, loader: Loader<Gist>?, main: MainViewModel) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
-                                file.filename, { files[index] = file.copy(filename = it.replace("/", "")) }, singleLine = true,
+                                file.filename, { files[index] = file.copy(filename = it.oneLine().replace("/", "")) }, singleLine = true,
                                 label = { Text(stringResource(R.string.people_filename)) },
                                 placeholder = { Text(stringResource(R.string.people_filename_hint)) }, modifier = Modifier.weight(1f),
                             )
@@ -215,7 +221,7 @@ private fun GistForm(gist: Gist?, loader: Loader<Gist>?, main: MainViewModel) {
                             val isMd = file.filename.endsWith(".md", true) || file.filename.endsWith(".markdown", true)
                             when {
                                 file.content.isBlank() -> Text(stringResource(R.string.nothing_to_preview), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                isMd -> MarkdownText(file.content)
+                                isMd -> MarkdownFile(file.content)
                                 else -> CodeView(file.content, file.filename, wrap = true, maxLines = 400)
                             }
                         } else {

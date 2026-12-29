@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.core.GitHubApi
 import androidx.compose.runtime.rememberCoroutineScope
 import io.github.professorengineergit.tentako.ui.rememberFeel
@@ -241,7 +242,7 @@ fun CreateRepoScreen(preset: String?, main: MainViewModel) {
                     }
                 }
                 OutlinedTextField(
-                    name, { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    name, { name = it.oneLine() }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.repos_repo_name)) },
                     isError = name.isNotEmpty() && (!valid || availability == Availability.TAKEN),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
@@ -257,7 +258,7 @@ fun CreateRepoScreen(preset: String?, main: MainViewModel) {
                         }
                     },
                 )
-                OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.repos_description_optional)) }, maxLines = 3)
+                OutlinedTextField(description, { description = it.oneLine() }, modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.repos_description_optional)) }, maxLines = 3)
                 Label(R.string.repos_visibility)
                 Column(Modifier.selectableGroup()) {
                     val options = listOfNotNull(
@@ -276,7 +277,7 @@ fun CreateRepoScreen(preset: String?, main: MainViewModel) {
                     }
                 }
                 OutlinedTextField(
-                    template, { template = it.trim() }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    template, { template = it.oneLine().trim() }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.repos_template)) }, placeholder = { Text("owner/template") },
                     isError = !templateValid, supportingText = { Text(stringResource(R.string.repos_template_hint)) },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),

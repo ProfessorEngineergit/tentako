@@ -302,4 +302,21 @@
     <string name="feed_releases_empty_text">为仓库加星标后，即可在这里看到它们的新版本。</string>
     <string name="feed_releases_stable">稳定版</string>
     <string name="feed_releases_pre">含预发行版</string>
+    <string name="people_stats_show">显示统计</string>
+    <string name="people_stats_last_year">最近 12 个月</string>
+    <string name="people_stats_current">当前连续</string>
+    <string name="people_stats_active">活跃天数</string>
+    <string name="people_stats_activity">贡献类型</string>
+    <string name="people_stats_commits">提交</string>
+    <string name="people_stats_pulls">拉取请求</string>
+    <string name="people_stats_reviews">评审</string>
+    <string name="people_stats_issues">议题</string>
+    <string name="people_stats_months">按月</string>
+    <string name="people_stats_weekdays">按星期</string>
+    <plurals name="people_contributions_in">
+        <item quantity="other">%2$d 年共 %1$s 次贡献</item>
+    </plurals>
+    <plurals name="people_stats_hidden">
+        <item quantity="other">另有 %1$s 次在私有仓库</item>
+    </plurals>
 </resources>

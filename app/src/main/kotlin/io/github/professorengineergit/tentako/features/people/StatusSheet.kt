@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -103,13 +104,13 @@ private fun StatusSheet(me: Profile, loader: Loader<Profile>, onDismiss: () -> U
                 val large = LocalDensity.current.fontScale > 1.3f
                 val symbol = @Composable { modifier: Modifier ->
                     OutlinedTextField(
-                        emoji, { emoji = it.take(40) }, label = { Text(stringResource(R.string.people_field_emoji)) }, singleLine = true,
+                        emoji, { emoji = it.oneLine().take(40) }, label = { Text(stringResource(R.string.people_field_emoji)) }, singleLine = true,
                         placeholder = { Text(":coffee:") }, modifier = modifier,
                     )
                 }
                 val words = @Composable { modifier: Modifier ->
                     OutlinedTextField(
-                        message, { message = it }, label = { Text(stringResource(R.string.people_field_status)) }, singleLine = true,
+                        message, { message = it.oneLine() }, label = { Text(stringResource(R.string.people_field_status)) }, singleLine = true,
                         isError = message.length > 80, supportingText = { Text("${message.length} / 80") }, modifier = modifier,
                     )
                 }

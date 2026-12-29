@@ -10,6 +10,11 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
+private val breaks = Regex("[ \\t]*[\\r\\n]+[ \\t]*")
+
+/** pasted into a field with one line, the rest would be out of sight */
+fun String.oneLine(): String = if (none { it == '\n' || it == '\r' }) this else trimEnd('\n', '\r').replace(breaks, " ")
+
 /** Filled, fully rounded, no outline or underline. */
 @Composable
 fun PillField(
@@ -23,7 +28,7 @@ fun PillField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     TextField(
-        value = value, onValueChange = onValueChange, singleLine = true, shape = CircleShape,
+        value = value, onValueChange = { onValueChange(it.oneLine()) }, singleLine = true, shape = CircleShape,
         placeholder = { Text(placeholder, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         leadingIcon = leadingIcon, trailingIcon = trailingIcon,
         keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,

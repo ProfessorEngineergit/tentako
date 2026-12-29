@@ -98,10 +98,9 @@
     <string name="actions_level_error">错误</string>
     <string name="actions_level_warning">警告</string>
     <string name="actions_level_notice">提示</string>
-    <string name="actions_artifacts_note">产物需在网页上下载：GitHub 仅向已登录的浏览器提供产物，或以需要你的令牌的 zip 文件形式提供。</string>
+    <string name="actions_artifacts_note">GitHub 会将产物打包为 ZIP，文件保存在你的下载目录中。</string>
     <string name="actions_artifact_expired">已过期</string>
     <string name="actions_artifact_expires">%1$s 过期</string>
-    <string name="actions_download_on_web">在网页上下载</string>
     <string name="actions_log_running">此作业仍在运行</string>
     <string name="actions_log_running_text">GitHub 仅在作业完成后提供日志。网页上可实时查看。</string>
     <string name="actions_log_empty">此日志为空</string>

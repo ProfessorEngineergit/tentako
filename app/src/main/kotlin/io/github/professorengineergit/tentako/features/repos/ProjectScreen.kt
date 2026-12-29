@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import android.content.ClipData
@@ -559,7 +560,7 @@ private fun DraftSheet(row: ProjectRow?, canEdit: Boolean, onDismiss: () -> Unit
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(if (row == null) R.string.projects_add_draft else R.string.repos_projects_draft), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), readOnly = !canEdit, label = { Text(stringResource(R.string.projects_title)) })
+            OutlinedTextField(title, { title = it.oneLine() }, Modifier.fillMaxWidth(), readOnly = !canEdit, label = { Text(stringResource(R.string.projects_title)) })
             OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), readOnly = !canEdit, minLines = 4, label = { Text(stringResource(R.string.projects_text)) })
             if (canEdit) Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }

@@ -74,7 +74,7 @@ fun YouScreen(main: MainViewModel) {
                     FailedChanges("profile:", Modifier.padding(horizontal = 16.dp))
                 }
                 val graph: @Composable () -> Unit = {
-                    if (options.showContributions) ContributionSection(null) { graph ->
+                    if (options.showContributions) ContributionSection(null, main) { graph ->
                         Column {
                             SectionHeader(stringResource(R.string.people_contributions_title))
                             Box(Modifier.padding(horizontal = 20.dp)) { graph() }

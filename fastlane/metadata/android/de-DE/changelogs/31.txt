@@ -1,0 +1,9 @@
+– Das Update-Fenster schließt sich nicht mehr von selbst
+– Neue Diskussionen und Gists bleiben beim Verlassen als Entwurf
+– Zitieren übernimmt nur die Auswahl
+– Kommentare klappen dort auf, wo du warst
+– Dateien aus Actions laden in der App
+– Releases: lange Texte gekürzt, Dateien nach Art filtern, Knopf nach oben
+– Mehrere Zeilen in ein einzeiliges Feld einfügen: alles bleibt da
+
+Danke an lone-blank und WinterWolfVN.

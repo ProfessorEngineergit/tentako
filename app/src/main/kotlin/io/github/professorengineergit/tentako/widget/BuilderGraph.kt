@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.widget
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.core.Hosts
 import android.content.Context
 import android.os.Build
@@ -99,7 +100,7 @@ internal fun AddLogin(logins: List<String>, text: String, onText: (String) -> Un
         FieldWithButton({ modifier ->
             OutlinedTextField(
                 value = text,
-                onValueChange = onText,
+                onValueChange = { onText(it.oneLine()) },
                 label = { Text(stringResource(R.string.widget_config_add_person)) },
                 placeholder = { Text(stringResource(R.string.widget_config_login_hint)) },
                 singleLine = true,

@@ -18,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -42,6 +44,7 @@ import io.github.professorengineergit.tentako.data.Updates
 import io.github.professorengineergit.tentako.features.repos.fileSize
 import io.github.professorengineergit.tentako.openWeb
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** asked for by hand: says so when there is nothing new, or when it could not look */
@@ -78,7 +81,25 @@ fun UpdateSheet() {
             Snacks.show(Snack(R.string.update_goes_on))
         } else Updates.later(context)
     }
-    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    // it comes up by itself, a tap meant for the screen below must not send it away for hours
+    var settled by remember { mutableStateOf(false) }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || settled })
+    LaunchedEffect(sheet) {
+        snapshotFlow { sheet.currentValue == SheetValue.Expanded && !sheet.isAnimationRunning }.first { it }
+        delay(300)
+        settled = true
+    }
+    // Material opens it only once. Whatever stopped that, only the person may send it away
+    LaunchedEffect(sheet) {
+        val down = { sheet.currentValue == SheetValue.Hidden && !sheet.isAnimationRunning }
+        while (true) {
+            snapshotFlow { down() }.first { it }
+            delay(400)
+            // on its own, being interrupted again must not end this
+            if (down()) launch { sheet.show() }.join()
+        }
+    }
+    ModalBottomSheet(onDismissRequest = { if (settled) close() }, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.update_title, available.version), style = MaterialTheme.typography.headlineSmall)
             Text(

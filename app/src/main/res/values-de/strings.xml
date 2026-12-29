@@ -117,7 +117,7 @@
     <string name="attach_other">Andere Dateien im Web</string>
     <string name="attach_busy">%1$d von %2$d wird hochgeladen …</string>
     <string name="attach_through">Über dein Repository %1$s hochgeladen, weil du in diesem nicht schreiben darfst</string>
-    <string name="attach_no_place">GitHub nimmt Dateien von Apps nur für Repositories an, in denen du schreiben darfst. Bei öffentlichen kann Tentako den Weg über ein eigenes öffentliches Repository nehmen, es gibt aber keins, das passt. Auf der Website geht das Hochladen.</string>
+    <string name="attach_no_place">GitHub nimmt Dateien von Apps nur für Repositorys an, in denen du schreiben darfst. Bei öffentlichen kann Tentako den Weg über ein eigenes öffentliches Repository nehmen, es gibt aber keins, das passt. Auf der Website geht das Hochladen.</string>
     <string name="attach_unsupported">%1$s geht hier nicht. GitHub nimmt von Apps Bilder und Videos als MP4, MOV oder WebM an, alles andere nur auf der Website.</string>
     <string name="attach_too_large">%1$s ist zu groß. Bilder dürfen 10 MB haben, Videos 100 MB.</string>
     <string name="attach_unreadable">%1$s ließ sich nicht lesen.</string>
@@ -405,4 +405,8 @@
     <string name="snack_sending_reopen">Kommentar wird gesendet, danach wieder geöffnet…</string>
     <string name="selected_of">%1$d von %2$d</string>
     <string name="live_run_result_channel">Run beendet</string>
+    <string name="snooze_news">Bis etwas Neues passiert</string>
+    <string name="snooze_news_text">Aus dem Weg, aber nicht erledigt</string>
+    <string name="snooze_back_news">Zurück bei neuer Aktivität</string>
+    <string name="snack_snoozed_news">Zurückgestellt, bis etwas Neues passiert</string>
 </resources>

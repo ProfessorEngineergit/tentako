@@ -29,7 +29,6 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.ContributionCalendar
 import io.github.professorengineergit.tentako.core.ContributionDay
@@ -58,7 +57,7 @@ internal fun monthStarts(weeks: List<List<ContributionDay>>): List<Pair<Int, Int
 
 /** newest week on the right, scrolled into view; wide screens show the whole year at once */
 @Composable
-fun ContributionGraph(calendar: ContributionCalendar, modifier: Modifier = Modifier) {
+fun ContributionGraph(calendar: ContributionCalendar, modifier: Modifier = Modifier, year: Int? = null) {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val levels = when {
         winterHas(WinterEffect.GRAPH) -> (if (dark) IceLevelsDark else IceLevelsLight).map(::Color)
@@ -68,7 +67,8 @@ fun ContributionGraph(calendar: ContributionCalendar, modifier: Modifier = Modif
     val scroll = rememberScrollState()
     LaunchedEffect(calendar, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
     val locale = LocalConfiguration.current.locales[0]
-    val summary = pluralStringResource(R.plurals.people_contributions, calendar.total, NumberFormat.getIntegerInstance(locale).format(calendar.total))
+    val total = NumberFormat.getIntegerInstance(locale).format(calendar.total)
+    val summary = if (year == null) pluralStringResource(R.plurals.people_contributions, calendar.total, total) else pluralStringResource(R.plurals.people_contributions_in, calendar.total, total, year)
     val months = remember(calendar, locale) { monthStarts(calendar.weeks).map { (week, month) -> week to Month.of(month).getDisplayName(TextStyle.SHORT_STANDALONE, locale) } }
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -96,13 +96,6 @@ fun ContributionGraph(calendar: ContributionCalendar, modifier: Modifier = Modif
             }
         }
     }
-}
-
-/** [content] gets the graph only once it is there: no heading over nothing while loading or on failure */
-@Composable
-fun ContributionSection(login: String?, content: @Composable (@Composable () -> Unit) -> Unit) {
-    val state by rememberContributions(login).state.collectAsStateWithLifecycle()
-    state.loaded?.value?.let { calendar -> content { ContributionGraph(calendar) } }
 }
 
 /** null login = you */

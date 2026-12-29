@@ -79,6 +79,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.collectLatest
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.features.people.PeopleFeature
 import io.github.professorengineergit.tentako.data.MotionLevel
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.NavKind
@@ -173,6 +174,7 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
         val setupDone by Onboarding.setupDone.collectAsStateWithLifecycle()
         val newsSeen by Onboarding.newsSeen.collectAsStateWithLifecycle()
         val winterSeen by Onboarding.winterSeen.collectAsStateWithLifecycle()
+        val statsSeen by Onboarding.statsSeen.collectAsStateWithLifecycle()
         val filmSeen by Onboarding.filmSeen.collectAsStateWithLifecycle()
         val filmAsked by Onboarding.filmAsked.collectAsStateWithLifecycle()
         // decided when the app opens, not in the middle of the settings
@@ -185,6 +187,7 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
             !newsSeen -> ({ NewsScreen(Onboarding::finishNews, { main.navigate(Route.SettingsPage(it)) }) })
             (filmAsked || (!filmSeen && snowsAtStart)) && session != Session.Kind.GUEST -> ({ WinterFilm(Onboarding::finishFilm) })
             !winterSeen && session != Session.Kind.GUEST -> ({ WinterChoiceScreen(Onboarding::finishWinter) { Onboarding.finishWinter(); main.navigate(Route.SettingsPage(Page.WINTER.key)) } })
+            !statsSeen && session != Session.Kind.GUEST -> ({ StatsNewsScreen(Onboarding::finishStats) { Onboarding.finishStats(); main.navigate(PeopleFeature.screen("stats")) } })
             else -> null
         }
         // nothing may outlive the person it was loaded for
@@ -194,8 +197,8 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
                 first()
                 SnackSlot(snackbar, atTop = false)
             }
-        } else key(identity) {
-            CompositionLocalProvider(LocalViewModelStoreOwner provides screens) {
+        } else {
+            key(identity) { CompositionLocalProvider(LocalViewModelStoreOwner provides screens) {
                 MainFrame(main, snackbar)
                 if (main.arranging) TabArranger(main)
                 if (main.layoutSheet) LayoutSheet(main)
@@ -203,8 +206,8 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
                 ImageViewerOverlay()
                 AccountSheet(main)
                 AddAccountScreen(main)
-                UpdateSheet()
-            }
+            } }
+            UpdateSheet()
         }
         val listHint by StarsSource.hint.collectAsStateWithLifecycle()
         if (!locked) listHint?.let { hint -> ListHintDialog(hint) { main.webLink = it } }

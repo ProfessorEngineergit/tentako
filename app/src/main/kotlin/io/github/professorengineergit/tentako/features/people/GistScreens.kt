@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.graphics.Color
@@ -89,13 +90,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.core.GitHubApi
 import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.features.repos.Avatar
 import io.github.professorengineergit.tentako.ui.GroupGap
 import io.github.professorengineergit.tentako.ui.MainViewModel
+import io.github.professorengineergit.tentako.ui.MarkdownFile
 import io.github.professorengineergit.tentako.ui.MarkdownText
+import io.github.professorengineergit.tentako.ui.Marked
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.TentakoIcons
 import io.github.professorengineergit.tentako.ui.groupShape
@@ -291,22 +295,26 @@ fun GistScreen(id: String, revision: String?, main: MainViewModel) {
 private fun GistBody(g: Gist, main: MainViewModel, comments: Loader<List<GistComment>>?, me: String?, edit: (Long) -> Unit, compose: () -> Unit) {
     val options by PeopleSettings.state.collectAsStateWithLifecycle()
     val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = LocalCoveredEnd.current + 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        item {
-            Column(readable.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                g.description?.takeIf { it.isNotBlank() }?.let { Text(Emoji.replace(it), style = MaterialTheme.typography.bodyLarge) }
-                Text(
-                    listOfNotNull(
-                        g.owner, stringResource(if (g.public) R.string.people_public else R.string.people_secret),
-                        stringResource(R.string.people_updated, timeText(g.updatedAt)),
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                g.forkOf?.let { TextButton(onClick = { main.navigate(PeopleFeature.screen("gist", it)) }) { Text(stringResource(R.string.people_forked_from)) } }
+    val list = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = LocalCoveredEnd.current + 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            item {
+                Column(readable.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    g.description?.takeIf { it.isNotBlank() }?.let { Text(Emoji.replace(it), style = MaterialTheme.typography.bodyLarge) }
+                    Text(
+                        listOfNotNull(
+                            g.owner, stringResource(if (g.public) R.string.people_public else R.string.people_secret),
+                            stringResource(R.string.people_updated, timeText(g.updatedAt)),
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    g.forkOf?.let { TextButton(onClick = { main.navigate(PeopleFeature.screen("gist", it)) }) { Text(stringResource(R.string.people_forked_from)) } }
+                }
             }
+            items(g.files, key = { it.filename }) { file -> Box(readable) { GistFileCard(file, options.wrapCode, main) } }
+            if (comments != null) gistComments(readable, comments, g, me, edit, compose)
         }
-        items(g.files, key = { it.filename }) { file -> Box(readable) { GistFileCard(file, options.wrapCode, main) } }
-        if (comments != null) gistComments(readable, comments, g, me, edit, compose)
+        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
     }
 }
 
@@ -327,7 +335,7 @@ private fun GistFileCard(file: GistFile, wrap: Boolean, main: MainViewModel) {
             val content = file.content
             when {
                 content == null -> Text(stringResource(R.string.people_file_not_loaded), Modifier.padding(12.dp))
-                file.isMarkdown -> Box(Modifier.padding(12.dp)) { MarkdownText(content) }
+                file.isMarkdown -> Box(Modifier.padding(12.dp)) { MarkdownFile(content) }
                 else -> CodeView(content, file.filename, wrap)
             }
             if (file.truncated && file.rawUrl != null) {
@@ -475,8 +483,7 @@ private fun GistCommentItem(c: GistComment, mine: Boolean, gist: Gist, loader: L
                     fun entry(text: Int, color: Color = Color.Unspecified, action: () -> Unit) =
                         DropdownMenuItem(text = { Text(stringResource(text), color = color) }, onClick = { menu = false; action() })
                     if (!AppGraph.session.guest) entry(R.string.issues_quote_reply) {
-                        val before = AppGraph.drafts.get(tag)
-                        AppGraph.drafts.put(tag, (if (before.isBlank()) "" else before.trimEnd() + "\n\n") + IssueActions.quoted(c.body))
+                        AppGraph.drafts.put(tag, IssueActions.withQuote(AppGraph.drafts.get(tag), IssueActions.quoted(Marked.partOf(c.body))))
                         reply()
                     }
                     entry(R.string.copy_text) { copyText(context, "comment", c.body) }

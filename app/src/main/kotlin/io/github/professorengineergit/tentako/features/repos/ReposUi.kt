@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.KeepTop
+import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.ui.Initial
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material3.LocalContentColor
@@ -164,6 +166,7 @@ fun <T> PagedList(
     // loaded ahead by someone who had no key
     val shown = remember(state.items) { if (key == null) state.items else state.items.distinctBy(key) }.filter(visible)
     KeepFresh(state.fetchedAt, failed = !state.loadedOnce && state.problem != null, busy = state.loading, scopes = scopes) { model.revalidate(it) }
+    KeepTop(listState, shown)
     val nearEnd by remember(listState) {
         derivedStateOf {
             val info = listState.layoutInfo
@@ -181,7 +184,8 @@ fun <T> PagedList(
                 // the last rows must get above the keyboard
                 contentPadding = listEnd(bottom + WindowInsets.ime.exclude(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()),
             ) {
-                item { StaleBanner(state.stale, state.fetchedAt, Modifier.widthIn(max = ReadableWidth).padding(horizontal = 16.dp, vertical = 4.dp)) }
+                // an empty row on top would count as scrolled past
+                if (state.stale != null) item { StaleBanner(state.stale, state.fetchedAt, Modifier.widthIn(max = ReadableWidth).padding(horizontal = 16.dp, vertical = 4.dp)) }
                 if (state.problem != null && state.refreshFailed) item { ProblemLine(state.problem!!) { model.retry() } }
                 header()
                 if (shown.isEmpty() && state.end) {
@@ -433,7 +437,7 @@ fun PillField(
     imeAction: androidx.compose.ui.text.input.ImeAction = androidx.compose.ui.text.input.ImeAction.Search,
     onAction: () -> Unit = {},
 ) = androidx.compose.material3.TextField(
-    value, onValueChange, singleLine = true, modifier = modifier, shape = CircleShape, placeholder = { Text(placeholder, maxLines = 1) },
+    value, { onValueChange(it.oneLine()) }, singleLine = true, modifier = modifier, shape = CircleShape, placeholder = { Text(placeholder, maxLines = 1) },
     leadingIcon = leading, trailingIcon = trailing, colors = pillColors(),
     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = imeAction),
     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onAny = { onAction() }),
@@ -450,7 +454,7 @@ fun PillField(
     trailing: (@Composable () -> Unit)? = null,
     onAction: () -> Unit = {},
 ) = androidx.compose.material3.TextField(
-    value, onValueChange, singleLine = true, modifier = modifier, shape = CircleShape, placeholder = { Text(placeholder, maxLines = 1) },
+    value, { onValueChange(it.copy(text = it.text.oneLine())) }, singleLine = true, modifier = modifier, shape = CircleShape, placeholder = { Text(placeholder, maxLines = 1) },
     leadingIcon = leading, trailingIcon = trailing, colors = pillColors(),
     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onAny = { onAction() }),

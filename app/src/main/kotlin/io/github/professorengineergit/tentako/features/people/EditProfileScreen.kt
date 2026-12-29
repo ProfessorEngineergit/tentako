@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.ui.oneLine
 import kotlinx.serialization.Serializable
 import io.github.professorengineergit.tentako.data.AppGraph
 import androidx.compose.runtime.remember
@@ -145,7 +146,7 @@ private fun EditForm(me: Profile, loader: Loader<Profile>, main: MainViewModel) 
 @Composable
 private fun Field(value: String, onChange: (String) -> Unit, label: Int, hint: Int? = null, keyboard: KeyboardType = KeyboardType.Text) {
     OutlinedTextField(
-        value, onChange, label = { Text(stringResource(label)) }, singleLine = true,
+        value, { onChange(it.oneLine()) }, label = { Text(stringResource(label)) }, singleLine = true,
         supportingText = hint?.let { { Text(stringResource(it)) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboard), modifier = Modifier.fillMaxWidth(),
     )

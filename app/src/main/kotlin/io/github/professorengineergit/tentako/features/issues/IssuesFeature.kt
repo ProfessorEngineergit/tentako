@@ -162,13 +162,13 @@ object IssuesFeature : Feature {
         if (comment.id == 0L && comment.url == thread.webUrl) return buildList {
             if (mayEdit(thread)) add(Action(R.string.issues_edit_thread) { it.navigate(screen(repo, n, "edit")) })
             if (comment.body.isBlank()) return@buildList
-            add(Action(R.string.issues_quote_reply) { IssueActions.quote(repo, thread.number, comment.written) })
+            add(Action(R.string.issues_quote_reply) { IssueActions.quote(repo, thread.number, comment.body, comment.written) })
             add(Action(R.string.issues_copy_text) { copyText(comment.written) })
             add(Action(R.string.copy_link) { copyText(link, "link") })
         }
         return buildList {
             add(Action(R.string.issues_react) { it.navigate(screen(repo, n, "comment", ref)) })
-            add(Action(R.string.issues_quote_reply) { IssueActions.quote(repo, thread.number, comment.written) })
+            add(Action(R.string.issues_quote_reply) { IssueActions.quote(repo, thread.number, comment.body, comment.written) })
             add(Action(R.string.issues_copy_text) { copyText(comment.written) })
             add(Action(R.string.copy_link) { copyText(link, "link") })
             if (own) {

@@ -98,10 +98,9 @@
     <string name="actions_level_error">Fehler</string>
     <string name="actions_level_warning">Warnung</string>
     <string name="actions_level_notice">Hinweis</string>
-    <string name="actions_artifacts_note">Artefakte lädst du im Web herunter: GitHub gibt sie nur an angemeldete Browser oder als ZIP mit deinem Token heraus.</string>
+    <string name="actions_artifacts_note">GitHub packt sie als ZIP. Sie landen in deinen Downloads.</string>
     <string name="actions_artifact_expired">Abgelaufen</string>
     <string name="actions_artifact_expires">Läuft ab %1$s</string>
-    <string name="actions_download_on_web">Im Web herunterladen</string>
     <string name="actions_log_running">Dieser Job läuft noch</string>
     <string name="actions_log_running_text">GitHub gibt das Log erst heraus, wenn der Job fertig ist. Im Web siehst du es live.</string>
     <string name="actions_log_empty">Dieses Log ist leer</string>

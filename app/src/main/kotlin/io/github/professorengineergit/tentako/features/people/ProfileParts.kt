@@ -334,6 +334,9 @@ fun LinkRow(
 
 @Composable
 fun LanguageDot(color: String?, language: String, modifier: Modifier = Modifier) {
-    val c = remember(color, language) { color?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: Languages.color(language) }
+    val c = remember(color, language) { languageColor(color, language) }
     Box(modifier.size(10.dp).background(c, CircleShape))
 }
+
+internal fun languageColor(color: String?, language: String): Color =
+    color?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: Languages.color(language)

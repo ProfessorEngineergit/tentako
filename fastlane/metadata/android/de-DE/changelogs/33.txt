@@ -1,0 +1,9 @@
+– Statistiken in jedem Profil: Tippe auf den Beitragsgraphen für Serien, Aktivität, Sprachen und mehr, für jedes Jahr
+– Neue Diagramme bei Repositorys: letzte 7 Tage, Codezeilen, Commit-Zeiten, Besucher
+– Neueste Sterne zuerst, mit Datum
+– Angefangene Antworten mit Zitat lassen sich leicht fortsetzen
+– Zurückstellen, bis etwas Neues passiert
+– Lange Texte auch von oben einklappen
+– Auf Wunsch alle 5 Minuten nach Benachrichtigungen sehen
+
+Danke an lone-blank und PumpkinJui.

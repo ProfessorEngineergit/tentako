@@ -98,10 +98,9 @@
     <string name="actions_level_error">Error</string>
     <string name="actions_level_warning">Warning</string>
     <string name="actions_level_notice">Notice</string>
-    <string name="actions_artifacts_note">Artifacts download on the web: GitHub only hands them out to signed-in browsers or as a zip that needs your token.</string>
+    <string name="actions_artifacts_note">GitHub packs them as a ZIP. They land in your downloads.</string>
     <string name="actions_artifact_expired">Expired</string>
     <string name="actions_artifact_expires">Expires %1$s</string>
-    <string name="actions_download_on_web">Download on the web</string>
     <string name="actions_log_running">This job is still running</string>
     <string name="actions_log_running_text">GitHub only hands out a log once the job is done. The web shows it live.</string>
     <string name="actions_log_empty">This log is empty</string>

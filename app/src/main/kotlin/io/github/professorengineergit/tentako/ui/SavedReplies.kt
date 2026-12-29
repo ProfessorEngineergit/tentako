@@ -250,7 +250,7 @@ private fun ReplyDialog(reply: SavedReply, onDismiss: () -> Unit, onSave: (Saved
         title = { Text(stringResource(if (reply.body.isEmpty()) R.string.issues_add_snippet else R.string.issues_edit_snippet)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it }, singleLine = true, label = { Text(stringResource(R.string.issues_snippet_name)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(title, { title = it.oneLine() }, singleLine = true, label = { Text(stringResource(R.string.issues_snippet_name)) }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(body, { body = it }, minLines = 4, label = { Text(stringResource(R.string.issues_snippet_text)) }, modifier = Modifier.fillMaxWidth())
             }
         },

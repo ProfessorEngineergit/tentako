@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.KeepTop
+import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.FlowRow
@@ -595,7 +597,7 @@ private fun ListNameDialog(lists: List<StarList>, renamed: StarList? = null, onD
         title = { Text(stringResource(if (renamed == null) R.string.repos_list_new else R.string.repos_list_rename)) },
         text = {
             OutlinedTextField(
-                name, { name = it.take(32) }, singleLine = true, label = { Text(stringResource(R.string.repos_list_name)) }, isError = taken,
+                name, { name = it.oneLine().take(32) }, singleLine = true, label = { Text(stringResource(R.string.repos_list_name)) }, isError = taken,
                 supportingText = if (taken) ({ Text(stringResource(R.string.repos_list_taken)) }) else null,
             )
         },
@@ -614,6 +616,7 @@ private fun ListNameDialog(lists: List<StarList>, renamed: StarList? = null, onD
 @Composable
 private fun RepoCards(repos: List<RepoSummary>, empty: String, list: LazyListState, row: @Composable (RepoSummary) -> Unit) {
     val shown = remember(repos) { repos.distinctBy { it.fullName } }
+    KeepTop(list, shown)
     LazyColumn(Modifier.fillMaxSize(), list, horizontalAlignment = Alignment.CenterHorizontally, contentPadding = listEnd()) {
         if (shown.isEmpty()) item { Text(empty, Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         itemsIndexed(shown, key = { _, it -> it.fullName }) { index, repo -> Listed(index, shown.size) { row(repo) } }

@@ -1,0 +1,7 @@
+– Mitmachen, Lizenz, Sicherheit und Verhaltenskodex als Tabs neben der README
+– Diskussionen aus dem Posteingang öffnen sich direkt
+– Das Update-Fenster kommt zurück, wenn es unterbrochen wird
+– Quellcode und Lizenz öffnen sich in der App
+– Monate in der Statistik sind jetzt Zahlen, in jeder Sprache gut lesbar
+
+Danke an lone-blank und PumpkinJui.

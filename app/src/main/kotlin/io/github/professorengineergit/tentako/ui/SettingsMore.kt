@@ -350,7 +350,7 @@ internal fun AboutPage(main: MainViewModel) {
     SettingsGroup {
         row("version") { InfoRow(stringResource(R.string.about_version, BuildConfig.VERSION_NAME)) }
         row("news") { NavRow(stringResource(R.string.about_news), stringResource(R.string.about_news_summary)) { Onboarding.showNews() } }
-        row("source") { NavRow(stringResource(R.string.about_source), REPO.removePrefix("https://"), trailing = { LeavesApp() }) { main.webLink = REPO } }
+        row("source") { NavRow(stringResource(R.string.about_source), REPO.removePrefix("https://"), trailing = { if (!main.opensHere(REPO)) LeavesApp() }) { main.openLink(REPO) } }
         row("status") { NavRow(stringResource(R.string.more_status), stringResource(R.string.about_status_summary)) { main.navigate(MoreFeature.screen("status")) } }
         // written in the app where it can be, with version and phone filled in
         if (session == Session.Kind.ACCOUNT && !Hosts.enterprise) row("report") {
@@ -359,7 +359,7 @@ internal fun AboutPage(main: MainViewModel) {
             }
         } else row("report") { NavRow(stringResource(R.string.about_report), stringResource(R.string.about_report_summary), trailing = { LeavesApp() }) { main.webLink = "$REPO/issues/new/choose" } }
         row("privacy") { NavRow(stringResource(R.string.settings_header_privacy), stringResource(R.string.about_privacy_summary), trailing = { LeavesApp() }) { main.webLink = PRIVACY } }
-        row("license") { NavRow(stringResource(R.string.about_license), stringResource(R.string.about_license_summary), trailing = { LeavesApp() }) { main.webLink = "$REPO/blob/main/LICENSE" } }
+        row("license") { NavRow(stringResource(R.string.about_license), stringResource(R.string.about_license_summary), trailing = { if (!main.opensHere(LICENSE)) LeavesApp() }) { main.openLink(LICENSE) } }
     }
     SettingsNote(stringResource(R.string.about_privacy))
 }
@@ -371,6 +371,7 @@ private fun LeavesApp() = Icon(TentakoIcons.OpenInNew, null, Modifier.padding(st
 private fun reportedVersion() = "${BuildConfig.VERSION_NAME}, ${android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}"
 
 private const val REPO = "https://github.com/ProfessorEngineergit/tentako"
+private const val LICENSE = "$REPO/blob/main/LICENSE"
 private const val PRIVACY = "https://tentako.org/privacy/"
 
 // Labels

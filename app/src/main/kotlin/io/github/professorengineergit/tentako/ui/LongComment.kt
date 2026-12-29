@@ -9,6 +9,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -31,32 +32,74 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.github.professorengineergit.tentako.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** the list the comments are in. Its LazyColumn needs [viewport] */
 @Stable
-class CommentList(val state: LazyListState) {
+class CommentList(val state: LazyListState, private val scope: CoroutineScope) {
+    private var move: Job? = null
     internal var place: LayoutCoordinates? = null
     val viewport = Modifier.onPlaced { place = it }
+
+    /** runs on when the comment itself is out of sight for a moment, until the next one */
+    internal fun move(block: suspend () -> Unit) {
+        move?.cancel()
+        move = scope.launch { block() }
+    }
+}
+
+@Composable
+fun rememberCommentList(state: LazyListState): CommentList {
+    val scope = rememberCoroutineScope()
+    return remember(state) { CommentList(state, scope) }
 }
 
 /** a comment that can be folded, and whose header stays in sight while its text scrolls by */
 @Stable
-class LongComment(private val list: CommentList, private val key: Any, folded: MutableState<Boolean>) {
+class LongComment(private val list: CommentList, private val key: Any, folded: MutableState<Boolean>, place: MutableIntState) {
     var folded by folded
         private set
+    /** how far it was read when it was folded */
+    private var read by place
     private var height by mutableIntStateOf(0)
     private var pinned by mutableStateOf(false)
 
     val block = Modifier.onSizeChanged { height = it.height }
 
-    private fun index() = list.state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.index
+    private fun index() = item()?.index
 
-    suspend fun toggle() {
+    private fun item() = list.state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
+
+    fun toggle() = list.move { if (folded) unfold() else fold() }
+
+    private suspend fun unfold() {
+        val at = read
+        val back = item()?.index
+        folded = false
+        read = 0
+        if (at <= 0 || back == null) return
+        // the text grows for a few frames
+        var still = 0
+        withTimeoutOrNull(1_500) {
+            while (!list.state.isScrollInProgress && still < 20) {
+                if (item()?.offset == -at) still++ else {
+                    still = 0
+                    list.state.requestScrollToItem(back, at)
+                }
+                withFrameNanos { }
+            }
+        }
+    }
+
+    private suspend fun fold() {
         // folded from the middle, the list would land somewhere below
-        val back = if (pinned && !folded) index() else null
-        folded = !folded
+        val item = item().takeIf { pinned }
+        val back = item?.index
+        read = item?.let { -it.offset } ?: 0
+        folded = true
         if (back == null) return
         list.state.requestScrollToItem(back)
         // what comes back above it still grows for a moment and would push it out
@@ -98,13 +141,13 @@ class LongComment(private val list: CommentList, private val key: Any, folded: M
 @Composable
 fun rememberLongComment(list: CommentList, key: Any): LongComment {
     val folded = rememberSaveable(key) { mutableStateOf(false) }
-    return remember(list, key, folded) { LongComment(list, key, folded) }
+    val place = rememberSaveable(key) { mutableIntStateOf(0) }
+    return remember(list, key, folded, place) { LongComment(list, key, folded, place) }
 }
 
 @Composable
 fun FoldButton(comment: LongComment) {
-    val scope = rememberCoroutineScope()
-    IconButton(onClick = { scope.launch { comment.toggle() } }) {
+    IconButton(onClick = comment::toggle) {
         Icon(
             if (comment.folded) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowUp,
             stringResource(if (comment.folded) R.string.md_expand else R.string.md_collapse),

@@ -416,4 +416,8 @@
     <string name="snack_sending_reopen">Sending comment and reopening…</string>
     <string name="selected_of">%1$d of %2$d</string>
     <string name="live_run_result_channel">Run finished</string>
+    <string name="snooze_news">Until something new happens</string>
+    <string name="snooze_news_text">Out of the way, but not done</string>
+    <string name="snooze_back_news">Back on new activity</string>
+    <string name="snack_snoozed_news">Snoozed until something new happens</string>
 </resources>

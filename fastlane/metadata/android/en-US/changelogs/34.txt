@@ -1,0 +1,7 @@
+– Contributing, license, security and code of conduct as tabs next to the README
+– Discussions from the inbox open directly
+– The update window comes back if something interrupts it
+– Source code and license open in the app
+– Months in the statistics are numbers now, easier to read in every language
+
+Thanks to lone-blank and PumpkinJui.
