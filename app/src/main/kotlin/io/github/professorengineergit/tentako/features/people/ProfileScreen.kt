@@ -123,7 +123,9 @@ private fun ProfileBody(p: Profile, loader: Loader<Profile>, readme: Loader<Stri
     val tag = "follow:${p.login}"
     OnSent(tag) { loader.load(true) }
     val pending = pendingWith(tag).lastOrNull { it.error == null }
-    val following = pending?.let { it.method == "PUT" } ?: p.viewerIsFollowing
+    val following = pending?.let { followsAfter(it.method, it.body) } ?: p.viewerIsFollowing
+    // GitHub has no "may follow" for organizations, anybody signed in may
+    val followable = if (p.isOrganization) p.id != null && !AppGraph.session.guest else p.viewerCanFollow
     val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
     val list = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
@@ -131,7 +133,7 @@ private fun ProfileBody(p: Profile, loader: Loader<Profile>, readme: Loader<Stri
             item(key = "head") {
                 Column(readable.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ProfileHeader(p, main, showLogin = false, extraFollowers = if (following == p.viewerIsFollowing) 0 else if (following) 1 else -1)
-                    if (!p.isOrganization && !p.isViewer && (p.viewerCanFollow || p.viewerIsFollowing || PeopleApi.demo)) FollowButton(p, following, loader)
+                    if (!p.isViewer && (followable || p.viewerIsFollowing || PeopleApi.demo)) FollowButton(p, following, loader)
                     FailedChanges(tag)
                 }
             }
@@ -189,7 +191,7 @@ private fun FollowButton(p: Profile, following: Boolean, loader: Loader<Profile>
     fun toggle() {
         val next = !following
         if (PeopleApi.demo) loader.edit { it.copy(viewerIsFollowing = next, followers = it.followers + if (next) 1 else -1) }
-        sendFollow(p.login, next)
+        if (p.isOrganization) sendFollowOrganization(p.login, p.id.orEmpty(), next) else sendFollow(p.login, next)
     }
     Box(Modifier.burstWhenOn(following)) {
         if (following) FilledTonalButton(onClick = ::toggle, modifier = Modifier.fillMaxWidth()) {

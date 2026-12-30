@@ -245,6 +245,15 @@ internal fun sendFollow(login: String, follow: Boolean) = PeopleWrites.send(
     if (follow) R.string.people_snack_following else R.string.people_snack_unfollowed,
 )
 
+/** organizations have no REST address for this */
+internal fun sendFollowOrganization(login: String, id: String, follow: Boolean) = PeopleWrites.graphql(
+    PeopleBodies.subject(if (follow) PeopleBodies.FOLLOW_ORG else PeopleBodies.UNFOLLOW_ORG, "organizationId", id), "follow:$login",
+    if (follow) R.string.people_snack_following else R.string.people_snack_unfollowed, idempotent = true,
+)
+
+/** what a queued follow or unfollow is going to do */
+internal fun followsAfter(method: String?, body: String?): Boolean = method == "PUT" || body?.contains("{ followOrganization(") == true
+
 /** a whole tag, or a family of them when it ends in ':' or '-'. "follow:ann" must not match "follow:anna" */
 internal fun tagMatches(tag: String?, wanted: String): Boolean =
     tag != null && if (wanted.endsWith(':') || wanted.endsWith('-')) tag.startsWith(wanted) else tag == wanted

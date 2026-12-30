@@ -68,6 +68,8 @@ data class Profile(
     val status: UserStatus? = null,
     val isOrganization: Boolean = false,
     val isViewer: Boolean = false,
+    /** only organizations, following them asks for it */
+    val id: String? = null,
     val viewerIsFollowing: Boolean = false,
     val viewerCanFollow: Boolean = false,
     val organizations: List<AccountRef> = emptyList(),
@@ -238,6 +240,7 @@ object PeopleParse {
             status = status?.takeIf { it.emoji != null || !it.message.isNullOrBlank() || it.busy },
             isOrganization = isOrg,
             isViewer = node.at("isViewer").b(),
+            id = node.at("id").s(),
             viewerIsFollowing = node.at("viewerIsFollowing").b(),
             viewerCanFollow = node.at("viewerCanFollow").b(),
             organizations = node.at("organizations", "nodes").a().mapNotNull { it.o() }.mapNotNull {

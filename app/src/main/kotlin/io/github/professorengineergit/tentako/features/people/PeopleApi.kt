@@ -38,7 +38,7 @@ object PeopleApi {
         "popular: repositories(first: 6, ownerAffiliations: OWNER, isFork: false, " +
         "orderBy: { field: STARGAZERS, direction: DESC }) { nodes { ...R } } " +
         "repositories(ownerAffiliations: OWNER) { totalCount } starredRepositories { totalCount } gists(privacy: ALL) { totalCount } }"
-    private const val ORG = "fragment O on Organization { __typename login name avatarUrl description location websiteUrl " +
+    private const val ORG = "fragment O on Organization { __typename id viewerIsFollowing login name avatarUrl description location websiteUrl " +
         "twitterUsername email createdAt viewerIsAMember pinnedItems(first: 6, types: [REPOSITORY]) { nodes { __typename " +
         "... on Repository { nameWithOwner description url stargazerCount primaryLanguage { name color } } } } " +
         "repositories(first: 6, orderBy: { field: STARGAZERS, direction: DESC }) { totalCount nodes { ...R } } }"

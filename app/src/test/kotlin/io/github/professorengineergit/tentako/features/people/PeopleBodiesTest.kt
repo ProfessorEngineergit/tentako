@@ -62,4 +62,12 @@ class PeopleBodiesTest {
         val top = json(PeopleBodies.discussionComment("D1", "hi", null))["variables"]!!.jsonObject["input"]!!.jsonObject
         assertFalse("replyToId" in top)
     }
+
+    @Test fun aQueuedOrganizationFollowShowsWhatItWillDo() {
+        fun body(mutation: String) = PeopleBodies.subject(mutation, "organizationId", "O_1")
+        assertTrue(followsAfter("POST", body(PeopleBodies.FOLLOW_ORG)))
+        assertFalse(followsAfter("POST", body(PeopleBodies.UNFOLLOW_ORG)))
+        assertTrue(followsAfter("PUT", null))
+        assertFalse(followsAfter("DELETE", null))
+    }
 }

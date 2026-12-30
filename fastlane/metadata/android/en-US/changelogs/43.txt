@@ -1,3 +1,4 @@
 – New answers no longer hide below old mentions in the inbox. What you have read is listed below, newest first
+– You can follow organizations now
 
-Thanks to TechSwarty51!
+Thanks to TechSwarty51 and PumpkinJui!

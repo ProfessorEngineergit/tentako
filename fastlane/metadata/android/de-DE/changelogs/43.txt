@@ -1,3 +1,4 @@
 – Neue Antworten verschwinden im Posteingang nicht mehr unter alten Erwähnungen. Gelesenes steht darunter, das Neueste zuerst
+– Organisationen kann man jetzt folgen
 
-Danke an TechSwarty51!
+Danke an TechSwarty51 und PumpkinJui!
