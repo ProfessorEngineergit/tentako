@@ -116,13 +116,13 @@ private fun Jumps(far: Boolean, state: ScrollableState, modifier: Modifier, hidd
         scope.launch { if (settings.motion == MotionLevel.FULL) state.glide(if (toStart) -page else page) else leap(toStart) }
         Unit
     }
-    AnimatedVisibility(shown && !hidden && message == null, modifier.padding(20.dp), enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
+    AnimatedVisibility(shown && !hidden && message == null, modifier.padding(start = 16.dp, end = 24.dp, top = 16.dp, bottom = 16.dp + LocalFabSpace.current), enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
         val colors = MaterialTheme.colorScheme
         Surface(shape = FloatingActionButtonDefaults.smallShape, color = colors.secondaryContainer, shadowElevation = 6.dp) {
             Column {
                 JumpButton(RepoIcons.Up, R.string.to_top) { go(true) }
                 if (down) {
-                    HorizontalDivider(Modifier.width(40.dp), color = colors.onSecondaryContainer.copy(alpha = 0.15f))
+                    HorizontalDivider(Modifier.width(40.dp), color = colors.onSecondaryContainer.copy(alpha = 0.1f))
                     JumpButton(RepoIcons.Down, R.string.to_bottom) { go(false) }
                 }
             }
@@ -132,7 +132,7 @@ private fun Jumps(far: Boolean, state: ScrollableState, modifier: Modifier, hidd
 
 @Composable
 private fun JumpButton(icon: ImageVector, label: Int, onClick: () -> Unit) =
-    Box(Modifier.size(40.dp, 44.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) { Icon(icon, stringResource(label)) }
+    Box(Modifier.size(40.dp, 48.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) { Icon(icon, stringResource(label)) }
 
 /** speeds up on the way, so very long files don't take forever. A touch takes over, it has priority. [page] < 0 = up */
 private suspend fun ScrollableState.glide(page: Float) = scroll {

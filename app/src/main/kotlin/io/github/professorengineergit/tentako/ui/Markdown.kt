@@ -392,7 +392,7 @@ fun androidx.compose.foundation.layout.BoxScope.PageButtons(scroll: androidx.com
     Column(Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current), horizontalAlignment = Alignment.End) {
         // comes and goes above, so the other one keeps its place
         ToTop(scroll)
-        androidx.compose.animation.AnimatedVisibility(shown, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), enter = fadeIn(), exit = fadeOut()) {
+        androidx.compose.animation.AnimatedVisibility(shown, Modifier.padding(start = 16.dp, end = 20.dp, bottom = 16.dp), enter = fadeIn(), exit = fadeOut()) {
             SmallFloatingActionButton(onClick = { open = true }, containerColor = MaterialTheme.colorScheme.secondaryContainer) {
                 Icon(RepoIcons.Contents, stringResource(R.string.repos_on_this_page))
             }
