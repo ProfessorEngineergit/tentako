@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.data.Session
 import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.runtime.MutableState
@@ -167,6 +168,13 @@ internal fun opened(saved: NewDraft, fresh: NewDraft, form: List<FormElement>): 
     saved.template != null -> saved.asText()
     saved.fits(form) -> saved.copy(template = fresh.template)
     else -> carryOver(saved, fresh, form)
+}
+
+/** into the last answer that shows pictures, or into the text */
+internal fun NewDraft.withPictures(links: List<String>, form: List<FormElement>): NewDraft {
+    val field = form.lastOrNull { it is FormElement.Textarea && it.render == null }
+    fun added(to: String) = Attachments.placed(to, to.length, links).first
+    return if (field == null) copy(body = added(body)) else copy(text = text + (field.id to added(text[field.id].orEmpty())))
 }
 
 private val draftJson = Json { ignoreUnknownKeys = true }
@@ -368,6 +376,7 @@ private fun IssueEditor(repository: String, template: IssueTemplate?, params: Ma
     val permission by produceState(IssuesStore.knownPermission(repository).takeIf { it != Permission.NONE }) {
         value = try { IssuesStore.permission(repository) } catch (e: CancellationException) { throw e } catch (_: Exception) { value }
     }
+    val guest = AppGraph.session.state.collectAsStateWithLifecycle().value == Session.Kind.GUEST
     val mayTriage = permission?.canTriage != false
     // whoever may not set labels gets those of the template all the same
     val byTemplate = template?.takeIf { it.labels.isNotEmpty() || it.assignees.isNotEmpty() || it.type != null }?.name.takeIf { permission?.canTriage != true }
@@ -422,10 +431,12 @@ private fun IssueEditor(repository: String, template: IssueTemplate?, params: Ma
             value = draft.title, onValueChange = { draft = draft.copy(title = it.replace("\n", " ")) },
             label = { Text(stringResource(R.string.issues_title)) }, maxLines = 4, modifier = Modifier.fillMaxWidth(),
         )
+        SimilarIssues(repository, draft.title) { save(); main.navigate(Route.Thread(repository, it.number, it.title)) }
         val onWeb = {
             save()
             main.webLink = "${Hosts.web}/$repository/issues/new" + template?.let { "?template=" + Uri.encode(it.file) }.orEmpty()
         }
+        if (!Hosts.enterprise) ScreenshotButton(repository, body, onWeb) { draft = draft.withPictures(it, if (asForm) form else emptyList()) }
         if (asForm) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(!preview, { preview = false }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.write)) }
@@ -470,7 +481,9 @@ private fun IssueEditor(repository: String, template: IssueTemplate?, params: Ma
             horizontalArrangement = if (discardable) Arrangement.SpaceBetween else Arrangement.End,
         ) {
             if (discardable) TextButton(onClick = ::discard, modifier = Modifier.offset(x = (-12).dp)) { Text(stringResource(R.string.issues_draft_discard)) }
-            Button(
+            // written first, the account can wait until here
+            if (guest) Button(enabled = draft.title.isNotBlank() && missing.isEmpty(), onClick = { save(); main.leaveGuest() }) { Text(stringResource(R.string.report_sign_in)) }
+            else Button(
                 enabled = draft.title.isNotBlank() && missing.isEmpty(),
                 onClick = { confirm.send {
                     val change = Change.Create(

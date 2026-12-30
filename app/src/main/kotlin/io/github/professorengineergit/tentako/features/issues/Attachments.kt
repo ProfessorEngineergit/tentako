@@ -1,5 +1,12 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.data.Session
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedButton
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Deferred
 import androidx.compose.ui.text.input.TextFieldValue
@@ -65,7 +72,7 @@ import kotlinx.serialization.Serializable
 internal object Attachments {
     const val MAX_IMAGE = 10L * 1024 * 1024
     const val MAX_VIDEO = 100L * 1024 * 1024
-    private const val LONGEST_SIDE = 4096
+    const val LONGEST_SIDE = 4096
 
     private val endings = mapOf(
         "image/png" to "png", "image/jpeg" to "jpg", "image/gif" to "gif", "image/webp" to "webp",
@@ -187,9 +194,9 @@ internal object Attachments {
         return if (clear) "image/webp" else "image/jpeg"
     }
 
-    fun sample(width: Int, height: Int): Int {
+    fun sample(width: Int, height: Int, longest: Int = LONGEST_SIDE): Int {
         var by = 1
-        while (maxOf(width, height) / by > LONGEST_SIDE) by *= 2
+        while (maxOf(width, height) / by > longest) by *= 2
         return by
     }
 }
@@ -205,6 +212,11 @@ internal class AttachModel(private val target: suspend (String) -> Attachments.T
     var ready by mutableStateOf(false)
     var checking by mutableStateOf(false)
         private set
+
+    /** picked, but not gone up yet: there may be something to black out */
+    var marking by mutableStateOf<List<Uri>>(emptyList())
+        private set
+    var marks by mutableStateOf<Map<Uri, List<PictureMark>>>(emptyMap())
     private var place: Deferred<Result<Attachments.Target>>? = null
     private var job: Job? = null
 
@@ -238,7 +250,21 @@ internal class AttachModel(private val target: suspend (String) -> Attachments.T
         else -> e.problem(AppGraph.context)
     }
 
-    fun send(repository: String, uris: List<Uri>) {
+    fun offer(uris: List<Uri>) {
+        marks = emptyMap()
+        marking = uris
+    }
+
+    fun drop() = offer(emptyList())
+
+    fun send(repository: String) {
+        val uris = marking
+        val drawn = marks
+        drop()
+        send(repository, uris, drawn)
+    }
+
+    fun send(repository: String, uris: List<Uri>, drawn: Map<Uri, List<PictureMark>> = emptyMap()) {
         if (uris.isEmpty() || progress != null) return
         progress = 1 to uris.size
         job = viewModelScope.launch {
@@ -248,7 +274,7 @@ internal class AttachModel(private val target: suspend (String) -> Attachments.T
                 val target = place?.await()?.getOrThrow() ?: target(repository)
                 uris.forEachIndexed { i, uri ->
                     progress = i + 1 to uris.size
-                    val ready = withContext(Dispatchers.IO) { folder.mkdirs(); Attachments.prepare(AppGraph.context, uri, folder) }
+                    val ready = withContext(Dispatchers.IO) { folder.mkdirs(); marked(uri, folder, drawn[uri].orEmpty()) }
                     links += Attachments.markdown(ready.name, ready.type, AppGraph.api.attach(target.id, ready.name, ready.type, ready.file))
                     withContext(Dispatchers.IO) { ready.file.delete() }
                 }
@@ -257,12 +283,32 @@ internal class AttachModel(private val target: suspend (String) -> Attachments.T
                 throw e
             } catch (e: Exception) {
                 problem = why(e)
+                // the work with the pencil must not be for nothing, the website takes the picture from the photos
+                if (problem?.text == R.string.attach_no_place && kept(uris, folder, drawn)) problem = Problem(R.string.attach_no_place_kept)
             } finally {
                 folder.deleteRecursively()
                 done = done + links
                 progress = null
             }
         }
+    }
+
+    private fun marked(uri: Uri, folder: File, drawn: List<PictureMark>): Attachments.Prepared {
+        val ready = Attachments.prepare(AppGraph.context, uri, folder)
+        if (drawn.isEmpty()) return ready
+        return try {
+            Marks.burn(ready.file, folder, drawn, png = ready.type == "image/png", ready.name)
+        } catch (_: Exception) {
+            // never the picture without its marks
+            throw Attachments.Refused(Problem(R.string.attach_unreadable, ready.name))
+        } finally {
+            ready.file.delete()
+        }
+    }
+
+    private suspend fun kept(uris: List<Uri>, folder: File, drawn: Map<Uri, List<PictureMark>>): Boolean = withContext(Dispatchers.IO) {
+        folder.mkdirs()
+        uris.filter { !drawn[it].isNullOrEmpty() }.map { uri -> runCatching { Marks.keep(AppGraph.context, marked(uri, folder, drawn.getValue(uri))) }.getOrDefault(false) }.let { all -> all.isNotEmpty() && all.all { it } }
     }
 
     fun cancel() { job?.cancel() }
@@ -278,8 +324,8 @@ internal fun AttachButton(repository: String, text: String, edit: ((TextFieldVal
 @Composable
 internal fun AttachButton(model: AttachModel, repository: String, text: String, edit: ((TextFieldValue) -> TextFieldValue) -> Unit, demo: Boolean, onWeb: (() -> Unit)?) {
     var menu by rememberSaveable { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { model.send(repository, it) }
-    val leave = {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10), model::offer)
+    val leave: () -> Unit = {
         copyForWeb(text)
         onWeb?.invoke()
     }
@@ -308,6 +354,16 @@ internal fun AttachButton(model: AttachModel, repository: String, text: String, 
             if (onWeb != null) DropdownMenuItem(text = { Text(stringResource(R.string.attach_other)) }, onClick = { menu = false; leave() })
         }
     }
+    AttachProgress(model, repository, demo, if (onWeb == null) null else leave)
+}
+
+/** the pencil, what is on its way, and what went wrong */
+@Composable
+private fun AttachProgress(model: AttachModel, repository: String, demo: Boolean, leave: (() -> Unit)?) {
+    if (model.marking.isNotEmpty()) PictureMarker(
+        model.marking, model.marks, { uri, marks -> model.marks += uri to marks },
+        onSend = { if (demo) { model.drop(); model.problem = Problem(R.string.repos_demo_not_sent) } else model.send(repository) }, onCancel = model::drop,
+    )
     val busy = model.progress?.let { (at, of) -> stringResource(R.string.attach_busy, at, of) } ?: if (model.checking) stringResource(R.string.update_checking) else null
     busy?.let { now ->
         AlertDialog(
@@ -322,17 +378,51 @@ internal fun AttachButton(model: AttachModel, repository: String, text: String, 
             confirmButton = { TextButton(onClick = model::cancel) { Text(stringResource(R.string.cancel)) } },
         )
     }
-    val web = onWeb != null && !demo
+    val web = leave != null && !demo
     model.problem?.let { problem ->
         AlertDialog(
             onDismissRequest = { model.problem = null },
             title = { Text(stringResource(R.string.attach_title)) },
             text = { Text(problem.message()) },
             confirmButton = {
-                if (web) TextButton(onClick = { model.problem = null; leave() }) { Text(stringResource(R.string.attach_on_web)) }
+                if (web) TextButton(onClick = { model.problem = null; leave?.invoke() }) { Text(stringResource(R.string.attach_on_web)) }
                 else TextButton(onClick = { model.problem = null }) { Text(stringResource(android.R.string.ok)) }
             },
             dismissButton = if (!web) null else ({ TextButton(onClick = { model.problem = null }) { Text(stringResource(R.string.cancel)) } }),
         )
     }
+}
+
+/** The big way in on a report. Without an account the pictures wait until there is one */
+@Composable
+internal fun ScreenshotButton(repository: String, text: String, onWeb: () -> Unit, onPlaced: (List<String>) -> Unit) {
+    val session by AppGraph.session.state.collectAsStateWithLifecycle()
+    val guest = session == Session.Kind.GUEST
+    val demo = session == Session.Kind.DEMO
+    val key = rememberSaveable { UUID.randomUUID().toString() }
+    val model = viewModel(key = "screenshot:$key") { AttachModel() }
+    val waiting by SharedPictures.waiting.collectAsStateWithLifecycle()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { if (guest) SharedPictures.waiting.value += it else model.offer(it) }
+    val open = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
+    LaunchedEffect(waiting, session) {
+        if (waiting.isEmpty() || (session != Session.Kind.ACCOUNT && !demo)) return@LaunchedEffect
+        model.offer(waiting)
+        SharedPictures.waiting.value = emptyList()
+    }
+    LaunchedEffect(model.ready) {
+        if (!model.ready) return@LaunchedEffect
+        model.ready = false
+        open()
+    }
+    LaunchedEffect(model.done) {
+        if (model.done.isEmpty()) return@LaunchedEffect
+        onPlaced(model.done)
+        model.done = emptyList()
+    }
+    OutlinedButton(onClick = { if (guest || demo) open() else model.pick(repository) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Icon(TentakoIcons.Attach, null, Modifier.size(20.dp))
+        Text(stringResource(R.string.report_screenshot), Modifier.padding(start = 10.dp))
+    }
+    if (guest && waiting.isNotEmpty()) Text(pluralStringResource(R.plurals.report_waiting_account, waiting.size, waiting.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    AttachProgress(model, repository, demo) { copyForWeb(text); onWeb() }
 }

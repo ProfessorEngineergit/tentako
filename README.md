@@ -45,7 +45,7 @@ I got fed up with GitHub's own app. Notifications sometimes never arrived, and t
 
 ## Install
 
-You need Android 7 or newer.
+You need Android 7 or newer. A new version comes out every Sunday at 13:00 UTC, really broken things get fixed sooner.
 
 - **APK:** download it from the [latest release](https://github.com/ProfessorEngineergit/tentako/releases/latest). Tentako tells you when a new version is out and can update itself.
 - **F-Droid:** [get it there](https://f-droid.org/packages/io.github.professorengineergit.tentako/) and F-Droid keeps it up to date. New versions arrive a few days later than here. It has the same signature as the APK, so one can update the other.
@@ -69,19 +69,21 @@ Sign in with your browser, or paste a classic token. The token is encrypted on y
 
 <br>
 
+- **Simple or everything:** only here for the apps? The simple view shows new versions of the apps you follow, gets the right APK and helps you report a bug. It works without an account, and one tap at the top right brings everything back
+- **Report a bug with a screenshot:** share it to Tentako, draw on it, black out what is nobody's business, send
 - **Make it yours:** long press the tab bar and drag tabs around, pull new ones in or throw them out. Pick a default, maintainer or minimal layout, bottom bar, rail, top tabs or drawer
 - **Themes:** light, dark or like the system, with the colors of your wallpaper, Tentako, GitHub (also dimmed, high contrast and colorblind) or an editor theme such as Catppuccin, Dracula, Gruvbox, Nord, Solarized or Tokyo Night
 - **Widgets** you put together yourself: contribution graph, inbox, reviews, pull requests, CI status, any search. The settings list the ones on your home screen and add new ones
 - **Inbox:** "needs you" first, swipe for done or read (the row crumbles into a colored grid you can tune), long press to select several, mute, filters, undo, snooze, works offline, system notifications with reply and actions. GitHub sends no push messages to other apps, so Tentako checks in the background, every 30 minutes unless you change it
 - **Several accounts:** switch at the top of the You tab, and one inbox for all of them. GitHub Enterprise Server accounts work too (sign in with a token)
-- **Home feed:** activity of the people and repositories you follow, as its own optional tab
+- **Home feed:** what is new since your last visit first, small things in one line, now and then a repository that fits your stars. Hold an entry to see less of it. The order is made on your phone and what you open never leaves it
 - **Issues:** lists with GitHub's search syntax, a triage queue, issue forms, comments with photos and videos, reactions, statuses, labels and milestones (create and edit them too), assignees, sub-issues and blocking, close, lock, pin, transfer
 - **Pull requests:** diff with viewed files, side by side view and expandable context, line comments and suggestions, saved replies, reviews, hold to merge, auto-merge and merge queue, revert, draft and ready, create a pull request. The diff opens where you stopped reading
 - **Code and repositories:** browse, bookmark, edit, rename, move and upload files (several in one commit), branches, tags, history, blame, download as ZIP, create releases (and get the APK that fits your phone), star, watch, fork, create a repository, settings
 - **Offline copies:** save a repository, then read and search all files of the branch without a connection
 - **Search:** repositories, issues and pull requests, code, commits, discussions and people
 - **Actions:** runs, logs, re-run, cancel, approve deployments, start workflows with inputs, follow a running run as a live notification (a Live Update on Android 16)
-- **Discussions, gists, profiles:** read and write discussions, create and edit gists and comment on them, edit your profile, follow people
+- **Discussions, gists, profiles:** read and write discussions, pinned ones right on the page of the repository, create and edit gists and comment on them, edit your profile, follow people
 - **Wiki, projects, security, insights:** read wikis, find the projects of a repository or organization and move their cards, see Dependabot, code scanning and secret alerts, commit activity and traffic
 - **Stars:** search your stars, make star lists and sort repos into them, rename and delete them, new and rising repositories by language, notifications about new releases of all your stars, chosen lists or single repositories
 - **Translation:** turn issues, comments, discussions, releases and READMEs into your language. Off until you turn it on; with [Offline Translator](https://f-droid.org/packages/dev.davidv.translator/) the text never leaves your phone
@@ -100,7 +102,7 @@ The [roadmap](docs/ROADMAP.md) compares Tentako with github.com, area by area, a
 
 ## Help out
 
-Something is broken? [Open an issue](https://github.com/ProfessorEngineergit/tentako/issues). Ideas and questions go into the [Discussions](https://github.com/ProfessorEngineergit/tentako/discussions). Pull requests are welcome too. For larger changes, please open an issue first. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
+Something is broken? [Open an issue](https://github.com/ProfessorEngineergit/tentako/issues). Ideas and questions go into the [Discussions](https://github.com/ProfessorEngineergit/tentako/discussions). Pull requests are welcome too. For larger changes, please open an issue first. What is reported or merged by Sunday 08:00 UTC has a good chance to be in that day's release. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
 
 If Tentako is useful to you, a star helps other people find it. And if you want to support my projects, you can [buy me a coffee](https://buymeacoffee.com/bahrian).
 

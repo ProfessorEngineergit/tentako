@@ -15,8 +15,8 @@ class FeedRankTest {
 
     private fun release(repo: String, tag: String, hours: Int, pre: Boolean = false) = WatchedRelease(repo, tag, "", pre, now - hours * hour, "")
 
-    private fun rank(events: List<FeedEvent>, end: Boolean = true, own: List<FeedEvent> = emptyList(), releases: List<WatchedRelease> = emptyList(), taste: Taste = Taste(), filter: FeedFilter = FeedFilter.ALL) =
-        FeedRank.rank(events, end, own, releases, taste, "me", filter::shows).map { it.key }
+    private fun rank(events: List<FeedEvent>, end: Boolean = true, own: List<FeedEvent> = emptyList(), releases: List<WatchedRelease> = emptyList(), taste: Taste = Taste(), filter: FeedFilter = FeedFilter.ALL, collapse: Boolean = true) =
+        FeedRank.rank(events, end, own, releases, taste, "me", collapse, filter::shows).map { it.key }
 
     @Test fun aReleaseBeatsSmallTalkButNotForever() {
         val talk = listOf(event(1, 1), event(2, 20))
@@ -31,23 +31,58 @@ class FeedRankTest {
         assertEquals(listOf("2", "1"), rank(events, taste = Taste(people = mapOf("p2" to 3.0))))
     }
 
-    @Test fun botsAndPushesGoDown() {
-        assertEquals(listOf("3", "2", "1"), rank(listOf(event(1, 1, actor = "x[bot]"), event(2, 2, FeedKind.PUSHED), event(3, 4))))
+    @Test fun botsAndPushesAreOneLine() {
+        val events = listOf(event(1, 1, actor = "x[bot]"), event(2, 2, FeedKind.PUSHED), event(3, 4))
+        assertEquals(listOf("3", "q:2"), rank(events))
+        // a filter asked for them
+        assertEquals(listOf("3", "2", "1"), rank(events, collapse = false))
+        // one is no line, and nothing else is no feed
+        assertEquals(listOf("3", "2"), rank(events.drop(1)))
+        assertEquals(listOf("2", "1"), rank(events.take(2)))
+    }
+
+    @Test fun aPushWhereSomebodyOftenLooksIsNoSmallThing() {
+        val events = listOf(event(1, 1, FeedKind.PUSHED), event(2, 2, FeedKind.PUSHED), event(3, 3, FeedKind.PUSHED), event(4, 4))
+        assertTrue("1" in rank(events, taste = Taste(repos = mapOf("a/r1" to 3.0))))
+    }
+
+    @Test fun lessOfSomethingIsNotNothing() {
+        val events = listOf(event(1, 1, FeedKind.OPENED_ISSUE), event(2, 2, FeedKind.OPENED_ISSUE), event(3, 3))
+        assertEquals(listOf("3", "q:2"), rank(events, taste = Taste(repos = mapOf("a/r1" to -6.0), people = mapOf("p2" to -6.0))))
+    }
+
+    @Test fun newOnesFirstThenTheLine() {
+        val events = listOf(event(1, 1), event(2, 2), event(3, 5, FeedKind.CREATED_REPO), event(4, 6))
+        assertEquals(listOf("1", "2", "caught-up", "3", "4"), rank(events, taste = Taste(lastVisit = now - 3 * hour)))
+        // no line without something new
+        assertEquals(listOf("3", "1", "2", "4"), rank(events, taste = Taste(lastVisit = now)))
+    }
+
+    @Test fun findsAreRareAndStayWhereTheyAre() {
+        val items = FeedRank.rank((1..60).map { event(it, it) }, true, emptyList(), emptyList(), Taste(), "me")
+        val finds = listOf("a/r2", "x/new", "x/other", "a/r60").map { Find(RepoSummary(it, null, null, null, 1, 0), "maps") }
+        val all = FeedRank.with(items, finds)
+        // the first one is in the list already
+        assertEquals(listOf(6 to "x/new", 21 to "x/other"), all.withIndex().filter { it.value is FeedItem.Discovery }.map { it.index to it.value.repo }.take(2))
+        for (n in 1..60) assertEquals(all.take(n), FeedRank.with(items.take(n), finds).take(n))
+        assertEquals(emptyList<FeedItem>(), FeedRank.with(emptyList(), finds))
     }
 
     @Test fun loadingMoreOnlyAddsAtTheEnd() {
         val events = (1..150).map { event(it, it, if (it % 3 == 0) FeedKind.CREATED_REPO else FeedKind.PUSHED) }
         val releases = (1..40).map { release("x/r$it", "v1", it * 4) }
         val own = (200..210).map { event(it, (it - 200) * 9, FeedKind.STARRED, repo = "me/app$it") }
+        for (taste in listOf(Taste(), Taste(lastVisit = now - 40 * hour))) {
         var before = emptyList<String>()
         for (n in listOf(48, 97, 150)) {
-            val now = rank(events.take(n), end = n == 150, own = own, releases = releases)
+            val now = rank(events.take(n), end = n == 150, own = own, releases = releases, taste = taste)
             assertEquals(before, now.take(before.size))
             assertTrue(now.size > before.size)
             before = now
         }
         assertEquals(before.size, before.distinct().size)
-        assertEquals(150 + 40 + 11, before.size)
+        }
+        assertEquals(150 + 40 + 11, rank(events, own = own, releases = releases, collapse = false).size)
     }
 
     @Test fun nothingTwiceAndNothingOfMyOwn() {

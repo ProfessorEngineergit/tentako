@@ -54,7 +54,7 @@ object PeopleDemo {
             WatchedRelease(repo, tag, name, pre, ago(hours), "${Hosts.web}/$repo/releases/tag/$tag", "$repo@$tag")
         return listOf(
             r("example/ink", "v2.1.0", "Ink 2.1", 50), r("example/ink", "v2.1.0-rc1", "", 100, pre = true),
-            r("example/kelp", "v5.4.0", "", 20), r("example/reef", "1.12.0", "Calmer swipes", 190),
+            r("example/kelp", "v5.4.0", "", 20), r("example/reef", "1.12.0", "Softer swipes", 190),
         )
     }
 
@@ -80,7 +80,7 @@ object PeopleDemo {
     """.trimIndent()
 
     private val repos = listOf(
-        RepoSummary("you/tidepool", "A calm task list that syncs through plain text files.", "Kotlin", "#A97BFF", 128, 9, updatedAt = ago(5)),
+        RepoSummary("you/tidepool", "A task list that syncs through plain text files.", "Kotlin", "#A97BFF", 128, 9, updatedAt = ago(5)),
         RepoSummary("you/dotfiles", "Shell, editor and terminal settings.", "Shell", "#89e051", 14, 2, updatedAt = ago(40)),
         RepoSummary("you/kelp-notes", "Notes from the kelp project, with diagrams.", null, null, 3, 0, isPrivate = true, updatedAt = ago(70)),
         RepoSummary("example/ink", "Markdown rendering for Compose.", "Kotlin", "#A97BFF", 2140, 188, updatedAt = ago(2)),
@@ -99,13 +99,15 @@ object PeopleDemo {
         RepoSummary("example/ink", "Markdown rendering for Compose.", "Kotlin", "#A97BFF", 2140, 188, updatedAt = ago(2)),
     )
 
+    val finds = listOf(Find(RepoSummary("example/lagoon", "Outlines that stay plain text.", "Kotlin", "#A97BFF", 412, 9), "markdown"))
+
     val people = listOf(
         AccountRef("coral", null, "Coral Reyes"), AccountRef("drift", null, "Drift"), AccountRef("anemone", null, "Ana Nemo"),
         AccountRef("urchin", null), AccountRef("starfish", null, "Star Fish"),
     )
 
     val orgs = listOf(
-        AccountRef("example", null, "Example Org", "We build calm tools for the sea."),
+        AccountRef("example", null, "Example Org", "We build tools for the sea."),
         AccountRef("reef-labs", null, "Reef Labs", "Research on coral and code."),
     )
 
@@ -113,7 +115,7 @@ object PeopleDemo {
         login = ME,
         name = "Sam Tide",
         avatarUrl = null,
-        bio = "Android developer. Likes calm software, tide pools and good documentation.",
+        bio = "Android developer. Likes small apps, tide pools and good documentation.",
         pronouns = "they/them",
         company = "@example",
         location = "Kiel, Germany",
@@ -126,7 +128,7 @@ object PeopleDemo {
         isViewer = true,
         organizations = orgs,
         pinned = listOf(
-            PinnedItem("you/tidepool", "A calm task list that syncs through plain text files.", "${Hosts.web}/you/tidepool", "Kotlin", "#A97BFF", 128, false),
+            PinnedItem("you/tidepool", "A task list that syncs through plain text files.", "${Hosts.web}/you/tidepool", "Kotlin", "#A97BFF", 128, false),
             PinnedItem("example/ink", "Markdown rendering for Compose.", "${Hosts.web}/example/ink", "Kotlin", "#A97BFF", 2140, false),
             PinnedItem("retry.kt", "Retry with backoff in 20 lines", "https://gist.github.com/you/aa11bb22cc33dd44ee55", "Kotlin", "#A97BFF", 12, true),
         ),
@@ -250,13 +252,14 @@ object PeopleDemo {
     )
 
     val closedDiscussions = setOf(87)
+    val pinnedDiscussions = setOf(98, 90)
 
     fun discussions(repository: String, categoryId: String?): List<DiscussionSummary> {
         val all = listOf(
             DiscussionSummary(repository, 101, "How do I render Mermaid diagrams offline?", "coral", ago(2), 4, 12, true, "Q&A", ":pray:", labels = listOf("mermaid" to "1f6feb", "offline" to "8250df")),
-            DiscussionSummary(repository, 98, "Version 2.0 is out", "drift", ago(30), 9, 40, false, "Announcements", ":mega:"),
+            DiscussionSummary(repository, 98, "Version 2.0 is out", "drift", ago(30), 9, 40, false, "Announcements", ":mega:", gradient = listOf("58A6FF", "BC8CFF")),
             DiscussionSummary(repository, 95, "Idea: dark theme for code blocks", "anemone", ago(60), 2, 7, false, "Ideas", ":bulb:"),
-            DiscussionSummary(repository, 90, "Which platform do you use most?", "urchin", ago(200), 15, 3, false, "Polls", ":bar_chart:"),
+            DiscussionSummary(repository, 90, "Which platform do you use most?", "urchin", ago(200), 15, 3, false, "Polls", ":bar_chart:", gradient = listOf("FF7B72", "F0883E")),
             DiscussionSummary(repository, 87, "Build fails with Gradle 9", "starfish", ago(300), 1, 0, false, "Q&A", ":pray:"),
         )
         val name = categories.firstOrNull { it.id == categoryId }?.name ?: return all

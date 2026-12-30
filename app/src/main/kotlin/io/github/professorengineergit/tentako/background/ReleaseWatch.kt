@@ -157,13 +157,14 @@ internal class ReleaseState(context: Context) {
 class ReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val watch = ReleaseWatch.value
-        if (AppGraph.session.state.value != Session.Kind.ACCOUNT || !watch.active) return Result.success()
+        val guest = AppGraph.session.guest
+        if ((AppGraph.session.state.value != Session.Kind.ACCOUNT && !guest) || !watch.active) return Result.success()
         val state = ReleaseState(applicationContext)
         val now = System.currentTimeMillis()
         val account = AppGraph.session.active.value
         if (state.startedAt == 0L) state.start(now)
         val found = try {
-            load(watch)
+            if (guest) watch.repos.flatMap { fromFeed(it) } else load(watch)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -171,8 +172,9 @@ class ReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             return if (runAttemptCount < 2) Result.retry() else Result.success()
         }
         // switched meanwhile, half of the answers may be another account's
-        if (AppGraph.session.active.value != account) return Result.retry()
-        val decision = ReleaseRules.decide(found, state.startedAt, state.lastCheck, state.seen(), watch.preReleases, now)
+        if (AppGraph.session.active.value != account || AppGraph.session.guest != guest) return Result.retry()
+        var decision = ReleaseRules.decide(found, state.startedAt, state.lastCheck, state.seen(), watch.preReleases, now)
+        if (guest) decision = decision.copy(post = decision.post.mapNotNull { looked(it, watch.preReleases) })
         val settings = AppGraph.settings.value
         val notifier = Notifier(applicationContext)
         // no permission: only record, so granting it later doesn't flood
@@ -181,6 +183,26 @@ class ReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         }
         state.checked(now, decision.seen)
         return Result.success()
+    }
+
+    /** the feed doesn't say what a pre-release is, and lists plain tags too. A gone repository doesn't stop the others */
+    private suspend fun fromFeed(repo: String): List<WatchedRelease> = try {
+        ReleaseAtom.load(repo)
+    } catch (e: GitHubException) {
+        if (e.code == 404 || e.code == 451) emptyList() else throw e
+    }
+
+    /** null: not worth a notification. If GitHub gives no answer its name has to do, better one too many than none */
+    private suspend fun looked(release: WatchedRelease, preReleases: Boolean): WatchedRelease? {
+        val answer = try {
+            io.github.professorengineergit.tentako.features.repos.ReposSource.release(release.repo, release.tag, true).value
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e is GitHubException && e.code == 404) return null
+            return release.copy(pre = ReleaseAtom.looksEarly(release.tag)).takeIf { preReleases || !it.pre }
+        }
+        return release.copy(pre = answer.prerelease).takeIf { preReleases || !it.pre }
     }
 
     private suspend fun load(watch: ReleaseSettings): List<WatchedRelease> {

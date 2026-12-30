@@ -57,7 +57,7 @@ object SettingsJson {
     /** every setting the app writes. A test fails when one is missing here */
     private val SHAPES: Map<String, Map<String, Shape>> = mapOf(
         "settings" to switches(
-            "pureBlack", "showRead", "openMarksRead", "combinedInbox", "linksInApp", "toTop", "copilot", "translate", "reasonsV2", "reasonsV3",
+            "simple", "pureBlack", "showRead", "openMarksRead", "combinedInbox", "linksInApp", "toTop", "copilot", "translate", "reasonsV2", "reasonsV3",
             "notifyOwnRepos", "quietBots", "onlyUnmetered", "haptics", "winterNewYear", "confirmBulk", "confirmSend", "appLock",
         ) + words(
             "theme", "palette", "density", "dates", "startTab", "layout", "tabs", "tabLabels", "grouping", "swipeRight", "swipeLeft",
@@ -85,7 +85,7 @@ object SettingsJson {
         "repos_settings" to switches("wrap", "lineNumbers", "highlight", "keepHistory", "sectionBar", "doubleTapUp", "arrowLeavesCode", "starHideForks", "starHideArchived", "ownHideForks", "ownHideArchived") +
             words("theme", "defaultScope", "starSort", "ownSort", "ownAffiliation") +
             mapOf("fontSize" to Shape.Whole(8..28), "tabWidth" to Shape.Whole(1..8), "folded" to Shape.Several),
-        "people_settings" to switches("mermaid", "math", "diagramsOnTap", "smartText", "showContributions", "showProfileReadme", "feedPreReleases", "wrapCode") + words("feedView", "feedFilter"),
+        "people_settings" to switches("mermaid", "math", "diagramsOnTap", "smartText", "showContributions", "showProfileReadme", "feedPreReleases", "feedFinds", "wrapCode") + words("feedView", "feedFilter"),
         "saved_replies" to words("own"),
         "release_watch" to switches("preReleases") + words("starred") +
             mapOf("lists" to Shape.Several, "repos" to Shape.Several, "hours" to Shape.Whole(1..168)),

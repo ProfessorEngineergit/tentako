@@ -63,6 +63,17 @@ class TabsTest {
     }
 
     @Test
+    fun onlyATabletOnItsSideGetsLarger() {
+        assertTrue(WindowShape(1280, 760).wide)
+        assertTrue(WindowShape(1113, 660).wide)
+        for (shape in listOf(WindowShape(800, 1240), WindowShape(411, 850), WindowShape(891, 380), WindowShape(840, 760))) {
+            assertFalse(shape.wide)
+            assertEquals(1f, Tabs.zoom(shape))
+        }
+        assertEquals(1.15f, Tabs.zoom(WindowShape(1280, 760)))
+    }
+
+    @Test
     fun maintainerLayoutStartsOnTheDashboard() {
         val chosen = listOf(TabId.INBOX, TabId.PULLS)
         assertEquals(listOf(TabId.DASHBOARD, TabId.INBOX, TabId.PULLS), Tabs.visible(LayoutMode.MAINTAINER, chosen))

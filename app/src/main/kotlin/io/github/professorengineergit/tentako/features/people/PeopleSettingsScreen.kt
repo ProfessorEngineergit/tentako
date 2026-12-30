@@ -28,6 +28,8 @@ fun PeopleSettingsScreen(main: MainViewModel) {
     val o by PeopleSettings.state.collectAsStateWithLifecycle()
     ScreenScaffold(stringResource(R.string.people_markdown_settings), main) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            SectionHeader(stringResource(R.string.feed_title))
+            Toggle(R.string.feed_finds, R.string.feed_finds_summary, o.feedFinds) { v -> PeopleSettings.update { it.copy(feedFinds = v) } }
             SectionHeader(stringResource(R.string.people_settings_markdown))
             Toggle(R.string.people_set_mermaid, R.string.people_set_mermaid_summary, o.mermaid) { v -> PeopleSettings.update { it.copy(mermaid = v) } }
             Toggle(R.string.people_set_diagrams_on_tap, R.string.people_set_diagrams_on_tap_summary, o.diagramsOnTap, enabled = o.mermaid) { v ->

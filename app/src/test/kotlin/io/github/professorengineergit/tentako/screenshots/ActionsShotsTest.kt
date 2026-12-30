@@ -45,6 +45,7 @@ class ActionsShotsTest {
         compose.mainClock.autoAdvance = false
         AppGraph.session.startDemo()
         Onboarding.finishWelcome()
+        Onboarding.finishView()
         Onboarding.finishSetup()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             fun open(vararg path: String) {

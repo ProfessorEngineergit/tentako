@@ -31,6 +31,17 @@ belongs.
   into `app/src/play`.
 - Screenshots in the pull request for visual changes, in light and dark.
 
+## When it gets released
+
+There is one release a week, on Sunday. The first one is January 10, 2027.
+
+- **08:00 UTC:** cutoff. What is reported or merged by then has a good chance to make it in. Bigger
+  things can take longer.
+- **13:00 UTC:** release.
+
+If something is really broken, the fix does not wait for Sunday. F-Droid has new versions a few days
+later.
+
 ## Style
 
 - Kotlin official style, four spaces, no wildcard imports.

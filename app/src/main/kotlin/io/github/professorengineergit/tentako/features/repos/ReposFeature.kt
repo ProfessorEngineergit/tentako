@@ -26,6 +26,7 @@ object ReposFeature : Feature {
             RepoPage.Settings -> ReposSettingsScreen(main)
             is RepoPage.Stars -> StarsScreen(main, page.list)
             RepoPage.Rising -> RisingScreen(main)
+            RepoPage.Apps -> AppsScreen(main)
             is RepoPage.Projects -> ProjectsScreen(page.owner, page.org, main)
             is RepoPage.Bookmarks -> BookmarksScreen(main, page.repo)
             is RepoPage.Project -> ProjectScreen(page.id, main)

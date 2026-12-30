@@ -35,6 +35,8 @@ data class Settings(
     val startTab: TabId = TabId.INBOX,
     // Layout (see Layouts.kt)
     val layout: LayoutMode = LayoutMode.DEFAULT,
+    /** apps, reports and search only. [layout] and [tabs] wait until it is off again */
+    val simple: Boolean = false,
     /** display order, never empty */
     val tabs: List<TabId> = Tabs.DEFAULT,
     val tabLabels: TabLabels = TabLabels.ALWAYS,
@@ -94,6 +96,17 @@ data class Settings(
     val appLock: Boolean = false,
 )
 
+/** the layout on screen */
+val Settings.shell: LayoutMode get() = if (simple) LayoutMode.DEFAULT else layout
+
+fun Settings.shownTabs(guest: Boolean): List<TabId> = when {
+    simple -> Tabs.simple(guest)
+    guest -> listOf(TabId.EXPLORE)
+    else -> Tabs.visible(layout, tabs)
+}
+
+fun Settings.firstTab(guest: Boolean): TabId = if (simple || guest) shownTabs(guest).first() else Tabs.start(layout, tabs, startTab)
+
 /** off is the same hour twice, that is what everything else asks for */
 val Settings.quietHours: Boolean get() = quietFrom != quietUntil
 
@@ -133,6 +146,7 @@ class SettingsStore(context: Context) {
             dates = enum("dates", d.dates),
             startTab = enum("startTab", d.startTab),
             layout = enum("layout", d.layout),
+            simple = prefs.getBoolean("simple", d.simple),
             tabs = Tabs.decode(prefs.getString("tabs", null)),
             tabLabels = enum("tabLabels", d.tabLabels),
             showRead = prefs.getBoolean("showRead", d.showRead),
@@ -194,6 +208,7 @@ class SettingsStore(context: Context) {
         putString("dates", s.dates.name)
         putString("startTab", s.startTab.name)
         putString("layout", s.layout.name)
+        putBoolean("simple", s.simple)
         putString("tabs", Tabs.encode(s.tabs))
         putString("tabLabels", s.tabLabels.name)
         putBoolean("showRead", s.showRead)

@@ -216,11 +216,17 @@ internal fun TextPage() {
 internal fun GeneralPage(main: MainViewModel) {
     val (s, set) = settingsState()
     SettingsGroup(title = stringResource(R.string.settings_header_start)) {
-        row("layout") {
+        row("view") {
+            SegmentRow(
+                stringResource(R.string.set_view), stringResource(if (s.simple) R.string.view_simple_text else R.string.view_all_text), s.simple, listOf(true, false),
+                { stringResource(if (it) R.string.view_simple else R.string.view_all) },
+            ) { main.setSimple(it) }
+        }
+        if (!s.simple) row("layout") {
             val tabs = Tabs.visible(s.layout, s.tabs).map { stringResource(tabLabel(it)) }
             NavRow(stringResource(R.string.layout_title), stringResource(R.string.set_layout_now, stringResource(layoutName(s.layout)), tabs.joinToString(stringResource(R.string.set_layout_comma)))) { main.layoutSheet = true }
         }
-        row("startTab") {
+        if (!s.simple) row("startTab") {
             // this layout has a start of its own
             if (s.layout == LayoutMode.MAINTAINER) NavRow(stringResource(R.string.set_start), stringResource(R.string.set_start_fixed), trailing = null) { main.layoutSheet = true }
             else ChoiceRow(stringResource(R.string.set_start), Tabs.start(s.layout, s.tabs, s.startTab), Tabs.visible(s.layout, s.tabs), { stringResource(tabLabel(it)) }) { v ->

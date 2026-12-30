@@ -61,7 +61,7 @@
     <string name="settings_header_motion">Bewegung</string>
     <string name="set_motion">Animationen</string>
     <string name="set_motion_summary">Reduziert bewegt weniger und federt nicht</string>
-    <string name="set_motion_system_off">In Android sind Animationen aus, darum bleibt Tentako ruhig.</string>
+    <string name="set_motion_system_off">In Android sind Animationen aus, darum bewegt sich auch in Tentako nichts.</string>
     <string name="motion_full">Voll</string>
     <string name="motion_reduced">Reduziert</string>
     <string name="motion_off">Aus</string>
@@ -131,8 +131,8 @@
     <string name="newyear_happy">Frohes neues Jahr</string>
     <string name="newyear_goodbye">Mach’s gut</string>
     <string name="newyear_until">bis %1$d</string>
-    <string name="newyear_eve">Morgen ist historisch der ruhigste Tag auf GitHub. Schön, dich zu sehen.</string>
-    <string name="newyear_day">Historisch ist heute der ruhigste Tag auf GitHub. Schön, dich zu sehen.</string>
+    <string name="newyear_eve">Morgen ist auf GitHub jedes Jahr am wenigsten los. Schön, dich zu sehen.</string>
+    <string name="newyear_day">Heute ist auf GitHub jedes Jahr am wenigsten los. Schön, dich zu sehen.</string>
     <string name="set_haptics">Vibration bei Berührung</string>
     <string name="set_haptics_summary">Kurzes Tippen bei Schaltern, Wischen und Schiebereglern</string>
 

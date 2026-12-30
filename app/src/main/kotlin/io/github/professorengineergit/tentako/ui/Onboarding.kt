@@ -1,6 +1,5 @@
 package io.github.professorengineergit.tentako.ui
 
-import io.github.professorengineergit.tentako.data.Tabs
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -119,6 +118,10 @@ object Onboarding {
     /** somebody wants to see it again, that works in summer too */
     val filmAsked: StateFlow<Boolean> = askedFlow.asStateFlow()
     val setupDone: StateFlow<Boolean> = setupFlow.asStateFlow()
+    private val viewFlow = MutableStateFlow(true)
+
+    /** the pick between the simple view and everything was made, that has to be done once */
+    val viewChosen: StateFlow<Boolean> = viewFlow.asStateFlow()
 
     /** what an update brought was shown, or there was no older version */
     val newsSeen: StateFlow<Boolean> = newsFlow.asStateFlow()
@@ -128,6 +131,7 @@ object Onboarding {
         val known = prefs.contains("welcomed")
         welcomedFlow.value = if (known) prefs.getBoolean("welcomed", false) else signedIn
         setupFlow.value = if (prefs.contains("setup")) prefs.getBoolean("setup", false) else signedIn
+        viewFlow.value = prefs.getBoolean("view", false)
         newsFlow.value = !welcomedFlow.value || prefs.getInt("news", 0) >= NEWS
         // somebody new gets it the second time, the first time has enough to show
         filmFlow.value = !welcomedFlow.value || !setupFlow.value || prefs.getBoolean("film", false)
@@ -136,6 +140,8 @@ object Onboarding {
         // whoever still has another one to see gets it the next time
         statsFlow.value = !welcomedFlow.value || !setupFlow.value || !newsFlow.value || !winterFlow.value || prefs.getBoolean("stats", false)
     }
+
+    fun finishView() { prefs.edit().putBoolean("view", true).apply(); viewFlow.value = true }
 
     fun finishStats() { prefs.edit().putBoolean("stats", true).apply(); statsFlow.value = true }
 
@@ -337,7 +343,7 @@ private fun Wordmark(mark: androidx.compose.ui.unit.Dp, modifier: Modifier = Mod
 }
 
 @Composable
-private fun LogoMark(mark: androidx.compose.ui.unit.Dp) {
+internal fun LogoMark(mark: androidx.compose.ui.unit.Dp) {
     val colors = MaterialTheme.colorScheme
     val gradient = Brush.linearGradient(listOf(colors.primary, colors.tertiary))
     Box(
@@ -432,7 +438,7 @@ fun SetupScreen(main: MainViewModel, onDone: () -> Unit, modifier: Modifier = Mo
     val finish = {
         if (AppGraph.settings.value.backgroundMinutes > 0 && AppGraph.session.state.value == Session.Kind.ACCOUNT) BackgroundSync.checkNow(context)
         // the start tab may be another one now, a link that is open on top stays
-        main.replaceRoot(AppGraph.settings.value.let { Route.of(Tabs.start(it.layout, it.tabs, it.startTab)) })
+        main.replaceRoot(main.startRoute())
         onDone()
     }
     // a no is a no: on into the app, settings > notifications says how to change it
@@ -452,20 +458,23 @@ fun SetupScreen(main: MainViewModel, onDone: () -> Unit, modifier: Modifier = Mo
             val import = settingsImport()
             FilledTonalButton(onClick = import.pick, enabled = !import.busy) { Text(stringResource(R.string.onb_load)) }
 
-            Text(stringResource(R.string.layout_title), style = MaterialTheme.typography.titleMedium)
-            // four in a row or two and two, never three and one
-            val pairs = LocalDensity.current.fontScale > 1.15f && LocalWindowShape.current.width < 480
-            FlowRow(
-                Modifier.fillMaxWidth(), maxItemsInEachRow = if (pairs) 2 else 4,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LayoutMode.entries.forEach { mode ->
-                    LayoutChoice(mode, selected = settings.layout == mode, level = LocalSettings.current.motion, modifier = Modifier.weight(1f)) {
-                        AppGraph.settings.update { it.copy(layout = mode) }
+            // the simple view has nothing to arrange
+            if (!settings.simple) {
+                Text(stringResource(R.string.layout_title), style = MaterialTheme.typography.titleMedium)
+                // four in a row or two and two, never three and one
+                val pairs = LocalDensity.current.fontScale > 1.15f && LocalWindowShape.current.width < 480
+                FlowRow(
+                    Modifier.fillMaxWidth(), maxItemsInEachRow = if (pairs) 2 else 4,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LayoutMode.entries.forEach { mode ->
+                        LayoutChoice(mode, selected = settings.layout == mode, level = LocalSettings.current.motion, modifier = Modifier.weight(1f)) {
+                            AppGraph.settings.update { it.copy(layout = mode) }
+                        }
                     }
                 }
+                Text(stringResource(R.string.onb_layout_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(stringResource(R.string.onb_layout_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Text(stringResource(R.string.onb_look), style = MaterialTheme.typography.titleMedium)
             Choices(ThemeMode.entries, settings.theme, { when (it) {

@@ -15,7 +15,7 @@ enum class TabLabels { ALWAYS, SELECTED, NEVER }
 
 /** [choosable] = user can pick and reorder it */
 enum class TabId(val choosable: Boolean = true) {
-    INBOX, WORK, EXPLORE, YOU, PULLS, ACTIONS, FEED, STARRED,
+    INBOX, WORK, EXPLORE, YOU, PULLS, ACTIONS, FEED, STARRED, APPS,
     /** added by the maintainer layout, never chosen */
     DASHBOARD(choosable = false),
 }
@@ -29,12 +29,18 @@ enum class NavKind { BAR, RAIL, TOP_TABS, DRAWER }
 data class WindowShape(val width: Int, val height: Int) {
     /** a phone on its side or a short split: height is scarce, large titles and fixed rows go */
     val low: Boolean get() = height < 480
+
+    /** a tablet on its side: room for a second column, and for everything to be larger */
+    val wide: Boolean get() = width >= 860 && height >= 560 && width > height
 }
 
 /** no Compose in here, so it's testable */
 object Tabs {
     val DEFAULT = listOf(TabId.INBOX, TabId.WORK, TabId.EXPLORE, TabId.YOU)
     val CHOOSABLE = TabId.entries.filter { it.choosable }
+
+    /** the simple view has the same tabs for everybody. Without an account there is nobody to follow, so no feed */
+    fun simple(guest: Boolean): List<TabId> = if (guest) listOf(TabId.APPS, TabId.WORK, TabId.EXPLORE) else listOf(TabId.APPS, TabId.FEED, TabId.WORK, TabId.EXPLORE)
 
     /** skips unknown/duplicate names, falls back to the default */
     fun decode(saved: String?): List<TabId> {
@@ -94,11 +100,14 @@ object Tabs {
         else -> NavKind.BAR
     }
 
+    /** a tablet is held further away than a phone */
+    fun zoom(window: WindowShape): Float = if (window.wide && window.width >= 1000) 1.15f else 1f
+
     /** [room]: what is left beside the rail */
     fun twoPane(room: Int): Boolean = room >= TWO_PANE
 
     /** the detail always gets the larger part */
-    fun listPane(room: Int): Int = (room * 2 / 5).coerceIn(300, 400)
+    fun listPane(room: Int): Int = (room * 2 / 5).coerceIn(300, 440)
 
     const val WIDE = 600
     const val WIDE_LOW = 520

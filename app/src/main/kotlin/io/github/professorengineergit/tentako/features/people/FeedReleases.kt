@@ -1,7 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
@@ -154,20 +153,24 @@ internal fun releaseTitle(release: WatchedRelease): String = when {
 }
 
 @Composable
-internal fun ReleaseRow(release: WatchedRelease, notes: String?, main: MainViewModel, onOpen: () -> Unit = {}) {
+internal fun ReleaseRow(
+    release: WatchedRelease, notes: String?, main: MainViewModel, onOpen: () -> Unit = {},
+    menu: (@Composable () -> Unit)? = null, hold: (() -> Unit)? = null, large: Boolean = false, actions: (@Composable () -> Unit)? = null,
+) {
     val colors = MaterialTheme.colorScheme
     val preview = remember(notes) { notesPreview(notes.orEmpty()) }
     var whole by rememberSaveable(release.id) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clickable { onOpen(); main.openLink(release.url) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(release.repo.substringBefore('/'), null, 40.dp)
+    Column(Modifier.fillMaxWidth().feedRow(stringResource(R.string.more), hold) { onOpen(); main.openLink(release.url) }.padding(horizontal = if (large) 24.dp else 16.dp, vertical = if (large) 20.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(if (large) 14.dp else 8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(if (large) 16.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(release.repo.substringBefore('/'), null, if (large) 56.dp else 40.dp)
             Column(Modifier.weight(1f)) {
-                Text(release.repo, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(release.repo, style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(timeText(release.publishedAt), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
             if (release.pre) Badge(stringResource(R.string.repos_prerelease), PrereleaseColor)
+            menu?.invoke()
         }
-        Text(releaseTitle(release), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(releaseTitle(release), style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (preview.text.isNotEmpty()) Surface(color = colors.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().animateContentSize()) {
             Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = if (preview.cut) 2.dp else 10.dp)) {
                 MarkdownText(if (whole) notes.orEmpty() else preview.text, repository = release.repo, translate = whole)
@@ -176,5 +179,6 @@ internal fun ReleaseRow(release: WatchedRelease, notes: String?, main: MainViewM
                 }
             }
         }
+        actions?.invoke()
     }
 }

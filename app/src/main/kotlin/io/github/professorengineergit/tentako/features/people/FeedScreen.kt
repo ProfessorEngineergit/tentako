@@ -1,14 +1,12 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.ui.LocalWindowShape
+import androidx.compose.foundation.layout.fillMaxHeight
 import io.github.professorengineergit.tentako.ui.KeepFresh
 import io.github.professorengineergit.tentako.features.repos.Starred
 import io.github.professorengineergit.tentako.data.Freshness
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
@@ -39,7 +37,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import io.github.professorengineergit.tentako.ui.LocalSettings
 import io.github.professorengineergit.tentako.ui.Motion
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,6 +81,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import io.github.professorengineergit.tentako.ui.Snack
+import io.github.professorengineergit.tentako.ui.Snacks
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -165,11 +165,19 @@ fun FeedScreen(main: MainViewModel) {
     }
     val fresh = remember(forYou, ready, state.items, eventsEnd, own.items, versions, filter, visit.taste, me, visit.refreshing) {
         if (!forYou || !ready || visit.refreshing || state.pages == 0 && state.problem == null) null
-        else FeedRank.rank(state.items, eventsEnd, own.items, versions, visit.taste, me.orEmpty()) { filter.shows(it) }
+        else FeedRank.rank(state.items, eventsEnd, own.items, versions, visit.taste, me.orEmpty(), collapse = filter == FeedFilter.ALL) { filter.shows(it) }
     }
     // the old list stays until all of the new one is here, it changes once and not in three steps
     LaunchedEffect(fresh) { if (fresh != null) visit.shown = fresh }
-    val ranked = fresh ?: if (forYou) visit.shown else emptyList()
+    val finds: FindsModel = viewModel(key = "feed:finds:${Starred.account()}") { FindsModel() }
+    val wantsFinds = forYou && filter == FeedFilter.ALL && options.feedFinds
+    LaunchedEffect(wantsFinds, visit.shown.isEmpty()) { if (wantsFinds && visit.shown.isNotEmpty()) finds.load(visit.taste) }
+    val inOrder = fresh ?: if (forYou) visit.shown else emptyList()
+    // a tablet on its side has a place of its own for releases and finds
+    val beside = forYou && filter == FeedFilter.ALL && LocalWindowShape.current.wide && inOrder.any { it is FeedItem.Story } && (versions.isNotEmpty() || wantsFinds && finds.finds.isNotEmpty())
+    val ranked = remember(inOrder, finds.finds, wantsFinds, beside) {
+        if (beside) inOrder.filter { it !is FeedItem.Version } else if (wantsFinds) FeedRank.with(inOrder, finds.finds) else inOrder
+    }
     val refreshAll = {
         visit.again()
         starReleases.load(true)
@@ -185,6 +193,11 @@ fun FeedScreen(main: MainViewModel) {
     }
     val cards by rememberCards(if (forYou) remember(ranked) { ranked.filterIsInstance<FeedItem.Story>().map { it.group } } else groups, unfolded)
     val open = { repo: String, actor: String? -> FeedTaste.opened(repo, actor) }
+    val dropFind = { find: Find ->
+        val less = FeedTaste.less(find.card.fullName)
+        val drop = finds.drop(find)
+        Snacks.show(Snack(R.string.feed_less_done, listOf(find.card.fullName), action = R.string.undo) { less(); drop() })
+    }
     if (forYou) LaunchedEffect(starReleases, ranked) {
         // well ahead of the finger, a card that grows on screen pushes the rest away
         snapshotFlow { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) / NOTES_AT_ONCE }.collect { block ->
@@ -204,11 +217,11 @@ fun FeedScreen(main: MainViewModel) {
     LoadMoreWhenNearEnd(list, state.copy(end = state.end || state.pages >= MAX_PAGES || onReleases)) { pager.more() }
 
     people?.let { PeopleSheet(it, main) { people = null } }
-    ScreenScaffold(stringResource(R.string.feed_title), main) { padding ->
+    ScreenScaffold(stringResource(R.string.feed_title), main) { padding -> Row {
         RefreshBox(
             isRefreshing = if (forYou) visit.refreshing else if (onReleases) releases.loading && versions.isNotEmpty() else state.loading && state.items.isNotEmpty(),
             onRefresh = { if (onReleases) starReleases.load(true) else if (me == null) meTry++ else if (forYou) refreshAll() else pager.refresh() },
-            modifier = Modifier.fillMaxSize().underBars(padding),
+            modifier = Modifier.weight(1f).fillMaxHeight().underBars(padding),
         ) {
             val level = LocalSettings.current.motion
             val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
@@ -255,14 +268,24 @@ fun FeedScreen(main: MainViewModel) {
                         }
                     }
                 } else if (forYou && ranked.isNotEmpty()) {
+                    val split = ranked.indexOf(FeedItem.CaughtUp)
                     itemsIndexed(ranked, key = { _, it -> it.key }, contentType = { _, it -> it::class }) { index, item ->
-                        Box(readable.animateItem(Motion.itemFade(level), Motion.itemPlacement(level), Motion.itemFade(level)).grouped(index, ranked.size)) {
+                        val row = readable.animateItem(Motion.itemFade(level), Motion.itemPlacement(level), Motion.itemFade(level))
+                        if (item is FeedItem.CaughtUp) return@itemsIndexed FeedNote(stringResource(R.string.feed_caught_up), row)
+                        val (at, size) = if (split < 0) index to ranked.size else if (index < split) index to split else index - split - 1 to ranked.size - split - 1
+                        Box(row.grouped(at, size)) {
                             when (item) {
-                                is FeedItem.Version -> ReleaseRow(item.release, releases.notes[item.release.node], main) { open(item.release.repo, null) }
-                                is FeedItem.Story -> FeedRow(item.group, titles, cards, main, all = item.key in unfolded, unfold = { unfolded = unfolded + item.key }, onOpen = open) { people = item.group.accounts }
+                                is FeedItem.Version -> WithLess(item.repo, null, visit::changed) { hold -> ReleaseRow(item.release, releases.notes[item.release.node], main, { open(item.repo, null) }, hold = hold) }
+                                is FeedItem.Story -> WithLess(item.repo, item.actor, visit::changed) { hold ->
+                                    FeedRow(item.group, titles, cards, main, all = item.key in unfolded, unfold = { unfolded = unfolded + item.key }, onOpen = open, hold = hold) { people = item.group.accounts }
+                                }
+                                is FeedItem.Quiet -> QuietRow(item, titles, item.key in unfolded, main) { unfolded = if (item.key in unfolded) unfolded - item.key else unfolded + item.key }
+                                is FeedItem.Discovery -> FindRow(item.find, main, { open(item.repo, null) }) { dropFind(item.find) }
+                                FeedItem.CaughtUp -> Unit
                             }
                         }
                     }
+                    if (eventsEnd && state.problem == null) item(key = "end") { FeedNote(stringResource(R.string.feed_end), readable) }
                     if (state.problem != null) item(key = "retry") {
                         TextButton(onClick = { pager.more() }, modifier = Modifier.padding(16.dp)) { Text(stringResource(R.string.retry)) }
                     } else if (!eventsEnd) item(key = "more") {
@@ -301,7 +324,8 @@ fun FeedScreen(main: MainViewModel) {
             }
             ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current), down = false)
         }
-    }
+        if (beside) FeedBeside(versions, if (wantsFinds) finds.finds else emptyList(), main, Modifier.width(360.dp).fillMaxHeight().underBars(padding), { open(it, null) }, dropFind)
+    } }
 }
 
 /** who is behind "and 4 others" */
@@ -333,20 +357,25 @@ private fun filterLabel(filter: FeedFilter) = when (filter) {
 }
 
 @Composable
-private fun FeedRow(group: FeedGroup, titles: Map<String, String>, cards: Map<String, RepoSummary>, main: MainViewModel, all: Boolean, unfold: () -> Unit, onOpen: (String, String?) -> Unit = { _, _ -> }, who: () -> Unit) {
+private fun FeedRow(group: FeedGroup, titles: Map<String, String>, cards: Map<String, RepoSummary>, main: MainViewModel, all: Boolean, unfold: () -> Unit, onOpen: (String, String?) -> Unit = { _, _ -> }, hold: (() -> Unit)? = null, who: () -> Unit) {
     val event = group.lead
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clickable { onOpen(event.repo, event.actor); main.openLink(if (group.isMany) profileUrl(event.actor) else event.url) }
+        Modifier.fillMaxWidth().feedRow(stringResource(R.string.more), hold) { onOpen(event.repo, event.actor); main.openLink(if (group.isMany) profileUrl(event.actor) else event.url) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Avatar(
-            event.actor, event.actorAvatar, 40.dp,
-            Modifier.profileTap(event.actor, true),
-        )
+        if (group.accounts.size > 1) Several(group.accounts, who)
+        else Avatar(event.actor, event.actorAvatar, 40.dp, Modifier.profileTap(event.actor, true))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(sentence(group), style = MaterialTheme.typography.bodyMedium)
+            val time = timeText(event.createdAt)
+            Text(
+                buildAnnotatedString {
+                    append(sentence(group))
+                    withStyle(SpanStyle(color = colors.onSurfaceVariant, fontSize = MaterialTheme.typography.labelSmall.fontSize)) { append("  ${time.replace(' ', '\u00A0')}") }
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
             val title = event.title ?: titles[event.ref]
             if (title != null || event.number != null) {
                 Text(
@@ -355,8 +384,7 @@ private fun FeedRow(group: FeedGroup, titles: Map<String, String>, cards: Map<St
                 )
             }
             if (group.showsRepos) {
-                if (group.accounts.size > 1) Faces(group.accounts, who)
-                group.repos.take(if (all) Int.MAX_VALUE else CARDS).forEach { RepoCard(it, cards[it], main) { onOpen(it, null) } }
+                group.repos.take(if (all) Int.MAX_VALUE else CARDS).forEach { RepoCard(it, cards[it], main, hold) { onOpen(it, null) } }
                 val more = group.repos.drop(CARDS)
                 if (more.isNotEmpty() && !all) {
                     Text(more.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -373,36 +401,20 @@ private fun FeedRow(group: FeedGroup, titles: Map<String, String>, cards: Map<St
                     )
                 }
             }
-            Text(timeText(event.createdAt), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         }
     }
 }
 
 private const val CARDS = 3
 private const val NOTES_AT_ONCE = 12
-private const val FACES = 6
-
-/** everybody the sentence only counts. A tap names them */
-@Composable
-private fun Faces(people: List<AccountRef>, onClick: () -> Unit) {
-    Row(
-        Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.feed_show_people), role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(end = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        people.take(FACES).forEach { Avatar(it.login, it.avatarUrl, 24.dp) }
-        Icon(RepoIcons.Down, stringResource(R.string.feed_show_people), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
 
 /** the repository an entry is about: what it is, and our star right there */
 @Composable
-private fun RepoCard(repo: String, card: RepoSummary?, main: MainViewModel, onOpen: () -> Unit = {}) {
+internal fun RepoCard(repo: String, card: RepoSummary?, main: MainViewModel, hold: (() -> Unit)? = null, onOpen: () -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
     val starred = rememberStarred(repo, load = false)
-    Surface(
-        onClick = { onOpen(); main.openLink("${Hosts.web}/$repo") }, color = colors.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-    ) {
-        Row(Modifier.padding(start = 14.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
+    Surface(color = colors.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Row(Modifier.feedRow(stringResource(R.string.more), hold) { onOpen(); main.openLink("${Hosts.web}/$repo") }.padding(start = 14.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(ownName(repo, null), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 card?.description?.let {
@@ -439,7 +451,7 @@ private fun rememberCards(groups: List<FeedGroup>, unfolded: List<String>): Stat
 
 /** "coral starred example/ink", person and repo bold */
 @Composable
-private fun sentence(group: FeedGroup): AnnotatedString {
+internal fun sentence(group: FeedGroup): AnnotatedString {
     val e = group.lead
     val n = group.repos.size
     val others = group.people.size - 1

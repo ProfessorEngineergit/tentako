@@ -69,6 +69,8 @@ sealed interface RepoPage {
     /** [list]: one of the own lists, as links name it */
     data class Stars(val list: String? = null) : RepoPage
     data object Rising : RepoPage
+    /** the followed ones with their newest version */
+    data object Apps : RepoPage
     /** [owner] is an account, or a repository if there is a slash. null = your own and your organizations' */
     data class Projects(val owner: String? = null, val org: Boolean = false) : RepoPage
     /** all of them, or those in one repository */
@@ -118,6 +120,7 @@ object RepoPaths {
         if (head == "settings" && path.size == 1) return RepoPage.Settings
         if (head == "stars" && path.size <= 2) return RepoPage.Stars(path.getOrNull(1))
         if (head == "rising" && path.size == 1) return RepoPage.Rising
+        if (head == "apps" && path.size == 1) return RepoPage.Apps
         if (head == "projects" && path.size == 1) return RepoPage.Projects()
         if (head == "projects" && path.size == 3) return when {
             path[1] == "repo" && GitHubLinks.isRepository(path[2]) -> RepoPage.Projects(path[2])

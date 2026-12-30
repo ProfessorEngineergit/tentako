@@ -272,6 +272,18 @@ object PeopleApi {
         ) { put("owner", owner); put("name", name); put("category", categoryId); put("states", if (closed) "CLOSED" else "OPEN") }
     }
 
+    /** what the maintainers keep on top, up to four */
+    suspend fun pinnedDiscussions(repository: String, refresh: Boolean): Loaded<List<DiscussionSummary>> {
+        if (demo) return now(PeopleDemo.discussions(repository, null).filter { it.number in PeopleDemo.pinnedDiscussions })
+        if (AppGraph.session.guest) return now(emptyList())
+        val (owner, name) = repo(repository).split('/')
+        val page = api.query(
+            "query(\$owner: String!, \$name: String!) { repository(owner: \$owner, name: \$name) { pinnedDiscussions(first: 4) { nodes { gradientStopColors discussion { $SUMMARY } } } } }",
+            buildJsonObject { put("owner", owner); put("name", name) }, "people:pinned-discussions:$repository",
+        )
+        return Loaded(PeopleParse.pinnedDiscussions(page.value, repository), page.fetchedAt, page.stale)
+    }
+
     /** started, commented on or mentioned in */
     suspend fun myDiscussions(page: Int): Loaded<Chunk<DiscussionSummary>> {
         if (demo) return now(Chunk(PeopleDemo.discussions("example/reef", null), more = false))
