@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.text.selection.SelectionContainer
 import io.github.professorengineergit.tentako.features.translate.translatedTitle
 import io.github.professorengineergit.tentako.features.translate.TranslateLine
@@ -185,6 +187,7 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
         if (block == null) { focus = true; composing = true } else Snacks.show(Snack(R.string.issues_snack_quoted))
     }
 
+    var fab by remember { mutableStateOf(0.dp) }
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -207,8 +210,10 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
         // low windows keep their height for the text
         bottomBar = { MeasuredBar { if (thread != null && !low) CommentBar(model, block, guest) { if (guest) main.leaveGuest() else { focus = false; composing = true } } } },
         floatingActionButton = {
-            if (thread != null && low && block == null && !guest) FloatingActionButton(onClick = { focus = false; composing = true }) {
-                Icon(Icons.Outlined.Edit, stringResource(R.string.write_comment))
+            MeasuredFab({ fab = it }) {
+                if (thread != null && low && block == null && !guest) FloatingActionButton(onClick = { focus = false; composing = true }) {
+                    Icon(Icons.Outlined.Edit, stringResource(R.string.write_comment))
+                }
             }
         },
     ) { padding ->
@@ -218,7 +223,7 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
         ) {
             val seed = if (thread == null) model.seed else null
             when {
-                thread != null -> Conversation(state, thread, model, main, focusComment, block.takeIf { low }, low, scroll.state, list) { sheet = it }
+                thread != null -> Conversation(state, thread, model, main, focusComment, block.takeIf { low }, low, fab, scroll.state, list) { sheet = it }
                 // what the list knew, the rest follows
                 seed != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readable().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ThreadTop(seed.title, state.state ?: seed.state, seed.isPullRequest == true)
@@ -371,6 +376,7 @@ private fun Conversation(
     /** shown at the end where there is no bar */
     block: String?,
     low: Boolean,
+    fab: Dp,
     bar: TopAppBarState,
     list: LazyListState,
     onSheet: (Action) -> Unit,
@@ -417,8 +423,7 @@ private fun Conversation(
                 Row(Modifier.readable().padding(20.dp), verticalAlignment = Alignment.CenterVertically) { BlockNotice(block) }
             }
         }
-        // beside the comment button where that floats
-        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(end = if (low && block == null) 72.dp else 0.dp), downFromStart = true)
+        CompositionLocalProvider(LocalFabSpace provides fab) { ToTop(list, Modifier.align(Alignment.BottomEnd), downFromStart = true) }
     }
 }
 

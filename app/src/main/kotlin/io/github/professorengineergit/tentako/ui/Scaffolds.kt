@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateMapOf
@@ -83,6 +86,17 @@ fun MeasuredBar(content: @Composable () -> Unit) {
 /** what the system bar or a bottom bar covers at the end of the screen */
 val LocalCoveredEnd = compositionLocalOf { 0.dp }
 
+/** the room a floating button takes at the end of the screen, the jump buttons sit above it */
+val LocalFabSpace = compositionLocalOf { 0.dp }
+
+/** a scaffold's floating button, [onSpace] hears how much room it takes, nothing when there is none */
+@Composable
+fun MeasuredFab(onSpace: (Dp) -> Unit, button: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    // 16 dp is the scaffold's gap below it
+    Box(Modifier.onSizeChanged { onSpace(with(density) { if (it.height > 0) it.height.toDp() + 16.dp else 0.dp }) }) { button() }
+}
+
 /**
  * Lists run on behind the navigation bar, their last entry stops above it:
  * `LazyColumn(Modifier.underBars(padding), contentPadding = listEnd())` instead of `Modifier.padding(padding)`.
@@ -111,8 +125,8 @@ fun Modifier.veilStatusBar(): Modifier {
 
 /** for screens with a Scaffold of their own: makes [listEnd] work inside */
 @Composable
-fun BehindBars(padding: PaddingValues, content: @Composable () -> Unit) =
-    CompositionLocalProvider(LocalCoveredEnd provides padding.calculateBottomPadding(), content = content)
+fun BehindBars(padding: PaddingValues, fab: Dp = 0.dp, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalCoveredEnd provides padding.calculateBottomPadding(), LocalFabSpace provides fab, content = content)
 
 /** Content slides out below the bar instead of being cut off; [shown] 0..1. */
 @Composable
@@ -151,6 +165,7 @@ fun ScreenScaffold(
     val depth = depthOf(main)
     val root = depth == 1 && !LocalWindowShape.current.low
     val scroll = if (root) rootScroll() else if (pinned && !LocalWindowShape.current.low) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.enterAlwaysScrollBehavior()
+    var fab by remember { mutableStateOf(0.dp) }
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -190,10 +205,10 @@ fun ScreenScaffold(
                 scrollBehavior = scroll,
             )
         },
-        floatingActionButton = floatingActionButton,
+        floatingActionButton = { MeasuredFab({ fab = it }, floatingActionButton) },
         bottomBar = { MeasuredBar(bottomBar) },
     ) { padding ->
-        BehindBars(padding) {
+        BehindBars(padding, fab) {
             Box {
                 content(padding)
                 if (selectionBar == null) BarFade(padding) { scroll.state.overlappedFraction }

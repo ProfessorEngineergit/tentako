@@ -265,7 +265,7 @@ fun IssueListScreen(repository: String, query: String?, main: MainViewModel) {
                         }
                     }
                     // beside the button for a new one
-                    ToTop(list, Modifier.align(Alignment.BottomEnd).padding(end = if (guest || selection.active) 0.dp else 72.dp, bottom = LocalCoveredEnd.current))
+                    ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
                 }
             }
         }
