@@ -16,6 +16,11 @@ class ThreadsTest {
         assertEquals(listOf("x" to true), titleParts("`x`"))
     }
 
+    @Test fun emojiCodesInTitles() {
+        assertEquals(listOf("\uD83D\uDC1B fix " to false, ":bug:" to true), titleParts(":bug: fix `:bug:`"))
+        assertEquals(listOf("at 10:30: done" to false), titleParts("at 10:30: done"))
+    }
+
     @Test fun numberIsNeverCut() {
         // everything fits
         assertEquals(Triple(100, 60, 30), repoLabelWidths(300, 100, 60, 30, 40))

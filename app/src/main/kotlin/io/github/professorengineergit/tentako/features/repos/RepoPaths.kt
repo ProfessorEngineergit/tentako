@@ -234,6 +234,7 @@ object RepoPaths {
             rest.size == 2 && rest[0] == "branches" && rest[1] in setOf("all", "active", "stale", "yours") -> section(repo, RepoSection.BRANCHES)
             rest.size == 1 && rest[0] == "tags" -> section(repo, RepoSection.TAGS)
             rest.size == 2 && rest[0] == "graphs" && rest[1] == "contributors" -> section(repo, RepoSection.CONTRIBUTORS)
+            rest.size == 1 && rest[0] == "contributors" -> section(repo, RepoSection.CONTRIBUTORS)
             rest.size == 1 && rest[0] == "forks" -> section(repo, RepoSection.FORKS)
             rest.size == 1 && rest[0] == "network" || rest.size == 2 && rest[0] == "network" && rest[1] == "members" -> section(repo, RepoSection.FORKS)
             rest.size == 2 && rest[0] == "labels" -> search(SearchScope.ISSUES, "repo:$repo label:\"${rest[1]}\"")

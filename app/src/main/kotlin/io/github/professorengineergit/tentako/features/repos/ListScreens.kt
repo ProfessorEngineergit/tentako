@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.features.people.Collapsible
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -120,7 +121,7 @@ fun CommitsScreen(repo: String, ref: String, path: String, main: MainViewModel) 
                 Avatar(c.authorLogin ?: c.authorName, c.authorAvatar, 28.dp, profile = c.authorLogin != null)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(c.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(Emoji.replace(c.title), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (largeText()) ShortSha(c.sha)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NameAndDate(c.authorLogin ?: c.authorName, timeText(c.date), Modifier.weight(1f, fill = false))
@@ -175,7 +176,7 @@ fun ReleasesScreen(repo: String, main: MainViewModel) {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(release.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(Emoji.replace(release.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         ReleaseBadges(release, latest)
                     }
                     FactRow {

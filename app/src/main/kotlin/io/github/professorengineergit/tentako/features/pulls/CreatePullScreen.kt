@@ -6,6 +6,7 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.features.issues.MarkdownField
 import androidx.compose.foundation.layout.offset
@@ -284,7 +285,7 @@ private fun ComparisonCard(state: CreateState, main: MainViewModel, from: String
                     c.commits.takeLast(5).forEach { commit ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(TentakoIcons.Commit, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(commit.headline, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+                            Text(Emoji.replace(commit.headline), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                     val range = PullsPath.Compare(into, form.base, CreateLogic.head(form, from))

@@ -58,7 +58,8 @@ object PeopleRoutes {
             }
             5 -> {
                 val repository = "${parts[0]}/${parts[1]}"
-                if (parts[2] == "discussions" && parts[3] == "categories" && GitHubLinks.isRepository(repository)) listOf(repository, "discussions", "category", parts[4]) else null
+                if (parts[2] == "discussions" && parts[3] == "new" && parts[4] == "choose" && GitHubLinks.isRepository(repository)) listOf(repository, "discussions", "new")
+                else if (parts[2] == "discussions" && parts[3] == "categories" && GitHubLinks.isRepository(repository)) listOf(repository, "discussions", "category", parts[4]) else null
             }
             else -> null
         }

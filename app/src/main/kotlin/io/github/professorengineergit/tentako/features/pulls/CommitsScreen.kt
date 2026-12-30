@@ -6,6 +6,7 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -102,7 +103,7 @@ private fun CommitRow(commit: CommitInfo, check: CheckState?, onOpen: () -> Unit
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         RepoAvatar(name, commit.avatar, 32.dp)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(commit.headline, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(Emoji.replace(commit.headline), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Hint(listOfNotNull(name, commit.date.takeIf { it > 0 }?.let { timeText(it) }, commit.shortSha).joinToString(" · ") { it.replace(' ', '\u00a0') })
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -164,7 +165,7 @@ fun CommitScreen(repository: String, sha: String, main: MainViewModel) {
             val images = detail.parent?.let { ImageSource(repository, it, repository, detail.commit.sha) }
             ReadOnlyDiff("commit:$repository@$sha", views, images, main, detail.htmlUrl.ifEmpty { web }) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(detail.commit.headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(Emoji.replace(detail.commit.headline), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     val body = detail.commit.message.substringAfter('\n', "").trim()
                     if (body.isNotEmpty()) Text(body, style = MaterialTheme.typography.bodyMedium)
                     Row(verticalAlignment = Alignment.CenterVertically) {

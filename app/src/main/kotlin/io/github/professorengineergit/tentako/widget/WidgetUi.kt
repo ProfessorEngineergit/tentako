@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.widget
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import android.widget.RemoteViews
 import androidx.glance.appwidget.AndroidRemoteViews
 import io.github.professorengineergit.tentako.background.ours
@@ -359,7 +360,7 @@ internal fun LabelPill(label: RowLabel) {
     val (background, text) = WidgetColors.label(label.color)
     var modifier = GlanceModifier.background(background).padding(horizontal = 6.dp, vertical = 1.dp)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) modifier = modifier.cornerRadius(8.dp)
-    Box(modifier) { Text(label.name, style = TextStyle(text, (10 * style.textScale).sp, FontWeight.Medium), maxLines = 1) }
+    Box(modifier) { Text(Emoji.replace(label.name), style = TextStyle(text, (10 * style.textScale).sp, FontWeight.Medium), maxLines = 1) }
 }
 
 @Composable

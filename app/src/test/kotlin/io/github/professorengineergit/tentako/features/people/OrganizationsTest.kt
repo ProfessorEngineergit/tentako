@@ -60,4 +60,12 @@ class OrganizationsTest {
         assertTrue(tagMatches("gist-star:123", "gist-star:"))
         assertFalse(tagMatches(null, "gist-star:"))
     }
+
+    @Test fun linksThatUsedToLeaveForTheBrowser() {
+        assertEquals(listOf("o/r", "discussions", "new"), PeopleRoutes.route(listOf("o", "r", "discussions", "new", "choose"), emptyMap()))
+        assertEquals(
+            io.github.professorengineergit.tentako.features.repos.RepoPaths.route(listOf("o", "r", "graphs", "contributors"), emptyMap()),
+            io.github.professorengineergit.tentako.features.repos.RepoPaths.route(listOf("o", "r", "contributors"), emptyMap()),
+        )
+    }
 }

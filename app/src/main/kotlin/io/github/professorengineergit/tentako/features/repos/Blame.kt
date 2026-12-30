@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -186,7 +187,7 @@ private fun BlameBlock(range: BlameRange, code: PreparedCode, digits: Int, setti
         ) {
             Box(Modifier.size(8.dp).background(ageColor, RoundedCornerShape(4.dp)))
             Text(
-                range.headline, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Emoji.replace(range.headline), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 8.dp).weight(1f),
             )
             Text(
