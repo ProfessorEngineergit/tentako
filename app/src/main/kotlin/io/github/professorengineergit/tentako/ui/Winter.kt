@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.graphics.Path
+import io.github.professorengineergit.tentako.data.Today
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -39,7 +41,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.professorengineergit.tentako.data.MotionLevel
 import io.github.professorengineergit.tentako.data.Winter
 import io.github.professorengineergit.tentako.data.WinterEffect
-import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -50,7 +51,7 @@ import kotlin.random.Random
 @Composable
 fun winter(): Winter {
     val setting = LocalSettings.current.winter
-    val today = LocalDate.now()
+    val today = Today()
     return remember(setting, today) { setting.on(today) }
 }
 
@@ -59,7 +60,7 @@ fun winterHas(effect: WinterEffect): Boolean = effect in winter().effects
 
 @Composable
 fun flakes(base: Int): Int {
-    val amount = (base * winter().amount.factor).roundToInt()
+    val amount = (base * winter().amount.factor * if (winter().festive) 0.5f else 1f).roundToInt()
     return if (LocalSettings.current.motion == MotionLevel.FULL) amount else amount / 2
 }
 
@@ -139,6 +140,19 @@ internal object SnowArt {
         art { drawCircle(Brush.radialGradient(0f to Color.White, 0.3f to Color.White.copy(alpha = 0.9f), 0.62f to Color.White.copy(alpha = 0.28f), 1f to Color.Transparent)) }
     }
 
+    /** a four-pointed sparkle, for New Year */
+    val glint by lazy {
+        art {
+            val m = ART / 2f
+            val path = Path().apply {
+                moveTo(m, 2f)
+                for ((x, y) in listOf(ART - 2f to m, m to ART - 2f, 2f to m, m to 2f)) quadraticTo(m, m, x, y)
+            }
+            drawPath(path, Color.White)
+            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.5f), Color.Transparent), radius = m * 0.6f), m * 0.6f)
+        }
+    }
+
     val crystals by lazy {
         listOf(
             art { arms(listOf(0.34f to 0.34f, 0.56f to 0.27f, 0.77f to 0.15f), core = 0f) },
@@ -188,22 +202,25 @@ private val field = Random(24).let { r ->
  * [count] flakes over the area down to [bottom]. Far ones are small and slow, near ones large and fast, a few are
  * crystals that turn as they fall. [fade] thins them out below the top, crystals first, so that text stays clean, 0..1
  */
-fun DrawScope.snow(time: Float, count: Int, color: Color, alpha: Float = 1f, bottom: Float = size.height, scale: Float = 1f, drift: Float = 0f, fade: Float = 0f) {
+fun DrawScope.snow(time: Float, count: Int, color: Color, alpha: Float = 1f, bottom: Float = size.height, scale: Float = 1f, drift: Float = 0f, fade: Float = 0f, sparks: List<Color> = emptyList()) {
     if (bottom <= 0f || alpha <= 0f) return
     val unit = 1.dp.toPx()
     val margin = 14f * unit
     val height = bottom + margin * 2
     val width = size.width + margin * 2
-    val tint = ColorFilter.tint(color)
+    val tints = sparks.ifEmpty { listOf(color) }.map { ColorFilter.tint(it) }
+    val gold = sparks.isNotEmpty()
     for (i in 0 until min(count, field.size)) {
+        val tint = tints[i % tints.size]
         val f = field[i]
-        val y = (f.y * height + time * f.pace * (16f + 52f * f.depth) * unit).mod(height) - margin
+        val y = (f.y * height + time * f.pace * (16f + 52f * f.depth) * (if (gold) 0.45f else 1f) * unit).mod(height) - margin
         val sway = sin(time * (0.5f + 0.5f * f.pace) + f.phase) * (5f + 7f * f.depth)
         val x = (f.x * width + (drift * (0.35f + f.depth) + sway) * unit).mod(width) - margin
         val down = (y / bottom).coerceIn(0f, 1f)
-        val seen = alpha * (1f - fade * min(1f, down * if (f.crystal >= 0) 3.2f else 1.8f))
+        val glitter = if (gold) 0.55f + 0.45f * sin(time * (1.4f + 2f * f.pace) + f.phase * 7f) else 1f
+        val seen = glitter * alpha * (1f - fade * min(1f, down * if (f.crystal >= 0) 3.2f else 1.8f))
         when {
-            f.crystal >= 0 -> sprite(SnowArt.crystals[f.crystal], Offset(x, y), (11f + 11f * f.depth) * unit * scale, tint, seen * (0.5f + 0.5f * f.depth), f.phase + time * (0.25f + 0.3f * f.pace) * if (i % 2 == 0) 1f else -1f)
+            f.crystal >= 0 -> sprite(if (gold) SnowArt.glint else SnowArt.crystals[f.crystal], Offset(x, y), (11f + 11f * f.depth) * unit * scale, tint, seen * (0.5f + 0.5f * f.depth), f.phase + time * (0.25f + 0.3f * f.pace) * if (i % 2 == 0) 1f else -1f)
             else -> sprite(SnowArt.soft, Offset(x, y), (2.8f + 5.4f * f.depth) * unit * scale, tint, seen * (0.45f + 0.7f * f.depth))
         }
     }
@@ -214,9 +231,8 @@ fun Snowfall(modifier: Modifier = Modifier, count: Int = 36, alpha: Float = 1f, 
     val color = snowColor()
     val clock = rememberSnowClock()
     val shown = flakes(count)
-    Canvas(modifier) { snow(clock.time, shown, color, alpha, scale = scale, drift = clock.drift, fade = fade) }
+    val sparks = sparks()
+    Canvas(modifier) { snow(clock.time, shown, color, alpha, scale = scale, drift = clock.drift, fade = fade, sparks = sparks) }
 }
 
 val IceBurst = listOf(Color(0xFF3D63C9), Color(0xFF4F8FE0), Color(0xFF63B7E8), Color(0xFF9AD8F0), Color(0xFFE6F2FF))
-val IceLevelsLight = listOf(0xFFEFF2F5, 0xFFBFE3FA, 0xFF6FB6EC, 0xFF2F7FD0, 0xFF12467F)
-val IceLevelsDark = listOf(0xFF151B23, 0xFF0C2D52, 0xFF17568F, 0xFF2F8FD6, 0xFF9AD8F0)

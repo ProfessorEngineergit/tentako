@@ -1,0 +1,5 @@
+– New Year look from December 31 to January 2: gold instead of snow, and fireworks. Touch them
+– Pull to refresh ends after about a second, the rest loads in the background
+– Apps in the simple view can be swiped like the inbox
+– Feed: show less again after showing all
+– Moving strokes behind the first choice, snow in winter

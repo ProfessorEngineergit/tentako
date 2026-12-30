@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.Settings
+import io.github.professorengineergit.tentako.data.MotionLevel
+import androidx.compose.runtime.CompositionLocalProvider
 import android.app.Application
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -20,7 +23,7 @@ class ViewStartTest {
 
     @Test fun nobodyGetsPastItWithoutChoosing() {
         val chosen = mutableListOf<Boolean>()
-        compose.setContent { ViewStartScreen { chosen += it } }
+        compose.setContent { CompositionLocalProvider(LocalSettings provides Settings(motion = MotionLevel.OFF)) { ViewStartScreen { chosen += it } } }
         compose.onNodeWithText("Continue").assertIsNotEnabled().performClick()
         assertEquals(emptyList<Boolean>(), chosen)
         compose.onNodeWithText("Follow apps").performClick()

@@ -33,8 +33,8 @@ import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.core.ContributionCalendar
 import io.github.professorengineergit.tentako.core.ContributionDay
 import io.github.professorengineergit.tentako.data.WinterEffect
-import io.github.professorengineergit.tentako.ui.IceLevelsDark
-import io.github.professorengineergit.tentako.ui.IceLevelsLight
+import io.github.professorengineergit.tentako.ui.levels
+import io.github.professorengineergit.tentako.ui.winter
 import io.github.professorengineergit.tentako.ui.winterHas
 import java.text.NumberFormat
 import java.time.Month
@@ -60,7 +60,7 @@ internal fun monthStarts(weeks: List<List<ContributionDay>>): List<Pair<Int, Int
 fun ContributionGraph(calendar: ContributionCalendar, modifier: Modifier = Modifier, year: Int? = null) {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val levels = when {
-        winterHas(WinterEffect.GRAPH) -> (if (dark) IceLevelsDark else IceLevelsLight).map(::Color)
+        winterHas(WinterEffect.GRAPH) -> winter().levels(dark).map(::Color)
         dark -> darkLevels
         else -> lightLevels
     }

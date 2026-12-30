@@ -9,8 +9,8 @@ import androidx.core.graphics.createBitmap
 import androidx.glance.color.ColorProvider
 import androidx.glance.color.ColorProviders
 import androidx.glance.unit.ColorProvider
-import io.github.professorengineergit.tentako.ui.IceLevelsDark
-import io.github.professorengineergit.tentako.ui.IceLevelsLight
+import io.github.professorengineergit.tentako.data.Winter
+import io.github.professorengineergit.tentako.ui.levels
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -26,12 +26,12 @@ internal object ContributionGraph {
     private val githubLight = listOf(0xFFEFF2F5, 0xFFACEEBB, 0xFF4AC26B, 0xFF2DA44E, 0xFF116329)
     private val githubDark = listOf(0xFF151B23, 0xFF033A16, 0xFF196C2E, 0xFF2EA043, 0xFF56D364)
 
-    fun layers(colors: GraphColors, theme: ColorProviders, winter: Boolean = false): List<Layer> = when (colors) {
+    fun layers(colors: GraphColors, theme: ColorProviders, winter: Winter? = null): List<Layer> = when (colors) {
         GraphColors.GITHUB -> (0..4).map { level ->
             Layer(
                 ColorProvider(
-                    day = Color((if (winter) IceLevelsLight else githubLight)[level]),
-                    night = Color((if (winter) IceLevelsDark else githubDark)[level]),
+                    day = Color((winter?.levels(false) ?: githubLight)[level]),
+                    night = Color((winter?.levels(true) ?: githubDark)[level]),
                 ),
                 FloatArray(5) { if (it == level) 1f else 0f },
             )

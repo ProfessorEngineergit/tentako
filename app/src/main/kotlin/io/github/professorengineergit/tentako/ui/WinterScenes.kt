@@ -154,20 +154,31 @@ fun SnowBurstLayer(modifier: Modifier = Modifier) {
         time = -1f
     }
     val color = snowColor()
+    val sparks = sparks()
+    val night = onDark()
+    val sky = remember(count) { Sky() }
+    val lit = remember(count) { floatArrayOf(-1f) }
     Canvas(modifier.onGloballyPositioned { origin = it.positionInWindow() }) {
         val t = time
         if (t < 0f) return@Canvas
+        if (sparks.isNotEmpty()) {
+            if (lit[0] < 0f) { sky.salute(SnowBurst.from - origin, size.width, size.height); lit[0] = 0f }
+            sky.step(t - lit[0])
+            lit[0] = t
+            sky.draw(this, night)
+        }
         val at = SnowBurst.from - origin
         val unit = 1.dp.toPx()
-        val tint = ColorFilter.tint(color)
+        val tints = sparks.ifEmpty { listOf(color) }.map { ColorFilter.tint(it) }
         val drag = 3.4f
         val carried = (1f - exp(-drag * t)) / drag
-        thrown.forEach { f ->
+        thrown.forEachIndexed { i, f ->
+            val tint = tints[i % tints.size]
             val alpha = ((f.life - t) / 1.1f).coerceIn(0f, 1f) * min(1f, t * 9f)
             val x = at.x + (f.vx * carried + sin(t * 1.9f + f.phase) * 16f * min(1f, t)) * unit
             val y = at.y + (f.vy * carried + (46f + 90f * f.depth) * (t - carried)) * unit
             when {
-                f.crystal >= 0 -> sprite(SnowArt.crystals[f.crystal], Offset(x, y), (11f + 13f * f.depth) * unit, tint, alpha * 0.95f, t * (1f + f.depth) + f.phase)
+                f.crystal >= 0 -> sprite(if (sparks.isEmpty()) SnowArt.crystals[f.crystal] else SnowArt.glint, Offset(x, y), (11f + 13f * f.depth) * unit, tint, alpha * 0.95f, t * (1f + f.depth) + f.phase)
                 else -> sprite(SnowArt.soft, Offset(x, y), (3.5f + 6.5f * f.depth) * unit, tint, alpha * (0.6f + 0.4f * f.depth))
             }
         }
@@ -208,6 +219,7 @@ fun Modifier.powder(state: PowderState): Modifier = pointerInput(state) {
 @Composable
 fun PowderLayer(state: PowderState, modifier: Modifier = Modifier) {
     val color = snowColor()
+    val sparks = sparks()
     LaunchedEffect(state) {
         while (true) {
             // no frames while nothing flies
@@ -224,13 +236,14 @@ fun PowderLayer(state: PowderState, modifier: Modifier = Modifier) {
         val now = state.time
         state.wake
         val unit = 1.dp.toPx()
-        val tint = ColorFilter.tint(color)
+        val tints = sparks.ifEmpty { listOf(color) }.map { ColorFilter.tint(it) }
         state.alive.forEach { p ->
+            val tint = tints[(p.size * 97f).toInt() % tints.size]
             val t = now - p.born
             val carried = (1f - exp(-4f * t)) / 4f
             val pos = p.at + Offset(p.vx * carried, p.vy * carried + 42f * t * t) * unit
             val alpha = (1f - t).coerceIn(0f, 1f)
-            if (p.crystal >= 0) sprite(SnowArt.crystals[p.crystal], pos, (p.size + 5f) * unit, tint, alpha, t * 3f + p.size)
+            if (p.crystal >= 0) sprite(if (sparks.isEmpty()) SnowArt.crystals[p.crystal] else SnowArt.glint, pos, (p.size + 5f) * unit, tint, alpha, t * 3f + p.size)
             else sprite(SnowArt.soft, pos, p.size * unit, tint, alpha)
         }
     }

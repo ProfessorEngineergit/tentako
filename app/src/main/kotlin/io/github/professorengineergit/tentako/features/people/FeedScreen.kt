@@ -148,6 +148,13 @@ fun FeedScreen(main: MainViewModel) {
     val groups = remember(state.items, filter) { FeedParse.group(state.items.distinctBy { it.id }.filter(filter::shows)) }
     val titles by rememberTitles(state.items)
     val list = rememberLazyListState()
+    val fold = { key: String ->
+        if (key in unfolded) {
+            unfolded = unfolded - key
+            // its top is above the screen, without this the list would stand somewhere below it
+            if (list.layoutInfo.visibleItemsInfo.firstOrNull()?.key == key) list.requestScrollToItem(list.firstVisibleItemIndex)
+        } else unfolded = unfolded + key
+    }
     val onReleases = source == FeedSource.RELEASES
     val starReleases: StarReleases = viewModel(key = "feed:releases:${Starred.account()}") { StarReleases() }
     val releases by starReleases.state.collectAsStateWithLifecycle()
@@ -277,9 +284,9 @@ fun FeedScreen(main: MainViewModel) {
                             when (item) {
                                 is FeedItem.Version -> WithLess(item.repo, null, visit::changed) { hold -> ReleaseRow(item.release, releases.notes[item.release.node], main, { open(item.repo, null) }, hold = hold) }
                                 is FeedItem.Story -> WithLess(item.repo, item.actor, visit::changed) { hold ->
-                                    FeedRow(item.group, titles, cards, main, all = item.key in unfolded, unfold = { unfolded = unfolded + item.key }, onOpen = open, hold = hold) { people = item.group.accounts }
+                                    FeedRow(item.group, titles, cards, main, all = item.key in unfolded, unfold = { fold(item.key) }, onOpen = open, hold = hold) { people = item.group.accounts }
                                 }
-                                is FeedItem.Quiet -> QuietRow(item, titles, item.key in unfolded, main) { unfolded = if (item.key in unfolded) unfolded - item.key else unfolded + item.key }
+                                is FeedItem.Quiet -> QuietRow(item, titles, item.key in unfolded, main) { fold(item.key) }
                                 is FeedItem.Discovery -> FindRow(item.find, main, { open(item.repo, null) }) { dropFind(item.find) }
                                 FeedItem.CaughtUp -> Unit
                             }
@@ -312,7 +319,7 @@ fun FeedScreen(main: MainViewModel) {
                     }
                     else -> {
                         itemsIndexed(groups, key = { _, it -> it.key }) { index, group ->
-                            Box(readable.grouped(index, groups.size)) { FeedRow(group, titles, cards, main, all = group.key in unfolded, unfold = { unfolded = unfolded + group.key }) { people = group.accounts } }
+                            Box(readable.grouped(index, groups.size)) { FeedRow(group, titles, cards, main, all = group.key in unfolded, unfold = { fold(group.key) }) { people = group.accounts } }
                         }
                         if (state.problem != null) item(key = "retry") {
                             TextButton(onClick = { pager.more() }, modifier = Modifier.padding(16.dp)) { Text(stringResource(R.string.retry)) }
@@ -386,9 +393,9 @@ private fun FeedRow(group: FeedGroup, titles: Map<String, String>, cards: Map<St
             if (group.showsRepos) {
                 group.repos.take(if (all) Int.MAX_VALUE else CARDS).forEach { RepoCard(it, cards[it], main, hold) { onOpen(it, null) } }
                 val more = group.repos.drop(CARDS)
-                if (more.isNotEmpty() && !all) {
-                    Text(more.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    TextButton(onClick = unfold) { Text(stringResource(R.string.feed_show_all, group.repos.size)) }
+                if (more.isNotEmpty()) {
+                    if (!all) Text(more.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    TextButton(onClick = unfold) { Text(if (all) stringResource(R.string.repos_less) else stringResource(R.string.feed_show_all, group.repos.size)) }
                 }
             }
             // of a new repository that is its description, the card has it

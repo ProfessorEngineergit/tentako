@@ -1,5 +1,13 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.animateColorAsState
@@ -138,29 +146,50 @@ private fun ViewChoice(simple: Boolean, chosen: Boolean, compact: Boolean, modif
     }
 }
 
-/** Before the first sign-in, and once after the update. Nothing is chosen in advance: one tap further would skip it */
+/**
+ * Before the first sign-in, and once after the update. Nothing is chosen in advance: one tap further would skip it.
+ * Behind it the strokes of the welcome screen, snow in winter, fireworks around New Year
+ */
 @Composable
 fun ViewStartScreen(onDone: (simple: Boolean) -> Unit) {
     var chosen by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val wide = LocalWindowShape.current.wide
-    Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).veilStatusBar().verticalScroll(rememberScrollState()).safeDrawingPadding().padding(24.dp),
-        Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
-    ) {
-        Column(Modifier.widthIn(max = if (wide) 880.dp else 560.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
-            LogoMark(72.dp)
-            Text(stringResource(R.string.view_start_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            if (wide) Row(Modifier.selectableGroup().padding(top = 16.dp), Arrangement.spacedBy(20.dp)) {
-                listOf(true, false).forEach { mode -> ViewChoice(mode, chosen == mode, compact = false, Modifier.weight(1f), tall = true) { chosen = mode } }
-            } else Column(Modifier.selectableGroup().padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
-                listOf(true, false).forEach { mode -> ViewChoice(mode, chosen == mode, compact = false) { chosen = mode } }
-            }
-            Text(
-                stringResource(R.string.view_start_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Button(onClick = { chosen?.let(onDone) }, enabled = chosen != null, modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(top = 8.dp).heightIn(min = 56.dp)) {
-                Text(stringResource(R.string.view_start_go), style = MaterialTheme.typography.titleMedium)
+    val ground = MaterialTheme.colorScheme.background
+    BoxWithConstraints(Modifier.fillMaxSize().background(ground)) {
+        val height = maxHeight
+        val density = LocalDensity.current
+        val whole = with(density) { Rect(0f, 0f, maxWidth.toPx(), maxHeight.toPx()) }
+        // what the choice leaves free
+        var stage by remember(whole) { mutableStateOf<Rect?>(null) }
+        val free = stage
+        val roomy = free != null && free.height > with(density) { 110.dp.toPx() }
+        if (free != null) SwarmScene(
+            Modifier.fillMaxSize(), centerFraction = if (roomy) free.center.y / whole.height else 0.5f,
+            sizeFraction = minOf(free.width * 0.6f, free.height * 0.72f) / whole.width, symbols = roomy,
+        )
+        if (free != null) Canvas(Modifier.fillMaxSize()) {
+            // the text has to stay readable
+            drawRect(Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground.copy(alpha = 0.88f)), startY = free.bottom - 24.dp.toPx(), endY = free.bottom + 24.dp.toPx()))
+        }
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { stage = it.boundsInRoot() })
+            Column(
+                Modifier.heightIn(max = height).verticalScroll(rememberScrollState()).padding(vertical = 16.dp).widthIn(max = if (wide) 880.dp else 560.dp).fillMaxWidth(),
+                Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally,
+            ) {
+                Text(stringResource(R.string.view_start_title), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                if (wide) Row(Modifier.selectableGroup().padding(top = 8.dp), Arrangement.spacedBy(20.dp)) {
+                    listOf(true, false).forEach { mode -> ViewChoice(mode, chosen == mode, compact = false, Modifier.weight(1f), tall = true) { chosen = mode } }
+                } else Column(Modifier.selectableGroup().padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
+                    listOf(true, false).forEach { mode -> ViewChoice(mode, chosen == mode, compact = false) { chosen = mode } }
+                }
+                Text(
+                    stringResource(R.string.view_start_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Button(onClick = { chosen?.let(onDone) }, enabled = chosen != null, modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.view_start_go), style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
     }

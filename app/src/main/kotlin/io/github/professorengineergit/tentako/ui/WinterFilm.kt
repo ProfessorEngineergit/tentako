@@ -82,7 +82,7 @@ internal fun WinterFilm(onDone: () -> Unit) {
     val end by rememberUpdatedState(onDone)
     val settings = LocalSettings.current
     // everything on, whatever is picked
-    val all = remember(settings) { settings.copy(winter = settings.winter.with(WinterMode.ULTRA).copy(season = WinterSeason.ALWAYS)) }
+    val all = remember(settings) { settings.copy(winter = settings.winter.with(WinterMode.ULTRA).copy(season = WinterSeason.ALWAYS, newYear = false)) }
     var at by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         Take.entries.forEachIndexed { i, take -> at = i; delay(take.ms) }
