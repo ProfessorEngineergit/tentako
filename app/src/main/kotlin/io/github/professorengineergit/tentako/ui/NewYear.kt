@@ -249,8 +249,8 @@ private class Glitter(val width: Float, val height: Float, val unit: Float) {
     }
 }
 
-/** one long, slow firework far behind the figure */
-internal class Willow(val born: Float, val x: Float, val y: Float, val hue: Int, val reach: Float, seed: Int) {
+/** one long, slow firework far behind the figure. [pace] below 1 is slow motion */
+internal class Willow(val born: Float, val x: Float, val y: Float, val hue: Int, val reach: Float, seed: Int, val pace: Float = 1f) {
     val ways = Random(seed).let { r ->
         List(74) {
             val a = r.nextFloat() * 2f * PI.toFloat()
@@ -266,7 +266,7 @@ private val Willows = listOf(
 )
 
 internal fun DrawScope.willow(w: Willow, time: Float, hues: List<Color>, alpha: Float, tip: Color = Color.White) {
-    val age = time - w.born
+    val age = (time - w.born) * w.pace
     if (age < 0f || age > 3.2f) return
     val unit = 1.dp.toPx()
     val from = Offset(w.x * size.width, w.y * size.height)

@@ -91,7 +91,12 @@ shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 
 adb logcat -c
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null
-adb shell am start -W -n $PKG/.MainActivity >/dev/null
+# on a slow machine the HOME from above can arrive after the app has started and send it away again
+for _ in 1 2 3 4 5; do
+  adb shell am start -W -n $PKG/.MainActivity >/dev/null
+  sleep 3
+  if crashed || adb shell dumpsys window | grep -q "mCurrentFocus=.*$PKG"; then break; fi
+done
 sleep 5
 shot 01-welcome
 must "Next"; must "Next"; must "Next"; must "Get started"

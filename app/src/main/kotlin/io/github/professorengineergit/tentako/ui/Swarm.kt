@@ -439,6 +439,8 @@ fun SwarmScene(
     val level = LocalSettings.current.motion
     val density = LocalDensity.current.density
     val haptics = LocalHapticFeedback.current
+    val feel = rememberFeel()
+    val felt = feltFireworks()
     val colors = MaterialTheme.colorScheme
     var size by remember { mutableStateOf(IntSize.Zero) }
     val snow = winterHas(WinterEffect.INBOX)
@@ -485,12 +487,12 @@ fun SwarmScene(
                 last = now
                 calm = if (touch.at != null) 0f else calm + dt
                 if (cycling && !forming) field.scatter()
-                sky?.step(dt, if (level == MotionLevel.FULL) 1.5f else 3f)
+                sky?.step(dt, if (level == MotionLevel.FULL) 3f else 6f)
                 field.step(dt, touch.at, touch.velocity, cycle = cycling && forming)
                 val want = tint ?: palette.getOrElse(field.shape) { colors.primary }
                 shown = lerp(shown, want, min(1f, dt * 3f))
                 touch.velocity = touch.velocity * 0.85f
-                when {
+                if (now > touch.busy) when {
                     field.completed -> haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                     field.released -> haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     (field.arrivals > 0 || field.stirred > 0) && now - lastTick > 32_000_000L -> {
@@ -504,18 +506,24 @@ fun SwarmScene(
     }
 
     Canvas(
-        modifier.onSizeChanged { size = it }.pointerInput(level, swarm, sky) {
+        modifier.onSizeChanged { size = it }.pointerInput(level, swarm, sky, feel, felt) {
             if (level == MotionLevel.OFF) return@pointerInput
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 onTouched()
                 touch.at = down.position
                 var lit = down.position
-                fun light() { sky?.light(lit.x / size.width, lit.y / size.height) }
+                fun light() {
+                    sky?.light(lit.x / size.width, lit.y / size.height)
+                    if (sky != null && felt) {
+                        feel.play(Moments.firework, HapticFeedbackType.ContextClick)
+                        touch.busy = System.nanoTime() + 500_000_000L
+                    }
+                }
                 light()
                 if (level != MotionLevel.FULL || only != null) wake++
                 touch.time = down.uptimeMillis
-                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                if (sky == null || !felt) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -661,6 +669,8 @@ private fun DrawScope.flakes(field: Swarm, snow: SnowPaint, dark: Boolean, toFlo
 
 // shared by touch handler and frame loop
 private class SwarmTouch {
+    /** a firework is still crackling, nothing else is felt until then */
+    var busy = 0L
     var at: Offset? = null
     var velocity: Offset = Offset.Zero
     var time: Long = 0L
