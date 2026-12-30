@@ -195,13 +195,14 @@ fun ThreadRow(
 
 /** a discussion in any list, built like [ThreadRow]. the tick says answered. [repository] only where the list mixes several */
 @Composable
-fun DiscussionRow(d: DiscussionSummary, repository: String?, onOpen: () -> Unit) {
+fun DiscussionRow(d: DiscussionSummary, repository: String?, pinned: Boolean = false, onOpen: () -> Unit) {
     val compact = LocalSettings.current.density == RowDensity.COMPACT
     val colors = MaterialTheme.colorScheme
     val quiet = colors.onSurfaceVariant
     val mark = with(LocalDensity.current) { 14.sp.toDp() }
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 12.dp)) {
-        if (d.answered) Icon(Icons.Outlined.CheckCircle, stringResource(R.string.people_answered), Modifier.padding(top = 2.dp).size(20.dp), tint = LocalStateColors.current.open)
+        if (pinned) Icon(IssueIcons.Pin, stringResource(R.string.issues_pinned), Modifier.padding(top = 2.dp).size(20.dp), tint = colors.primary)
+        else if (d.answered) Icon(Icons.Outlined.CheckCircle, stringResource(R.string.people_answered), Modifier.padding(top = 2.dp).size(20.dp), tint = LocalStateColors.current.open)
         else Icon(TentakoIcons.Discussion, null, Modifier.padding(top = 2.dp).size(20.dp), tint = quiet)
         Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             RepoLabel(repository.orEmpty(), d.number, MaterialTheme.typography.labelMedium, quiet)

@@ -1,5 +1,25 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.features.issues.labelColor
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.background
+import io.github.professorengineergit.tentako.features.repos.readable
+import io.github.professorengineergit.tentako.ui.timeText
+import io.github.professorengineergit.tentako.ui.threadTitle
+import io.github.professorengineergit.tentako.ui.grouped
+import io.github.professorengineergit.tentako.features.issues.IssueIcons
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import io.github.professorengineergit.tentako.features.actions.MenuChip
 import io.github.professorengineergit.tentako.features.issues.copyText
 import io.github.professorengineergit.tentako.features.repos.ReposMenuItem
@@ -59,6 +79,10 @@ fun DiscussionsScreen(repository: String?, main: MainViewModel, slug: String? = 
     val model: PagedModel<DiscussionSummary> = viewModel(key = "discussions:${repository ?: "@me"}:${category.orEmpty()}:$closed") {
         PagedModel { page, _ -> if (repository == null) PeopleApi.myDiscussions(page) else PeopleApi.discussions(repository, category, page, closed) }
     }
+    val pinned = repository?.let { rememberPinned(it) }.orEmpty()
+    val items = model.state.collectAsStateWithLifecycle().value.items
+    // only where there is something else below them
+    val onTop = if (category == null && !closed && items.any { it.number !in pinned.map(DiscussionSummary::number) }) pinned else emptyList()
     OnSent("discussion-create:${repository.orEmpty()}") { model.refresh() }
     OnSent("discussion-delete:") { model.refresh() }
     val deleted = pendingWith("discussion-delete:").filter { it.error == null }.map { it.tag!!.removePrefix("discussion-delete:") }.toSet()
@@ -98,9 +122,54 @@ fun DiscussionsScreen(repository: String?, main: MainViewModel, slug: String? = 
             FailedChanges("discussion-delete:", Modifier.padding(horizontal = 16.dp))
             PagedList(
                 model, stringResource(R.string.people_no_discussions), key = { "${it.repository}#${it.number}" }, onWeb = { main.webLink = webUrl },
-                icon = TentakoIcons.Discussion, visible = { "${it.repository}#${it.number}" !in deleted }, listState = key(category, closed) { rememberLazyListState() }, bottom = 88.dp,
+                icon = TentakoIcons.Discussion, visible = { d -> "${d.repository}#${d.number}" !in deleted && onTop.none { it.number == d.number } }, listState = key(category, closed) { rememberLazyListState() }, bottom = 88.dp,
+                header = {
+                    val shown = onTop.filter { "${it.repository}#${it.number}" !in deleted }
+                    itemsIndexed(shown, key = { _, d -> "pin:${d.number}" }) { i, d ->
+                        Box(Modifier.readable().grouped(i, shown.size).pinnedBackground(d)) { DiscussionRow(d, null, pinned = true) { main.navigate(PeopleFeature.screen(d.repository, "discussions", d.number.toString())) } }
+                    }
+                    if (shown.isNotEmpty()) item(key = "pin:end") { Spacer(Modifier.height(12.dp)) }
+                },
             ) { d ->
-                DiscussionRow(d, d.repository.takeIf { repository == null }) { main.navigate(PeopleFeature.screen(d.repository, "discussions", d.number.toString())) }
+                DiscussionRow(d, d.repository.takeIf { repository == null }, pinned = pinned.any { it.number == d.number }) { main.navigate(PeopleFeature.screen(d.repository, "discussions", d.number.toString())) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberPinned(repository: String): List<DiscussionSummary> {
+    val model = rememberLoader("pinned-discussions:$repository") { PeopleApi.pinnedDiscussions(repository, it) }
+    return model.state.collectAsStateWithLifecycle().value.loaded?.value.orEmpty()
+}
+
+/** a hint of the colors it has on the website, so it stands out from the rows around it */
+@Composable
+private fun Modifier.pinnedBackground(d: DiscussionSummary): Modifier {
+    val colors = d.gradient.map(::labelColor).ifEmpty { listOf(MaterialTheme.colorScheme.primary) }.map { it.copy(alpha = 0.2f) }
+    return background(Brush.horizontalGradient(if (colors.size > 1) colors else colors + colors))
+}
+
+/** what the maintainers want everybody to see, on the page of the repository */
+@Composable
+fun PinnedDiscussions(repository: String, main: MainViewModel) {
+    val pinned = rememberPinned(repository).take(2)
+    if (pinned.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.padding(vertical = 4.dp)) {
+        pinned.forEachIndexed { i, d ->
+            Row(
+                Modifier.fillMaxWidth().grouped(i, pinned.size).pinnedBackground(d).clickable { main.navigate(PeopleFeature.screen(repository, "discussions", d.number.toString())) }.padding(horizontal = 20.dp, vertical = 12.dp),
+                Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+            ) {
+                Icon(IssueIcons.Pin, stringResource(R.string.issues_pinned), Modifier.size(20.dp), tint = colors.primary)
+                Column(Modifier.weight(1f)) {
+                    Text(threadTitle(d.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        listOfNotNull(d.category?.let { listOfNotNull(d.categoryEmoji?.let(Emoji::replace), it).joinToString(" ") }, timeText(d.updatedAt)).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

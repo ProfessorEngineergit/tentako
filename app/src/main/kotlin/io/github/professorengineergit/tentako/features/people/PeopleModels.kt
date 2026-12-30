@@ -131,6 +131,8 @@ data class DiscussionSummary(
     val categoryEmoji: String?,
     /** name -> hex colour */
     val labels: List<Pair<String, String>> = emptyList(),
+    /** the two colors a pinned one has on the website, hex */
+    val gradient: List<String> = emptyList(),
 )
 
 data class Poll(val question: String, val options: List<Pair<String, Int>>, val total: Int)
@@ -325,7 +327,17 @@ object PeopleParse {
     fun discussions(body: String, repository: String?): List<DiscussionSummary> {
         val data = root(body).at("data").o()
         val nodes = data.at("repository", "discussions", "nodes").a().ifEmpty { data.at("search", "nodes").a() }
-        return nodes.mapNotNull { it.o() }.mapNotNull { n ->
+        return summaries(nodes.mapNotNull { it.o() }, repository)
+    }
+
+    fun pinnedDiscussions(body: String, repository: String): List<DiscussionSummary> =
+        root(body).at("data", "repository", "pinnedDiscussions", "nodes").a().mapNotNull { it.o() }.flatMap { pin ->
+            val gradient = pin.at("gradientStopColors").a().mapNotNull { it.s() }
+            summaries(listOfNotNull(pin.at("discussion").o()), repository).map { it.copy(gradient = gradient) }
+        }
+
+    private fun summaries(nodes: List<JsonObject>, repository: String?): List<DiscussionSummary> {
+        return nodes.mapNotNull { n ->
             DiscussionSummary(
                 repository = n.at("repository", "nameWithOwner").s() ?: repository ?: return@mapNotNull null,
                 number = n.at("number").i().takeIf { it > 0 } ?: return@mapNotNull null,

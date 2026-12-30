@@ -252,13 +252,14 @@ object PeopleDemo {
     )
 
     val closedDiscussions = setOf(87)
+    val pinnedDiscussions = setOf(98, 90)
 
     fun discussions(repository: String, categoryId: String?): List<DiscussionSummary> {
         val all = listOf(
             DiscussionSummary(repository, 101, "How do I render Mermaid diagrams offline?", "coral", ago(2), 4, 12, true, "Q&A", ":pray:", labels = listOf("mermaid" to "1f6feb", "offline" to "8250df")),
-            DiscussionSummary(repository, 98, "Version 2.0 is out", "drift", ago(30), 9, 40, false, "Announcements", ":mega:"),
+            DiscussionSummary(repository, 98, "Version 2.0 is out", "drift", ago(30), 9, 40, false, "Announcements", ":mega:", gradient = listOf("58A6FF", "BC8CFF")),
             DiscussionSummary(repository, 95, "Idea: dark theme for code blocks", "anemone", ago(60), 2, 7, false, "Ideas", ":bulb:"),
-            DiscussionSummary(repository, 90, "Which platform do you use most?", "urchin", ago(200), 15, 3, false, "Polls", ":bar_chart:"),
+            DiscussionSummary(repository, 90, "Which platform do you use most?", "urchin", ago(200), 15, 3, false, "Polls", ":bar_chart:", gradient = listOf("FF7B72", "F0883E")),
             DiscussionSummary(repository, 87, "Build fails with Gradle 9", "starfish", ago(300), 1, 0, false, "Q&A", ":pray:"),
         )
         val name = categories.firstOrNull { it.id == categoryId }?.name ?: return all

@@ -91,6 +91,7 @@ class SimpleScreenshotTest {
             show("report") { it.navigate(Route.Screen("issues", listOf("report"))) }
             show("form") { it.replaceTop(Route.Screen("issues", listOf("example/reef", "new"))) }
             show("repo") { it.selectTab(Route.Apps); it.navigate(Route.Screen("repos", listOf("example/reef"))) }
+            show("discussions") { it.replaceTop(Route.Screen("people", listOf("example/reef", "discussions"))) }
             show("settings") { it.navigate(Route.SettingsPage("general")) }
             show("all-switch") { it.selectTab(Route.Inbox); it.setSimple(false); it.viewMenu = true }
             scenario.onActivity { it.setContent { TentakoTheme(AppGraph.settings.value) { MarkerPage(0, 2, sample(), true, SAMPLE, {}, {}, {}, {}) } } }

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.features.people.PinnedDiscussions
 import io.github.professorengineergit.tentako.features.issues.IssuesFeature
 import io.github.professorengineergit.tentako.ui.fadingEdges
 import io.github.professorengineergit.tentako.features.translate.translatedTitle
@@ -279,6 +280,7 @@ fun RepoScreen(repo: String, main: MainViewModel) {
                         if (!simple) WatchButton(modifier, stacked, guest, watching, failed = watchState.problem != null, onRetry = { watch.load(true) }) { change { watchSheet = true } }
                         if (!simple) HeaderButton(RepoIcons.Fork, R.string.repos_button_fork, R.string.repos_fork, modifier, stacked) { change { forkDialog = true } }
                     }
+                    if (r.hasDiscussions) PinnedDiscussions(repo, main)
                     Entries(r, main, pulls)
                 }
                 if (wide) {
@@ -626,7 +628,7 @@ private fun Entries(r: Repo, main: MainViewModel, pulls: Int) {
     } else {
         // the readme says what this is, it should not start two screens down
         var all by rememberSaveable(repo) { mutableStateOf(false) }
-        val first = if (marks > 0) FIRST_SECTIONS + 1 else FIRST_SECTIONS
+        val first = FIRST_SECTIONS + listOf(marks > 0, r.hasDiscussions).count { it }
         GroupCard {
             (if (all) items else items.take(first)).forEach { Entry(it.icon, it.title, it.detail, onClick = it.onClick) }
             if (items.size > first) Entry(if (all) RepoIcons.Up else RepoIcons.Down, stringResource(if (all) R.string.repos_less else R.string.more)) { all = !all }
