@@ -1,0 +1,3 @@
+– New answers no longer hide below old mentions in the inbox. What you have read is listed below, newest first
+
+Thanks to TechSwarty51!

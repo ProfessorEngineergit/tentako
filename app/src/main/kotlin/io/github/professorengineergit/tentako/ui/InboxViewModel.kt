@@ -100,6 +100,19 @@ internal fun Map<String, Long>.covers(item: Notification): Boolean = this[item.i
 internal fun mergeInbox(own: List<Notification>, others: Collection<List<Notification>>): List<Notification> =
     (own + others.flatten()).distinctBy { it.id }.sortedByDescending { it.updatedAt }
 
+/** What is read doesn't wait for anyone any more. Months old mentions stayed on top of today's answers, so it goes below, by time */
+internal fun byNeed(items: List<Notification>, login: String?): List<Section> {
+    val (unread, read) = items.partition { it.unread }
+    val tiers = unread.groupBy { Importance.tier(it, login) }
+    return listOf(
+        Section(R.string.section_needs_you, null, tiers[Importance.Tier.NEEDS_YOU].orEmpty()),
+        Section(R.string.section_yours, null, tiers[Importance.Tier.YOURS].orEmpty()),
+        // bots last within the rest
+        Section(R.string.section_rest, null, tiers[Importance.Tier.REST].orEmpty().sortedBy { Importance.isBot(it) }),
+        Section(R.string.section_read, null, read),
+    )
+}
+
 class InboxViewModel : ViewModel() {
     private val graph = AppGraph
 
@@ -153,17 +166,7 @@ class InboxViewModel : ViewModel() {
         val sections = when (settings.grouping) {
             Grouping.NONE -> listOf(Section(null, null, shown))
             Grouping.REPOSITORY -> shown.groupBy { it.repository }.map { (repo, items) -> Section(null, repo, items) }
-            Grouping.NEEDS_YOU -> {
-                val login = graph.session.login
-                val tiers = shown.groupBy { Importance.tier(it, login) }
-                // bots last within the rest
-                val rest = tiers[Importance.Tier.REST].orEmpty().sortedBy { Importance.isBot(it) }
-                listOfNotNull(
-                    tiers[Importance.Tier.NEEDS_YOU]?.let { Section(R.string.section_needs_you, null, it) },
-                    tiers[Importance.Tier.YOURS]?.let { Section(R.string.section_yours, null, it) },
-                    rest.takeIf { it.isNotEmpty() }?.let { Section(R.string.section_rest, null, it) },
-                )
-            }
+            Grouping.NEEDS_YOU -> byNeed(shown, graph.session.login)
         }.filter { it.items.isNotEmpty() }
         InboxState(
             sections = sections,

@@ -28,6 +28,7 @@
     <string name="section_needs_you">Cần bạn</string>
     <string name="section_yours">Của bạn</string>
     <string name="section_rest">Mọi thứ khác</string>
+    <string name="section_read">Đã đọc</string>
     <string name="empty_inbox">Tất cả đã bắt kịp</string>
     <string name="empty_inbox_text">Thông báo mới từ GitHub hiển thị ở đây.</string>
     <string name="retry">Hãy thử lại</string>

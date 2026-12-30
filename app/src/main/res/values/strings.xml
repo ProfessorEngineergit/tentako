@@ -29,6 +29,7 @@
     <string name="section_needs_you">Needs you</string>
     <string name="section_yours">Yours</string>
     <string name="section_rest">Everything else</string>
+    <string name="section_read">Read</string>
     <string name="empty_inbox">All caught up</string>
     <string name="empty_inbox_text">New notifications from GitHub show up here.</string>
     <string name="retry">Try again</string>
