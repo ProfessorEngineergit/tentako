@@ -1,4 +1,6 @@
 – New answers no longer hide below old mentions in the inbox. What you have read is listed below, newest first
 – You can follow organizations now
+– Emoji codes like :bug: show as emoji in titles, labels and commits
+– More GitHub links open in the app
 
 Thanks to TechSwarty51 and PumpkinJui!

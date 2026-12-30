@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -165,7 +166,7 @@ fun LabelsScreen(repository: String, main: MainViewModel) {
                         ) {
                             Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 LabelChip(label.name, label.color)
-                                if (label.description.isNotBlank()) Text(label.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (label.description.isNotBlank()) Text(Emoji.replace(label.description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (writable) RowMenu(label.name) { close ->
                                 DropdownMenuItem(text = { Text(stringResource(R.string.issues_edit)) }, onClick = { close(); editing = label.name })
