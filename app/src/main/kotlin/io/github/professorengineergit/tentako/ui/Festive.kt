@@ -76,7 +76,7 @@ private val NightHues = Gold.take(2) + Dawn.drop(2)
 /** the pale ones would vanish on a light screen */
 private val DayHues = listOf(Color(0xFFD97706), Color(0xFFE11D48), Color(0xFF7C3AED), Color(0xFF2563EB), Color(0xFFC2410C))
 
-/** over the whole app: now and then a small one near the top, and more from where something was merged */
+/** over the whole app: a small one near the top when it opens, then about every half minute */
 @Composable
 internal fun Fireworks(modifier: Modifier = Modifier) {
     val level = LocalSettings.current.motion
@@ -87,7 +87,7 @@ internal fun Fireworks(modifier: Modifier = Modifier) {
     LaunchedEffect(level) {
         var last = 0L
         while (true) withFrameNanos { now ->
-            sky.step(if (last == 0L) 0f else min(0.05f, (now - last) / 1e9f), if (level == MotionLevel.FULL) 4.5f else 9f, low = 0.24f, reach = 0.6f)
+            sky.step(if (last == 0L) 0f else min(0.05f, (now - last) / 1e9f), if (level == MotionLevel.FULL) 30f else 60f, low = 0.24f, reach = 0.6f)
             last = now
             frame = now
         }
