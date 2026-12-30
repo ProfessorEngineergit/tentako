@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.ui.GroupMargin
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.collapse
@@ -155,168 +158,172 @@ fun ExploreScreen(main: MainViewModel) {
             modifier = Modifier.fillMaxSize().underBars(padding),
         ) {
             val signedIn = session == io.github.professorengineergit.tentako.data.Session.Kind.ACCOUNT || session == io.github.professorengineergit.tentako.data.Session.Kind.DEMO
-            LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, contentPadding = listEnd()) {
-                item {
-                    Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
-                        PillField(
-                            query, { query = it }, stringResource(R.string.repos_search_hint),
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).onFocusChanged { searching = it.hasFocus },
-                            trailing = {
-                                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Clear, stringResource(R.string.repos_clear_query)) }
-                            },
-                            onAction = { search() },
-                        )
-                        LazyRow(Modifier.padding(top = 8.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(SearchScope.entries) { s ->
-                                FilterChip(selected = scope == s, onClick = { scope = s; if (query.isNotBlank()) search(s = s) }, label = { Text(stringResource(scopeLabel(s))) })
-                            }
-                        }
-                    }
-                }
-                // chips at rest, full list while typing
-                val matches = history.searches.filter { query.isBlank() || it.query.contains(query.trim(), ignoreCase = true) }
-                val showsSearches = if (searching) matches.isNotEmpty() else history.searches.isNotEmpty()
-                if (showsSearches) header(
-                    ExploreSection.SEARCHES, settings.folded, null,
-                    end = { TextButton(onClick = { clearSearches() }) { Text(stringResource(R.string.clear)) } },
-                )
-                if (!showsSearches || ExploreSection.SEARCHES.name in settings.folded) Unit
-                else if (searching) {
-                    items(matches, key = { "s:${it.scope}:${it.query}" }) { recent ->
-                        RecentSearchRow(
-                            recent, Modifier.widthIn(max = ReadableWidth).fillMaxWidth().animateItem(),
-                            onOpen = { query = recent.query; scope = recent.scope; search(recent.query, recent.scope) },
-                            onRemove = { ReposHistory.removeSearch(recent) },
-                        )
-                    }
-                } else {
-                    item(key = "s:chips") {
-                        WrapLines(
-                            open = allSearches,
-                            button = {
-                                TextButton(onClick = { allSearches = !allSearches }) {
-                                    Text(stringResource(if (allSearches) R.string.people_show_less else R.string.people_show_more))
-                                }
-                            },
-                            modifier = Modifier.widthIn(max = ReadableWidth).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                        ) {
-                            history.searches.forEach { recent -> key(recent.scope, recent.query) {
-                                androidx.compose.material3.InputChip(
-                                    selected = false, onClick = { query = recent.query; scope = recent.scope; search(recent.query, recent.scope) },
-                                    label = { Text(recent.query, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp)) },
-                                    leadingIcon = { Icon(RepoIcons.History, null, Modifier.size(16.dp)) },
-                                    trailingIcon = {
-                                        IconButton(onClick = { ReposHistory.removeSearch(recent) }, modifier = Modifier.size(28.dp)) {
-                                            Icon(Icons.Outlined.Clear, stringResource(R.string.repos_remove_search, recent.query), Modifier.size(16.dp))
-                                        }
-                                    },
-                                )
-                            } }
-                        }
-                    }
-                }
-                // twice the same entry otherwise
-                if (signedIn && !feedIsTab) item(key = "feed") {
-                    Box(Modifier.padding(top = 12.dp)) {
-                        Listed {
-                            Row(Modifier.fillMaxWidth().clickable { main.navigate(io.github.professorengineergit.tentako.ui.Route.Feed) }.rowPadding(), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(TentakoIcons.Feed, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                                Spacer(Modifier.width(14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.repos_feed), style = MaterialTheme.typography.bodyLarge)
-                                    Text(stringResource(R.string.repos_feed_why), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val list = rememberLazyListState()
+            Box(Modifier.fillMaxSize()) {
+                LazyColumn(state = list, modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, contentPadding = listEnd()) {
+                    item {
+                        Column(Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
+                            PillField(
+                                query, { query = it }, stringResource(R.string.repos_search_hint),
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp).onFocusChanged { searching = it.hasFocus },
+                                trailing = {
+                                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Clear, stringResource(R.string.repos_clear_query)) }
+                                },
+                                onAction = { search() },
+                            )
+                            LazyRow(Modifier.padding(top = 8.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(SearchScope.entries) { s ->
+                                    FilterChip(selected = scope == s, onClick = { scope = s; if (query.isNotBlank()) search(s = s) }, label = { Text(stringResource(scopeLabel(s))) })
                                 }
                             }
                         }
                     }
-                }
-                val known = (mineState.loaded?.value.orEmpty() + starredState.loaded?.value.orEmpty()).associateBy { it.fullName }
-                // stars < 0 = unknown, hidden
-                fun shown(name: String): RepoSummary = known[name] ?: history.stats[name]?.summary(name)
-                    ?: history.visited.firstOrNull { it.fullName == name }.let { RepoSummary(name, it?.description, it?.language, -1, 0, 0) }
-                val folded = settings.folded
-                if (history.pinned.isNotEmpty()) {
-                    header(ExploreSection.PINNED, folded, Counted(history.pinned.size, history.pinned.size))
-                    if (ExploreSection.PINNED.name !in folded) itemsIndexed(history.pinned, key = { _, it -> "p:$it" }) { index, name ->
-                        val repo = shown(name)
-                        Listed(index, history.pinned.size, Modifier.animateItem()) {
-                            val moves = listOf(-1, 1).filter { index + it in history.pinned.indices }.associateWith { by -> { ReposHistory.movePin(name, by) } }
-                            RepoRow(repo, moves = moves) { main.repos(RepoPaths.repo(name)) }
-                        }
-                    }
-                }
-                if (bookmarks.isNotEmpty()) {
-                    val few = bookmarks.take(3)
-                    header(ExploreSection.BOOKMARKS, folded, Counted(few.size, bookmarks.size)) {
-                        SeeAll(stringResource(R.string.repos_bookmarks_all, bookmarks.size)) { main.repos(listOf("bookmarks")) }
-                    }
-                    if (ExploreSection.BOOKMARKS.name !in folded) itemsIndexed(few, key = { _, it -> "b:${it.repo}:${it.ref}:${it.path}" }) { index, item -> Listed(index, few.size, Modifier.animateItem()) { BookmarkRow(item, main) } }
-                }
-                if (signedIn) {
-                    repoSection(ExploreSection.STARRED, folded, total?.first, starred, starredState, history.pinned, main) {
-                        SeeAll(stringResource(R.string.repos_stars_see_all)) { main.repos(listOf("stars")) }
-                    }
-                    repoSection(ExploreSection.OWN, folded, total?.second, mine, mineState, history.pinned, main) {
-                        SeeAll(stringResource(R.string.repos_own_see_all)) { main.navigate(Route.Screen("people", listOf("repos"))) }
-                    }
-                }
-                val recent = history.visited.filter { it.fullName !in history.pinned }
-                if (recent.isNotEmpty()) {
-                    header(ExploreSection.RECENT, folded, Counted(recent.size, recent.size)) {
-                        TextButton(onClick = {
-                            ReposHistory.clearVisited()
-                            Snacks.show(Snack(R.string.repos_recent_cleared, action = R.string.undo) { ReposHistory.restoreVisited() })
-                        }) { Text(stringResource(R.string.clear)) }
-                    }
-                    if (ExploreSection.RECENT.name !in folded) itemsIndexed(recent, key = { _, it -> "v:${it.fullName}" }) { index, v ->
-                        val repo = shown(v.fullName)
-                        Listed(index, recent.size, Modifier.animateItem()) {
-                            RepoRow(repo, onForget = {
-                                ReposHistory.removeVisited(v.fullName)
-                                Snacks.show(Snack(R.string.repos_recent_removed, listOf(v.fullName), R.string.undo) { ReposHistory.addVisited(v) })
-                            }) { main.repos(RepoPaths.repo(v.fullName)) }
-                        }
-                    }
-                }
-                header(ExploreSection.DISCOVER, folded, null)
-                if (ExploreSection.DISCOVER.name !in folded) {
-                    item(key = "rising") {
-                        Listed(0, 2) {
-                            Row(
-                                Modifier.fillMaxWidth().clickable { main.repos(listOf("rising")) }.rowPadding(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(RepoIcons.Star, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                                Spacer(Modifier.width(14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.repos_rising), style = MaterialTheme.typography.bodyLarge)
-                                    Text(stringResource(R.string.repos_rising_why), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                    item(key = "web") {
-                        Listed(1, 2) {
-                            Row(
-                                Modifier.fillMaxWidth().clickable { main.webLink = "${Hosts.web}/explore" }.rowPadding(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(TentakoIcons.OpenInNew, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                                Spacer(Modifier.width(14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.repos_explore_web), style = MaterialTheme.typography.bodyLarge)
-                                    Text(stringResource(R.string.repos_explore_web_why), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                }
-                item {
-                    Text(
-                        stringResource(R.string.repos_pin_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.widthIn(max = ReadableWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                    // chips at rest, full list while typing
+                    val matches = history.searches.filter { query.isBlank() || it.query.contains(query.trim(), ignoreCase = true) }
+                    val showsSearches = if (searching) matches.isNotEmpty() else history.searches.isNotEmpty()
+                    if (showsSearches) header(
+                        ExploreSection.SEARCHES, settings.folded, null,
+                        end = { TextButton(onClick = { clearSearches() }) { Text(stringResource(R.string.clear)) } },
                     )
+                    if (!showsSearches || ExploreSection.SEARCHES.name in settings.folded) Unit
+                    else if (searching) {
+                        items(matches, key = { "s:${it.scope}:${it.query}" }) { recent ->
+                            RecentSearchRow(
+                                recent, Modifier.widthIn(max = ReadableWidth).fillMaxWidth().animateItem(),
+                                onOpen = { query = recent.query; scope = recent.scope; search(recent.query, recent.scope) },
+                                onRemove = { ReposHistory.removeSearch(recent) },
+                            )
+                        }
+                    } else {
+                        item(key = "s:chips") {
+                            WrapLines(
+                                open = allSearches,
+                                button = {
+                                    TextButton(onClick = { allSearches = !allSearches }) {
+                                        Text(stringResource(if (allSearches) R.string.people_show_less else R.string.people_show_more))
+                                    }
+                                },
+                                modifier = Modifier.widthIn(max = ReadableWidth).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                            ) {
+                                history.searches.forEach { recent -> key(recent.scope, recent.query) {
+                                    androidx.compose.material3.InputChip(
+                                        selected = false, onClick = { query = recent.query; scope = recent.scope; search(recent.query, recent.scope) },
+                                        label = { Text(recent.query, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp)) },
+                                        leadingIcon = { Icon(RepoIcons.History, null, Modifier.size(16.dp)) },
+                                        trailingIcon = {
+                                            IconButton(onClick = { ReposHistory.removeSearch(recent) }, modifier = Modifier.size(28.dp)) {
+                                                Icon(Icons.Outlined.Clear, stringResource(R.string.repos_remove_search, recent.query), Modifier.size(16.dp))
+                                            }
+                                        },
+                                    )
+                                } }
+                            }
+                        }
+                    }
+                    // twice the same entry otherwise
+                    if (signedIn && !feedIsTab) item(key = "feed") {
+                        Box(Modifier.padding(top = 12.dp)) {
+                            Listed {
+                                Row(Modifier.fillMaxWidth().clickable { main.navigate(io.github.professorengineergit.tentako.ui.Route.Feed) }.rowPadding(), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(TentakoIcons.Feed, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.repos_feed), style = MaterialTheme.typography.bodyLarge)
+                                        Text(stringResource(R.string.repos_feed_why), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val known = (mineState.loaded?.value.orEmpty() + starredState.loaded?.value.orEmpty()).associateBy { it.fullName }
+                    // stars < 0 = unknown, hidden
+                    fun shown(name: String): RepoSummary = known[name] ?: history.stats[name]?.summary(name)
+                        ?: history.visited.firstOrNull { it.fullName == name }.let { RepoSummary(name, it?.description, it?.language, -1, 0, 0) }
+                    val folded = settings.folded
+                    if (history.pinned.isNotEmpty()) {
+                        header(ExploreSection.PINNED, folded, Counted(history.pinned.size, history.pinned.size))
+                        if (ExploreSection.PINNED.name !in folded) itemsIndexed(history.pinned, key = { _, it -> "p:$it" }) { index, name ->
+                            val repo = shown(name)
+                            Listed(index, history.pinned.size, Modifier.animateItem()) {
+                                val moves = listOf(-1, 1).filter { index + it in history.pinned.indices }.associateWith { by -> { ReposHistory.movePin(name, by) } }
+                                RepoRow(repo, moves = moves) { main.repos(RepoPaths.repo(name)) }
+                            }
+                        }
+                    }
+                    if (bookmarks.isNotEmpty()) {
+                        val few = bookmarks.take(3)
+                        header(ExploreSection.BOOKMARKS, folded, Counted(few.size, bookmarks.size)) {
+                            SeeAll(stringResource(R.string.repos_bookmarks_all, bookmarks.size)) { main.repos(listOf("bookmarks")) }
+                        }
+                        if (ExploreSection.BOOKMARKS.name !in folded) itemsIndexed(few, key = { _, it -> "b:${it.repo}:${it.ref}:${it.path}" }) { index, item -> Listed(index, few.size, Modifier.animateItem()) { BookmarkRow(item, main) } }
+                    }
+                    if (signedIn) {
+                        repoSection(ExploreSection.STARRED, folded, total?.first, starred, starredState, history.pinned, main) {
+                            SeeAll(stringResource(R.string.repos_stars_see_all)) { main.repos(listOf("stars")) }
+                        }
+                        repoSection(ExploreSection.OWN, folded, total?.second, mine, mineState, history.pinned, main) {
+                            SeeAll(stringResource(R.string.repos_own_see_all)) { main.navigate(Route.Screen("people", listOf("repos"))) }
+                        }
+                    }
+                    val recent = history.visited.filter { it.fullName !in history.pinned }
+                    if (recent.isNotEmpty()) {
+                        header(ExploreSection.RECENT, folded, Counted(recent.size, recent.size)) {
+                            TextButton(onClick = {
+                                ReposHistory.clearVisited()
+                                Snacks.show(Snack(R.string.repos_recent_cleared, action = R.string.undo) { ReposHistory.restoreVisited() })
+                            }) { Text(stringResource(R.string.clear)) }
+                        }
+                        if (ExploreSection.RECENT.name !in folded) itemsIndexed(recent, key = { _, it -> "v:${it.fullName}" }) { index, v ->
+                            val repo = shown(v.fullName)
+                            Listed(index, recent.size, Modifier.animateItem()) {
+                                RepoRow(repo, onForget = {
+                                    ReposHistory.removeVisited(v.fullName)
+                                    Snacks.show(Snack(R.string.repos_recent_removed, listOf(v.fullName), R.string.undo) { ReposHistory.addVisited(v) })
+                                }) { main.repos(RepoPaths.repo(v.fullName)) }
+                            }
+                        }
+                    }
+                    header(ExploreSection.DISCOVER, folded, null)
+                    if (ExploreSection.DISCOVER.name !in folded) {
+                        item(key = "rising") {
+                            Listed(0, 2) {
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { main.repos(listOf("rising")) }.rowPadding(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(RepoIcons.Star, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.repos_rising), style = MaterialTheme.typography.bodyLarge)
+                                        Text(stringResource(R.string.repos_rising_why), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                        item(key = "web") {
+                            Listed(1, 2) {
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { main.webLink = "${Hosts.web}/explore" }.rowPadding(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(TentakoIcons.OpenInNew, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.repos_explore_web), style = MaterialTheme.typography.bodyLarge)
+                                        Text(stringResource(R.string.repos_explore_web_why), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Text(
+                            stringResource(R.string.repos_pin_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.widthIn(max = ReadableWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                        )
+                    }
                 }
+                ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
             }
         }
     }

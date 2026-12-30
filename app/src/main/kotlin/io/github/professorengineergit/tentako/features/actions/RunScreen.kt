@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.ui.threadTitle
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.clip
 import io.github.professorengineergit.tentako.ui.listEnd
@@ -312,7 +313,7 @@ private fun Summary(run: WorkflowRun, attempt: Int?, titled: Boolean, main: Main
             // an old attempt is only there to be read
             if (attempt == null) RunMenu(run, Modifier.offset(x = 12.dp), onConfirm) else Spacer(Modifier.height(48.dp))
         }
-        Text(run.title, style = MaterialTheme.typography.titleLarge)
+        Text(threadTitle(run.title), style = MaterialTheme.typography.titleLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             run.branch?.let { BranchLabel(it) }
             Text(

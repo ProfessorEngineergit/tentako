@@ -166,7 +166,7 @@ private fun GistRow(gist: Gist, onClick: () -> Unit) {
             )
             if (!gist.public) Badge(stringResource(R.string.people_secret))
         }
-        Text(gist.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(Emoji.replace(gist.title), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 listOf(

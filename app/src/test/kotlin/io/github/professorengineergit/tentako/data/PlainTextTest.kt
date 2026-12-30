@@ -40,4 +40,8 @@ class PlainTextTest {
         assertEquals("abc…", shortened("abc😀😀", 5))
         assertEquals("abc", shortened("abc", 3))
     }
+
+    @Test fun emojiCodesBecomeEmojiButNotInCode() {
+        assertEquals("\uD83D\uDC1B fixed, see :bug:", plainText(":bug: **fixed**, see `:bug:`"))
+    }
 }

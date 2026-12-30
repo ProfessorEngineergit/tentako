@@ -68,8 +68,8 @@ fun ProfileScreen(login: String, main: MainViewModel) {
     val state by loader.state.collectAsStateWithLifecycle()
     val profile = state.loaded?.value
     val options by PeopleSettings.state.collectAsStateWithLifecycle()
-    // asked for together with the profile, not after it
-    val readme = if (options.showProfileReadme && profile?.isOrganization != true) rememberReadme(login) else null
+    // asked for together with the profile, not after it. Organizations keep theirs elsewhere
+    val readme = if (options.showProfileReadme) rememberReadme(login, profile?.isOrganization == true) else null
     if (options.showContributions && profile?.isOrganization != true) rememberContributions(login)
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
@@ -99,12 +99,12 @@ fun ProfileScreen(login: String, main: MainViewModel) {
 }
 
 @Composable
-fun rememberReadme(login: String): Loader<String?> =
-    rememberLoader("readme:${login.lowercase()}") { Loaded(PeopleApi.readme(login, it), System.currentTimeMillis(), null) }
+fun rememberReadme(login: String, organization: Boolean = false): Loader<String?> =
+    rememberLoader("readme:${if (organization) "org:" else ""}${login.lowercase()}") { Loaded(PeopleApi.readme(login, it, organization), System.currentTimeMillis(), null) }
 
 /** about one screen of README, then the rest of the profile. nothing at all without one */
 @Composable
-fun ReadmeSection(login: String, readme: Loader<String?>, modifier: Modifier = Modifier) {
+fun ReadmeSection(login: String, readme: Loader<String?>, modifier: Modifier = Modifier, organization: Boolean = false) {
     val state by readme.state.collectAsStateWithLifecycle()
     val text = state.loaded?.value
     if (text.isNullOrBlank()) return
@@ -112,7 +112,7 @@ fun ReadmeSection(login: String, readme: Loader<String?>, modifier: Modifier = M
     Column(modifier) {
         SectionHeader("README.md")
         Collapsible((window * 0.8f).coerceAtLeast(320.dp), Modifier.padding(horizontal = 20.dp)) {
-            MarkdownFile(text, repository = "$login/$login")
+            MarkdownFile(text, repository = PeopleApi.readmeRepo(login, organization))
         }
     }
 }
@@ -137,7 +137,7 @@ private fun ProfileBody(p: Profile, loader: Loader<Profile>, readme: Loader<Stri
                     FailedChanges(tag)
                 }
             }
-            if (readme != null) item(key = "readme") { ReadmeSection(p.login, readme, readable) }
+            if (readme != null) item(key = "readme") { ReadmeSection(p.login, readme, readable, p.isOrganization) }
             if (p.pinned.isNotEmpty()) {
                 item(key = "pinned") {
                     Column(readable) {

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -198,7 +199,7 @@ fun ThreadDetails(thread: Thread, main: MainViewModel) {
         meta.milestone?.let { m ->
             MetaRow(IssueIcons.Milestone, stringResource(R.string.issues_milestone), edit, onEdit = { picker = Picker.MILESTONE }) {
                 Column(Modifier.clickable(role = Role.Button) { main.navigate(listWith(thread, "milestone", m.title)) }) {
-                    Text(m.title, style = MaterialTheme.typography.bodyMedium)
+                    Text(Emoji.replace(m.title), style = MaterialTheme.typography.bodyMedium)
                     m.dueOn?.let { due ->
                         Text(
                             stringResource(R.string.issues_due, DateFormat.getDateInstance().format(Date(due))),

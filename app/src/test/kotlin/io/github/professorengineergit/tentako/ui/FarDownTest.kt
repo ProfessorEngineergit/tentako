@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,5 +23,13 @@ class FarDownTest {
         // only the rest of one long comment
         assertTrue(farUp(5, 5000, 6, emptyMap(), 170, 3000f))
         assertFalse(farUp(5, -20, 6, emptyMap(), 170, 3000f))
+    }
+
+    @Test fun oneButtonForBothEnds() {
+        assertEquals(false, jumpsUp(up = true, down = true, forward = true))
+        assertEquals(true, jumpsUp(up = true, down = true, forward = false))
+        assertEquals(true, jumpsUp(up = true, down = false, forward = true))
+        assertEquals(false, jumpsUp(up = false, down = true, forward = false))
+        assertEquals(null, jumpsUp(up = false, down = false, forward = true))
     }
 }

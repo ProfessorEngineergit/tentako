@@ -2,14 +2,16 @@ package io.github.professorengineergit.tentako.ui
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Icon
@@ -24,7 +26,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -85,7 +87,7 @@ fun KeepTop(state: LazyListState, content: Any?) {
     if (Snapshot.withoutReadObservation { !state.canScrollBackward }) state.requestScrollToItem(0)
 }
 
-/** both appear by themselves on a long page. Touching the page on the way stops it right there */
+/** one button in one place, it points where the page was last moved. Touching the page on the way stops it right there */
 @Composable
 private fun Jumps(up: Boolean, down: Boolean, state: ScrollableState, modifier: Modifier, jump: suspend (up: Boolean) -> Unit) {
     val settings = LocalSettings.current
@@ -99,17 +101,25 @@ private fun Jumps(up: Boolean, down: Boolean, state: ScrollableState, modifier: 
         scope.launch { if (settings.motion == MotionLevel.FULL) state.glide(if (toStart) -page else page) else leap(toStart) }
         Unit
     }
-    Column(modifier.padding(16.dp)) {
-        JumpButton(up && message == null, RepoIcons.Up, R.string.to_top) { go(true) }
-        JumpButton(down && message == null, RepoIcons.Down, R.string.to_bottom) { go(false) }
+    val towards = jumpsUp(up, down, state.lastScrolledForward)
+    // keeps its arrow while it fades out
+    val shown = remember { booleanArrayOf(true) }
+    if (towards != null) shown[0] = towards
+    val toStart = shown[0]
+    val turn by animateFloatAsState(if (toStart) 0f else 180f, if (settings.motion == MotionLevel.OFF) snap() else spring(stiffness = Spring.StiffnessMediumLow), label = "jump")
+    AnimatedVisibility(towards != null && message == null, modifier.padding(16.dp), enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
+        SmallFloatingActionButton(onClick = { go(toStart) }, containerColor = MaterialTheme.colorScheme.secondaryContainer) {
+            Icon(RepoIcons.Up, stringResource(if (toStart) R.string.to_top else R.string.to_bottom), Modifier.graphicsLayer { rotationZ = turn })
+        }
     }
 }
 
-@Composable
-private fun ColumnScope.JumpButton(visible: Boolean, icon: ImageVector, label: Int, onClick: () -> Unit) {
-    AnimatedVisibility(visible, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
-        SmallFloatingActionButton(onClick = onClick, containerColor = MaterialTheme.colorScheme.secondaryContainer) { Icon(icon, stringResource(label)) }
-    }
+/** null: nowhere worth jumping to. With both ends far away it goes on in the direction of the last scroll */
+internal fun jumpsUp(up: Boolean, down: Boolean, forward: Boolean): Boolean? = when {
+    up && down -> !forward
+    up -> true
+    down -> false
+    else -> null
 }
 
 /** speeds up on the way, so very long files don't take forever. A touch takes over, it has priority. [page] < 0 = up */

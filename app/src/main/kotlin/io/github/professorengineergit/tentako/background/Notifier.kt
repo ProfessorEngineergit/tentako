@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.background
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.widget.WidgetLinks
 import io.github.professorengineergit.tentako.data.Updates
 import io.github.professorengineergit.tentako.BuildConfig
@@ -227,7 +228,7 @@ internal class Notifier(private val context: Context) {
         val builder = NotificationCompat.Builder(context, channelId(group))
             .setSmallIcon(R.drawable.ic_stat_tentako)
             .setColor(BRAND)
-            .setContentTitle(item.title)
+            .setContentTitle(Emoji.replace(item.title))
             .setContentText(if (said != null) "${preview.author}: $said" else text)
             .setSubText(where)
             .addExtras(owned(owner))

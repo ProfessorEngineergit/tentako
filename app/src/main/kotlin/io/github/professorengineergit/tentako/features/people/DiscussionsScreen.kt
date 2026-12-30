@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.features.actions.MenuChip
 import io.github.professorengineergit.tentako.features.issues.copyText
 import io.github.professorengineergit.tentako.features.repos.ReposMenuItem
 import io.github.professorengineergit.tentako.features.repos.WebMenu
@@ -43,7 +44,9 @@ import io.github.professorengineergit.tentako.ui.TentakoIcons
 
 /** [repository] null = discussions you're part of. [slug]: category from a link */
 @Composable
-fun DiscussionsScreen(repository: String?, main: MainViewModel, slug: String? = null) {
+fun DiscussionsScreen(repository: String?, main: MainViewModel, slug: String? = null, onlyClosed: Boolean = false) {
+    // open ones first, like on the website
+    var closed by rememberSaveable { mutableStateOf(onlyClosed) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     val categories = repository?.let { r -> rememberLoader("categories:$r") { PeopleApi.categories(r, it) } }
     val categoryState = categories?.state?.collectAsStateWithLifecycle()?.value
@@ -53,8 +56,8 @@ fun DiscussionsScreen(repository: String?, main: MainViewModel, slug: String? = 
         cats.firstOrNull { it.slug == asked }?.let { category = it.id }
         asked = null
     }
-    val model: PagedModel<DiscussionSummary> = viewModel(key = "discussions:${repository ?: "@me"}:${category.orEmpty()}") {
-        PagedModel { page, _ -> if (repository == null) PeopleApi.myDiscussions(page) else PeopleApi.discussions(repository, category, page) }
+    val model: PagedModel<DiscussionSummary> = viewModel(key = "discussions:${repository ?: "@me"}:${category.orEmpty()}:$closed") {
+        PagedModel { page, _ -> if (repository == null) PeopleApi.myDiscussions(page) else PeopleApi.discussions(repository, category, page, closed) }
     }
     OnSent("discussion-create:${repository.orEmpty()}") { model.refresh() }
     OnSent("discussion-delete:") { model.refresh() }
@@ -74,9 +77,15 @@ fun DiscussionsScreen(repository: String?, main: MainViewModel, slug: String? = 
     ) { padding ->
         Column(Modifier.fillMaxSize().underBars(padding)) {
             val cats = categoryState?.loaded?.value.orEmpty()
-            if (cats.isNotEmpty()) {
+            if (repository != null) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(selected = category == null, onClick = { category = null }, label = { Text(stringResource(R.string.people_filter_all)) }) }
+                    item {
+                        MenuChip(
+                            label = stringResource(if (closed) R.string.state_closed else R.string.state_open), selected = closed,
+                            options = listOf(stringResource(R.string.state_open) to { closed = false }, stringResource(R.string.state_closed) to { closed = true }),
+                        )
+                    }
+                    if (cats.isNotEmpty()) item { FilterChip(selected = category == null, onClick = { category = null }, label = { Text(stringResource(R.string.people_filter_all)) }) }
                     items(cats, key = { it.id }) { c ->
                         FilterChip(
                             selected = category == c.id, onClick = { category = c.id },
@@ -89,7 +98,7 @@ fun DiscussionsScreen(repository: String?, main: MainViewModel, slug: String? = 
             FailedChanges("discussion-delete:", Modifier.padding(horizontal = 16.dp))
             PagedList(
                 model, stringResource(R.string.people_no_discussions), key = { "${it.repository}#${it.number}" }, onWeb = { main.webLink = webUrl },
-                icon = TentakoIcons.Discussion, visible = { "${it.repository}#${it.number}" !in deleted }, listState = key(category) { rememberLazyListState() }, bottom = 88.dp,
+                icon = TentakoIcons.Discussion, visible = { "${it.repository}#${it.number}" !in deleted }, listState = key(category, closed) { rememberLazyListState() }, bottom = 88.dp,
             ) { d ->
                 DiscussionRow(d, d.repository.takeIf { repository == null }) { main.navigate(PeopleFeature.screen(d.repository, "discussions", d.number.toString())) }
             }

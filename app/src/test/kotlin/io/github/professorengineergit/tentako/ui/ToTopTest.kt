@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -53,6 +54,11 @@ class ToTopTest {
         val list = LazyListState()
         page(list)
         compose.onNodeWithText("header").assertIsNotDisplayed()
+        // one button only: it points down until the page is moved up
+        compose.onNode(hasContentDescription("Back to top")).assertDoesNotExist()
+        compose.onNodeWithTag("list").performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        compose.onNode(hasContentDescription("Jump to the end")).assertDoesNotExist()
         compose.onNode(hasContentDescription("Back to top")).performClick()
         compose.waitForIdle()
         assertEquals(0, list.firstVisibleItemIndex)
@@ -62,6 +68,8 @@ class ToTopTest {
     @Test fun aTouchStopsItOnTheWay() {
         val list = LazyListState()
         page(list)
+        compose.onNodeWithTag("list").performTouchInput { swipeDown() }
+        compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         compose.onNode(hasContentDescription("Back to top")).performClick()
         compose.mainClock.advanceTimeBy(400)

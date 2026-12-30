@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.ui.threadTitle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,7 +67,7 @@ internal fun IssueMatches(repository: String, self: Int, text: String, onPick: (
                 ) {
                     Icon(stateIcon(issue.state, false), stringResource(stateText(issue.state)), Modifier.size(18.dp), tint = LocalStateColors.current.of(issue.state, false))
                     Column(Modifier.padding(start = 12.dp)) {
-                        Text(issue.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(threadTitle(issue.title), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text("#${issue.number}", style = MaterialTheme.typography.labelMedium, color = quiet)
                     }
                 }
