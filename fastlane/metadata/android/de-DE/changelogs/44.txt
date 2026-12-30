@@ -1,1 +1,2 @@
-– Die Knöpfe nach oben und unten sehen wieder aus wie vorher, bleiben stehen und flimmern nicht mehr beim Scrollen
+– Mitteilungen: Ein hängengebliebenes „gelesen“ macht einen Thread nicht mehr stumm, und nach Neustart oder Update wird gleich geprüft
+– Die Knöpfe nach oben und unten sind ein schmales Stück, bleiben stehen und flimmern nicht mehr beim Scrollen

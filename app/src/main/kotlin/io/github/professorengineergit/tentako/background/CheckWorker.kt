@@ -3,10 +3,10 @@ package io.github.professorengineergit.tentako.background
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import io.github.professorengineergit.tentako.core.GitHubException
 import io.github.professorengineergit.tentako.core.OfflineException
 import io.github.professorengineergit.tentako.core.Staleness
 import io.github.professorengineergit.tentako.data.AppGraph
-import io.github.professorengineergit.tentako.data.Outbox
 import io.github.professorengineergit.tentako.data.Session
 import java.io.IOException
 import java.time.LocalTime
@@ -66,9 +66,9 @@ internal object InboxCheck {
             throw e
         } catch (_: OfflineException) {
             return false
-        } catch (_: IOException) {
-            // incl. RateLimitException
-            return true
+        } catch (e: IOException) {
+            // GitHub's own trouble is over soon, the rate limit or a refusal is not
+            return (e as? GitHubException)?.code !in 500..599
         }
         if (loaded.stale != null) return loaded.stale != Staleness.OFFLINE
         // switched or signed out meanwhile, the answer may be another account's
@@ -77,9 +77,7 @@ internal object InboxCheck {
         state.pollIntervalSeconds = api.pollIntervalSeconds
 
         val settings = AppGraph.settings.value
-        val handled = AppGraph.outbox.state.value
-            .filter { it.kind == Outbox.Kind.DONE || it.kind == Outbox.Kind.READ }
-            .mapNotNullTo(HashSet()) { it.threadId }
+        val pending = AppGraph.outbox.state.value
         // written on every one, the active account may be another by the time it is tapped
         val items = if (login == null) loaded.value else loaded.value.map { it.copy(account = account) }
         val decision = NotificationRules.decide(
@@ -89,7 +87,7 @@ internal object InboxCheck {
             wanted = { NotificationRules.wanted(it, settings.notifyReasons, login, settings.notifyOwnRepos, settings.quietBots) },
             // no permission: only record, so granting it later doesn't flood
             firstCheck = state.firstCheck || !notifier.canPost(),
-            skip = { it.id in handled || AppGraph.snoozes.isSnoozed(it) },
+            skip = { NotificationRules.handled(it, pending) || AppGraph.snoozes.isSnoozed(it) },
         )
         val silent = NotificationRules.isQuiet(LocalTime.now().hour, settings.quietFrom, settings.quietUntil)
         decision.gone.forEach(notifier::cancel)

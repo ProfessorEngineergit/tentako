@@ -7,13 +7,19 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -26,10 +32,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.MotionLevel
@@ -108,17 +116,23 @@ private fun Jumps(far: Boolean, state: ScrollableState, modifier: Modifier, hidd
         scope.launch { if (settings.motion == MotionLevel.FULL) state.glide(if (toStart) -page else page) else leap(toStart) }
         Unit
     }
-    AnimatedVisibility(shown && !hidden && message == null, modifier.padding(16.dp), enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
-        Column {
-            JumpButton(RepoIcons.Up, R.string.to_top) { go(true) }
-            if (down) JumpButton(RepoIcons.Down, R.string.to_bottom) { go(false) }
+    AnimatedVisibility(shown && !hidden && message == null, modifier.padding(20.dp), enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
+        val colors = MaterialTheme.colorScheme
+        Surface(shape = FloatingActionButtonDefaults.smallShape, color = colors.secondaryContainer, shadowElevation = 6.dp) {
+            Column {
+                JumpButton(RepoIcons.Up, R.string.to_top) { go(true) }
+                if (down) {
+                    HorizontalDivider(Modifier.width(40.dp), color = colors.onSecondaryContainer.copy(alpha = 0.15f))
+                    JumpButton(RepoIcons.Down, R.string.to_bottom) { go(false) }
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun JumpButton(icon: ImageVector, label: Int, onClick: () -> Unit) =
-    SmallFloatingActionButton(onClick = onClick, containerColor = MaterialTheme.colorScheme.secondaryContainer) { Icon(icon, stringResource(label)) }
+    Box(Modifier.size(40.dp, 44.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) { Icon(icon, stringResource(label)) }
 
 /** speeds up on the way, so very long files don't take forever. A touch takes over, it has priority. [page] < 0 = up */
 private suspend fun ScrollableState.glide(page: Float) = scroll {
