@@ -388,11 +388,11 @@ private const val MIN_HEADINGS = 4
 fun androidx.compose.foundation.layout.BoxScope.PageButtons(scroll: androidx.compose.foundation.ScrollState) {
     val anchors = LocalAnchors.current
     var open by rememberSaveable { mutableStateOf(false) }
-    val shown by remember(anchors) { derivedStateOf { anchors != null && anchors.headings.size >= MIN_HEADINGS && anchors.reached() } }
-    Column(Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current), horizontalAlignment = Alignment.End) {
-        // comes and goes above, so the other one keeps its place
-        ToTop(scroll)
-        androidx.compose.animation.AnimatedVisibility(shown, Modifier.padding(start = 16.dp, end = 20.dp, bottom = 16.dp), enter = fadeIn(), exit = fadeOut()) {
+    val shown by remember(anchors) { derivedStateOf { anchors != null && scroll.maxValue > 0 && anchors.headings.size >= MIN_HEADINGS && anchors.reached() } }
+    Box(Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current), contentAlignment = Alignment.BottomEnd) {
+        // each has its own place, neither moves when the other comes or goes
+        ToTop(scroll, along = shown)
+        androidx.compose.animation.AnimatedVisibility(shown, Modifier.padding(start = 16.dp, end = 20.dp, bottom = jumpsHeight()), enter = fadeIn(), exit = fadeOut()) {
             SmallFloatingActionButton(onClick = { open = true }, containerColor = MaterialTheme.colorScheme.secondaryContainer) {
                 Icon(RepoIcons.Contents, stringResource(R.string.repos_on_this_page))
             }

@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.MotionLevel
@@ -46,11 +47,18 @@ import kotlinx.coroutines.launch
 
 private const val SHOW_AFTER = 1.5f
 
+/** what the two buttons take from the bottom, with the gap to whatever stands above them */
 @Composable
-fun ToTop(state: ScrollState, modifier: Modifier = Modifier) {
+fun jumpsHeight(): Dp = (if (LocalSettings.current.toTop) JUMP_HEIGHT * 2 + 9.dp else 0.dp) + 16.dp + LocalFabSpace.current
+
+private val JUMP_HEIGHT = 48.dp
+
+/** [along]: something above them is there, so they are too */
+@Composable
+fun ToTop(state: ScrollState, modifier: Modifier = Modifier, along: Boolean = false) {
     val far by remember(state) { derivedStateOf { state.viewportSize > 0 && state.value > state.viewportSize * SHOW_AFTER } }
     val below by remember(state) { derivedStateOf { state.viewportSize > 0 && state.value > 0 && state.maxValue - state.value > state.viewportSize * SHOW_AFTER } }
-    Jumps(far || below, state, modifier) { up -> state.scrollTo(if (up) 0 else state.maxValue) }
+    Jumps(far || below || along, state, modifier) { up -> state.scrollTo(if (up) 0 else state.maxValue) }
 }
 
 /**
@@ -132,7 +140,7 @@ private fun Jumps(far: Boolean, state: ScrollableState, modifier: Modifier, hidd
 
 @Composable
 private fun JumpButton(icon: ImageVector, label: Int, onClick: () -> Unit) =
-    Box(Modifier.size(40.dp, 48.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) { Icon(icon, stringResource(label)) }
+    Box(Modifier.size(40.dp, JUMP_HEIGHT).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) { Icon(icon, stringResource(label)) }
 
 /** speeds up on the way, so very long files don't take forever. A touch takes over, it has priority. [page] < 0 = up */
 private suspend fun ScrollableState.glide(page: Float) = scroll {

@@ -181,7 +181,7 @@ fun LabelsScreen(repository: String, main: MainViewModel) {
                                 }
                             }
                         }
-                        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current + if (writable) 72.dp else 0.dp))
+                        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
                     }
                 }
             }
@@ -309,7 +309,7 @@ fun MilestonesScreen(repository: String, main: MainViewModel) {
                                 )
                             }
                         }
-                        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current + if (writable) 72.dp else 0.dp))
+                        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
                     }
                 }
             }

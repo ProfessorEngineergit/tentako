@@ -1,17 +1,23 @@
 package io.github.professorengineergit.tentako.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -128,5 +134,36 @@ class ToTopTest {
         compose.runOnIdle { kotlinx.coroutines.runBlocking { list.scrollToItem(0) } }
         compose.waitForIdle()
         compose.onNode(hasContentDescription("Back to top")).assertDoesNotExist()
+    }
+
+    @Test fun theContentsButtonNeverMovesThem() {
+        val scroll = androidx.compose.foundation.ScrollState(0)
+        compose.setContent {
+            Box(Modifier.height(400.dp)) {
+                ProvideAnchors(scroll) {
+                    val anchors = LocalAnchors.current!!
+                    SideEffect { anchors.headings = List(6) { Heading("part $it", 2, "$it") } }
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                        Text("header", Modifier.height(1000.dp))
+                        repeat(6) { part -> Text("part $part", Modifier.height(500.dp).onGloballyPositioned { anchors.place("$part", it.positionInRoot().y) }) }
+                    }
+                    PageButtons(scroll)
+                }
+            }
+        }
+        fun top(name: String) = compose.onNode(hasContentDescription(name)).getUnclippedBoundsInRoot().top
+        fun to(y: Int) { compose.runOnIdle { kotlinx.coroutines.runBlocking { scroll.scrollTo(y) } }; compose.waitForIdle() }
+        to(50)
+        val before = top("Back to top")
+        compose.onNode(hasContentDescription("On this page")).assertDoesNotExist()
+        // headings report their place once a scroll is laid out, so the next one sees it
+        to(1200)
+        to(1210)
+        assertEquals(before, top("Back to top"))
+        val contents = compose.onNode(hasContentDescription("On this page")).getUnclippedBoundsInRoot()
+        assertTrue("$contents", contents.bottom <= before)
+        to(scroll.maxValue)
+        assertEquals(before, top("Back to top"))
+        assertEquals(contents.top, top("On this page"))
     }
 }
