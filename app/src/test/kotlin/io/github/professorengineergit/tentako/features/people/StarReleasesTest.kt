@@ -46,6 +46,6 @@ class StarReleasesTest {
     @Test fun titleNamesTheVersionOnce() {
         assertEquals("v1.2", releaseTitle(release("a/a", "v1.2", 0)))
         assertEquals("Ink 1.2", releaseTitle(release("a/a", "v1.2", 0, "Ink 1.2")))
-        assertEquals("Calmer swipes · v1.2", releaseTitle(release("a/a", "v1.2", 0, "Calmer swipes")))
+        assertEquals("Softer swipes · v1.2", releaseTitle(release("a/a", "v1.2", 0, "Softer swipes")))
     }
 }
