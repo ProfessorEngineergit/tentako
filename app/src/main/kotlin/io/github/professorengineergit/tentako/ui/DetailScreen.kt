@@ -205,7 +205,7 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
             )
         },
         // low windows keep their height for the text
-        bottomBar = { if (thread != null && !low) CommentBar(model, block, guest) { if (guest) main.leaveGuest() else { focus = false; composing = true } } },
+        bottomBar = { MeasuredBar { if (thread != null && !low) CommentBar(model, block, guest) { if (guest) main.leaveGuest() else { focus = false; composing = true } } } },
         floatingActionButton = {
             if (thread != null && low && block == null && !guest) FloatingActionButton(onClick = { focus = false; composing = true }) {
                 Icon(Icons.Outlined.Edit, stringResource(R.string.write_comment))

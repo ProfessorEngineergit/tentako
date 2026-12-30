@@ -1,5 +1,9 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.statusBars
@@ -65,6 +69,16 @@ val LocalDepth = compositionLocalOf { 0 }
 
 @Composable
 fun depthOf(main: MainViewModel): Int = LocalDepth.current.takeIf { it > 0 } ?: main.stack.size
+
+/** heights of the bars at the bottom of the open screens, messages stay above them */
+internal val bottomBars = mutableStateMapOf<Any, Int>()
+
+@Composable
+fun MeasuredBar(content: @Composable () -> Unit) {
+    val key = remember { Any() }
+    DisposableEffect(key) { onDispose { bottomBars.remove(key) } }
+    Box(Modifier.onSizeChanged { bottomBars[key] = it.height }) { content() }
+}
 
 /** what the system bar or a bottom bar covers at the end of the screen */
 val LocalCoveredEnd = compositionLocalOf { 0.dp }
@@ -177,7 +191,7 @@ fun ScreenScaffold(
             )
         },
         floatingActionButton = floatingActionButton,
-        bottomBar = bottomBar,
+        bottomBar = { MeasuredBar(bottomBar) },
     ) { padding ->
         BehindBars(padding) {
             Box {

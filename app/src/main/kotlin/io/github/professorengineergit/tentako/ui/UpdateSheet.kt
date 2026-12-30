@@ -54,7 +54,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -158,21 +157,17 @@ fun UpdateSheet(shows: Boolean, screen: Any?) {
                         )
                         TextButton(onClick = { Updates.cancel(context) }) { Text(stringResource(R.string.cancel)) }
                     }
-                    var slow by remember { mutableStateOf(false) }
-                    LaunchedEffect(d.done) { slow = false; delay(20_000); slow = true }
-                    if (slow) ByHand(R.string.update_slow, available)
+                    InBrowser(available) { Updates.cancel(context) }
                 }
                 else -> {
                     if (d is Updates.Download.Failed) {
-                        ByHand(
-                            when (d.why) {
-                                Updates.Why.CONNECTION -> R.string.update_failed
-                                Updates.Why.SPACE -> R.string.update_failed_space
-                                Updates.Why.DAMAGED -> R.string.update_failed_damaged
-                                Updates.Why.INSTALLER -> R.string.update_failed_installer
-                            },
-                            available, MaterialTheme.colorScheme.error,
-                        )
+                        val why = when (d.why) {
+                            Updates.Why.CONNECTION -> R.string.update_failed
+                            Updates.Why.SPACE -> R.string.update_failed_space
+                            Updates.Why.DAMAGED -> R.string.update_failed_damaged
+                            Updates.Why.INSTALLER -> R.string.update_failed_installer
+                        }
+                        Text(stringResource(why), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                     }
                     val low = LocalWindowShape.current.low
                     val install = @Composable { modifier: Modifier ->
@@ -182,6 +177,7 @@ fun UpdateSheet(shows: Boolean, screen: Any?) {
                         }, modifier = modifier) { Text(stringResource(R.string.update_install)) }
                     }
                     if (!low) install(Modifier.fillMaxWidth())
+                    InBrowser(available)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (low) Arrangement.spacedBy(8.dp) else Arrangement.SpaceBetween) {
                         TextButton(onClick = { Updates.skip(context) }) { Text(stringResource(R.string.update_skip)) }
                         TextButton(onClick = { Updates.later(context) }) { Text(stringResource(R.string.update_later)) }
@@ -247,13 +243,10 @@ internal fun BottomLayer(shows: Boolean, close: () -> Unit, screen: Any? = null,
     }
 }
 
-/** the way around a download that doesn't work */
+/** the same file, for connections on which the browser is faster */
 @Composable
-private fun ByHand(text: Int, offer: Updates.Available, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+private fun InBrowser(offer: Updates.Available, before: () -> Unit = {}) {
     val context = LocalContext.current
     val toolbar = MaterialTheme.colorScheme.surface.toArgb()
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Text(stringResource(text), Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = { openWeb(context, offer.release.webUrl, toolbar, toolbar) }) { Text(stringResource(R.string.open_github)) }
-    }
+    TextButton(onClick = { before(); openWeb(context, offer.apk, toolbar, toolbar) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.update_browser)) }
 }
