@@ -16,6 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * The second way to a check. A phone that lies around puts WorkManager's off for hours, an alarm of this kind still goes
  * off and may use the network for a moment. Whichever comes first, the other finds it is too soon.
+ * Also right after a restart or an update, both can take the alarm away.
  */
 class CheckAlarm : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

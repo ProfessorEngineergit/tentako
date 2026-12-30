@@ -1,0 +1,2 @@
+– Notifications: a stuck "read" no longer keeps a thread silent, and Tentako checks right after a restart or an update
+– The buttons to the top and bottom are one slim piece, stay in place and no longer flicker while scrolling

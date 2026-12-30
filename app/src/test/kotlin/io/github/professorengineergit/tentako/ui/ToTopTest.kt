@@ -110,4 +110,23 @@ class ToTopTest {
         compose.waitForIdle()
         compose.onAllNodes(hasContentDescription("Jump to the end")).assertCountEquals(2)
     }
+
+    @Test fun onceThereTheyStayUntilTheStart() {
+        val list = LazyListState()
+        compose.setContent {
+            Box(Modifier.height(200.dp)) {
+                LazyColumn(state = list) { items(13) { Text("row $it", Modifier.height(50.dp)) } }
+                ToTop(list)
+            }
+        }
+        for (row in listOf(1, 4, 5, 9, 5, 1)) {
+            compose.runOnIdle { kotlinx.coroutines.runBlocking { list.scrollToItem(row) } }
+            compose.waitForIdle()
+            compose.onNode(hasContentDescription("Back to top")).assertIsDisplayed()
+            compose.onNode(hasContentDescription("Jump to the end")).assertIsDisplayed()
+        }
+        compose.runOnIdle { kotlinx.coroutines.runBlocking { list.scrollToItem(0) } }
+        compose.waitForIdle()
+        compose.onNode(hasContentDescription("Back to top")).assertDoesNotExist()
+    }
 }

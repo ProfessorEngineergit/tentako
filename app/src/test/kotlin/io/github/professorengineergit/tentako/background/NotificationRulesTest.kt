@@ -162,4 +162,19 @@ class NotificationRulesTest {
         assertEquals("$web/octo/repo/pull/7", NotificationRules.link(item("1"), web))
         assertEquals("$web/octo/repo", NotificationRules.link(item("1", kind = SubjectKind.RELEASE, number = null), web))
     }
+
+    @Test fun onlyAMarkOnItsWayKeepsAThreadQuiet() {
+        val item = io.github.professorengineergit.tentako.core.GitHubApi.parseNotifications(
+            """[{"id":"7","unread":true,"reason":"comment","updated_at":"2026-12-30T14:00:00Z","last_read_at":null,
+            "subject":{"title":"Talk","url":null,"latest_comment_url":null,"type":"Issue"},"repository":{"full_name":"o/r","html_url":"https://github.com/o/r"}}]""",
+        ).single()
+        val mark = io.github.professorengineergit.tentako.data.Outbox.Pending(
+            "a", io.github.professorengineergit.tentako.data.Outbox.Kind.READ, threadId = "7", createdAt = item.updatedAt + 1, notBefore = 0,
+        )
+        assertTrue(NotificationRules.handled(item, listOf(mark)))
+        assertFalse(NotificationRules.handled(item, listOf(mark.copy(threadId = "8"))))
+        // somebody wrote again after it was read
+        assertFalse(NotificationRules.handled(item, listOf(mark.copy(createdAt = item.updatedAt - 1))))
+        assertFalse(NotificationRules.handled(item, listOf(mark.copy(error = "refused"))))
+    }
 }

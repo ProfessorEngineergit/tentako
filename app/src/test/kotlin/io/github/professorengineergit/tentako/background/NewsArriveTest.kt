@@ -42,6 +42,7 @@ class NewsArriveTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val before = mapOf("session" to AppGraph.session, "api" to AppGraph.api)
     @Volatile private var inbox: String? = "[]"
+    @Volatile private var code = 200
 
     private fun put(name: String, value: Any) = AppGraph::class.java.getDeclaredField(name).apply { isAccessible = true }.set(AppGraph, value)
 
@@ -66,7 +67,7 @@ class NewsArriveTest {
         put("session", session)
         val http = Http.client(null, AppGraph.limits).newBuilder().addInterceptor { chain ->
             val body = inbox ?: throw IOException("no way out")
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("OK")
                 .body((if (chain.request().url.encodedPath == "/notifications") body else "{}").toResponseBody("application/json".toMediaType())).build()
         }.build()
         put("api", GitHubApi({ "test" }, http, null))
@@ -128,6 +129,21 @@ class NewsArriveTest {
         assertTrue(done.hides(item))
         assertEquals(emptyList<Any>(), done.unsettled(listOf(item), emptySet()))
         assertEquals(false, done.hides(item))
+    }
+
+    @Test fun `an update of the app checks right away`() {
+        check()
+        BackgroundState(context, "ann").lastCheck = 0
+        inbox = "[${thread(1, System.currentTimeMillis())}]"
+        context.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_MY_PACKAGE_REPLACED).setPackage(context.packageName))
+        waitFor { shown() == listOf("1") }
+    }
+
+    @Test fun `trouble at GitHub is worth another try, a refusal is not`() {
+        code = 502
+        assertEquals(Result.retry(), check())
+        code = 403
+        assertEquals(Result.success(), check())
     }
 
     @Test fun `without an answer it tries again, but not forever`() {

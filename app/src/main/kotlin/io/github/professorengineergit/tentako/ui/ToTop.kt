@@ -7,26 +7,37 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.MotionLevel
@@ -39,7 +50,7 @@ private const val SHOW_AFTER = 1.5f
 fun ToTop(state: ScrollState, modifier: Modifier = Modifier) {
     val far by remember(state) { derivedStateOf { state.viewportSize > 0 && state.value > state.viewportSize * SHOW_AFTER } }
     val below by remember(state) { derivedStateOf { state.viewportSize > 0 && state.value > 0 && state.maxValue - state.value > state.viewportSize * SHOW_AFTER } }
-    Jumps(far, below, state, modifier) { up -> state.scrollTo(if (up) 0 else state.maxValue) }
+    Jumps(far || below, state, modifier) { up -> state.scrollTo(if (up) 0 else state.maxValue) }
 }
 
 /**
@@ -67,7 +78,7 @@ fun ToTop(state: LazyListState, modifier: Modifier = Modifier, hidden: Boolean =
                 farUp(last.index, last.offset + last.size - info.viewportEndOffset, info.totalItemsCount, sizes, shown.sumOf { it.size } / shown.size, info.viewportSize.height * SHOW_AFTER)
         }
     }
-    Jumps(far && !hidden, below && down && !hidden, state, modifier) { up ->
+    Jumps(far || below && down, state, modifier, hidden, down) { up ->
         if (up) state.scrollToItem(0) else {
             state.scrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
             // the last one can be longer than the screen
@@ -85,11 +96,17 @@ fun KeepTop(state: LazyListState, content: Any?) {
     if (Snapshot.withoutReadObservation { !state.canScrollBackward }) state.requestScrollToItem(0)
 }
 
-/** both or none, so neither ever moves. Touching the page on the way stops it right there */
+/**
+ * Two buttons that stay put. [far] changes with every bar that slides away and is false in the middle of a shorter page, so once
+ * they are there they stay until the page is back at its start. Touching the page on the way stops it right there
+ */
 @Composable
-private fun Jumps(up: Boolean, down: Boolean, state: ScrollableState, modifier: Modifier, jump: suspend (up: Boolean) -> Unit) {
+private fun Jumps(far: Boolean, state: ScrollableState, modifier: Modifier, hidden: Boolean = false, down: Boolean = true, jump: suspend (up: Boolean) -> Unit) {
     val settings = LocalSettings.current
     if (!settings.toTop) return
+    val isFar by rememberUpdatedState(far)
+    var shown by remember(state) { mutableStateOf(false) }
+    LaunchedEffect(state) { snapshotFlow { isFar to state.canScrollBackward }.collect { (now, moved) -> shown = now || shown && moved } }
     val scope = rememberCoroutineScope()
     val page = LocalWindowInfo.current.containerSize.height.toFloat()
     val leap by rememberUpdatedState(jump)
@@ -99,15 +116,23 @@ private fun Jumps(up: Boolean, down: Boolean, state: ScrollableState, modifier: 
         scope.launch { if (settings.motion == MotionLevel.FULL) state.glide(if (toStart) -page else page) else leap(toStart) }
         Unit
     }
-    AnimatedVisibility((up || down) && message == null, modifier.padding(16.dp), enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, shadowElevation = 6.dp) {
+    AnimatedVisibility(shown && !hidden && message == null, modifier.padding(20.dp), enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
+        val colors = MaterialTheme.colorScheme
+        Surface(shape = FloatingActionButtonDefaults.smallShape, color = colors.secondaryContainer, shadowElevation = 6.dp) {
             Column {
-                IconButton(onClick = { go(true) }) { Icon(RepoIcons.Up, stringResource(R.string.to_top)) }
-                IconButton(onClick = { go(false) }) { Icon(RepoIcons.Down, stringResource(R.string.to_bottom)) }
+                JumpButton(RepoIcons.Up, R.string.to_top) { go(true) }
+                if (down) {
+                    HorizontalDivider(Modifier.width(40.dp), color = colors.onSecondaryContainer.copy(alpha = 0.15f))
+                    JumpButton(RepoIcons.Down, R.string.to_bottom) { go(false) }
+                }
             }
         }
     }
 }
+
+@Composable
+private fun JumpButton(icon: ImageVector, label: Int, onClick: () -> Unit) =
+    Box(Modifier.size(40.dp, 44.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) { Icon(icon, stringResource(label)) }
 
 /** speeds up on the way, so very long files don't take forever. A touch takes over, it has priority. [page] < 0 = up */
 private suspend fun ScrollableState.glide(page: Float) = scroll {
