@@ -23,7 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -222,7 +221,7 @@ internal fun <T> SearchHubScreen(
         shownTab = state.tab
     }
     LaunchedEffect(items) { if (result != null) selection.retain(items.map { it.key }.toSet()) }
-    Scaffold(
+    PageScaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             if (selection.active) SelectionBar(selection, all = { items.map { it.key } }) {

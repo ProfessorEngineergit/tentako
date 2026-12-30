@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Density
 import io.github.professorengineergit.tentako.data.shell
 import io.github.professorengineergit.tentako.data.shownTabs
@@ -310,6 +311,7 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
     val festive = winter().festive
     val powder = remember { PowderState() }
     val drift = remember { SnowDrift() }
+    val backdrop = rememberBackdrop(festive)
     val content = @Composable {
         Scaffold(
             contentWindowInsets = WindowInsets(0),
@@ -353,14 +355,13 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
         }
     }
     val frame = @Composable {
-        Box((if (WinterEffect.TOUCH in winter) Modifier.powder(powder) else Modifier).then(if (WinterEffect.DRIFT in winter && settings.motion != MotionLevel.OFF) Modifier.brushes(drift) else Modifier)) {
-            Box(if (NewYearShow.playing) Modifier.background(FlightSky).graphicsLayer { scaleX = NewYearShow.arrival; scaleY = NewYearShow.arrival } else Modifier) { content() }
+        Box((if (WinterEffect.TOUCH in winter) Modifier.powder(powder) else Modifier).then(if (WinterEffect.DRIFT in winter && settings.motion != MotionLevel.OFF) Modifier.brushes(drift) else Modifier).onSizeChanged { backdrop?.area = it }) {
+            Box(if (NewYearShow.playing) Modifier.background(FlightSky).graphicsLayer { scaleX = NewYearShow.arrival; scaleY = NewYearShow.arrival } else Modifier) { CompositionLocalProvider(LocalBackdrop provides backdrop) { content() } }
             val snowing = !NewYearShow.playing
             if (!festive && WinterEffect.FROST in winter) Frost(Modifier.matchParentSize())
-            if (snowing && festive) Fireworks(Modifier.matchParentSize())
-            if (snowing && WinterEffect.AIR in winter) Snowfall(Modifier.matchParentSize(), count = 62, alpha = 0.8f, fade = 1f)
+            if (snowing && !festive && WinterEffect.AIR in winter) Snowfall(Modifier.matchParentSize(), count = 62, alpha = 0.8f, fade = 1f)
             if (WinterEffect.TOUCH in winter) PowderLayer(powder, Modifier.matchParentSize())
-            if (WinterEffect.MERGE in winter) SnowBurstLayer(Modifier.matchParentSize())
+            if (WinterEffect.MERGE in winter) SnowBurstLayer(Modifier.matchParentSize(), backdrop)
             NewYear(Modifier.matchParentSize())
         }
     }

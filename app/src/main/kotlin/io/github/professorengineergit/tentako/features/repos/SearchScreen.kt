@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.PageScaffold
 import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.ui.threadTitle
 import io.github.professorengineergit.tentako.features.issues.IssueActions
@@ -18,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.ViewModel
@@ -148,7 +148,7 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
         ReposHistory.addSearch(kind, text)
     }
 
-    Scaffold(
+    PageScaffold(
         topBar = {
             // grows with the font, unlike a top bar
             Row(

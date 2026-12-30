@@ -297,6 +297,6 @@ fun LabelChip(name: String, hex: String, modifier: Modifier = Modifier) {
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
         text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
+        modifier = modifier.fillMaxWidth().ground(MaterialTheme.colorScheme.surface).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
     )
 }

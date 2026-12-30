@@ -1,10 +1,24 @@
 package io.github.professorengineergit.tentako.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.Stable
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -76,26 +90,75 @@ private val NightHues = Gold.take(2) + Dawn.drop(2)
 /** the pale ones would vanish on a light screen */
 private val DayHues = listOf(Color(0xFFD97706), Color(0xFFE11D48), Color(0xFF7C3AED), Color(0xFF2563EB), Color(0xFFC2410C))
 
-/** over the whole app: a small one near the top when it opens, then about every half minute */
+/** what goes on behind the pages of the app. All of them show a part of the same sky, so it goes on from pane to pane */
+@Stable
+internal class Backdrop {
+    val sky = Sky()
+    val clock = SnowClock()
+    var area by mutableStateOf(IntSize.Zero)
+}
+
+/** null while there is nothing behind the pages */
+internal val LocalBackdrop = compositionLocalOf<Backdrop?> { null }
+
+/** a small firework near the top when the app opens, then one about every half minute */
 @Composable
-internal fun Fireworks(modifier: Modifier = Modifier) {
+internal fun rememberBackdrop(on: Boolean): Backdrop? {
     val level = LocalSettings.current.motion
-    if (level == MotionLevel.OFF) return
-    val sky = remember { Sky() }
-    val night = onDark()
-    var frame by remember { mutableLongStateOf(0L) }
+    if (!on || level == MotionLevel.OFF) return null
+    val backdrop = remember { Backdrop() }
     LaunchedEffect(level) {
         var last = 0L
         while (true) withFrameNanos { now ->
-            sky.step(if (last == 0L) 0f else min(0.05f, (now - last) / 1e9f), if (level == MotionLevel.FULL) 30f else 60f, low = 0.24f, reach = 0.6f)
+            if (last == 0L) last = now
+            if (now - last < 15_000_000L) return@withFrameNanos
+            val dt = min(0.05f, (now - last) / 1e9f)
             last = now
-            frame = now
+            backdrop.sky.step(dt, if (level == MotionLevel.FULL) 30f else 60f, low = 0.24f, reach = 0.6f)
+            backdrop.clock.time += dt
         }
     }
-    Canvas(modifier) {
-        frame
-        sky.draw(this, night, 0.42f)
+    return backdrop
+}
+
+/** the colour of the page with whatever is up in the sky, for everything that would cover it with a plain colour */
+@Composable
+internal fun Modifier.ground(color: Color = MaterialTheme.colorScheme.background): Modifier {
+    val backdrop = LocalBackdrop.current ?: return background(color)
+    val night = onDark()
+    val sparks = sparks()
+    val count = flakes(62)
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    return onGloballyPositioned { origin = it.positionInWindow() }.drawBehind {
+        drawRect(color)
+        val time = backdrop.clock.time
+        val area = backdrop.area.toSize()
+        if (area.isEmpty()) return@drawBehind
+        clipRect {
+            withTransform({ translate(-origin.x, -origin.y); inset(0f, 0f, size.width - area.width, size.height - area.height) }) {
+                snow(time, count, Color.White, 0.8f, fade = 1f, sparks = sparks)
+                backdrop.sky.draw(this, night, 0.7f)
+            }
+        }
     }
+}
+
+/** a Scaffold that lets the sky behind it through */
+@Composable
+internal fun PageScaffold(
+    modifier: Modifier = Modifier,
+    topBar: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
+    floatingActionButton: @Composable () -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit,
+) = Box(propagateMinConstraints = true) {
+    val open = LocalBackdrop.current != null
+    // a layer of its own, or the whole page would be drawn again with every picture
+    Box(Modifier.matchParentSize().graphicsLayer().then(if (open) Modifier.ground() else Modifier))
+    Scaffold(
+        modifier, topBar, bottomBar, floatingActionButton = floatingActionButton,
+        containerColor = if (open) Color.Transparent else MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground, content = content,
+    )
 }
 
 /** three from one place, a moment apart */

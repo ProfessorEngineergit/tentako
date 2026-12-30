@@ -78,6 +78,9 @@ class NewYearScreenshotTest {
             settle(20)
             scenario.onActivity { SnowBurst.fire(Offset(it.window.decorView.width / 2f, it.window.decorView.height * 0.45f)) }
             settle(9); picture("merge")
+            root.performTouchInput { down(bottomCenter * 0.8f); repeat(8) { moveBy(Offset(0f, -height / 40f)) } }
+            settle(3); picture("scrolled")
+            root.performTouchInput { up() }
             settle(40)
             open { it.navigate(Route.Screen("people", listOf("stats"))) }
             settle(30); picture("stats")
