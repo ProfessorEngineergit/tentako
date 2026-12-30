@@ -1,0 +1,4 @@
+– Meldungen erscheinen jetzt immer unten, über der Kommentarleiste
+– Im Update-Fenster gibt es „Im Browser laden“, falls das bei dir schneller geht
+
+Danke an PumpkinJui und lone-blank!

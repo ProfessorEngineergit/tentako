@@ -324,7 +324,7 @@
     <string name="update_connecting">Đang kết nối…</string>
     <string name="update_waiting">Đang chờ mạng…</string>
     <string name="update_progress">%1$d%% · %2$s / %3$s</string>
-    <string name="update_slow">Quá trình này hơi lâu. Bạn cũng có thể tải APK từ GitHub.</string>
+    <string name="update_browser">Tải xuống bằng trình duyệt</string>
     <string name="update_goes_on">Bản cập nhật vẫn đang tải. Bạn có thể xem trong Cài đặt, mục Cập nhật</string>
     <string name="update_failed_space">Tải xuống không thành công. Điện thoại không đủ dung lượng</string>
     <string name="update_failed_damaged">Tệp tải về bị hỏng và đã bị xóa. Hãy thử lại</string>

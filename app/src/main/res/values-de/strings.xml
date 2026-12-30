@@ -330,7 +330,7 @@
     <string name="update_connecting">Verbinde…</string>
     <string name="update_waiting">Wartet auf Internet…</string>
     <string name="update_progress">%1$d %% · %2$s von %3$s</string>
-    <string name="update_slow">Das dauert gerade lange. Du kannst die APK auch auf GitHub laden.</string>
+    <string name="update_browser">Im Browser laden</string>
     <string name="update_goes_on">Das Update lädt weiter. Du findest es in den Einstellungen unter Updates</string>
     <string name="update_failed_space">Download fehlgeschlagen. Auf deinem Handy ist zu wenig Platz</string>
     <string name="update_failed_damaged">Der Download kam beschädigt an und wurde gelöscht. Versuch es noch einmal</string>

@@ -1,0 +1,4 @@
+– Messages always appear at the bottom now, above the comment bar
+– The update window has "Download in browser", for connections on which that is faster
+
+Thanks to PumpkinJui and lone-blank!
