@@ -1,0 +1,1 @@
+– The buttons to the top and bottom look like before, stay in place and no longer flicker while scrolling

@@ -1,0 +1,1 @@
+– Die Knöpfe nach oben und unten sehen wieder aus wie vorher, bleiben stehen und flimmern nicht mehr beim Scrollen
