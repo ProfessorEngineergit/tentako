@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.core.SubjectKind
 import io.github.professorengineergit.tentako.background.checkNow
 import io.github.professorengineergit.tentako.background.BackgroundSync
 import io.github.professorengineergit.tentako.widget.Widgets
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class InboxFilter(@StringRes val label: Int, val primary: Boolean) {
     ALL(R.string.filter_all, true),
@@ -81,6 +83,10 @@ data class InboxState(
     fun entryOf(repository: String, number: Int): Notification? =
         listed.firstOrNull { it.account == null && it.number == number && it.repository.equals(repository, ignoreCase = true) }
 
+    fun discussionOf(repository: String, number: Int, title: String): Notification? = listed.firstOrNull {
+        it.account == null && it.kind == SubjectKind.DISCUSSION && it.repository.equals(repository, ignoreCase = true) && (it.number == number || it.number == null && it.title.trim() == title.trim())
+    }
+
     fun isSnoozed(item: Notification): Boolean = item.id in snoozed
 }
 
@@ -93,6 +99,19 @@ internal fun Map<String, Long>.covers(item: Notification): Boolean = this[item.i
 /** later pages can repeat a thread when something new came in between */
 internal fun mergeInbox(own: List<Notification>, others: Collection<List<Notification>>): List<Notification> =
     (own + others.flatten()).distinctBy { it.id }.sortedByDescending { it.updatedAt }
+
+/** What is read doesn't wait for anyone any more. Months old mentions stayed on top of today's answers, so it goes below, by time */
+internal fun byNeed(items: List<Notification>, login: String?): List<Section> {
+    val (unread, read) = items.partition { it.unread }
+    val tiers = unread.groupBy { Importance.tier(it, login) }
+    return listOf(
+        Section(R.string.section_needs_you, null, tiers[Importance.Tier.NEEDS_YOU].orEmpty()),
+        Section(R.string.section_yours, null, tiers[Importance.Tier.YOURS].orEmpty()),
+        // bots last within the rest
+        Section(R.string.section_rest, null, tiers[Importance.Tier.REST].orEmpty().sortedBy { Importance.isBot(it) }),
+        Section(R.string.section_read, null, read),
+    )
+}
 
 class InboxViewModel : ViewModel() {
     private val graph = AppGraph
@@ -118,6 +137,7 @@ class InboxViewModel : ViewModel() {
     // goes up when a snooze runs out
     private val woken = MutableStateFlow(0)
     private var job: Job? = null
+    private var askedAt = 0L
 
     val state: StateFlow<InboxState> = combine(
         local, graph.outbox.state, combine(graph.snoozes.state, woken) { untils, _ -> untils }, graph.settings.state, graph.doneThreads.state,
@@ -146,17 +166,7 @@ class InboxViewModel : ViewModel() {
         val sections = when (settings.grouping) {
             Grouping.NONE -> listOf(Section(null, null, shown))
             Grouping.REPOSITORY -> shown.groupBy { it.repository }.map { (repo, items) -> Section(null, repo, items) }
-            Grouping.NEEDS_YOU -> {
-                val login = graph.session.login
-                val tiers = shown.groupBy { Importance.tier(it, login) }
-                // bots last within the rest
-                val rest = tiers[Importance.Tier.REST].orEmpty().sortedBy { Importance.isBot(it) }
-                listOfNotNull(
-                    tiers[Importance.Tier.NEEDS_YOU]?.let { Section(R.string.section_needs_you, null, it) },
-                    tiers[Importance.Tier.YOURS]?.let { Section(R.string.section_yours, null, it) },
-                    rest.takeIf { it.isNotEmpty() }?.let { Section(R.string.section_rest, null, it) },
-                )
-            }
+            Grouping.NEEDS_YOU -> byNeed(shown, graph.session.login)
         }.filter { it.items.isNotEmpty() }
         InboxState(
             sections = sections,
@@ -226,7 +236,8 @@ class InboxViewModel : ViewModel() {
 
     /** while the app is open: ask as often as GitHub allows, nothing on screen moves unless something is new */
     fun poll() {
-        val at = local.value.own?.fetchedAt ?: return
+        // nothing yet: the first load failed, so try again
+        val at = local.value.own?.fetchedAt ?: askedAt
         if (job?.isActive == true || System.currentTimeMillis() - at < pollMs) return
         load(refresh = true, quiet = true)
     }
@@ -238,6 +249,7 @@ class InboxViewModel : ViewModel() {
         if (graph.session.state.value == Session.Kind.SIGNED_OUT) return
         if (!refresh && job?.isActive == true) return
         job?.cancel()
+        askedAt = System.currentTimeMillis()
         val before = local.value.items
         if (!quiet) local.update { it.copy(loading = true, problem = null) }
         job = viewModelScope.launch {
@@ -272,7 +284,7 @@ class InboxViewModel : ViewModel() {
                         local.update { it.copy(own = newer(it.own, own), others = it.others.filterKeys(others::contains), missing = it.missing.filter(others::contains), read = it.read - confirmedRead) }
                     }
                 }
-                local.update { it.copy(loading = false) }
+                local.update { it.copy(loading = false, problem = null) }
                 val l = local.value
                 // an entry that is missing only tells something when the lists are whole
                 val whole = l.missing.isEmpty() && l.old.isEmpty() && graph.session.accounts.value.count { it != Session.UNKNOWN } <= others.size + 1 &&
@@ -282,13 +294,14 @@ class InboxViewModel : ViewModel() {
                     l.others.forEach { (account, items) -> if (account !in l.missing && account !in l.old && items.size < LIST_LIMIT) add(account) }
                 }
                 graph.snoozes.prune(l.items, complete)
+                doneForGood(l.items.filter { (it.account ?: graph.session.account) in complete })
                 if (l.own?.stale == null) {
                     shade(whole, complete)
                     Widgets.onInboxLoaded()
                 }
                 if (!quiet || l.items != before) states(l)
                 // the check knows what is worth a notification and what was announced already
-                if (quiet && graph.settings.value.backgroundMinutes > 0 && Arrivals.any(before, l.items)) BackgroundSync.checkNow(graph.context)
+                if (graph.settings.value.backgroundMinutes > 0 && Arrivals.any(before, l.items)) BackgroundSync.checkNow(graph.context, releases = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -297,11 +310,18 @@ class InboxViewModel : ViewModel() {
         }
     }
 
+    /** marked as done here, but GitHub doesn't know */
+    private fun doneForGood(items: List<Notification>) {
+        val waiting = graph.outbox.state.value.filter { it.kind == Outbox.Kind.DONE }.mapNotNullTo(HashSet()) { it.threadId }
+        val again = graph.doneThreads.unsettled(items, waiting)
+        if (again.isNotEmpty()) graph.outbox.together { again.forEach { graph.outbox.add(Outbox.Kind.DONE, 0, threadId = it.id, account = it.account) } }
+    }
+
     private suspend fun fetch(refresh: Boolean): Loaded<List<Notification>> {
         // what waits goes first, or the answer is older than what is on screen. The saved list needs no waiting.
         // sending belongs to the app, not to this screen: leaving must never cut a send in half
         val asking = currentCoroutineContext()[SavedOnly] == null
-        if (asking && graph.outbox.state.value.any { it.error == null }) graph.scope.launch { graph.outbox.flush() }.join()
+        if (asking && graph.outbox.state.value.any { it.error == null }) withTimeoutOrNull(10_000) { graph.scope.launch { graph.outbox.flush() }.join() }
         return graph.api.notifications(includeRead = true, refresh = refresh)
     }
 

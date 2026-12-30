@@ -1,5 +1,12 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.PageScaffold
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
+import io.github.professorengineergit.tentako.ui.threadTitle
+import io.github.professorengineergit.tentako.features.issues.IssueActions
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import androidx.compose.runtime.rememberCoroutineScope
 import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -12,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.ViewModel
@@ -118,6 +124,8 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
     val focus = LocalFocusManager.current
     val field = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (waiting) runCatching { field.requestFocus() } }
+    val coroutines = rememberCoroutineScope()
+    var jump by remember { mutableStateOf<Job?>(null) }
     fun type(next: String) { typed = TextFieldValue(next, TextRange(next.length)) }
     fun search(kind: SearchScope = scope) {
         val next = typed.text.trim()
@@ -125,6 +133,12 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
             focus.clearFocus()
             type(text)
             return main.openLink(url, here = true)
+        }
+        SearchQuery.reference(next)?.let { (repository, number) ->
+            focus.clearFocus()
+            jump?.cancel()
+            jump = coroutines.launch { if (IssueActions.open(repository, number, main)) type(text) }
+            return
         }
         if (next.isNotEmpty()) text = next
         scope = kind
@@ -134,7 +148,7 @@ fun SearchScreen(page: RepoPage.Search, main: MainViewModel) {
         ReposHistory.addSearch(kind, text)
     }
 
-    Scaffold(
+    PageScaffold(
         topBar = {
             // grows with the font, unlike a top bar
             Row(
@@ -252,7 +266,7 @@ fun IssueRow(item: WorkItem, showRepository: Boolean = true, onClick: () -> Unit
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(if (showRepository) "${item.repository} #${item.number}" else "#${item.number}", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(threadTitle(item.title), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             FactRow {
                 NameAndDate(item.author, timeText(item.updatedAt))
                 if (item.comments > 0) Text(pluralStringResource(R.plurals.repos_comments, item.comments, item.comments), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
@@ -366,7 +380,7 @@ private fun SearchCommitRow(hit: SearchHit.Commit, onClick: () -> Unit) {
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(hit.repo, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(c.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(Emoji.replace(c.title), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (largeText()) ShortSha(c.sha)
             NameAndDate(c.authorLogin ?: c.authorName, timeText(c.date))
         }

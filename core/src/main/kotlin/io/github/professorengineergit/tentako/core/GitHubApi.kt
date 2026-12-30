@@ -98,8 +98,9 @@ class GitHubApi(
 
     private class Page(val body: String, val receivedAt: Long, val stale: Staleness?, val headers: Headers)
 
+    /** without is_done GitHub lists the done ones as read */
     suspend fun notifications(includeRead: Boolean, refresh: Boolean = false, maxPages: Int = 3): Loaded<List<Notification>> {
-        val pages = pages("$api/notifications?all=$includeRead&per_page=50", refresh, maxPages, JSON)
+        val pages = pages("$api/notifications?all=$includeRead&is_done=false&per_page=50", refresh, maxPages, JSON)
         pages.first().headers["X-Poll-Interval"]?.toIntOrNull()?.let { pollIntervalSeconds = it }
         val base = api
         return withContext(Dispatchers.Default) {
@@ -398,7 +399,8 @@ class GitHubApi(
     private suspend fun send(builder: Request.Builder) {
         val request = builder.header("Accept", JSON).build()
         client.newCall(request).executeAsync().use { response ->
-            if (!response.isSuccessful) throw failure(response, withContext(Dispatchers.IO) { response.body.string() })
+            // 304: it was like that already
+            if (!response.isSuccessful && response.code != 304) throw failure(response, withContext(Dispatchers.IO) { response.body.string() })
             Writes.note(request.url.encodedPath)
         }
     }

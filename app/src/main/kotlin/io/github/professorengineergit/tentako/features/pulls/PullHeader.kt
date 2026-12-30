@@ -149,7 +149,7 @@ fun PullHeader(thread: Thread, main: MainViewModel) {
         SHEET_MERGE -> MergeSheet(model, state, onDismiss = { sheet = null })
         SHEET_REVIEW -> {
             val files = { sheet = null; open(PullsPath.Files(thread.repository, thread.number)) }
-            SubmitReviewSheet(model, state, onDismiss = { sheet = null }, onOpenFiles = files, onShowNew = files)
+            SubmitReviewSheet(model, state, onDismiss = { sheet = null }, onWeb = { main.webLink = "${thread.webUrl}/files" }, onOpenFiles = files, onShowNew = files)
         }
         SHEET_REVIEWERS -> ReviewersSheet(model, state, onDismiss = { sheet = null })
     }

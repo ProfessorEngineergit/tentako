@@ -23,7 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -192,6 +191,7 @@ open class SearchHubViewModel<T : SearchTab>(private val tabs: List<T>) : ViewMo
 @Composable
 internal fun <T> SearchHubScreen(
     @StringRes title: Int, icon: ImageVector, @StringRes empty: Int, tabs: List<T>, model: SearchHubViewModel<T>, main: MainViewModel,
+    actions: @Composable () -> Unit = {},
 ) where T : Enum<T>, T : SearchTab {
     val state by model.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { if (state.tab !in state.results) model.load(false) }
@@ -221,7 +221,7 @@ internal fun <T> SearchHubScreen(
         shownTab = state.tab
     }
     LaunchedEffect(items) { if (result != null) selection.retain(items.map { it.key }.toSet()) }
-    Scaffold(
+    PageScaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             if (selection.active) SelectionBar(selection, all = { items.map { it.key } }) {
@@ -229,7 +229,7 @@ internal fun <T> SearchHubScreen(
             } else RootTopBar(
                 stringResource(title), scroll,
                 navigationIcon = { DrawerButton(main) },
-                actions = { LayoutButton(main) },
+                actions = { actions(); LayoutButton(main) },
             )
         },
     ) { padding -> BehindBars(padding) {

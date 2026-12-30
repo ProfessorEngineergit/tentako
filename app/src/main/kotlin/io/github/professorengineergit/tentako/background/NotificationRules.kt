@@ -5,6 +5,7 @@ import io.github.professorengineergit.tentako.core.Importance
 import io.github.professorengineergit.tentako.core.Notification
 import io.github.professorengineergit.tentako.core.Reason
 import io.github.professorengineergit.tentako.core.SubjectKind
+import io.github.professorengineergit.tentako.data.Outbox
 
 // one channel each so people can tune them in system settings
 enum class ReasonGroup { REVIEWS, MENTIONS, ASSIGNED, CHECKS, YOURS, WATCHING }
@@ -56,6 +57,11 @@ object NotificationRules {
         from == until -> false
         from < until -> hour in from until until
         else -> hour >= from || hour < until
+    }
+
+    /** read or done here and still on its way to GitHub. What came in later is news, and a mark GitHub refused settles nothing */
+    fun handled(item: Notification, pending: List<Outbox.Pending>): Boolean = pending.any {
+        it.threadId == item.id && (it.kind == Outbox.Kind.DONE || it.kind == Outbox.Kind.READ) && it.error == null && item.updatedAt <= it.createdAt
     }
 
     // subscribed + own repo = new issues/prs there

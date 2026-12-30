@@ -39,6 +39,8 @@ object Updates {
     const val REPO = "ProfessorEngineergit/tentako"
     /** every launch asks. Turning the phone or a quick look elsewhere isn't one */
     private const val EVERY_MS = 60 * 1000L
+    /** not saved: an app that starts anew has lost its offer and has to ask again */
+    @Volatile private var lastCheck = 0L
     /** after "Later" the sheet stays away this long, unless somebody asks for it */
     private const val LATER_MS = 12 * 60 * 60 * 1000L
     private const val MIN_SPACE = 1024 * 1024L
@@ -124,7 +126,8 @@ object Updates {
 
     /** a check that ends late must not close the sheet somebody has just opened */
     internal fun shown(open: Available?, latest: Available?, wanted: Boolean): Available? = when {
-        latest == null -> null
+        // a release whose file is still being uploaded looks like none
+        latest == null -> open
         open?.version == latest.version -> open
         else -> latest.takeIf { wanted }
     }
@@ -146,7 +149,7 @@ object Updates {
         val prefs = prefs(context)
         val now = System.currentTimeMillis()
         // the sheet must not lose its offer while it downloads
-        if (job?.isActive == true || (!force && !due(now, prefs.getLong("lastCheck", 0)))) {
+        if (job?.isActive == true || (!force && !due(now, lastCheck))) {
             return if (_offer.value != null) Check.Found else Check.None
         }
         val (release, sums) = try {
@@ -156,7 +159,7 @@ object Updates {
         } catch (e: Exception) {
             return Check.Failed(e)
         }
-        prefs.edit { putLong("lastCheck", now) }
+        lastCheck = now
         val apk = release.assets.firstOrNull { it.name.endsWith(".apk") }
         val version = release.tag.removePrefix("v")
         val newer = apk != null && !release.draft && !release.prerelease && newer(version, BuildConfig.VERSION_NAME)

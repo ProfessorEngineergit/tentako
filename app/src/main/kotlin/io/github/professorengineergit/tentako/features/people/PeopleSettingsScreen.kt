@@ -28,6 +28,8 @@ fun PeopleSettingsScreen(main: MainViewModel) {
     val o by PeopleSettings.state.collectAsStateWithLifecycle()
     ScreenScaffold(stringResource(R.string.people_markdown_settings), main) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            SectionHeader(stringResource(R.string.feed_title))
+            Toggle(R.string.feed_finds, R.string.feed_finds_summary, o.feedFinds) { v -> PeopleSettings.update { it.copy(feedFinds = v) } }
             SectionHeader(stringResource(R.string.people_settings_markdown))
             Toggle(R.string.people_set_mermaid, R.string.people_set_mermaid_summary, o.mermaid) { v -> PeopleSettings.update { it.copy(mermaid = v) } }
             Toggle(R.string.people_set_diagrams_on_tap, R.string.people_set_diagrams_on_tap_summary, o.diagramsOnTap, enabled = o.mermaid) { v ->
@@ -36,7 +38,7 @@ fun PeopleSettingsScreen(main: MainViewModel) {
             Toggle(R.string.people_set_math, R.string.people_set_math_summary, o.math) { v -> PeopleSettings.update { it.copy(math = v) } }
             Toggle(R.string.people_set_smart, R.string.people_set_smart_summary, o.smartText) { v -> PeopleSettings.update { it.copy(smartText = v) } }
             SectionHeader(stringResource(R.string.preview))
-            Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { MarkdownText(SAMPLE, repository = "example/ink") }
+            Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { MarkdownText(SAMPLE, repository = "example/ink", translate = false) }
             SectionHeader(stringResource(R.string.people_settings_profiles))
             Toggle(R.string.people_set_contributions, null, o.showContributions) { v -> PeopleSettings.update { it.copy(showContributions = v) } }
             Toggle(R.string.people_set_readme, R.string.people_set_readme_summary, o.showProfileReadme) { v -> PeopleSettings.update { it.copy(showProfileReadme = v) } }

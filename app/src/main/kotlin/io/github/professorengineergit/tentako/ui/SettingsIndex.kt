@@ -51,6 +51,7 @@ internal fun spots(page: Page): List<Spot> = when (page) {
         Spot("winterRecap", R.string.recap_channel, R.string.recap_card_text),
     ) + WinterEffect.entries.map { Spot("winter_${it.name}", it.title(), it.summary()) }
     Page.GENERAL -> listOf(
+        Spot("view", R.string.set_view, R.string.search_terms_view),
         Spot("layout", R.string.layout_title, R.string.set_layout_summary),
         Spot("startTab", R.string.set_start, R.string.search_terms_start),
         Spot("confirmBulk", R.string.set_confirm_bulk, R.string.set_confirm_bulk_summary),
@@ -75,6 +76,7 @@ internal fun spots(page: Page): List<Spot> = when (page) {
     Page.READING -> listOf(
         Spot("images", R.string.set_images, R.string.set_images_note),
         Spot("toTop", R.string.set_to_top, R.string.set_to_top_summary),
+        Spot("translate", R.string.set_translate, R.string.set_translate_summary),
         Spot("linksInApp", R.string.set_links_in_app, R.string.set_links_in_app_summary),
         Spot("web", R.string.set_web, R.string.web_browser),
         Spot("openByDefault", R.string.set_open_by_default, R.string.links_free),
@@ -104,6 +106,7 @@ internal fun spots(page: Page): List<Spot> = when (page) {
         Spot("preload", R.string.set_preload, R.string.set_preload_smart_text),
         Spot("drafts", R.string.set_drafts, R.string.set_drafts_summary),
         Spot("export", R.string.backup_export, R.string.backup_export_summary),
+        Spot("autobackup", R.string.backup_auto, R.string.backup_auto_summary),
         Spot("import", R.string.backup_import, R.string.backup_import_summary),
         Spot("pending", R.string.header_pending),
         Spot("limits", R.string.header_rate_limits, R.string.rate_note),
@@ -150,7 +153,7 @@ private fun areaSpots(area: AreaSettings): List<Int> = when (area) {
     )
     AreaSettings.PEOPLE -> listOf(
         R.string.people_set_mermaid, R.string.people_set_math, R.string.people_set_readme, R.string.people_set_contributions,
-        R.string.people_set_smart, R.string.people_set_wrap, R.string.people_set_diagrams_on_tap,
+        R.string.feed_finds, R.string.people_set_smart, R.string.people_set_wrap, R.string.people_set_diagrams_on_tap,
     )
 }
 
@@ -160,6 +163,7 @@ private fun present(context: Context, key: String): Boolean = when (key) {
     "releases_pre", "releases_hours" -> ReleaseWatch.state.value.active
     "accounts" -> AppGraph.session.state.value == Session.Kind.ACCOUNT
     "signOut" -> AppGraph.session.state.value.let { it == Session.Kind.ACCOUNT || it == Session.Kind.DEMO }
+    "layout", "startTab" -> !AppGraph.settings.value.simple
     "quietFrom", "quietUntil" -> AppGraph.settings.value.quietHours
     "status_battery" -> !Battery.free(context) && AppGraph.settings.value.backgroundMinutes > 0 && AppGraph.session.state.value == Session.Kind.ACCOUNT
     else -> true

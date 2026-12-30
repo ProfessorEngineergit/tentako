@@ -1,7 +1,10 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Density
+import io.github.professorengineergit.tentako.data.shell
+import io.github.professorengineergit.tentako.data.shownTabs
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import io.github.professorengineergit.tentako.data.WinterEffect
 import io.github.professorengineergit.tentako.features.repos.ListHintDialog
 import io.github.professorengineergit.tentako.features.repos.StarsSource
@@ -26,7 +29,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -100,11 +102,13 @@ fun TentakoApp(main: MainViewModel, locked: Boolean = false, onUnlock: () -> Uni
         // nothing is open yet, so nothing has to be shown below the lock
         var opened by remember { mutableStateOf(!locked) }
         if (!locked) opened = true
-        CompositionLocalProvider(LocalWindowShape provides windowShape()) {
+        val density = LocalDensity.current
+        val zoom = Tabs.zoom(windowShape())
+        CompositionLocalProvider(LocalDensity provides if (zoom == 1f) density else Density(density.density * zoom, density.fontScale)) { CompositionLocalProvider(LocalWindowShape provides windowShape()) {
             if (opened) AppContent(main, session, "$session:${login.orEmpty()}", locked) else LockScreen(onUnlock)
             // last, so it lies above every sheet that is open
             if (opened && locked) LockOverlay(onUnlock)
-        }
+        } }
     }
 }
 
@@ -172,6 +176,7 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
     CompositionLocalProvider(LocalUriHandler provides links, LocalTilt provides tilt) {
         val welcomed by Onboarding.welcomed.collectAsStateWithLifecycle()
         val setupDone by Onboarding.setupDone.collectAsStateWithLifecycle()
+        val viewChosen by Onboarding.viewChosen.collectAsStateWithLifecycle()
         val newsSeen by Onboarding.newsSeen.collectAsStateWithLifecycle()
         val winterSeen by Onboarding.winterSeen.collectAsStateWithLifecycle()
         val statsSeen by Onboarding.statsSeen.collectAsStateWithLifecycle()
@@ -182,6 +187,7 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
         val snowsAtStart = remember { snows }
         val first: (@Composable () -> Unit)? = when {
             session == Session.Kind.SIGNED_OUT && !welcomed -> ({ WelcomeScreen(Onboarding::finishWelcome) })
+            !viewChosen -> ({ ViewStartScreen { simple -> main.startWith(simple); Onboarding.finishView() } })
             session == Session.Kind.SIGNED_OUT -> ({ SignInScreen(main) })
             !setupDone && session != Session.Kind.GUEST -> ({ SetupScreen(main, Onboarding::finishSetup) })
             !newsSeen -> ({ NewsScreen(Onboarding::finishNews, { main.navigate(Route.SettingsPage(it)) }) })
@@ -195,11 +201,13 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
         if (first != null) {
             Surface(Modifier.fillMaxSize(), color = colors.background) {
                 first()
-                SnackSlot(snackbar, atTop = false)
+                SnackSlot(snackbar)
             }
         } else {
+            val updating = updateShows()
             key(identity) { CompositionLocalProvider(LocalViewModelStoreOwner provides screens) {
-                MainFrame(main, snackbar)
+                // the update lies above it in the same window, a screen reader must not wander behind it
+                Box(if (updating) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) { MainFrame(main, snackbar) }
                 if (main.arranging) TabArranger(main)
                 if (main.layoutSheet) LayoutSheet(main)
                 LinkMenuSheet(main)
@@ -207,7 +215,7 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
                 AccountSheet(main)
                 AddAccountScreen(main)
             } }
-            UpdateSheet()
+            UpdateSheet(updating, main.stack.last())
         }
         val listHint by StarsSource.hint.collectAsStateWithLifecycle()
         if (!locked) listHint?.let { hint -> ListHintDialog(hint) { main.webLink = it } }
@@ -223,24 +231,23 @@ private fun AppContent(main: MainViewModel, session: Session.Kind, identity: Str
     }
 }
 
-/** one place for messages, clear of system bars, cutout and keyboard */
+/** one place for messages, always at the bottom: above the bar of the screen or the keyboard */
 @Composable
-private fun SnackSlot(snackbar: SnackbarHostState, atTop: Boolean) {
-    Box(
-        // at the top it hangs below the app bar, the arrow back stays free
-        Modifier.fillMaxSize().safeDrawingPadding().padding(top = if (atTop) 64.dp else 0.dp),
-        contentAlignment = if (atTop) Alignment.TopCenter else Alignment.BottomCenter,
-    ) { SwipeSnackbarHost(snackbar) }
+internal fun SnackSlot(snackbar: SnackbarHostState) {
+    val density = LocalDensity.current
+    // the bars reach down behind the system bar
+    val bar = with(density) { ((bottomBars.values.maxOrNull() ?: 0) - WindowInsets.safeDrawing.getBottom(density)).coerceAtLeast(0).toDp() }
+    Box(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = bar), contentAlignment = Alignment.BottomCenter) { SwipeSnackbarHost(snackbar) }
 }
 
 /** created once, shared by all layouts */
-private class TabModels(val inbox: InboxViewModel, val work: WorkViewModel, val pulls: PullsViewModel)
+private class TabModels(val inbox: InboxViewModel, val work: WorkViewModel, val pulls: PullsViewModel, val reports: ReportsViewModel)
 
 /** Tabs as bar, rail, top row or drawer depending on layout and window, plus one or two panes. */
 @Composable
 private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
     val settings = LocalSettings.current
-    val models = TabModels(viewModel { InboxViewModel() }, viewModel { WorkViewModel() }, viewModel { PullsViewModel() })
+    val models = TabModels(viewModel { InboxViewModel() }, viewModel { WorkViewModel() }, viewModel { PullsViewModel() }, viewModel { ReportsViewModel() })
     val inboxState by models.inbox.state.collectAsStateWithLifecycle()
     val top = main.stack.last()
     val kind by AppGraph.session.state.collectAsStateWithLifecycle()
@@ -250,12 +257,12 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
         if (kind != Session.Kind.ACCOUNT) return@LaunchedEffect
         delay(2_000)
         if (!Background.prefetch()) return@LaunchedEffect
-        val shown = Tabs.visible(settings.layout, settings.tabs)
+        val shown = settings.shownTabs(guest = false)
         if (TabId.EXPLORE in shown && owner != null) {
             Prefetch.model(owner, "repos:mine:$kind") { io.github.professorengineergit.tentako.features.repos.LoadModel { io.github.professorengineergit.tentako.features.repos.ReposSource.myRepos(it) } }
             Prefetch.model(owner, "repos:starred:$kind") { io.github.professorengineergit.tentako.features.repos.LoadModel { io.github.professorengineergit.tentako.features.repos.ReposSource.starredRepos(it) } }
         }
-        if (TabId.WORK in shown) models.work.revalidate(false)
+        if (TabId.WORK in shown) (if (settings.simple) models.reports else models.work).revalidate(false)
         if (TabId.PULLS in shown) {
             delay(5_000)
             models.pulls.revalidate(false)
@@ -267,7 +274,7 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
         if (kind != Session.Kind.ACCOUNT) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
-                if (Background.allowed()) models.inbox.poll()
+                if (Background.inbox()) models.inbox.poll()
                 delay(models.inbox.pollMs / 4)
             }
         }
@@ -277,50 +284,52 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
         if (kind != Session.Kind.ACCOUNT || (top != Route.Work && top != Route.Pulls)) return@LaunchedEffect
         delay(1_200)
         if (!Background.prefetch()) return@LaunchedEffect
-        if (top == Route.Work) models.work.revalidate(false, all = true) else models.pulls.revalidate(false, all = true)
+        if (top == Route.Work) (if (settings.simple) models.reports else models.work).revalidate(false, all = true) else models.pulls.revalidate(false, all = true)
     }
     BackHandler(enabled = main.stack.size > 1) { main.back() }
     BackHandler(enabled = main.drawerOpen) { main.drawerOpen = false }
 
     val shape = LocalWindowShape.current
     val guest = kind == Session.Kind.GUEST
-    val nav = Tabs.navigation(settings.layout, shape)
-    val rail = nav == NavKind.RAIL && !guest
+    val nav = Tabs.navigation(settings.shell, shape)
+    // one place to be needs no bar to get there
+    val alone = guest && !settings.simple
+    val rail = nav == NavKind.RAIL && !alone
     val room = shape.width - if (rail) Tabs.RAIL else 0
     val twoPane = Tabs.twoPane(room)
     SideEffect { main.twoPane = twoPane }
 
-    val tabs = tabSpecs(if (guest) listOf(TabId.EXPLORE) else Tabs.visible(settings.layout, settings.tabs), inboxState.unread)
+    val tabs = tabSpecs(settings.shownTabs(guest), inboxState.unread, settings.simple)
     val selected = main.stack.first().tabId
     val select = { tab: TabSpec -> if (main.stack.size == 1 && selected == tab.id) Unit else main.selectTab(tab.route) }
-    val openSheet = { main.arranging = true }
+    val openSheet = { if (settings.simple) main.viewMenu = true else main.arranging = true }
     // the feed for example can also be opened on top of another tab, then it has an arrow back instead
     val onTab = main.stack.size == 1 && top.isTab
-    LaunchedEffect(guest) { if (guest && selected != TabId.EXPLORE) main.replaceRoot(tabs.first().route) }
+    LaunchedEffect(guest, settings.simple) { if (guest && tabs.none { it.id == selected }) main.replaceRoot(tabs.first().route) }
 
-    // on top while typing or in a thread, the comment field is at the bottom
-    val snackOnTop = WindowInsets.isImeVisible || top is Route.Thread
     val winter = winter().effects
+    val festive = winter().festive
     val powder = remember { PowderState() }
     val drift = remember { SnowDrift() }
+    val backdrop = rememberBackdrop(festive)
     val content = @Composable {
         Scaffold(
             contentWindowInsets = WindowInsets(0),
             topBar = {
                 val demo = kind == Session.Kind.DEMO
                 Column {
-                    if (guest) GuestBar(main)
+                    if (guest) GuestBar(main, quiet = settings.simple)
                     if (demo) DemoBar(main)
                     // the bar above already keeps clear of the status bar
                     Box(if (demo) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)) else Modifier) {
-                        BarVisibility(!guest && nav == NavKind.TOP_TABS && onTab) {
+                        BarVisibility(!alone && nav == NavKind.TOP_TABS && onTab) {
                             TopTabs(tabs, selected, settings.tabLabels, select, openSheet)
                         }
                     }
                 }
             },
             bottomBar = {
-                BarVisibility(!guest && nav == NavKind.BAR && onTab) {
+                BarVisibility(!alone && nav == NavKind.BAR && onTab) {
                     Box(if (WinterEffect.DRIFT in winter) Modifier.snowDrift(drift) else Modifier) { TabBar(tabs, selected, settings.tabLabels, select, openSheet) }
                 }
             },
@@ -340,24 +349,24 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
                     CompositionLocalProvider(LocalWindowShape provides WindowShape(room, shape.height)) {
                         Screens(main, models, room.takeIf { twoPane }, tabs.map { it.id })
                     }
-                    SnackSlot(snackbar, atTop = snackOnTop)
+                    SnackSlot(snackbar)
                 }
             }
         }
     }
     val frame = @Composable {
-        Box((if (WinterEffect.TOUCH in winter) Modifier.powder(powder) else Modifier).then(if (WinterEffect.DRIFT in winter && settings.motion != MotionLevel.OFF) Modifier.brushes(drift) else Modifier)) {
-            Box(if (NewYearShow.playing) Modifier.background(FlightSky).graphicsLayer { scaleX = NewYearShow.arrival; scaleY = NewYearShow.arrival } else Modifier) { content() }
+        Box((if (WinterEffect.TOUCH in winter) Modifier.powder(powder) else Modifier).then(if (WinterEffect.DRIFT in winter && settings.motion != MotionLevel.OFF) Modifier.brushes(drift) else Modifier).onSizeChanged { backdrop?.area = it }) {
+            Box(if (NewYearShow.playing) Modifier.background(FlightSky).graphicsLayer { scaleX = NewYearShow.arrival; scaleY = NewYearShow.arrival } else Modifier) { CompositionLocalProvider(LocalBackdrop provides backdrop) { content() } }
             val snowing = !NewYearShow.playing
-            if (WinterEffect.FROST in winter) Frost(Modifier.matchParentSize())
-            if (snowing && WinterEffect.AIR in winter) Snowfall(Modifier.matchParentSize(), count = 62, alpha = 0.8f, fade = 1f)
+            if (!festive && WinterEffect.FROST in winter) Frost(Modifier.matchParentSize())
+            if (snowing && !festive && WinterEffect.AIR in winter) Snowfall(Modifier.matchParentSize(), count = 62, alpha = 0.8f, fade = 1f)
             if (WinterEffect.TOUCH in winter) PowderLayer(powder, Modifier.matchParentSize())
-            if (WinterEffect.MERGE in winter) SnowBurstLayer(Modifier.matchParentSize())
+            if (WinterEffect.MERGE in winter) SnowBurstLayer(Modifier.matchParentSize(), backdrop)
             NewYear(Modifier.matchParentSize())
         }
     }
 
-    if (nav == NavKind.DRAWER && !guest) {
+    if (nav == NavKind.DRAWER && !alone) {
         val drawer = rememberDrawerState(DrawerValue.Closed)
         LaunchedEffect(main.drawerOpen) { if (main.drawerOpen) drawer.open() else drawer.close() }
         LaunchedEffect(drawer) { snapshotFlow { drawer.currentValue }.collect { main.drawerOpen = it == DrawerValue.Open } }
@@ -487,7 +496,7 @@ private fun AnimatedContentTransitionScope<List<Route>>.screenTransition(
 private fun RouteContent(route: Route, main: MainViewModel, models: TabModels) {
     when (route) {
         Route.Inbox -> InboxScreen(models.inbox, main)
-        Route.Work -> WorkScreen(models.work, main)
+        Route.Work -> if (LocalSettings.current.simple) ReportsScreen(models.reports, main) else WorkScreen(models.work, main)
         Route.Dashboard -> DashboardScreen(models.inbox, main)
         Route.Pulls -> PullsScreen(models.pulls, main)
         Route.ActionsHub -> ActionsHubScreen(models.inbox, main)

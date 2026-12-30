@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,5 +15,13 @@ class FarDownTest {
         assertTrue(farDown(20, 0, emptyMap(), 170, 3000f))
         assertFalse(farDown(10, 50, emptyMap(), 170, 3000f))
         assertFalse(farDown(0, 0, emptyMap(), 0, 0f))
+    }
+
+    @Test fun theSameTowardsTheEnd() {
+        assertTrue(farUp(3, 0, 6, mapOf(4 to 100, 5 to 8000), 170, 3000f))
+        assertFalse(farUp(3, 0, 6, mapOf(4 to 100, 5 to 800), 170, 3000f))
+        // only the rest of one long comment
+        assertTrue(farUp(5, 5000, 6, emptyMap(), 170, 3000f))
+        assertFalse(farUp(5, -20, 6, emptyMap(), 170, 3000f))
     }
 }

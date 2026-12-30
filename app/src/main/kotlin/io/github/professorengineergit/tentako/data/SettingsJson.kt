@@ -23,6 +23,10 @@ object SettingsJson {
     const val FORMAT = "tentako-settings"
     const val VERSION = 1
 
+    // not settings, but only on this phone. Keys are accounts and threads, so there is no list of them
+    const val PINS = "pins"
+    const val SNOOZES = "snoozes"
+
     /** pref files with settings; keys listed are history, not choices */
     val FILES: Map<String, Set<String>> = mapOf(
         "settings" to emptySet(),
@@ -33,6 +37,8 @@ object SettingsJson {
         "people_settings" to emptySet(),
         "saved_replies" to emptySet(),
         "release_watch" to emptySet(),
+        PINS to emptySet(),
+        SNOOZES to emptySet(),
     )
 
     /** what a setting may hold. A value of another type would crash the screen, or the start, that reads it */
@@ -51,11 +57,11 @@ object SettingsJson {
     /** every setting the app writes. A test fails when one is missing here */
     private val SHAPES: Map<String, Map<String, Shape>> = mapOf(
         "settings" to switches(
-            "pureBlack", "showRead", "openMarksRead", "combinedInbox", "linksInApp", "toTop", "copilot", "reasonsV2", "reasonsV3",
+            "simple", "pureBlack", "showRead", "openMarksRead", "combinedInbox", "linksInApp", "toTop", "copilot", "translate", "reasonsV2", "reasonsV3",
             "notifyOwnRepos", "quietBots", "onlyUnmetered", "haptics", "winterNewYear", "confirmBulk", "confirmSend", "appLock",
         ) + words(
             "theme", "palette", "density", "dates", "startTab", "layout", "tabs", "tabLabels", "grouping", "swipeRight", "swipeLeft",
-            "images", "preload", "web", "corners", "motion", "winterAmount", "winterSeason", "accent",
+            "images", "preload", "web", "translateWith", "translateInto", "corners", "motion", "winterAmount", "winterSeason", "accent",
         ) + mapOf(
             "undoSeconds" to Shape.Whole(0..60),
             "backgroundMinutes" to Shape.Whole(0..24 * 60),
@@ -79,14 +85,14 @@ object SettingsJson {
         "repos_settings" to switches("wrap", "lineNumbers", "highlight", "keepHistory", "sectionBar", "doubleTapUp", "arrowLeavesCode", "starHideForks", "starHideArchived", "ownHideForks", "ownHideArchived") +
             words("theme", "defaultScope", "starSort", "ownSort", "ownAffiliation") +
             mapOf("fontSize" to Shape.Whole(8..28), "tabWidth" to Shape.Whole(1..8), "folded" to Shape.Several),
-        "people_settings" to switches("mermaid", "math", "diagramsOnTap", "smartText", "showContributions", "showProfileReadme", "feedPreReleases", "wrapCode") + words("feedSource", "feedFilter"),
+        "people_settings" to switches("mermaid", "math", "diagramsOnTap", "smartText", "showContributions", "showProfileReadme", "feedPreReleases", "feedFinds", "wrapCode") + words("feedView", "feedFilter"),
         "saved_replies" to words("own"),
         "release_watch" to switches("preReleases") + words("starred") +
             mapOf("lists" to Shape.Several, "repos" to Shape.Several, "hours" to Shape.Whole(1..168)),
     )
 
     /** safe to write for this setting */
-    fun fits(file: String, key: String, value: Any): Boolean = when (val shape = SHAPES[file]?.get(key)) {
+    fun fits(file: String, key: String, value: Any): Boolean = if (file == PINS || file == SNOOZES) value is String else when (val shape = SHAPES[file]?.get(key)) {
         null -> false
         Shape.Switch -> value is Boolean
         Shape.Words -> value is String

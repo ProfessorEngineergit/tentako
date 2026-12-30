@@ -156,6 +156,7 @@
     <string name="issues_reset">Reset</string>
     <string name="issues_save">Save</string>
     <string name="issues_search_hint">Search title and text</string>
+    <string name="issues_no_number">There is no %1$s in %2$s</string>
     <string name="issues_settings">Issue settings</string>
     <string name="issues_settings_default_list">Issue list opens with</string>
     <string name="issues_settings_recent_events">Recent events in the issue screen</string>

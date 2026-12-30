@@ -1,0 +1,6 @@
+– Neu im Feed: „Für dich“ mischt Releases deiner gesternten Repositorys mit Neuem von Leuten, denen du folgst, und Sternen auf deinen Repositorys, Interessantes zuerst
+– Release-Notizen direkt im Feed lesen
+– Der Feed behält seine Stelle und lädt flüssiger
+– Das Update-Fenster schließt sich nicht mehr von selbst
+
+Danke an TechSwarty51 und lone-blank!

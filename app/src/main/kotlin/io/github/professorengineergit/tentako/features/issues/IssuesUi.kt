@@ -111,10 +111,10 @@ fun MarkdownEditor(text: String, onText: (String) -> Unit, placeholder: String, 
         if (preview) {
             Box(Modifier.fillMaxWidth().heightIn(min = 120.dp).padding(vertical = 8.dp)) {
                 if (text.isBlank()) Text(stringResource(R.string.nothing_to_preview), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else MarkdownText(text)
+                else MarkdownText(text, translate = false)
             }
         } else {
-            MarkdownField(text, onText, placeholder, repository, minLines = minLines, onWeb = onWeb)
+            MarkdownField(text, onText, placeholder, repository, onWeb, minLines = minLines)
         }
     }
 }

@@ -156,6 +156,7 @@
     <string name="issues_reset">Đặt lại</string>
     <string name="issues_save">Lưu</string>
     <string name="issues_search_hint">Tìm kiếm tiêu đề và văn bản</string>
+    <string name="issues_no_number">Không có %1$s trong %2$s</string>
     <string name="issues_settings">Cài đặt vấn đề</string>
     <string name="issues_settings_default_list">Danh sách vấn đề mở ra với</string>
     <string name="issues_settings_recent_events">Các sự kiện gần đây trong màn hình vấn đề</string>

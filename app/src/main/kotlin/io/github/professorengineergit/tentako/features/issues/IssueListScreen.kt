@@ -1,5 +1,9 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import androidx.compose.foundation.layout.size
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.outlined.MoreVert
 import io.github.professorengineergit.tentako.features.pulls.PullsPath
 import io.github.professorengineergit.tentako.core.Hosts
@@ -126,6 +130,8 @@ fun IssueListScreen(repository: String, query: String?, main: MainViewModel) {
     val open = (main.stack.last() as? Route.Thread)?.takeIf { main.twoPane && it.repository == repository }?.number
     var sheet by rememberSaveable { mutableStateOf(false) }
     var typed by rememberSaveable(filter.text) { mutableStateOf(filter.text) }
+    val scope = rememberCoroutineScope()
+    var jump by remember { mutableStateOf<Job?>(null) }
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     var bulkPicker by rememberSaveable { mutableStateOf<Picker?>(null) }
     var closing by rememberSaveable { mutableStateOf(false) }
@@ -192,7 +198,9 @@ fun IssueListScreen(repository: String, query: String?, main: MainViewModel) {
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.issues_labels)) }, onClick = { menu = false; main.navigate(IssuesFeature.screen(repository, "labels")) })
                     DropdownMenuItem(text = { Text(stringResource(R.string.issues_milestones)) }, onClick = { menu = false; main.navigate(IssuesFeature.screen(repository, "milestones")) })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.open_in_web)) }, onClick = { menu = false; main.webLink = "${Hosts.web}/$repository/${if (filter.pulls) "pulls" else "issues"}" })
+                    val link = "${Hosts.web}/$repository/${if (filter.pulls) "pulls" else "issues"}"
+                    DropdownMenuItem(text = { Text(stringResource(R.string.copy_link)) }, onClick = { menu = false; copyText(link, "link") })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.open_in_web)) }, onClick = { menu = false; main.webLink = link })
                 }
             }
         },
@@ -205,7 +213,19 @@ fun IssueListScreen(repository: String, query: String?, main: MainViewModel) {
         },
     ) { padding ->
         val search = @Composable {
-            SearchBox(typed, { typed = it }, filtered = filter.copy(text = "") != IssueFilter(pulls = filter.pulls), onSheet = { sheet = true }) { filter = filter.typed(it) }
+            SearchBox(typed, { typed = it }, filtered = filter.copy(text = "") != IssueFilter(pulls = filter.pulls), jumping = jump?.isActive == true, onSheet = { sheet = true }) { text ->
+                jump?.cancel()
+                val number = IssueReference.number(text)
+                if (number == null) filter = filter.typed(text)
+                else jump = scope.launch {
+                    try {
+                        // a number that leads nowhere stays there to be corrected
+                        if (IssueActions.open(repository, number, main)) typed = filter.text
+                    } finally {
+                        jump = null
+                    }
+                }
+            }
         }
         Column(Modifier.fillMaxSize().underBars(padding)) {
             // always there, unless the window is too low to give a line away
@@ -245,7 +265,7 @@ fun IssueListScreen(repository: String, query: String?, main: MainViewModel) {
                         }
                     }
                     // beside the button for a new one
-                    ToTop(list, Modifier.align(Alignment.BottomEnd).padding(end = if (guest || selection.active) 0.dp else 72.dp, bottom = LocalCoveredEnd.current))
+                    ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
                 }
             }
         }
@@ -327,8 +347,9 @@ internal fun ListCount(text: String) = Text(
     modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SearchBox(typed: String, onType: (String) -> Unit, filtered: Boolean, onSheet: () -> Unit, onSearch: (String) -> Unit) {
+private fun SearchBox(typed: String, onType: (String) -> Unit, filtered: Boolean, jumping: Boolean, onSheet: () -> Unit, onSearch: (String) -> Unit) {
     val keyboard = LocalSoftwareKeyboardController.current
     Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         PillField(
@@ -336,14 +357,15 @@ private fun SearchBox(typed: String, onType: (String) -> Unit, filtered: Boolean
             placeholder = stringResource(R.string.issues_search_hint),
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             trailingIcon = {
-                if (typed.isNotEmpty()) IconButton(onClick = { onType(""); onSearch("") }) { Icon(Icons.Filled.Clear, stringResource(R.string.issues_clear)) }
+                if (jumping) LoadingIndicator(Modifier.size(32.dp))
+                else if (typed.isNotEmpty()) IconButton(onClick = { onType(""); onSearch("") }) { Icon(Icons.Filled.Clear, stringResource(R.string.issues_clear)) }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = {
                 keyboard?.hide()
                 onSearch(typed)
                 // qualifiers are chips now
-                onType(IssueFilter().typed(typed).text)
+                if (IssueReference.number(typed) == null) onType(IssueFilter().typed(typed).text)
             }),
             modifier = Modifier.weight(1f),
         )

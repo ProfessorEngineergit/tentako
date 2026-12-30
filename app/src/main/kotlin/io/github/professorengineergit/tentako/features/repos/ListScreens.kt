@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.features.people.Collapsible
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -120,7 +121,7 @@ fun CommitsScreen(repo: String, ref: String, path: String, main: MainViewModel) 
                 Avatar(c.authorLogin ?: c.authorName, c.authorAvatar, 28.dp, profile = c.authorLogin != null)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(c.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(Emoji.replace(c.title), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (largeText()) ShortSha(c.sha)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NameAndDate(c.authorLogin ?: c.authorName, timeText(c.date), Modifier.weight(1f, fill = false))
@@ -138,7 +139,7 @@ fun CommitsScreen(repo: String, ref: String, path: String, main: MainViewModel) 
 }
 
 @Composable
-fun ReleasesScreen(repo: String, main: MainViewModel) {
+fun ReleasesScreen(repo: String, main: MainViewModel, create: Boolean = false) {
     val model: PagedModel<Release> = viewModel(key = "repos:releases:$repo") { PagedModel { p, r -> ReposSource.releases(repo, p, r).chunk() } }
     val state by model.state.collectAsStateWithLifecycle()
     val latestModel = latestModel(repo)
@@ -148,6 +149,13 @@ fun ReleasesScreen(repo: String, main: MainViewModel) {
     var creating by rememberSaveable { mutableStateOf(false) }
     // outlives the sheet, so Undo can bring it back
     var form by rememberSaveable(stateSaver = ReleaseForm.Saver) { mutableStateOf(ReleaseForm()) }
+    fun start() {
+        if (form.notes.isEmpty()) form = form.copy(notes = AppGraph.drafts.get(releaseKey(repo)))
+        creating = true
+    }
+    // from a link, as soon as it is known that this account may
+    var asked by rememberSaveable { mutableStateOf(create) }
+    LaunchedEffect(canPush) { if (asked && canPush) { asked = false; start() } }
     listOf(releaseKey(repo), ReposActions.releaseTag(repo, null)).forEach { tag -> OnSent(tag) { model.refresh(); latestModel.load(true) } }
     val pending by AppGraph.outbox.state.collectAsStateWithLifecycle()
     val sent by Freshness.recent.collectAsStateWithLifecycle()
@@ -158,10 +166,7 @@ fun ReleasesScreen(repo: String, main: MainViewModel) {
         floatingActionButton = {
             if (canPush) {
                 ExtendedFloatingActionButton(
-                    onClick = {
-                        if (form.notes.isEmpty()) form = form.copy(notes = AppGraph.drafts.get(releaseKey(repo)))
-                        creating = true
-                    },
+                    onClick = { start() },
                     icon = { Icon(RepoIcons.Plus, stringResource(R.string.repos_new_release)) },
                     text = { Text(stringResource(R.string.repos_new_release)) },
                 )
@@ -175,7 +180,7 @@ fun ReleasesScreen(repo: String, main: MainViewModel) {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(release.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(Emoji.replace(release.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         ReleaseBadges(release, latest)
                     }
                     FactRow {
@@ -187,7 +192,7 @@ fun ReleasesScreen(repo: String, main: MainViewModel) {
             }
         }
     }
-    if (creating) NewReleaseSheet(repo, info?.defaultBranch ?: "main", latest, form, { form = it }, onDismiss = { creating = false }) {
+    if (creating) NewReleaseSheet(repo, info?.defaultBranch ?: "main", latest, form, { main.webLink = "${Hosts.web}/$repo/releases/new" }, { form = it }, onDismiss = { creating = false }) {
         creating = false
         val sent = form
         form = ReleaseForm()
@@ -258,7 +263,7 @@ fun ReleaseScreen(repo: String, tag: String?, draft: Long?, main: MainViewModel)
         else main.webLink = asset.url
     }
     ScreenScaffold(
-        release?.title ?: tag ?: stringResource(R.string.repos_latest), main, subtitle = repo,
+        release?.title?.let(Emoji::replace) ?: tag ?: stringResource(R.string.repos_latest), main, subtitle = repo,
         actions = {
             release?.let { r ->
                 IconButton(onClick = { shareText(context, r.webUrl) }) { Icon(Icons.Outlined.Share, stringResource(R.string.share)) }
@@ -387,7 +392,7 @@ fun ReleaseScreen(repo: String, tag: String?, draft: Long?, main: MainViewModel)
         )
     }
     val change = edit
-    if (editing && change != null && release != null) EditReleaseSheet(repo, change, release, { edit = it }, onDismiss = { editing = false }, onCancel = { editing = false; edit = null }) {
+    if (editing && change != null && release != null) EditReleaseSheet(repo, change, release, { main.webLink = release.webUrl }, { edit = it }, onDismiss = { editing = false }, onCancel = { editing = false; edit = null }) {
         editing = false
         edit = null
         ReposActions.editRelease(repo, release, change.body(release)) { edit = change; editing = true }
@@ -659,7 +664,7 @@ internal data class ReleaseEdit(
 }
 
 @Composable
-private fun EditReleaseSheet(repo: String, form: ReleaseEdit, release: Release, onChange: (ReleaseEdit) -> Unit, onDismiss: () -> Unit, onCancel: () -> Unit, onSave: () -> Unit) {
+private fun EditReleaseSheet(repo: String, form: ReleaseEdit, release: Release, onWeb: () -> Unit, onChange: (ReleaseEdit) -> Unit, onDismiss: () -> Unit, onCancel: () -> Unit, onSave: () -> Unit) {
     FormSheet(
         stringResource(R.string.repos_release_edit), onDismiss,
         buttons = {
@@ -668,7 +673,7 @@ private fun EditReleaseSheet(repo: String, form: ReleaseEdit, release: Release, 
         },
     ) {
         OutlinedTextField(form.title, { onChange(form.copy(title = it.oneLine())) }, label = { Text(stringResource(R.string.repos_release_title)) }, placeholder = { Text(release.tag) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        MarkdownField(form.notes, { onChange(form.copy(notes = it)) }, stringResource(R.string.repos_release_notes), repo, minLines = 4)
+        MarkdownField(form.notes, { onChange(form.copy(notes = it)) }, stringResource(R.string.repos_release_notes), repo, onWeb, minLines = 4)
         ReleaseToggle(stringResource(R.string.repos_prerelease), null, form.prerelease) { onChange(form.copy(prerelease = it)) }
         if (!release.draft && !form.prerelease) ReleaseToggle(stringResource(R.string.repos_release_latest), null, form.latest) { onChange(form.copy(latest = it)) }
     }
@@ -721,7 +726,7 @@ private fun sendRelease(repo: String, form: ReleaseForm, defaultBranch: String, 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewReleaseSheet(
-    repo: String, defaultBranch: String, latest: String?, form: ReleaseForm, onChange: (ReleaseForm) -> Unit, onDismiss: () -> Unit, onSend: () -> Unit,
+    repo: String, defaultBranch: String, latest: String?, form: ReleaseForm, onWeb: () -> Unit, onChange: (ReleaseForm) -> Unit, onDismiss: () -> Unit, onSend: () -> Unit,
 ) {
     LaunchedEffect(form.notes) { kotlinx.coroutines.delay(300); AppGraph.drafts.put(releaseKey(repo), form.notes) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -743,7 +748,7 @@ private fun NewReleaseSheet(
                 supportingText = { Text(stringResource(R.string.repos_release_target_hint)) },
             )
             OutlinedTextField(form.title, { onChange(form.copy(title = it.oneLine())) }, label = { Text(stringResource(R.string.repos_release_title)) }, placeholder = { Text(form.tag.ifBlank { "v1.0.0" }) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            MarkdownField(form.notes, { onChange(form.copy(notes = it)) }, stringResource(R.string.repos_release_notes), repo, minLines = 4)
+            MarkdownField(form.notes, { onChange(form.copy(notes = it)) }, stringResource(R.string.repos_release_notes), repo, onWeb, minLines = 4)
             ReleaseToggle(stringResource(R.string.repos_release_generate), stringResource(R.string.repos_release_generate_hint), form.generate) { onChange(form.copy(generate = it)) }
             ReleaseToggle(stringResource(R.string.repos_prerelease), null, form.prerelease) { onChange(form.copy(prerelease = it)) }
             ReleaseToggle(stringResource(R.string.repos_release_draft), stringResource(R.string.repos_release_draft_hint), form.draft) { onChange(form.copy(draft = it)) }

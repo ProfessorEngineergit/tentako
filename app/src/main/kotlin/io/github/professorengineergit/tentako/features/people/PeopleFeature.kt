@@ -58,6 +58,7 @@ object PeopleFeature : Feature {
                 null -> DiscussionsScreen(first, main)
                 "new" -> NewDiscussionScreen(first, main, path.drop(3).associate { it.substringBefore('=') to it.substringAfter('=') })
                 "category" -> DiscussionsScreen(first, main, path.getOrNull(3))
+                "closed" -> DiscussionsScreen(first, main, onlyClosed = true)
                 "titled" -> TitledDiscussion(first, path.getOrNull(3).orEmpty(), main)
                 else -> third.toIntOrNull()?.let { DiscussionScreen(first, it, main, comment = path.getOrNull(3)) } ?: ComingSoon(main)
             }

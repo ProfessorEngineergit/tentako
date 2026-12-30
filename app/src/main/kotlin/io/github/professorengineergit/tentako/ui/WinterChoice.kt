@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.Settings
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
@@ -80,8 +82,14 @@ private fun WinterMode.text(): Int = when (this) {
 /** once after an update in winter. The level in the middle is on right away, the snow behind it shows that */
 @Composable
 fun WinterChoiceScreen(onDone: () -> Unit, onOpen: () -> Unit) {
-    BackHandler(onBack = onDone)
     val settings by AppGraph.settings.state.collectAsStateWithLifecycle()
+    // it is about the snow, also on New Year
+    CompositionLocalProvider(LocalSettings provides settings.copy(winter = settings.winter.copy(newYear = false))) { Choice(settings, onDone, onOpen) }
+}
+
+@Composable
+private fun Choice(settings: Settings, onDone: () -> Unit, onOpen: () -> Unit) {
+    BackHandler(onBack = onDone)
     val pager = rememberPagerState((settings.winter.mode ?: WinterMode.NORMAL).ordinal) { WinterMode.entries.size }
     val haptics = LocalHapticFeedback.current
     val feel = rememberFeel()

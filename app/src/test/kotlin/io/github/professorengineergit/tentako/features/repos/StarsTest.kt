@@ -28,7 +28,8 @@ class StarsTest {
     @Test fun routes() {
         assertEquals(listOf("stars"), RepoPaths.route(listOf("stars"), emptyMap()))
         assertEquals(listOf("rising"), RepoPaths.route(listOf("trending", "kotlin"), emptyMap()))
-        assertEquals(RepoPage.Stars, RepoPaths.decode(listOf("stars")))
+        assertEquals(RepoPage.Stars(), RepoPaths.decode(listOf("stars")))
+        assertEquals(RepoPage.Stars("to-read"), RepoPaths.decode(listOf("stars", "to-read")))
     }
 
     @Test fun arranges() {

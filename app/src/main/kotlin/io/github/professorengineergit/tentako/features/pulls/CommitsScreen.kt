@@ -6,6 +6,11 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.Icons
+import io.github.professorengineergit.tentako.features.repos.shareText
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -102,7 +107,7 @@ private fun CommitRow(commit: CommitInfo, check: CheckState?, onOpen: () -> Unit
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         RepoAvatar(name, commit.avatar, 32.dp)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(commit.headline, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(Emoji.replace(commit.headline), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Hint(listOfNotNull(name, commit.date.takeIf { it > 0 }?.let { timeText(it) }, commit.shortSha).joinToString(" · ") { it.replace(' ', '\u00a0') })
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -151,6 +156,12 @@ private fun FilesLine(files: List<FileChange>, most: Int) {
 }
 
 @Composable
+private fun ShareButton(url: String) {
+    val context = LocalContext.current
+    IconButton(onClick = { shareText(context, url) }) { Icon(Icons.Filled.Share, stringResource(R.string.share)) }
+}
+
+@Composable
 fun CommitScreen(repository: String, sha: String, main: MainViewModel) {
     val loader = rememberLoader("commit:$repository@$sha") { refresh ->
         val detail = PullsData.commit(repository, sha, refresh)
@@ -159,14 +170,14 @@ fun CommitScreen(repository: String, sha: String, main: MainViewModel) {
     val state by loader.state.collectAsStateWithLifecycle()
     val web = "${Hosts.web}/$repository/commit/$sha"
     val context = LocalContext.current
-    ScreenScaffold(stringResource(R.string.pulls_commit_screen_title, sha.take(7)), main, subtitle = repository, actions = { WebButton(main, web) }) { padding ->
+    ScreenScaffold(stringResource(R.string.pulls_commit_screen_title, sha.take(7)), main, subtitle = repository, actions = { ShareButton(web); WebButton(main, web) }) { padding ->
         LoadedContent(state, { loader.load(true) }, main, web, Modifier.underBars(padding), onRevalidate = loader::revalidate) { (detail, views) ->
             val images = detail.parent?.let { ImageSource(repository, it, repository, detail.commit.sha) }
             ReadOnlyDiff("commit:$repository@$sha", views, images, main, detail.htmlUrl.ifEmpty { web }) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(detail.commit.headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(Emoji.replace(detail.commit.headline), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     val body = detail.commit.message.substringAfter('\n', "").trim()
-                    if (body.isNotEmpty()) Text(body, style = MaterialTheme.typography.bodyMedium)
+                    if (body.isNotEmpty()) Text(Emoji.replace(body), style = MaterialTheme.typography.bodyMedium)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val name = detail.commit.authorLogin ?: detail.commit.authorName
                         Avatar(name, detail.commit.avatar)
@@ -192,7 +203,7 @@ fun CompareScreen(path: PullsPath.Compare, main: MainViewModel) {
     }
     val state by loader.state.collectAsStateWithLifecycle()
     val web = "${Hosts.web}/$repository/compare/${path.range}"
-    ScreenScaffold(stringResource(R.string.pulls_compare_title), main, subtitle = "$base ← $head", actions = { WebButton(main, web) }) { padding ->
+    ScreenScaffold(stringResource(R.string.pulls_compare_title), main, subtitle = "$base ← $head", actions = { ShareButton(web); WebButton(main, web) }) { padding ->
         LoadedContent(state, { loader.load(true) }, main, web, Modifier.underBars(padding), onRevalidate = loader::revalidate) { (comparison, views) ->
             ReadOnlyDiff("compare:$repository:$base...$head", views, null, main, web) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

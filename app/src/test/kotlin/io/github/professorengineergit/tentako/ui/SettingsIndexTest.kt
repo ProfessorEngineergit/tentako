@@ -13,7 +13,7 @@ class SettingsIndexTest {
     private val spots = Page.entries.flatMap { spots(it) }.map { it.key }.toSet()
 
     /** nothing to look for: they only say something, or belong to the row next to them */
-    private val quiet = setOf("account", "status_permission", "swipeLookReset", "releases_none", "widgets_none")
+    private val quiet = setOf("account", "status_permission", "swipeLookReset", "releases_none", "widgets_none", "translateWith", "translateInto", "translateGet")
 
     /** one per entry of an enum */
     private fun many(key: String) = key.startsWith("reason_") || key.startsWith("widget_") || key.startsWith("winter_") || (key.startsWith("channel_") && key != "channel_releases")

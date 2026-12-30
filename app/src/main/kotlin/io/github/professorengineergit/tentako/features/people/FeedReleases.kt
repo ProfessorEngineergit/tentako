@@ -1,13 +1,19 @@
 package io.github.professorengineergit.tentako.features.people
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import io.github.professorengineergit.tentako.ui.MarkdownText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,7 +25,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.text.HtmlCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.professorengineergit.tentako.R
@@ -51,7 +56,7 @@ import kotlinx.serialization.json.put
 class StarReleases : ViewModel() {
     data class State(
         val releases: List<WatchedRelease> = emptyList(),
-        /** node id to the start of its notes, "" when it has none */
+        /** node id to its notes, "" when it has none */
         val notes: Map<String, String> = emptyMap(),
         val loading: Boolean = false,
         val problem: Problem? = null,
@@ -126,22 +131,17 @@ class StarReleases : ViewModel() {
         private const val PAGES = 20
         private const val DEPTH = 10
         private const val MOST = 1000
-        private const val NOTES = "query(\$ids: [ID!]!) { nodes(ids: \$ids) { ... on Release { id shortDescriptionHTML(limit: 400) } } }"
+        private const val LONGEST = 30_000
+        private const val NOTES = "query(\$ids: [ID!]!) { nodes(ids: \$ids) { ... on Release { id description } } }"
 
         @Serializable private data class Answer(val data: Data? = null)
         @Serializable private data class Data(val nodes: List<Node?> = emptyList())
-        @Serializable private data class Node(val id: String = "", val shortDescriptionHTML: String? = null)
+        @Serializable private data class Node(val id: String = "", val description: String? = null)
 
         fun newestFirst(found: List<WatchedRelease>): List<WatchedRelease> = found.distinctBy { it.id }.sortedByDescending { it.publishedAt }.take(MOST)
 
         fun parseNotes(body: String): Map<String, String> =
-            GitHubApi.decoder.decodeFromString<Answer>(body).data?.nodes.orEmpty().filterNotNull().filter { it.id.isNotEmpty() }.associate { it.id to plainNotes(it.shortDescriptionHTML.orEmpty()) }
-
-        private val HEADING = Regex("<h[1-6][^>]*>.*?</h[1-6]>", RegexOption.DOT_MATCHES_ALL)
-
-        /** without headings, "What's changed" says nothing */
-        fun plainNotes(html: String): String =
-            HtmlCompat.fromHtml(html.replace(HEADING, " "), HtmlCompat.FROM_HTML_MODE_COMPACT).toString().replace('\uFFFC', ' ').replace(Regex("\\s+"), " ").trim()
+            GitHubApi.decoder.decodeFromString<Answer>(body).data?.nodes.orEmpty().filterNotNull().filter { it.id.isNotEmpty() }.associate { it.id to it.description.orEmpty().take(LONGEST) }
     }
 }
 
@@ -153,28 +153,32 @@ internal fun releaseTitle(release: WatchedRelease): String = when {
 }
 
 @Composable
-internal fun ReleaseRow(release: WatchedRelease, notes: String?, main: MainViewModel) {
+internal fun ReleaseRow(
+    release: WatchedRelease, notes: String?, main: MainViewModel, onOpen: () -> Unit = {},
+    menu: (@Composable () -> Unit)? = null, hold: (() -> Unit)? = null, large: Boolean = false, actions: (@Composable () -> Unit)? = null,
+) {
     val colors = MaterialTheme.colorScheme
-    val owner = release.repo.substringBefore('/')
-    Row(Modifier.fillMaxWidth().clickable { main.openLink(release.url) }.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Avatar(owner, null, 40.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(release.repo, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    releaseTitle(release), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                if (release.pre) Badge(stringResource(R.string.repos_prerelease), PrereleaseColor)
+    val preview = remember(notes) { notesPreview(notes.orEmpty()) }
+    var whole by rememberSaveable(release.id) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().feedRow(stringResource(R.string.more), hold) { onOpen(); main.openLink(release.url) }.padding(horizontal = if (large) 24.dp else 16.dp, vertical = if (large) 20.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(if (large) 14.dp else 8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(if (large) 16.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(release.repo.substringBefore('/'), null, if (large) 56.dp else 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text(release.repo, style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(timeText(release.publishedAt), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
-            if (!notes.isNullOrEmpty()) Surface(color = colors.surfaceContainerHigh, shape = RoundedCornerShape(10.dp)) {
-                Text(
-                    notes, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(timeText(release.publishedAt), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+            if (release.pre) Badge(stringResource(R.string.repos_prerelease), PrereleaseColor)
+            menu?.invoke()
         }
+        Text(releaseTitle(release), style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (preview.text.isNotEmpty()) Surface(color = colors.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().animateContentSize()) {
+            Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = if (preview.cut) 2.dp else 10.dp)) {
+                MarkdownText(if (whole) notes.orEmpty() else preview.text, repository = release.repo, translate = whole)
+                if (preview.cut) TextButton(onClick = { whole = !whole; if (whole) onOpen() }, contentPadding = PaddingValues(0.dp)) {
+                    Text(stringResource(if (whole) R.string.people_show_less else R.string.people_show_more))
+                }
+            }
+        }
+        actions?.invoke()
     }
 }

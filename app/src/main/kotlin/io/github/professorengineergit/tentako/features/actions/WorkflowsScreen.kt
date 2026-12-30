@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.core.SavedFirst
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
@@ -141,15 +144,21 @@ fun WorkflowsScreen(repository: String, main: MainViewModel) {
                     workflows == null && state.problem != null -> ProblemState(state.problem!!, { main.webLink = "${Hosts.web}/$repository/actions" }) { model.load(true) }
                     workflows == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
                     workflows.isEmpty() -> EmptyState(ActionsIcons.Workflow, stringResource(R.string.actions_no_workflows), stringResource(R.string.actions_no_workflows_text))
-                    else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = listEnd()) {
-                        itemsIndexed(workflows, key = { _, it -> it.id }) { index, w ->
-                            Column(Modifier.grouped(index, workflows.size)) { WorkflowRow(
-                                workflow = w, active = state.isActive(w),
-                                onOpen = { main.navigate(Route.Screen(ActionsFeature.id, listOf(repository, "workflow", w.fileName))) },
-                                onRun = { main.navigate(Route.Screen(ActionsFeature.id, ActionsLinks.dispatch(repository, w.id))) },
-                                onToggle = { if (state.isActive(w)) disabling = w else model.setEnabled(w, true) },
-                                onWeb = { main.webLink = w.webUrl },
-                            ) }
+                    else -> {
+                        val list = rememberLazyListState()
+                        Box(Modifier.fillMaxSize()) {
+                            LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = listEnd()) {
+                                itemsIndexed(workflows, key = { _, it -> it.id }) { index, w ->
+                                    Column(Modifier.grouped(index, workflows.size)) { WorkflowRow(
+                                        workflow = w, active = state.isActive(w),
+                                        onOpen = { main.navigate(Route.Screen(ActionsFeature.id, listOf(repository, "workflow", w.fileName))) },
+                                        onRun = { main.navigate(Route.Screen(ActionsFeature.id, ActionsLinks.dispatch(repository, w.id))) },
+                                        onToggle = { if (state.isActive(w)) disabling = w else model.setEnabled(w, true) },
+                                        onWeb = { main.webLink = w.webUrl },
+                                    ) }
+                                }
+                            }
+                            ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
                         }
                     }
                 }

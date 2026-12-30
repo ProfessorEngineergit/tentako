@@ -70,6 +70,17 @@ class PeopleParseTest {
         assertEquals(3, list[0].comments)
     }
 
+    @Test fun pinnedDiscussionsKeepTheirOrder() {
+        fun node(number: Int, title: String) = """{"gradientStopColors":["58A6FF","BC8CFF"],"discussion":{"number":$number,"title":"$title","author":{"__typename":"User","login":"coral"},"comments":{"totalCount":2},"category":{"name":"Announcements","emoji":":mega:"}}}"""
+        val body = """{"data":{"repository":{"pinnedDiscussions":{"nodes":[${node(95, "Help")},null,{"discussion":null},${node(137, "News")}]}}}}"""
+        val list = PeopleParse.pinnedDiscussions(body, "octo/repo")
+        assertEquals(listOf(95, 137), list.map { it.number })
+        assertEquals("octo/repo", list[0].repository)
+        assertEquals("Announcements", list[1].category)
+        assertEquals(listOf("58A6FF", "BC8CFF"), list[1].gradient)
+        assertTrue(PeopleParse.pinnedDiscussions("""{"data":{"repository":null}}""", "octo/repo").isEmpty())
+    }
+
     @Test fun readmeIsDecoded() {
         assertEquals("# Hi\n", PeopleParse.readme("{\"content\":\"IyBIaQo=\\n\",\"encoding\":\"base64\"}")?.text)
     }

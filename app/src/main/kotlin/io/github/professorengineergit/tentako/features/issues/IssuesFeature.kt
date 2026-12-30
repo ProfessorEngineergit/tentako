@@ -46,6 +46,7 @@ object IssuesFeature : Feature {
     override fun Screen(path: List<String>, main: MainViewModel) {
         if (path.isEmpty()) return IssuesHub(main)
         if (path == listOf("settings")) return IssuesSettingsScreen(main)
+        if (path == listOf("report")) return ReportScreen(main)
         val repository = path[0]
         if (!GitHubLinks.isRepository(repository) || path.size < 2) return ComingSoon(main)
         when (path[1]) {

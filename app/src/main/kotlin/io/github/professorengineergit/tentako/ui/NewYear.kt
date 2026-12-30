@@ -144,9 +144,9 @@ fun NewYear(modifier: Modifier = Modifier) {
     }
 }
 
-private val Gold = listOf(Color(0xFFFFF1CC), Color(0xFFFFDD94), Color(0xFFF6BE62), Color(0xFFE39A45), Color(0xFFFFE2A8))
-private val Dawn = listOf(Color(0xFF9CC4FF), Color(0xFFB3B4FF), Color(0xFFD3AFFA), Color(0xFFF6B4DC), Color(0xFFFFCDB4))
-private const val HUES = 5
+internal val Gold = listOf(Color(0xFFFFF1CC), Color(0xFFFFDD94), Color(0xFFF6BE62), Color(0xFFE39A45), Color(0xFFFFE2A8))
+internal val Dawn = listOf(Color(0xFF9CC4FF), Color(0xFFB3B4FF), Color(0xFFD3AFFA), Color(0xFFF6B4DC), Color(0xFFFFCDB4))
+internal const val HUES = 5
 
 /** particles that can stand as a figure, fly apart and gather again */
 private class Glitter(val width: Float, val height: Float, val unit: Float) {
@@ -250,7 +250,7 @@ private class Glitter(val width: Float, val height: Float, val unit: Float) {
 }
 
 /** one long, slow firework far behind the figure */
-private class Willow(val born: Float, val x: Float, val y: Float, val hue: Int, val reach: Float, seed: Int) {
+internal class Willow(val born: Float, val x: Float, val y: Float, val hue: Int, val reach: Float, seed: Int) {
     val ways = Random(seed).let { r ->
         List(74) {
             val a = r.nextFloat() * 2f * PI.toFloat()
@@ -265,7 +265,7 @@ private val Willows = listOf(
     Willow(4.1f, 0.14f, 0.66f, 4, 130f, 4), Willow(4.7f, 0.86f, 0.62f, 1, 150f, 5), Willow(5.6f, 0.36f, 0.16f, 3, 160f, 6),
 )
 
-private fun DrawScope.willow(w: Willow, time: Float, hues: List<Color>, alpha: Float) {
+internal fun DrawScope.willow(w: Willow, time: Float, hues: List<Color>, alpha: Float, tip: Color = Color.White) {
     val age = time - w.born
     if (age < 0f || age > 3.2f) return
     val unit = 1.dp.toPx()
@@ -287,7 +287,7 @@ private fun DrawScope.willow(w: Willow, time: Float, hues: List<Color>, alpha: F
                 lines[i * 4] = a.x; lines[i * 4 + 1] = a.y; lines[i * 4 + 2] = b.x; lines[i * 4 + 3] = b.y
             }
             val near = (k + 1f) / parts
-            paint.color = lerp(hues[w.hue], Color.White, near * near * 0.55f).copy(alpha = near * near * 0.85f * fade).toArgb()
+            paint.color = lerp(hues[w.hue], tip, near * near * 0.55f).copy(alpha = near * near * 0.85f * fade).toArgb()
             paint.strokeWidth = (0.6f + 1.1f * near) * unit
             canvas.nativeCanvas.drawLines(lines, paint)
         }

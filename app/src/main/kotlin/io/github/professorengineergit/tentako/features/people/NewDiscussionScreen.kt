@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.people
 
+import io.github.professorengineergit.tentako.core.Hosts
+import android.net.Uri
 import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -173,10 +175,14 @@ fun NewDiscussionScreen(repository: String, main: MainViewModel, params: Map<Str
             if (preview) {
                 Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     if (body.isBlank()) Text(stringResource(R.string.nothing_to_preview), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else MarkdownText(body, repository = repository)
+                    else MarkdownText(body, repository = repository, translate = false)
                 }
             } else {
-                MarkdownField(body, { body = it }, stringResource(R.string.people_body), repository, minLines = 8)
+                MarkdownField(body, { body = it }, stringResource(R.string.people_body), repository, onWeb = {
+                    saveDraft()
+                    val slug = cats.firstOrNull { it.id == category }?.slug
+                    main.webLink = "${Hosts.web}/$repository/discussions/new" + if (slug == null) "/choose" else "?category=" + Uri.encode(slug)
+                }, minLines = 8)
             }
         }
     }

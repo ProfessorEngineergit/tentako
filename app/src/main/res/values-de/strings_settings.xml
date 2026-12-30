@@ -61,7 +61,7 @@
     <string name="settings_header_motion">Bewegung</string>
     <string name="set_motion">Animationen</string>
     <string name="set_motion_summary">Reduziert bewegt weniger und federt nicht</string>
-    <string name="set_motion_system_off">In Android sind Animationen aus, darum bleibt Tentako ruhig.</string>
+    <string name="set_motion_system_off">In Android sind Animationen aus, darum bewegt sich auch in Tentako nichts.</string>
     <string name="motion_full">Voll</string>
     <string name="motion_reduced">Reduziert</string>
     <string name="motion_off">Aus</string>
@@ -118,8 +118,8 @@
     <string name="winter_graph_text">In Eisblau, auch im Widget</string>
     <string name="winter_widgets">Schnee auf Widgets</string>
     <string name="winter_widgets_text">Auf dem Startbildschirm. Braucht etwas mehr Akku</string>
-    <string name="winter_new_year">Silvester-Show</string>
-    <string name="winter_new_year_summary">Um Mitternacht, nach den Feiertagen und beim Aktualisieren in den ersten Tagen, auch wenn der Wintermodus aus ist</string>
+    <string name="winter_new_year">Silvester-Look</string>
+    <string name="winter_new_year_summary">Gold und Feuerwerk vom 31. Dezember bis 2. Januar und der Countdown um Mitternacht, auch wenn der Wintermodus aus ist</string>
     <string name="winter_motion_off">Animationen sind aus, deshalb steht der Schnee still.</string>
     <string name="winter_new_title">Es ist Winter</string>
     <string name="winter_new_hint">Jederzeit änderbar: Einstellungen → Wintermodus</string>
@@ -131,8 +131,8 @@
     <string name="newyear_happy">Frohes neues Jahr</string>
     <string name="newyear_goodbye">Mach’s gut</string>
     <string name="newyear_until">bis %1$d</string>
-    <string name="newyear_eve">Morgen ist historisch der ruhigste Tag auf GitHub. Schön, dich zu sehen.</string>
-    <string name="newyear_day">Historisch ist heute der ruhigste Tag auf GitHub. Schön, dich zu sehen.</string>
+    <string name="newyear_eve">Morgen ist auf GitHub jedes Jahr am wenigsten los. Schön, dich zu sehen.</string>
+    <string name="newyear_day">Heute ist auf GitHub jedes Jahr am wenigsten los. Schön, dich zu sehen.</string>
     <string name="set_haptics">Vibration bei Berührung</string>
     <string name="set_haptics_summary">Kurzes Tippen bei Schaltern, Wischen und Schiebereglern</string>
 
@@ -162,10 +162,19 @@
     <string name="set_cache_measuring">Wird gemessen…</string>
     <string name="settings_header_backup">Einstellungen sichern</string>
     <string name="backup_export">In einer Datei speichern</string>
-    <string name="backup_export_summary">Alle Einstellungen, gespeicherte Antworten und Release-Benachrichtigungen</string>
+    <string name="backup_export_summary">Einstellungen, gespeicherte Antworten, Release-Benachrichtigungen, Angeheftetes und Zurückgestelltes</string>
+    <string name="backup_auto">Automatisch speichern</string>
+    <string name="backup_auto_summary">Immer in dieselbe Datei, sie bleibt auch nach einer Neuinstallation da. Zurück holst du alles mit „Aus einer Datei laden“</string>
+    <string name="backup_auto_off">Aus</string>
+    <string name="backup_auto_day">Täglich</string>
+    <string name="backup_auto_week">Wöchentlich</string>
+    <string name="backup_auto_month">Monatlich</string>
+    <string name="backup_auto_file">Sicherungsdatei</string>
+    <string name="backup_auto_saved">Gespeichert: %1$s. Tippen, um eine andere Datei zu wählen</string>
+    <string name="backup_auto_failed">Die Datei konnte nicht geschrieben werden. Tippen, um eine neue zu wählen</string>
     <string name="backup_import">Aus einer Datei laden</string>
     <string name="backup_import_summary">Ersetzt die Einstellungen aus der Datei</string>
-    <string name="backup_note">In der Datei stehen deine Einstellungen, deine gespeicherten Antworten und die Repositorys, deren Releases du verfolgst. Token, Entwürfe, Verlauf und Widgets sind nicht dabei.</string>
+    <string name="backup_note">In der Datei stehen deine Einstellungen, deine gespeicherten Antworten, die Repositorys, deren Releases du verfolgst, deine angehefteten Repositorys und deine zurückgestellten Benachrichtigungen. Token, Entwürfe, Verlauf und Widgets sind nicht dabei.</string>
     <string name="backup_exported">Einstellungen gespeichert: %1$d</string>
     <string name="backup_export_failed">Die Datei konnte nicht geschrieben werden.</string>
     <string name="backup_import_failed">Die Datei konnte nicht gelesen werden.</string>
@@ -211,8 +220,8 @@
     <string name="set_language">Sprache</string>
     <string name="set_language_system">Sprache des Handys</string>
     <string name="search_terms_language">Sprache Übersetzung Englisch Deutsch Chinesisch language 语言 中文</string>
-    <string name="set_to_top">„Nach oben“-Knopf</string>
-    <string name="set_to_top_summary">Erscheint auf langen Seiten nach dem Scrollen. Berühre die Seite, um unterwegs anzuhalten.</string>
+    <string name="set_to_top">Knöpfe zum Springen</string>
+    <string name="set_to_top_summary">Führen auf langen Seiten an den Anfang und ans Ende. Berühre die Seite, um unterwegs anzuhalten.</string>
     <string name="set_drafts">Gespeicherte Entwürfe</string>
     <string name="set_drafts_summary">Nicht gesendete Issues, Kommentare und Änderungen auf diesem Gerät. Tippe, um sie zu löschen.</string>
     <string name="set_drafts_none">Keine</string>

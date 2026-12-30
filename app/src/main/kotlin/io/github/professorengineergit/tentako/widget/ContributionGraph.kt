@@ -9,8 +9,8 @@ import androidx.core.graphics.createBitmap
 import androidx.glance.color.ColorProvider
 import androidx.glance.color.ColorProviders
 import androidx.glance.unit.ColorProvider
-import io.github.professorengineergit.tentako.ui.IceLevelsDark
-import io.github.professorengineergit.tentako.ui.IceLevelsLight
+import io.github.professorengineergit.tentako.data.Winter
+import io.github.professorengineergit.tentako.ui.levels
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -26,12 +26,12 @@ internal object ContributionGraph {
     private val githubLight = listOf(0xFFEFF2F5, 0xFFACEEBB, 0xFF4AC26B, 0xFF2DA44E, 0xFF116329)
     private val githubDark = listOf(0xFF151B23, 0xFF033A16, 0xFF196C2E, 0xFF2EA043, 0xFF56D364)
 
-    fun layers(colors: GraphColors, theme: ColorProviders, winter: Boolean = false): List<Layer> = when (colors) {
+    fun layers(colors: GraphColors, theme: ColorProviders, winter: Winter? = null): List<Layer> = when (colors) {
         GraphColors.GITHUB -> (0..4).map { level ->
             Layer(
                 ColorProvider(
-                    day = Color((if (winter) IceLevelsLight else githubLight)[level]),
-                    night = Color((if (winter) IceLevelsDark else githubDark)[level]),
+                    day = Color((winter?.levels(false) ?: githubLight)[level]),
+                    night = Color((winter?.levels(true) ?: githubDark)[level]),
                 ),
                 FloatArray(5) { if (it == level) 1f else 0f },
             )
@@ -45,6 +45,12 @@ internal object ContributionGraph {
 
     /** partial weeks at both ends kept, like GitHub */
     fun lastWeeks(weeks: List<List<StoredDay>>, count: Int): List<List<StoredDay>> = weeks.takeLast(count)
+
+    fun wholeYear(entry: CalendarEntry, chosen: Int): Boolean = chosen >= 52 && entry.weeks.size >= 52
+
+    /** with the whole year [chosen] all of it counts, also when the widget is too narrow to draw it */
+    fun total(entry: CalendarEntry, chosen: Int, drawn: List<List<StoredDay>>): Int =
+        if (wholeYear(entry, chosen)) entry.total else drawn.sumOf { week -> week.sumOf { it.count } }
 
     // snap widths: whole steps, fewer bitmaps
     private val steps = listOf(4, 8, 12, 16, 20, 26, 39, 53)

@@ -3,6 +3,8 @@ package io.github.professorengineergit.tentako.data
 import kotlinx.serialization.json.Json
 import io.github.professorengineergit.tentako.ui.SavedReply
 import io.github.professorengineergit.tentako.ui.SavedReplies
+import io.github.professorengineergit.tentako.background.AutoBackup
+import io.github.professorengineergit.tentako.background.BackupEvery
 import io.github.professorengineergit.tentako.background.ReleaseWatch
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -11,6 +13,7 @@ import io.github.professorengineergit.tentako.features.issues.IssuesSettings
 import io.github.professorengineergit.tentako.features.people.PeopleSettings
 import io.github.professorengineergit.tentako.features.pulls.PullsSettings
 import io.github.professorengineergit.tentako.features.repos.ReposSettings
+import io.github.professorengineergit.tentako.features.repos.ReposHistory
 import io.github.professorengineergit.tentako.screenshots.TestApplication
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -33,6 +36,32 @@ class SettingsStoresTest {
         everySettingTheAppWritesCanBeImported()
         anImportSurvivesALaterChange()
         savedRepliesComeAlongAndNoneIsLost()
+        pinsComeAlongAndNoneIsLost()
+        theAutomaticBackupWritesAndSaysWhenItCannot()
+    }
+
+    private fun pinsComeAlongAndNoneIsLost() {
+        ReposHistory.togglePin("octo/ink")
+        ReposHistory.togglePin("octo/reef")
+        val file = java.io.File(context.cacheDir, "pins.json")
+        runBlocking { SettingsBackup.export(context, android.net.Uri.fromFile(file)) }
+        ReposHistory.clearPins()
+        ReposHistory.togglePin("octo/new")
+        SettingsBackup.apply(context, SettingsJson.decode(file.readText()), AppGraph.settings)
+        assertEquals(listOf("octo/new", "octo/ink", "octo/reef"), ReposHistory.state.value.pinned)
+    }
+
+    private fun theAutomaticBackupWritesAndSaysWhenItCannot() {
+        val file = java.io.File(context.cacheDir, "auto.json")
+        runBlocking { AutoBackup.use(context, android.net.Uri.fromFile(file), BackupEvery.WEEK) }
+        assertTrue("pins" in SettingsJson.decode(file.readText()))
+        assertTrue(AutoBackup.state.value.savedAt > 0)
+        file.delete()
+        runBlocking { AutoBackup.saveIfDue(context) }
+        assertTrue(file.exists())
+        runBlocking { AutoBackup.use(context, android.net.Uri.fromFile(java.io.File(context.cacheDir, "gone/auto.json")), BackupEvery.WEEK) }
+        assertTrue(AutoBackup.state.value.failed)
+        assertEquals(0L, AutoBackup.state.value.savedAt)
     }
 
     private fun aBackupBeforeAnyChangeIsNotEmpty() {
@@ -40,7 +69,7 @@ class SettingsStoresTest {
         val written = runBlocking { SettingsBackup.export(context, android.net.Uri.fromFile(file)) }
         val read = SettingsJson.decode(file.readText())
         assertEquals(written, read.values.sumOf { it.size })
-        assertEquals(SettingsJson.FILES.keys - "saved_replies", read.keys)
+        assertEquals(SettingsJson.FILES.keys - setOf("saved_replies", SettingsJson.PINS, SettingsJson.SNOOZES), read.keys)
     }
 
     /** a new setting has to be added to SettingsJson.SHAPES, or an import would silently leave it out */
@@ -53,7 +82,7 @@ class SettingsStoresTest {
         ReposSettings.update { it }
         ReleaseWatch.update { it }
         SavedReplies.add("Thanks!")
-        SettingsJson.FILES.forEach { (file, skipped) ->
+        (SettingsJson.FILES - setOf(SettingsJson.PINS, SettingsJson.SNOOZES)).forEach { (file, skipped) ->
             val values = context.getSharedPreferences(file, 0).all
             assertTrue(file, values.isNotEmpty())
             values.filterKeys { it !in skipped }.forEach { (key, value) ->

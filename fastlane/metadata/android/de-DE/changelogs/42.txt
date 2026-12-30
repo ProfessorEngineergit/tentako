@@ -1,0 +1,6 @@
+– Neue Mitteilungen kommen zuverlässiger an: direkt nach dem Öffnen, wenn das Handy herumliegt, bei schwachem Akku und nach einer fehlgeschlagenen Abfrage
+– Was du als erledigt markierst, geht noch einmal an GitHub, falls es nicht angekommen ist
+– Offene Issues und Diskussionen zeigen neue Kommentare von selbst
+– Ein Knopf springt auf langen Seiten ans Ende
+
+Danke an lone-blank!

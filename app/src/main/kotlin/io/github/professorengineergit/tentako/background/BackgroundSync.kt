@@ -21,6 +21,8 @@ object BackgroundSync {
     private const val OFF = "off"
     private const val SOON = "background-check-soon"
     private const val SHORTEST = 15
+    /** goes up when [constraints] change, so checks that are already planned get the new ones */
+    private const val RULES = 2
 
     /** signed out: nothing of [account] stays in the shade, and signing in again starts afresh. null = all accounts */
     fun forgetAccount(context: Context, account: String? = null) {
@@ -32,7 +34,7 @@ object BackgroundSync {
     // only touches WorkManager when the schedule key changed, so unrelated settings don't push the next check back
     fun schedule(context: Context, settings: Settings, signedIn: Boolean) {
         val minutes = settings.backgroundMinutes
-        val key = if (!signedIn || minutes <= 0) OFF else "$minutes:${settings.onlyUnmetered}"
+        val key = if (!signedIn || minutes <= 0) OFF else "$minutes:${settings.onlyUnmetered}:$RULES"
         val state = BackgroundState(context)
         if (!signedIn) {
             // a previous account's threads must not stay in the shade or count as notified
@@ -44,6 +46,7 @@ object BackgroundSync {
             if (key != OFF) {
                 work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request(settings, minutes))
                 soon(context, settings)
+                CheckAlarm.keep(context, minutes)
             }
             return
         }
@@ -51,9 +54,11 @@ object BackgroundSync {
         work.cancelUniqueWork(SOON)
         if (key == OFF) {
             work.cancelUniqueWork(WORK)
+            CheckAlarm.cancel(context)
         } else {
             work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request(settings, minutes))
             soon(context, settings)
+            CheckAlarm.keep(context, minutes, again = true)
         }
         state.scheduleKey = key
     }
@@ -75,7 +80,6 @@ object BackgroundSync {
 
     private fun constraints(settings: Settings) = Constraints.Builder()
         .setRequiredNetworkType(if (settings.onlyUnmetered) NetworkType.UNMETERED else NetworkType.CONNECTED)
-        .setRequiresBatteryNotLow(true)
         .build()
 
     private fun request(settings: Settings, minutes: Int) =
@@ -85,14 +89,14 @@ object BackgroundSync {
 // "check now" from settings
 private const val CHECK_NOW = "background-check-now"
 
-/** as soon as there's a connection, ignoring GitHub's poll interval */
-fun BackgroundSync.checkNow(context: Context) {
+/** as soon as there's a connection, ignoring GitHub's poll interval. [releases]: those too */
+fun BackgroundSync.checkNow(context: Context, releases: Boolean = true) {
     val request = OneTimeWorkRequestBuilder<CheckWorker>()
         .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
         .setInputData(workDataOf(CheckWorker.FORCE to true))
         .build()
     WorkManager.getInstance(context).enqueueUniqueWork(CHECK_NOW, ExistingWorkPolicy.REPLACE, request)
-    ReleaseWatch.checkNow(context)
+    if (releases) ReleaseWatch.checkNow(context)
 }
 
 /** kept apart from user-visible settings */

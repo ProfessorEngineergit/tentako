@@ -156,6 +156,7 @@
     <string name="issues_reset">重置</string>
     <string name="issues_save">保存</string>
     <string name="issues_search_hint">搜索标题和内容</string>
+    <string name="issues_no_number">%2$s 中没有 %1$s</string>
     <string name="issues_settings">Issue 设置</string>
     <string name="issues_settings_default_list">Issue 列表默认显示</string>
     <string name="issues_settings_recent_events">Issue 页面中的近期事件</string>

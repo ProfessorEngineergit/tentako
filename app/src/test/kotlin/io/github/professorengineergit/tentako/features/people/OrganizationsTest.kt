@@ -60,4 +60,24 @@ class OrganizationsTest {
         assertTrue(tagMatches("gist-star:123", "gist-star:"))
         assertFalse(tagMatches(null, "gist-star:"))
     }
+
+    @Test fun linksThatUsedToLeaveForTheBrowser() {
+        assertEquals(listOf("o/r", "discussions", "new"), PeopleRoutes.route(listOf("o", "r", "discussions", "new", "choose"), emptyMap()))
+        assertEquals(
+            io.github.professorengineergit.tentako.features.repos.RepoPaths.route(listOf("o", "r", "graphs", "contributors"), emptyMap()),
+            io.github.professorengineergit.tentako.features.repos.RepoPaths.route(listOf("o", "r", "contributors"), emptyMap()),
+        )
+    }
+
+    @Test fun newReleasesOpenHereUnlessTheLinkFillsThemIn() {
+        val paths = io.github.professorengineergit.tentako.features.repos.RepoPaths
+        val parts = listOf("o", "r", "releases", "new")
+        assertEquals(io.github.professorengineergit.tentako.features.repos.RepoPage.NewRelease("o/r"), paths.decode(paths.route(parts, emptyMap())!!))
+        assertEquals(null, paths.route(parts, mapOf("tag" to "v1")))
+    }
+
+    @Test fun organizationsKeepTheirReadmeElsewhere() {
+        assertEquals("acme/.github", PeopleApi.readmeRepo("acme", organization = true))
+        assertEquals("ann/ann", PeopleApi.readmeRepo("ann", organization = false))
+    }
 }

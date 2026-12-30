@@ -16,10 +16,12 @@ Tentako ist ein freier, quelloffener Client für GitHub, gemacht für alle, die 
 <li>Standard-, Maintainer- oder Minimal-Layout; Tabs auswählen und sortieren</li>
 <li>Widgets: Beitragsgrafik, Inbox, Reviews, CI-Status und mehr</li>
 <li>Genaue oder relative Datumsangaben, wählbar, welche Links in der App öffnen</li>
+<li>Farbthemen wie GitHub, Catppuccin, Dracula und Nord oder die Farben deines Hintergrundbilds</li>
+<li>Ganze Repositories speichern, um sie offline zu lesen und zu durchsuchen</li>
 <li>Mehrere Konten, auch auf GitHub Enterprise Server</li>
 <li>Nichts Aufgezwungenes in der Navigation, kein Tracking</li>
 </ul>
 
-Jede Änderung lässt sich ein paar Sekunden lang rückgängig machen und wird genau einmal gesendet, auch wenn du die App schließt. Im Demo-Modus und als Gast in öffentlichen Repositories kannst du dich ohne Konto umsehen.
+Fast jede Änderung lässt sich ein paar Sekunden lang rückgängig machen und wird genau einmal gesendet, auch wenn du die App schließt. Im Demo-Modus und als Gast in öffentlichen Repositories kannst du dich ohne Konto umsehen.
 
-Tentako ist in früher Entwicklung. Es ist ein unabhängiges Projekt und steht in keiner Verbindung zu GitHub.
+Tentako ist ein unabhängiges Projekt und steht in keiner Verbindung zu GitHub.

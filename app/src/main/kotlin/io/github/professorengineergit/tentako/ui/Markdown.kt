@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.features.translate.translationKey
+import io.github.professorengineergit.tentako.features.translate.Translations
+import io.github.professorengineergit.tentako.features.translate.TranslateLine
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Checkbox
 import com.mikepenz.markdown.compose.elements.MarkdownCheckBox
@@ -195,12 +198,31 @@ private val LocalBreaks = androidx.compose.runtime.compositionLocalOf { true }
 
 /** a README, a wiki page or another .md file */
 @Composable
-fun MarkdownFile(markdown: String, modifier: Modifier = Modifier, repository: String? = LocalMarkdownRepository.current) =
-    androidx.compose.runtime.CompositionLocalProvider(LocalBreaks provides false) { MarkdownText(markdown, modifier, repository) }
+fun MarkdownFile(markdown: String, modifier: Modifier = Modifier, repository: String? = LocalMarkdownRepository.current, title: String? = null, translate: Boolean = true) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalBreaks provides false) { MarkdownText(markdown, modifier, repository, title = title, translate = translate) }
 
-/** GFM plus GitHub's extras (alerts, details, Mermaid, math, footnotes, ...). With [repository], `#123` links to its issues/PRs */
+/**
+ * GFM plus GitHub's extras (alerts, details, Mermaid, math, footnotes, ...). With [repository], `#123` links to its issues/PRs.
+ * [title] is translated together with it. [translate] is false for what the reader is writing
+ */
 @Composable
-fun MarkdownText(markdown: String, modifier: Modifier = Modifier, repository: String? = LocalMarkdownRepository.current, ticks: Ticks? = null) {
+fun MarkdownText(
+    markdown: String, modifier: Modifier = Modifier, repository: String? = LocalMarkdownRepository.current, ticks: Ticks? = null, title: String? = null, translate: Boolean = true,
+) {
+    if (!translate || !LocalSettings.current.translate) return MarkdownBody(markdown, modifier, repository, ticks)
+    val breaks = LocalBreaks.current
+    val translated = Translations.of(translationKey(markdown))
+    // nobody scrolls through a whole README to find the button
+    val above = !breaks || isLong(markdown)
+    Column(modifier) {
+        if (above) TranslateLine(markdown, title, breaks)
+        MarkdownBody(translated ?: markdown, Modifier, repository, ticks.takeIf { translated == null })
+        if (!above) TranslateLine(markdown, title, breaks)
+    }
+}
+
+@Composable
+private fun MarkdownBody(markdown: String, modifier: Modifier, repository: String?, ticks: Ticks?) {
     val options by PeopleSettings.state.collectAsStateWithLifecycle()
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val blocks = rememberBlocks(markdown, MdOptions(repository, dark, options.mermaid, options.math, options.smartText))
@@ -366,11 +388,11 @@ private const val MIN_HEADINGS = 4
 fun androidx.compose.foundation.layout.BoxScope.PageButtons(scroll: androidx.compose.foundation.ScrollState) {
     val anchors = LocalAnchors.current
     var open by rememberSaveable { mutableStateOf(false) }
-    val shown by remember(anchors) { derivedStateOf { anchors != null && anchors.headings.size >= MIN_HEADINGS && anchors.reached() } }
-    Column(Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current), horizontalAlignment = Alignment.End) {
-        // comes and goes above, so the other one keeps its place
-        ToTop(scroll)
-        androidx.compose.animation.AnimatedVisibility(shown, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), enter = fadeIn(), exit = fadeOut()) {
+    val shown by remember(anchors) { derivedStateOf { anchors != null && scroll.maxValue > 0 && anchors.headings.size >= MIN_HEADINGS && anchors.reached() } }
+    Box(Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current), contentAlignment = Alignment.BottomEnd) {
+        // each has its own place, neither moves when the other comes or goes
+        ToTop(scroll, along = shown)
+        androidx.compose.animation.AnimatedVisibility(shown, Modifier.padding(start = 16.dp, end = 20.dp, bottom = jumpsHeight()), enter = fadeIn(), exit = fadeOut()) {
             SmallFloatingActionButton(onClick = { open = true }, containerColor = MaterialTheme.colorScheme.secondaryContainer) {
                 Icon(RepoIcons.Contents, stringResource(R.string.repos_on_this_page))
             }

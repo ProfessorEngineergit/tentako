@@ -76,9 +76,12 @@ class ShellScreenshotTest {
                 compose.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(2)
                 settle(10); picture("welcome3")
                 Onboarding.finishWelcome()
+                settle(); picture("view")
+                Onboarding.finishView()
                 settle(); picture("signin")
             }
             Onboarding.finishWelcome()
+            Onboarding.finishView()
             Onboarding.resetSetup()
             AppGraph.session.startDemo()
             if (only == null) { settle(); picture("setup") }
@@ -123,6 +126,8 @@ class ShellScreenshotTest {
     @Test @Config(qualifiers = "w360dp-h400dp-night-xhdpi") fun split() = shoot("split", lying = false)
 
     @Test @Config(qualifiers = "w800dp-h1280dp-night-hdpi") fun tablet() = shoot("tablet", lying = false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-hdpi") fun tabletWide() = shoot("wide", lying = false)
 
     @Test @Config(qualifiers = "de-w360dp-h740dp-night-xhdpi") fun hugeFont() {
         RuntimeEnvironment.setFontScale(2f)

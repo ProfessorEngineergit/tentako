@@ -21,8 +21,10 @@ data class PeopleOptions(
     val wrapCode: Boolean = false,
     /** among the releases in the feed */
     val feedPreReleases: Boolean = false,
+    /** repositories somebody may not know, between the rest */
+    val feedFinds: Boolean = true,
     /** the feed opens the way it was left */
-    val feedSource: FeedSource = FeedSource.FOLLOWING,
+    val feedSource: FeedSource = FeedSource.FOR_YOU,
     val feedFilter: FeedFilter = FeedFilter.ALL,
 )
 
@@ -46,7 +48,8 @@ object PeopleSettings {
                 showProfileReadme = prefs.getBoolean("showProfileReadme", d.showProfileReadme),
                 wrapCode = prefs.getBoolean("wrapCode", d.wrapCode),
                 feedPreReleases = prefs.getBoolean("feedPreReleases", d.feedPreReleases),
-                feedSource = prefs.getString("feedSource", null)?.let { n -> FeedSource.entries.firstOrNull { it.name == n } } ?: d.feedSource,
+                feedFinds = prefs.getBoolean("feedFinds", d.feedFinds),
+                feedSource = prefs.getString("feedView", null)?.let { n -> FeedSource.entries.firstOrNull { it.name == n } } ?: d.feedSource,
                 feedFilter = prefs.getString("feedFilter", null)?.let { n -> FeedFilter.entries.firstOrNull { it.name == n } } ?: d.feedFilter,
             )
         }
@@ -60,7 +63,8 @@ object PeopleSettings {
             putBoolean("showProfileReadme", o.showProfileReadme)
             putBoolean("wrapCode", o.wrapCode)
             putBoolean("feedPreReleases", o.feedPreReleases)
-            putString("feedSource", o.feedSource.name)
+            putBoolean("feedFinds", o.feedFinds)
+            putString("feedView", o.feedSource.name)
             putString("feedFilter", o.feedFilter.name)
         }
     }

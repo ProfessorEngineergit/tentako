@@ -17,4 +17,11 @@ class GraphStripsTest {
         assertEquals(listOf(26, 26), parts.map { it.size })
         assertEquals(52, parts.last().last().first().count)
     }
+
+    @Test fun aNarrowWidgetStillCountsTheWholeYear() {
+        val entry = CalendarEntry(total = 1378, weeks = weeks(53))
+        val drawn = ContributionGraph.lastWeeks(entry.weeks, 39)
+        assertEquals(1378, ContributionGraph.total(entry, 52, drawn))
+        assertEquals((49..52).sum(), ContributionGraph.total(entry, 4, ContributionGraph.lastWeeks(entry.weeks, 4)))
+    }
 }

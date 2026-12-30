@@ -1,5 +1,9 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.features.people.PinnedDiscussions
+import io.github.professorengineergit.tentako.features.issues.IssuesFeature
+import io.github.professorengineergit.tentako.ui.fadingEdges
+import io.github.professorengineergit.tentako.features.translate.translatedTitle
 import androidx.compose.ui.platform.LocalWindowInfo
 import io.github.professorengineergit.tentako.ui.TentakoLoader
 import androidx.compose.runtime.key
@@ -166,6 +170,10 @@ fun RepoScreen(repo: String, main: MainViewModel) {
     var pulls by remember { mutableIntStateOf(0) }
     val session by AppGraph.session.state.collectAsStateWithLifecycle()
     val guest = session == Session.Kind.GUEST
+    // whoever is here for the app wants to follow and report, not to fork
+    val simple = LocalSettings.current.simple || guest
+    val following by Apps.followed().collectAsStateWithLifecycle()
+    val follow = rememberFollow()
     val star: LoadModel<Boolean> = viewModel(key = "repos:star:$repo:$guest") { LoadModel(autoLoad = !guest) { now(ReposSource.isStarred(repo)) } }
     val watch: LoadModel<WatchState> = viewModel(key = "repos:watch:$repo:$guest") { LoadModel(autoLoad = !guest) { now(ReposSource.watchState(repo)) } }
     // the rest of the page starts now too, not after the first answer
@@ -264,10 +272,15 @@ fun RepoScreen(repo: String, main: MainViewModel) {
                     var atLoad by rememberSaveable(repo, model.loadedAt) { mutableStateOf<Boolean?>(null) }
                     if (atLoad == null && counted != null) atLoad = counted
                     RepoHeader(r, shownStars(r.stars, atLoad, starred), starred, main, pulls) { modifier, stacked ->
+                        if (simple) {
+                            FollowButton(modifier, stacked, repo in following) { follow(repo) }
+                            HeaderButton(TentakoIcons.Report, R.string.report_button, R.string.report_title, modifier, stacked) { main.navigate(IssuesFeature.screen(repo, "new")) }
+                        }
                         StarButton(modifier, stacked, guest, starred, failed = starState.problem != null, onRetry = { star.load(true) }) { change { ReposActions.star(repo, starred != true) } }
-                        WatchButton(modifier, stacked, guest, watching, failed = watchState.problem != null, onRetry = { watch.load(true) }) { change { watchSheet = true } }
-                        HeaderButton(RepoIcons.Fork, R.string.repos_button_fork, R.string.repos_fork, modifier, stacked) { change { forkDialog = true } }
+                        if (!simple) WatchButton(modifier, stacked, guest, watching, failed = watchState.problem != null, onRetry = { watch.load(true) }) { change { watchSheet = true } }
+                        if (!simple) HeaderButton(RepoIcons.Fork, R.string.repos_button_fork, R.string.repos_fork, modifier, stacked) { change { forkDialog = true } }
                     }
+                    if (r.hasDiscussions) PinnedDiscussions(repo, main)
                     Entries(r, main, pulls)
                 }
                 if (wide) {
@@ -348,7 +361,7 @@ private fun RepoHeader(r: Repo, stars: Int, starred: Boolean?, main: MainViewMod
             )
             if (r.canPush && !r.archived) ForkSync(r, parent)
         }
-        r.description?.let { Text(Emoji.replace(it), style = MaterialTheme.typography.bodyLarge) }
+        r.description?.let { Text(Emoji.replace(translatedTitle(it)), style = MaterialTheme.typography.bodyLarge) }
         r.homepage?.let { site ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { main.openLink(if (site.startsWith("http")) site else "https://$site") }.padding(vertical = 4.dp)) {
                 Icon(RepoIcons.Link, null, Modifier.size(16.dp), tint = colors.primary)
@@ -426,6 +439,7 @@ private fun HeaderButtons(buttons: @Composable RowScope.(Modifier, stacked: Bool
     val labels = listOf(
         R.string.repos_button_star, R.string.repos_button_starred, R.string.repos_button_watch,
         R.string.repos_button_watching, R.string.repos_button_ignoring, R.string.repos_button_fork,
+        R.string.apps_follow, R.string.apps_following, R.string.report_button,
     ).map { stringResource(it) }
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelLarge
@@ -454,6 +468,10 @@ private fun StarButton(modifier: Modifier, stacked: Boolean, guest: Boolean, sta
         sign = { PopIcon(starred, RepoIcons.StarFilled, RepoIcons.Star, StarColor, LocalContentColor.current, null, ButtonSign, Moments.starSweep) },
     )
 }
+
+@Composable
+private fun FollowButton(modifier: Modifier, stacked: Boolean, following: Boolean, onClick: () -> Unit) =
+    HeaderButton(TentakoIcons.Apps, if (following) R.string.apps_following else R.string.apps_follow, if (following) R.string.apps_unfollow else R.string.apps_follow_full, modifier, stacked, on = following, onClick = onClick)
 
 @Composable
 private fun WatchButton(modifier: Modifier, stacked: Boolean, guest: Boolean, watching: WatchState?, failed: Boolean, onRetry: () -> Unit, onClick: () -> Unit) {
@@ -610,7 +628,7 @@ private fun Entries(r: Repo, main: MainViewModel, pulls: Int) {
     } else {
         // the readme says what this is, it should not start two screens down
         var all by rememberSaveable(repo) { mutableStateOf(false) }
-        val first = if (marks > 0) FIRST_SECTIONS + 1 else FIRST_SECTIONS
+        val first = FIRST_SECTIONS + listOf(marks > 0, r.hasDiscussions).count { it }
         GroupCard {
             (if (all) items else items.take(first)).forEach { Entry(it.icon, it.title, it.detail, onClick = it.onClick) }
             if (items.size > first) Entry(if (all) RepoIcons.Up else RepoIcons.Down, stringResource(if (all) R.string.repos_less else R.string.more)) { all = !all }
@@ -679,9 +697,10 @@ private fun Readme(r: Repo, main: MainViewModel, pulls: Int) {
 private fun PaperTabs(r: Repo, readme: Boolean, papers: List<Paper>, chosen: Paper?, onOpen: () -> Unit, onChoose: (Paper?) -> Unit) {
     val tabs = if (readme) listOf<Paper?>(null) + papers else papers
     val severalLicenses = papers.count { it.kind == PaperKind.LICENSE } > 1
+    val scroll = rememberScrollState()
     Row(Modifier.padding(top = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SecondaryScrollableTabRow(
-            tabs.indexOf(chosen).coerceAtLeast(0), Modifier.weight(1f), containerColor = Color.Transparent, edgePadding = 12.dp, divider = {},
+            tabs.indexOf(chosen).coerceAtLeast(0), Modifier.weight(1f).fadingEdges(scroll), scroll, containerColor = Color.Transparent, edgePadding = 12.dp, divider = {},
         ) {
             tabs.forEach { tab ->
                 LeadingIconTab(
@@ -746,7 +765,7 @@ private fun RepoMarkdown(r: Repo, path: String, source: String) {
     val text by produceState(rewrittenReadmes[key], key) {
         value = rewrittenReadmes[key] ?: withContext(Dispatchers.Default) { ReadmeLinks.rewrite(key.text, key.repo, key.branch, path.substringBeforeLast('/', ""), dark) }.also { rewrittenReadmes.put(key, it) }
     }
-    text?.let { MarkdownFile(it, Modifier.padding(16.dp), repository = null) }
+    text?.let { MarkdownFile(it, Modifier.padding(16.dp), repository = null, title = r.description?.takeIf(String::isNotBlank)) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

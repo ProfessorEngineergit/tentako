@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
+import java.util.Locale
+import io.github.professorengineergit.tentako.features.translate.Translators
 import io.github.professorengineergit.tentako.data.withQuietHours
 import io.github.professorengineergit.tentako.data.quietHours
 import io.github.professorengineergit.tentako.data.Tabs
@@ -132,7 +135,7 @@ private fun PalettePicker(s: Settings, onSelect: (Palette) -> Unit) {
         val scroll = rememberScrollState()
         var viewport by remember { mutableIntStateOf(0) }
         Column(Modifier.fillMaxWidth().onSizeChanged { viewport = it.width }) {
-            Column(Modifier.horizontalScroll(scroll).padding(horizontal = 14.dp, vertical = 6.dp)) {
+            Column(Modifier.fadingEdges(scroll).horizontalScroll(scroll).padding(horizontal = 14.dp, vertical = 6.dp)) {
                 listOf(0, 1).forEach { row ->
                     Row {
                         palettes.filterIndexed { i, _ -> i % 2 == row }.forEach { palette ->
@@ -168,7 +171,8 @@ private fun AccentPicker(s: Settings, onSelect: (Accent) -> Unit) {
             stringResource(R.string.set_accent_summary), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp),
         )
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 6.dp)) {
+        val scroll = rememberScrollState()
+        Row(Modifier.fadingEdges(scroll).horizontalScroll(scroll).padding(horizontal = 14.dp, vertical = 6.dp)) {
             Accent.entries.forEach { accent ->
                 val color = if (accent == Accent.PALETTE) base.primary else androidx.compose.ui.graphics.Color(if (dark) accent.dark else accent.light)
                 Swatch(listOf(color), stringResource(accentText(accent)), accent == s.accent) { onSelect(accent) }
@@ -212,11 +216,17 @@ internal fun TextPage() {
 internal fun GeneralPage(main: MainViewModel) {
     val (s, set) = settingsState()
     SettingsGroup(title = stringResource(R.string.settings_header_start)) {
-        row("layout") {
+        row("view") {
+            SegmentRow(
+                stringResource(R.string.set_view), stringResource(if (s.simple) R.string.view_simple_text else R.string.view_all_text), s.simple, listOf(true, false),
+                { stringResource(if (it) R.string.view_simple else R.string.view_all) },
+            ) { main.setSimple(it) }
+        }
+        if (!s.simple) row("layout") {
             val tabs = Tabs.visible(s.layout, s.tabs).map { stringResource(tabLabel(it)) }
             NavRow(stringResource(R.string.layout_title), stringResource(R.string.set_layout_now, stringResource(layoutName(s.layout)), tabs.joinToString(stringResource(R.string.set_layout_comma)))) { main.layoutSheet = true }
         }
-        row("startTab") {
+        if (!s.simple) row("startTab") {
             // this layout has a start of its own
             if (s.layout == LayoutMode.MAINTAINER) NavRow(stringResource(R.string.set_start), stringResource(R.string.set_start_fixed), trailing = null) { main.layoutSheet = true }
             else ChoiceRow(stringResource(R.string.set_start), Tabs.start(s.layout, s.tabs, s.startTab), Tabs.visible(s.layout, s.tabs), { stringResource(tabLabel(it)) }) { v ->
@@ -335,6 +345,7 @@ internal fun ReadingPage() {
             ToggleRow(stringResource(R.string.set_to_top), stringResource(R.string.set_to_top_summary), s.toTop) { v -> set { it.copy(toTop = v) } }
         }
     }
+    TranslateSettings(s, set)
     SettingsGroup(title = stringResource(R.string.header_links)) {
         row("linksInApp") {
             ToggleRow(stringResource(R.string.set_links_in_app), stringResource(R.string.set_links_in_app_summary), s.linksInApp) { v -> set { it.copy(linksInApp = v) } }
@@ -355,6 +366,36 @@ internal fun ReadingPage() {
         }
     }
     SettingsNote(stringResource(R.string.links_two_factor))
+}
+
+@Composable
+private fun TranslateSettings(s: Settings, set: ((Settings) -> Settings) -> Unit) {
+    val context = LocalContext.current
+    // read again on the way back from the store
+    var resumed by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) { resumed++; onPauseOrDispose {} }
+    val apps = remember(resumed) { Translators.installed(context) }
+    val app = Translators.choose(apps, s.translateWith)
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    SettingsGroup(title = stringResource(R.string.settings_header_translate)) {
+        row("translate") {
+            ToggleRow(stringResource(R.string.set_translate), stringResource(R.string.set_translate_summary), s.translate) { v -> set { it.copy(translate = v) } }
+        }
+        if (s.translate && apps.isNotEmpty()) row("translateWith") {
+            ChoiceRow(stringResource(R.string.set_translate_with), app, apps, { it?.label ?: stringResource(R.string.set_translate_none) }) { v -> set { it.copy(translateWith = v?.packageName.orEmpty()) } }
+        }
+        if (s.translate && app?.inPlace == true) row("translateInto") {
+            val here = LocalConfiguration.current.locales[0]
+            val names = remember(here) { Translators.languages.sortedBy { Locale.forLanguageTag(it).getDisplayLanguage(here).lowercase(here) } }
+            ChoiceRow(stringResource(R.string.set_translate_into), s.translateInto, listOf("") + names, {
+                if (it.isEmpty()) stringResource(R.string.set_translate_into_app) else Locale.forLanguageTag(it).getDisplayLanguage(here).replaceFirstChar { c -> c.titlecase(here) }
+            }) { v -> set { it.copy(translateInto = v) } }
+        }
+        if (s.translate && apps.none { it.inPlace }) row("translateGet") {
+            NavRow(stringResource(R.string.translate_get), stringResource(R.string.translate_get_text)) { links.openUri(Translators.OFFLINE_PAGE) }
+        }
+    }
+    if (s.translate) SettingsNote(stringResource(if (app == null || app.inPlace) R.string.translate_note_offline else R.string.translate_note_other, app?.label.orEmpty()))
 }
 
 @Composable

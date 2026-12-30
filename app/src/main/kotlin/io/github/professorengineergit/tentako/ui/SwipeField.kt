@@ -59,7 +59,7 @@ import kotlin.math.sin
 @Composable
 fun SwipeField(offset: () -> Float, progress: () -> Float, armed: Float, palette: List<Color>, modifier: Modifier = Modifier) {
     // snoozing stays warm
-    val colors = if (winterHas(WinterEffect.SWIPES)) IceSwipes[palette] ?: palette else palette
+    val colors = if (winterHas(WinterEffect.SWIPES)) (if (winter().festive) PartySwipes else IceSwipes)[palette] ?: palette else palette
     val settings = LocalSettings.current
     val motion = settings.motion
     var time by remember { mutableFloatStateOf(0f) }
@@ -201,4 +201,10 @@ private fun hash(a: Int, b: Int): Float {
 private val IceSwipes = mapOf(
     SwipePalettes.getValue(io.github.professorengineergit.tentako.data.SwipeAction.DONE) to listOf(Color(0xFF14A3A3), Color(0xFF5CC8E0), Color(0xFFBFEBFF)),
     SwipePalettes.getValue(io.github.professorengineergit.tentako.data.SwipeAction.READ) to listOf(Color(0xFF3D63C9), Color(0xFF6C8CF0), Color(0xFFB9C6FF)),
+)
+
+/** the first colour still tells what the swipe does */
+private val PartySwipes = mapOf(
+    SwipePalettes.getValue(io.github.professorengineergit.tentako.data.SwipeAction.DONE) to listOf(Color(0xFF1F8A4C), Color(0xFFA6A83A), Color(0xFFF6BE62)),
+    SwipePalettes.getValue(io.github.professorengineergit.tentako.data.SwipeAction.READ) to listOf(Color(0xFF6D3AE0), Color(0xFFD8589F), Color(0xFFF6BE62)),
 )

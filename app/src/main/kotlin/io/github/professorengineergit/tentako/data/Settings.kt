@@ -35,6 +35,8 @@ data class Settings(
     val startTab: TabId = TabId.INBOX,
     // Layout (see Layouts.kt)
     val layout: LayoutMode = LayoutMode.DEFAULT,
+    /** apps, reports and search only. [layout] and [tabs] wait until it is off again */
+    val simple: Boolean = false,
     /** display order, never empty */
     val tabs: List<TabId> = Tabs.DEFAULT,
     val tabLabels: TabLabels = TabLabels.ALWAYS,
@@ -56,9 +58,15 @@ data class Settings(
     val toTop: Boolean = true,
     /** off by default */
     val copilot: Boolean = false,
+    /** a button to translate below texts, off by default */
+    val translate: Boolean = false,
+    /** package name, empty = Offline Translator, or ask */
+    val translateWith: String = "",
+    /** two letters, empty = language of the app */
+    val translateInto: String = "",
     val web: WebMode = WebMode.IN_APP_TAB,
     // Notifications on this device
-    val backgroundMinutes: Int = 30,
+    val backgroundMinutes: Int = 15,
     val notifyReasons: Set<Reason> = setOf(Reason.REVIEW_REQUESTED, Reason.MENTION, Reason.ASSIGN, Reason.CI, Reason.AUTHOR, Reason.COMMENT),
     val notifyOwnRepos: Boolean = true,
     val quietBots: Boolean = true,
@@ -87,6 +95,17 @@ data class Settings(
     /** biometric / device PIN on open and after a while in background */
     val appLock: Boolean = false,
 )
+
+/** the layout on screen */
+val Settings.shell: LayoutMode get() = if (simple) LayoutMode.DEFAULT else layout
+
+fun Settings.shownTabs(guest: Boolean): List<TabId> = when {
+    simple -> Tabs.simple(guest)
+    guest -> listOf(TabId.EXPLORE)
+    else -> Tabs.visible(layout, tabs)
+}
+
+fun Settings.firstTab(guest: Boolean): TabId = if (simple || guest) shownTabs(guest).first() else Tabs.start(layout, tabs, startTab)
 
 /** off is the same hour twice, that is what everything else asks for */
 val Settings.quietHours: Boolean get() = quietFrom != quietUntil
@@ -127,6 +146,7 @@ class SettingsStore(context: Context) {
             dates = enum("dates", d.dates),
             startTab = enum("startTab", d.startTab),
             layout = enum("layout", d.layout),
+            simple = prefs.getBoolean("simple", d.simple),
             tabs = Tabs.decode(prefs.getString("tabs", null)),
             tabLabels = enum("tabLabels", d.tabLabels),
             showRead = prefs.getBoolean("showRead", d.showRead),
@@ -141,6 +161,9 @@ class SettingsStore(context: Context) {
             linksInApp = prefs.getBoolean("linksInApp", d.linksInApp),
             toTop = prefs.getBoolean("toTop", d.toTop),
             copilot = prefs.getBoolean("copilot", d.copilot),
+            translate = prefs.getBoolean("translate", d.translate),
+            translateWith = prefs.getString("translateWith", null) ?: d.translateWith,
+            translateInto = prefs.getString("translateInto", null) ?: d.translateInto,
             web = enum("web", d.web),
             backgroundMinutes = prefs.getInt("backgroundMinutes", d.backgroundMinutes),
             notifyReasons = prefs.getStringSet("notifyReasons", null)
@@ -185,6 +208,7 @@ class SettingsStore(context: Context) {
         putString("dates", s.dates.name)
         putString("startTab", s.startTab.name)
         putString("layout", s.layout.name)
+        putBoolean("simple", s.simple)
         putString("tabs", Tabs.encode(s.tabs))
         putString("tabLabels", s.tabLabels.name)
         putBoolean("showRead", s.showRead)
@@ -199,6 +223,9 @@ class SettingsStore(context: Context) {
         putBoolean("linksInApp", s.linksInApp)
         putBoolean("toTop", s.toTop)
         putBoolean("copilot", s.copilot)
+        putBoolean("translate", s.translate)
+        putString("translateWith", s.translateWith)
+        putString("translateInto", s.translateInto)
         putString("web", s.web.name)
         putInt("backgroundMinutes", s.backgroundMinutes)
         putStringSet("notifyReasons", s.notifyReasons.map { it.name }.toSet())

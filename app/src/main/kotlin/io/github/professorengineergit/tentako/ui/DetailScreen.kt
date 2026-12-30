@@ -1,5 +1,10 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.text.selection.SelectionContainer
+import io.github.professorengineergit.tentako.features.translate.translatedTitle
+import io.github.professorengineergit.tentako.features.translate.TranslateLine
 import io.github.professorengineergit.tentako.features.issues.placed
 import io.github.professorengineergit.tentako.features.issues.FieldEdit
 import androidx.compose.ui.text.input.TextFieldValue
@@ -55,7 +60,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -155,6 +159,7 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
         state.loaded?.fetchedAt, failed = state.loaded == null && state.problem != null, busy = state.loading,
         scopes = remember(model) { setOf(Freshness.thread(model.repository, model.number)) },
     ) { model.revalidate(it) }
+    MarksRead(model.repository, model.number, state.loaded?.fetchedAt, answered = state.pending.any { it.kind == Outbox.Kind.COMMENT && it.error == null }) { model.revalidate(true) }
     val thread = state.loaded?.value
     val webUrl = thread?.webUrl ?: "${Hosts.web}/${model.repository}/issues/${model.number}"
     var composing by rememberSaveable { mutableStateOf(false) }
@@ -181,7 +186,8 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
         if (block == null) { focus = true; composing = true } else Snacks.show(Snack(R.string.issues_snack_quoted))
     }
 
-    Scaffold(
+    var fab by remember { mutableStateOf(0.dp) }
+    PageScaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
@@ -201,10 +207,12 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
             )
         },
         // low windows keep their height for the text
-        bottomBar = { if (thread != null && !low) CommentBar(model, block, guest) { if (guest) main.leaveGuest() else { focus = false; composing = true } } },
+        bottomBar = { MeasuredBar { if (thread != null && !low) CommentBar(model, block, guest) { if (guest) main.leaveGuest() else { focus = false; composing = true } } } },
         floatingActionButton = {
-            if (thread != null && low && block == null && !guest) FloatingActionButton(onClick = { focus = false; composing = true }) {
-                Icon(Icons.Outlined.Edit, stringResource(R.string.write_comment))
+            MeasuredFab({ fab = it }) {
+                if (thread != null && low && block == null && !guest) FloatingActionButton(onClick = { focus = false; composing = true }) {
+                    Icon(Icons.Outlined.Edit, stringResource(R.string.write_comment))
+                }
             }
         },
     ) { padding ->
@@ -214,7 +222,7 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
         ) {
             val seed = if (thread == null) model.seed else null
             when {
-                thread != null -> Conversation(state, thread, model, main, focusComment, block.takeIf { low }, low, scroll.state, list) { sheet = it }
+                thread != null -> Conversation(state, thread, model, main, focusComment, block.takeIf { low }, low, fab, scroll.state, list) { sheet = it }
                 // what the list knew, the rest follows
                 seed != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readable().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ThreadTop(seed.title, state.state ?: seed.state, seed.isPullRequest == true)
@@ -367,6 +375,7 @@ private fun Conversation(
     /** shown at the end where there is no bar */
     block: String?,
     low: Boolean,
+    fab: Dp,
     bar: TopAppBarState,
     list: LazyListState,
     onSheet: (Action) -> Unit,
@@ -413,8 +422,7 @@ private fun Conversation(
                 Row(Modifier.readable().padding(20.dp), verticalAlignment = Alignment.CenterVertically) { BlockNotice(block) }
             }
         }
-        // beside the comment button where that floats
-        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(end = if (low && block == null) 72.dp else 0.dp))
+        CompositionLocalProvider(LocalFabSpace provides fab) { ToTop(list, Modifier.align(Alignment.BottomEnd), downFromStart = true) }
     }
 }
 
@@ -433,7 +441,7 @@ private fun LeftOutRow(count: Int, loading: Boolean, onLoad: () -> Unit) {
 /** title, state and what is special about the thread */
 @Composable
 private fun ThreadTop(title: String, state: ItemState?, isPullRequest: Boolean, merging: Boolean = false, pill: @Composable (ItemState) -> Unit = { StatePill(it, isPullRequest) }, marks: @Composable () -> Unit = {}) {
-    Text(threadTitle(title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    SelectionContainer { Text(threadTitle(translatedTitle(title)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (merging) MergingPill() else if (state != null) pill(state)
         marks()
@@ -521,7 +529,7 @@ private fun Opening(state: DetailState, thread: Thread, model: DetailViewModel, 
         }
         val opening = remember(thread) { Comment(thread.author, thread.body, thread.createdAt, url = thread.webUrl, raw = thread.raw) }
         PostHeader(
-            thread.author, thread.createdAt, association = thread.authorAssociation,
+            thread.author, thread.createdAt, association = thread.authorAssociation, onMention = IssueActions.mentionIn(thread),
             menu = {
                 // editing appears once it is known who is asking
                 val me by IssuesStore.viewer.collectAsState()
@@ -532,11 +540,14 @@ private fun Opening(state: DetailState, thread: Thread, model: DetailViewModel, 
         )
         ThreadLabels(thread, main)
         val ticks = rememberTicks(thread.repository, thread.number, null, thread.author, thread.written)
-        if (thread.body.isBlank()) Text(stringResource(R.string.no_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (thread.body.isBlank()) {
+            Text(stringResource(R.string.no_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (LocalSettings.current.translate) TranslateLine(thread.title, thread.title, breaks = true)
+        }
         else if (thread.isPullRequest) {
             // merge state and reviews come below, don't bury them
-            io.github.professorengineergit.tentako.features.people.Collapsible(360.dp) { MarkdownText(thread.body, ticks = ticks) }
-        } else MarkdownText(thread.body, ticks = ticks)
+            io.github.professorengineergit.tentako.features.people.Collapsible(360.dp) { MarkdownText(thread.body, ticks = ticks, title = thread.title) }
+        } else MarkdownText(thread.body, ticks = ticks, title = thread.title)
         TaskProgress(thread)
         ThreadReactions(thread)
     }
@@ -547,12 +558,12 @@ internal fun isLong(body: String): Boolean = body.length > 1_500 || body.count {
 /** who and when, the same above the description and every comment. [menu] always keeps its place */
 @Composable
 private fun PostHeader(
-    author: String, at: Long?, edited: Boolean = false, association: String = "NONE", isAuthor: Boolean = false, modifier: Modifier = Modifier, menu: (@Composable () -> Unit)? = null,
+    author: String, at: Long?, edited: Boolean = false, association: String = "NONE", isAuthor: Boolean = false, modifier: Modifier = Modifier, onMention: ((String) -> Unit)? = null, menu: (@Composable () -> Unit)? = null,
 ) {
     Row(modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.clip(RoundedCornerShape(12.dp)).profileTap(author, true).padding(vertical = 4.dp),
+                Modifier.clip(RoundedCornerShape(12.dp)).profileTap(author, true, onMention).padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Avatar(author, null, 32.dp)
@@ -586,7 +597,7 @@ private fun CommentRow(thread: Thread, comment: Comment, long: LongComment, focu
     Column(long.block.background(background).fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PostHeader(
             comment.author, comment.createdAt, comment.edited, comment.association, isAuthor = comment.author == thread.author,
-            modifier = long.header(background).padding(start = 20.dp, end = 20.dp, top = 10.dp),
+            modifier = long.header(background).padding(start = 20.dp, end = 20.dp, top = 10.dp), onMention = IssueActions.mentionIn(thread),
         ) {
             if (foldable) FoldButton(long)
             // just sent, GitHub's version with its id follows in a moment
@@ -625,7 +636,7 @@ private fun PendingItem(item: Outbox.Pending, isPullRequest: Boolean, model: Det
                 item.kind == Outbox.Kind.CLOSE_NOT_PLANNED -> R.string.close_not_planned
                 else -> R.string.close_completed
             }), style = MaterialTheme.typography.bodyMedium)
-            else MarkdownText(item.body.orEmpty())
+            else MarkdownText(item.body.orEmpty(), translate = false)
             FlowRow {
                 if (item.error != null) TextButton(onClick = { model.retry(item.id) }) { Text(stringResource(R.string.retry)) }
                 TextButton(onClick = { model.discard(item) }) { Text(stringResource(if (change) R.string.discard else R.string.back_to_draft)) }
@@ -662,12 +673,12 @@ private fun Composer(model: DetailViewModel, low: Boolean, focus: Boolean, onDis
             if (preview) {
                 Box(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                     if (text.isBlank()) Text(stringResource(R.string.nothing_to_preview), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else MarkdownText(text)
+                    else MarkdownText(text, translate = false)
                 }
             } else {
                 val thread = state.loaded?.value
                 MarkdownField(
-                    text, set, stringResource(R.string.comment_placeholder), model.repository, Modifier.weight(1f, fill = false),
+                    text, set, stringResource(R.string.comment_placeholder), model.repository, null, Modifier.weight(1f, fill = false),
                     minLines = if (low) 1 else 6, marks = !low, soft = true, focus = focus, attach = false, outside = field,
                     // whoever wrote last is the most likely one
                     known = remember(thread) { thread?.let { t -> (t.comments.asReversed().map { it.author } + t.author).distinct() }.orEmpty() },

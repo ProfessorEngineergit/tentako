@@ -30,7 +30,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -100,7 +99,7 @@ fun DashboardScreen(inbox: InboxViewModel, main: MainViewModel) {
     val section = chosen ?: DashSection.REVIEW
     val scroll = rootScroll()
 
-    Scaffold(
+    PageScaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             RootTopBar(
@@ -143,6 +142,8 @@ private fun NotificationSection(items: List<Notification>, state: InboxState, in
     var snoozing by remember { mutableStateOf<Notification?>(null) }
     snoozing?.let { item -> SnoozeSheet(onDismiss = { snoozing = null }) { until -> inbox.snooze(item, until); snoozing = null } }
     val open = (main.stack.last() as? Route.Thread)?.takeIf { main.twoPane }?.let { Motion.threadKey(it.repository, it.number) }
+    val list = rememberLazyListState()
+    KeepTop(list, items)
     RefreshBox(isRefreshing = state.loading && state.loadedOnce, onRefresh = { inbox.load(refresh = true) }, modifier = Modifier.fillMaxSize()) {
         when {
             !state.loadedOnce -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TentakoLoader() }
@@ -150,7 +151,7 @@ private fun NotificationSection(items: List<Notification>, state: InboxState, in
                 TentakoIcons.CloudOff, state.problem.message(), action = stringResource(R.string.retry),
             ) { inbox.load(refresh = true) }
             items.isEmpty() -> EmptyState(TentakoIcons.Done, stringResource(R.string.dash_empty), stringResource(R.string.dash_empty_text))
-            else -> LazyColumn(Modifier.fillMaxSize(), rememberLazyListState().also { KeepTop(it, items) }, contentPadding = listEnd()) {
+            else -> LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listEnd()) {
                 itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
                     SwipeRow(
                         item = item,
@@ -163,6 +164,7 @@ private fun NotificationSection(items: List<Notification>, state: InboxState, in
                 }
             }
         }
+        if (items.isNotEmpty()) ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
     }
 }
 

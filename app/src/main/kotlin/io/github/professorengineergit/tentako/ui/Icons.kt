@@ -74,6 +74,7 @@ object TentakoIcons {
     )
     val MarkRead = icon("read", Line("M3,10 L12,4 L21,10 V19 a1,1 0 0,1 -1,1 H4 a1,1 0 0,1 -1,-1 Z"), Line("M3,10 L12,15 L21,10"))
     val Done = icon("done", Line("M4.5,12.5 L9.5,17.5 L19.5,7"))
+    val Translate = icon("translate", Line("M3,5.5 H13 M8,3 V5.5 M11,5.5 C10,10 7,13 3.5,14.5 M5.5,8.5 C6.8,11.5 9,13.3 11.5,14.5"), Line("M11.5,21 L16,10.5 L20.5,21 M13,17.5 H19"))
     val Palette = icon(
         "palette", Line("M12,3 a9,9 0 1,0 0,18 c1.5,0 2,-1 2,-2 c0,-1.5 -1,-2 0,-3 c0.8,-0.8 2,-0.5 3,-0.5 c2.5,0 4,-1.5 4,-4 C21,6.5 17,3 12,3 Z"),
         Fill(circle(7.5f, 11f, 1.3f)), Fill(circle(10f, 7f, 1.3f)), Fill(circle(14.5f, 7f, 1.3f)),
@@ -105,5 +106,14 @@ object TentakoIcons {
     val Accounts = icon("accounts", Line(circle(9f, 8f, 3.5f)), Line("M2.5,20 a6.5,6.5 0 0,1 13,0"), Line("M15.5,4.6 a3.5,3.5 0 0,1 0,6.8 M18,13.8 a6.5,6.5 0 0,1 3.5,6.2"))
     val SignOut = icon("signOut", Line("M10,4 H6 a2,2 0 0,0 -2,2 V18 a2,2 0 0,0 2,2 H10"), Line("M10,12 H20 M16,8 L20,12 L16,16"))
     val Unfold = icon("unfold", Line("M8,9 L12,5 L16,9 M8,15 L12,19 L16,15"))
+    val Switch = icon("switch", Line("M4,8 H19 M15,4 L19,8 L15,12"), Line("M20,16 H5 M9,12 L5,16 L9,20"))
+    val Apps = icon(
+        "apps",
+        Line("M5.5,4 H9 a1.5,1.5 0 0,1 1.5,1.5 V9 a1.5,1.5 0 0,1 -1.5,1.5 H5.5 a1.5,1.5 0 0,1 -1.5,-1.5 V5.5 a1.5,1.5 0 0,1 1.5,-1.5 Z"),
+        Line("M15,4 H18.5 a1.5,1.5 0 0,1 1.5,1.5 V9 a1.5,1.5 0 0,1 -1.5,1.5 H15 a1.5,1.5 0 0,1 -1.5,-1.5 V5.5 a1.5,1.5 0 0,1 1.5,-1.5 Z"),
+        Line("M5.5,13.5 H9 a1.5,1.5 0 0,1 1.5,1.5 V18.5 a1.5,1.5 0 0,1 -1.5,1.5 H5.5 a1.5,1.5 0 0,1 -1.5,-1.5 V15 a1.5,1.5 0 0,1 1.5,-1.5 Z"),
+        Line("M15,13.5 H18.5 a1.5,1.5 0 0,1 1.5,1.5 V18.5 a1.5,1.5 0 0,1 -1.5,1.5 H15 a1.5,1.5 0 0,1 -1.5,-1.5 V15 a1.5,1.5 0 0,1 1.5,-1.5 Z"),
+    )
+    val Report = icon("report", Line("M5,4 H19 a2,2 0 0,1 2,2 V14 a2,2 0 0,1 -2,2 H11 L6,20 V16 H5 a2,2 0 0,1 -2,-2 V6 a2,2 0 0,1 2,-2 Z"), Line("M12,7 V10.5"), Fill(circle(12f, 13f, 1.1f)))
     val Share = icon("share", Line(circle(18f, 5f, 2.5f)), Line(circle(6f, 12f, 2.5f)), Line(circle(18f, 19f, 2.5f)), Line("M8.2,10.8 L15.8,6.2 M8.2,13.2 L15.8,17.8"))
 }

@@ -95,7 +95,9 @@ adb shell am start -W -n $PKG/.MainActivity >/dev/null
 sleep 5
 shot 01-welcome
 must "Next"; must "Next"; must "Next"; must "Get started"
-shot 02-sign-in
+shot 02-view
+must "Work on projects"; must "Continue"
+shot 02b-sign-in
 must "Try the demo"
 shot 03-setup
 must "Open Tentako"

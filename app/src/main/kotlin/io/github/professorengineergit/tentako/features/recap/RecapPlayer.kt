@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.opengl.GLES20
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -39,6 +40,9 @@ internal class RecapPlayer(private val context: Context, private val recap: Reca
     /** the time shown when it stands still, seconds */
     @Volatile private var held = if (start) 0f else track.bar * 2.7f
     @Volatile private var since = 0L
+    /** the music takes a moment to sound, until then the picture stands still */
+    @Volatile private var waits = false
+    private var asked = 0L
 
     fun toggle() = if (playing) pause() else play()
 
@@ -50,14 +54,17 @@ internal class RecapPlayer(private val context: Context, private val recap: Reca
 
     private fun go() {
         audio.requestAudioFocus(this, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+        asked = SystemClock.elapsedRealtimeNanos()
+        since = asked
+        waits = music != null
         music?.run { seekTo((held * 1000).toInt()); start() }
-        since = SystemClock.elapsedRealtimeNanos()
         runs = true
     }
 
     fun pause() {
         if (runs) held = now()
         runs = false
+        waits = false
         playing = false
         music?.run { if (isPlaying) pause() }
         audio.abandonAudioFocus(this)
@@ -99,18 +106,24 @@ internal class RecapPlayer(private val context: Context, private val recap: Reca
         if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause()
     }
 
-    private fun now(): Float = if (runs) held + (SystemClock.elapsedRealtimeNanos() - since) / 1e9f else held
+    private fun now(): Float = if (runs && !waits) held + (SystemClock.elapsedRealtimeNanos() - since) / 1e9f else held
 
-    /** the clock is even, the music reports in steps. Only a real gap is closed */
+    /** the clock is even, the music reports in steps. A small gap is closed bit by bit, so that no picture jumps */
     private fun follow() {
         val m = music ?: return
-        if (!runs || !m.isPlaying) return
+        if (!runs) return
         val heard = m.currentPosition / 1000f
-        val seen = now()
-        if (heard > 0f && abs(heard - seen) > 0.09f) {
-            held = heard
-            since = SystemClock.elapsedRealtimeNanos()
+        val time = SystemClock.elapsedRealtimeNanos()
+        if (waits) {
+            if (heard > held + 0.01f || time - asked > LONGEST_WAIT) {
+                since = time
+                waits = false
+            }
+            return
         }
+        if (!m.isPlaying) return
+        val gap = heard - now()
+        if (heard > 0f && abs(gap) > 0.09f) held += if (abs(gap) > 0.6f) gap else (gap * 0.1f).coerceIn(-0.006f, 0.006f)
     }
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
@@ -143,12 +156,20 @@ internal class RecapPlayer(private val context: Context, private val recap: Reca
                 val renderer = RecapRenderer(context, recap, look, track, avatar, WIDTH, HEIGHT, detail = if (look == RecapLook.TILES) 1f else 0.6f, shots = 4)
                 // every scene once, unseen, so that none has to be prepared while the music plays
                 for (scene in RecapScene.entries) if (on) renderer.draw((scene.ordinal * RecapTrack.BARS_PER_SCENE + 2f) * track.bar)
+                // the first picture is up and the graphics are done with all of it before the music starts
+                renderer.draw(now())
+                if (!window.show()) return
+                GLES20.glFinish()
                 main.post { ready = true; if (playing) go() }
                 var last = -1f
                 var slow = 0.03f
                 while (on) {
                     val time = now()
-                    if (time == last) { sleep(30); continue }
+                    if (time == last) {
+                        if (waits) main.post { follow() }
+                        sleep(if (waits) 8 else 30)
+                        continue
+                    }
                     if (time >= track.length) { main.post { ended() }; sleep(60); continue }
                     last = time
                     val before = SystemClock.elapsedRealtimeNanos()
@@ -180,5 +201,6 @@ internal class RecapPlayer(private val context: Context, private val recap: Reca
     companion object {
         const val WIDTH = 720
         const val HEIGHT = 1280
+        private const val LONGEST_WAIT = 700_000_000L
     }
 }

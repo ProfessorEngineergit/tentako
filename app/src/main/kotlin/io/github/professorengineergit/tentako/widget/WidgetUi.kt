@@ -1,5 +1,9 @@
 package io.github.professorengineergit.tentako.widget
 
+import io.github.professorengineergit.tentako.data.AppGraph
+import io.github.professorengineergit.tentako.data.Today
+import io.github.professorengineergit.tentako.data.Winter
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import android.widget.RemoteViews
 import androidx.glance.appwidget.AndroidRemoteViews
 import io.github.professorengineergit.tentako.background.ours
@@ -57,7 +61,6 @@ import io.github.professorengineergit.tentako.data.MotionLevel
 import io.github.professorengineergit.tentako.data.Palette
 import io.github.professorengineergit.tentako.data.Settings
 import io.github.professorengineergit.tentako.data.WinterEffect
-import java.time.LocalDate
 
 internal val LocalWidgetStyle = staticCompositionLocalOf { WidgetStyle() }
 /** the one picked in the app, only for the colours of states */
@@ -79,8 +82,11 @@ internal fun WidgetTheme(style: WidgetStyle = WidgetStyle(), palette: Palette = 
 
 private val LocalWidgetSnow = staticCompositionLocalOf { false }
 
+/** the winter as it is today */
+internal fun winterNow(): Winter = AppGraph.settings.value.winter.on(Today())
+
 internal fun snowsOnWidgets(settings: Settings): Boolean =
-    settings.motion != MotionLevel.OFF && WinterEffect.WIDGETS in settings.winter.on(LocalDate.now()).effects
+    settings.motion != MotionLevel.OFF && WinterEffect.WIDGETS in settings.winter.on(Today()).effects
 
 @Composable
 internal fun WidgetSurface(
@@ -108,10 +114,11 @@ internal fun WidgetSurface(
     if (!LocalWidgetSnow.current) return body(base.then(modifier))
     Box(base.then(modifier)) {
         body(GlanceModifier.fillMaxSize())
+        val gold = winterNow().festive
         val layout = when (style.theme) {
-            ThemeMode.LIGHT -> R.layout.widget_snow_light
-            ThemeMode.DARK -> R.layout.widget_snow_dark
-            ThemeMode.SYSTEM -> R.layout.widget_snow
+            ThemeMode.LIGHT -> if (gold) R.layout.widget_gold_light else R.layout.widget_snow_light
+            ThemeMode.DARK -> if (gold) R.layout.widget_gold_dark else R.layout.widget_snow_dark
+            ThemeMode.SYSTEM -> if (gold) R.layout.widget_gold else R.layout.widget_snow
         }
         AndroidRemoteViews(RemoteViews(context.packageName, layout), GlanceModifier.fillMaxSize())
     }
@@ -359,7 +366,7 @@ internal fun LabelPill(label: RowLabel) {
     val (background, text) = WidgetColors.label(label.color)
     var modifier = GlanceModifier.background(background).padding(horizontal = 6.dp, vertical = 1.dp)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) modifier = modifier.cornerRadius(8.dp)
-    Box(modifier) { Text(label.name, style = TextStyle(text, (10 * style.textScale).sp, FontWeight.Medium), maxLines = 1) }
+    Box(modifier) { Text(Emoji.replace(label.name), style = TextStyle(text, (10 * style.textScale).sp, FontWeight.Medium), maxLines = 1) }
 }
 
 @Composable

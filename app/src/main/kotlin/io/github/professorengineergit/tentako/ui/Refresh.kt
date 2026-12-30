@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.Today
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -40,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import io.github.professorengineergit.tentako.data.MotionLevel
 import io.github.professorengineergit.tentako.data.WinterEffect
 import io.github.professorengineergit.tentako.data.isFirstWeek
-import java.time.LocalDate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.exp
 import kotlin.math.floor
@@ -74,12 +74,16 @@ fun RefreshBox(
         if (!pulled) return@LaunchedEffect
         if (isRefreshing) {
             seenLoading = true
+            // the rest goes on loading and shows when it is here
+            kotlinx.coroutines.delay(LONGEST_SHOWN)
+            pulled = false
+            seenLoading = false
         } else if (seenLoading) {
             pulled = false
             seenLoading = false
         } else {
             // done before loading ever showed
-            kotlinx.coroutines.delay(800)
+            kotlinx.coroutines.delay(300)
             pulled = false
         }
     }
@@ -135,6 +139,8 @@ fun RefreshBox(
     }
 }
 
+private const val LONGEST_SHOWN = 1_200L
+
 private val PullPalette = listOf(Color(0xFF2DA44E), Color(0xFF14A3A3), Color(0xFF4F6EF7), Color(0xFF8B5CF6), Color(0xFFDB4FD0))
 // ice: deep blue over glacier to frost
 private val IcePalette = listOf(Color(0xFF3D63C9), Color(0xFF4F8FE0), Color(0xFF63B7E8), Color(0xFF9AD8F0), Color(0xFF8AA8EE))
@@ -163,10 +169,11 @@ private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () 
     val surface = MaterialTheme.colorScheme.background
     val winter = winterHas(WinterEffect.PULL)
     val snowflakes = flakes(48)
-    val palette = if (winter) IcePalette else PullPalette
+    val sparks = sparks()
+    val palette = if (sparks.isNotEmpty()) PartyPull else if (winter) IcePalette else PullPalette
     val flake = snowColor()
     val ink = MaterialTheme.colorScheme.onBackground
-    val today = LocalDate.now()
+    val today = Today()
     // in the first days the year stands in the grid, two digits on each side of the octopus
     val year = remember(today, settings.winter.newYear) {
         if (settings.winter.newYear && isFirstWeek(today)) today.year.toString().chunked(2).map(::dots) else null
@@ -278,7 +285,7 @@ private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () 
                 }
             }
             // flakes fall through the grid, only as far as the screen has moved
-            if (winter) snow(time, snowflakes, flake, alpha = p, bottom = gap)
+            if (winter) snow(time, snowflakes, flake, alpha = p, bottom = gap, sparks = sparks)
             // a soft halo so the octopus reads on any part of the gradient
             drawCircle(surface.copy(alpha = 0.85f * p), clearing * 0.95f, Offset(markX, markY))
         }

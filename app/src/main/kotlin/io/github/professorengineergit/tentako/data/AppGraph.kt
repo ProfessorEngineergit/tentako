@@ -82,7 +82,7 @@ object AppGraph {
         }
         scope.launch {
             kotlinx.coroutines.flow.combine(ReleaseWatch.state, settings.state, session.state, ::Triple).collect { (releases, s, kind) ->
-                ReleaseWatch.schedule(context, releases, s.onlyUnmetered, kind == Session.Kind.ACCOUNT)
+                ReleaseWatch.schedule(context, releases, s.onlyUnmetered, kind == Session.Kind.ACCOUNT || kind == Session.Kind.GUEST)
             }
         }
         scope.launch { outbox.flush() }
@@ -160,9 +160,11 @@ object AppGraph {
     fun clearAccountData(othersLeft: Boolean = false, gone: String? = null) {
         outbox.clear(gone.takeIf { othersLeft })
         drafts.clear(gone.takeIf { othersLeft })
+        io.github.professorengineergit.tentako.features.people.FeedTaste.forget(gone.takeIf { othersLeft })
         if (!othersLeft) {
             doneThreads.clear()
             ReleaseWatch.clear()
+            io.github.professorengineergit.tentako.features.repos.Apps.clear()
             io.github.professorengineergit.tentako.features.repos.CodeBookmarks.clear()
         }
         store.clear()

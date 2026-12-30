@@ -29,6 +29,7 @@
     <string name="section_needs_you">Needs you</string>
     <string name="section_yours">Yours</string>
     <string name="section_rest">Everything else</string>
+    <string name="section_read">Read</string>
     <string name="empty_inbox">All caught up</string>
     <string name="empty_inbox_text">New notifications from GitHub show up here.</string>
     <string name="retry">Try again</string>
@@ -130,7 +131,7 @@
     <string name="settings_inbox">Inbox</string>
     <string name="settings_inbox_summary">What shows, grouping, swipes</string>
     <string name="settings_reading">Reading and links</string>
-    <string name="settings_reading_summary">Images, how links open</string>
+    <string name="settings_reading_summary">Images, translation, how links open</string>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_notifications_summary">How often, about what, quiet hours</string>
     <string name="settings_data">Data and storage</string>
@@ -331,7 +332,7 @@
     <string name="update_connecting">Connecting…</string>
     <string name="update_waiting">Waiting for the internet…</string>
     <string name="update_progress">%1$d%% · %2$s of %3$s</string>
-    <string name="update_slow">This is taking long. You can also get the APK from GitHub.</string>
+    <string name="update_browser">Download in browser</string>
     <string name="update_goes_on">The update keeps downloading. You\'ll find it in the settings under Updates</string>
     <string name="update_failed_space">Download failed. There isn\'t enough space on your phone</string>
     <string name="update_failed_damaged">The download arrived damaged and was deleted. Try again</string>
@@ -345,6 +346,7 @@
     <string name="update_notes_summary">What changed in each of them</string>
     <string name="update_none">You\'re on the newest version</string>
     <string name="open_profile">Open %1$s\'s profile</string>
+    <string name="mention_person">Mention %1$s</string>
     <string name="issues_show_hidden">Show comment</string>
     <string name="issues_hide_again">Hide comment</string>
     <string name="issues_locked_notice">This conversation is locked. Only people with write access can comment.</string>
@@ -374,6 +376,7 @@
     <string name="palette_one" translatable="false">One</string>
     <string name="problem_scopes">Your sign-in lacks a permission GitHub requires for this. Sign in again to add it. With your own token, tick the missing scope on GitHub.</string>
     <string name="to_top">Back to top</string>
+    <string name="to_bottom">Jump to the end</string>
     <string name="signin_enterprise_invalid">This is not a server address. For github.com, turn the switch off.</string>
     <string name="share_no_link">No GitHub link in this text</string>
     <string name="download_ask_title">Download this file?</string>
@@ -420,4 +423,37 @@
     <string name="snooze_news_text">Out of the way, but not done</string>
     <string name="snooze_back_news">Back on new activity</string>
     <string name="snack_snoozed_news">Snoozed until something new happens</string>
+    <string name="settings_header_translate">Translation</string>
+    <string name="set_translate">Translate texts</string>
+    <string name="set_translate_summary">Off by default. Adds a button to issues, comments, discussions, releases and READMEs that are in another language</string>
+    <string name="set_translate_with">Translate with</string>
+    <string name="set_translate_into">Translate into</string>
+    <string name="set_translate_into_app">Language of the app</string>
+    <string name="translate_action">Translate</string>
+    <string name="translate_busy">Translating…</string>
+    <string name="translate_original">Show original</string>
+    <string name="translate_get">Get Offline Translator</string>
+    <string name="translate_get_text">Free and open source, translates right in Tentako</string>
+    <string name="translate_no_app">There is no translator app on this phone</string>
+    <string name="translate_no_language">Could not tell which language this is</string>
+    <string name="translate_not_loaded">Download %1$s in Offline Translator first</string>
+    <string name="translate_same">This is in your language already</string>
+    <string name="translate_failed">Could not translate this</string>
+    <string name="translate_failed_why">Could not translate this: %1$s</string>
+    <string name="translate_unreachable">Offline Translator did not answer. Open it once, then try again</string>
+    <string name="translate_open">Open</string>
+    <string name="translate_not_opened">Could not open %1$s</string>
+    <string name="translate_note_offline">Offline Translator works on your phone, the text goes nowhere else. Download your languages in it once.</string>
+    <string name="translate_note_other">%1$s opens on top with the text, and may send it to its own servers. Keep that in mind for private repositories.</string>
+    <string name="repos_key_indent">Indent</string>
+    <string name="repos_key_outdent">Outdent</string>
+    <string name="repos_key_comment">Comment out</string>
+    <string name="repos_key_left">Cursor left</string>
+    <string name="repos_key_right">Cursor right</string>
+    <string name="translate_choose_text">These apps open on top with the text and may send it to their own servers. Offline Translator keeps it on your phone.</string>
+    <string name="set_translate_none">Nothing chosen yet</string>
+    <string name="star_ask_title">A star for Tentako?</string>
+    <string name="star_ask_text">Tentako is free, and stars help other people find it. Whatever you tap, it won\'t ask again.</string>
+    <string name="star_ask_yes">Give a star</string>
+    <string name="star_ask_no">No thanks</string>
 </resources>

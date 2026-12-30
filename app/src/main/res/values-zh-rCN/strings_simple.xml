@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="view_simple">简洁</string>
+    <string name="view_all">完整</string>
+    <string name="view_simple_text">应用、动态、反馈和搜索</string>
+    <string name="view_all_text">收件箱、拉取请求、代码、Actions</string>
+    <string name="view_switch">切换视图</string>
+    <string name="view_arrange">调整布局</string>
+    <string name="view_start_title">你想用它做什么？</string>
+    <string name="view_start_simple">关注应用</string>
+    <string name="view_start_simple_text">查看并下载新版本，反馈问题。无需账号。</string>
+    <string name="view_start_all">参与项目</string>
+    <string name="view_start_all_text">GitHub 的全部功能：收件箱、拉取请求、代码和 Actions。</string>
+    <string name="view_start_hint">随时可以在右上角切换。</string>
+    <string name="view_start_go">继续</string>
+    <string name="set_view">视图</string>
+    <string name="search_terms_view">简洁 模式 应用 完整</string>
+    <string name="tab_apps">应用</string>
+    <string name="tab_reports">反馈</string>
+    <string name="apps_add">添加应用</string>
+    <string name="apps_empty">还没有应用</string>
+    <string name="apps_empty_text">关注一个应用，它的新版本会显示在这里。</string>
+    <string name="apps_new">新版本</string>
+    <string name="apps_current">已是最新</string>
+    <string name="apps_get">下载，%1$s</string>
+    <string name="apps_open_release">查看发行版</string>
+    <string name="apps_have">我已安装</string>
+    <string name="apps_marked">%1$s 已是最新</string>
+    <string name="apps_moved">该项目现在属于 %1$s。下载前请先看看。</string>
+    <string name="apps_look">查看</string>
+    <string name="apps_gone">已不在 GitHub 上</string>
+    <string name="apps_checking">尚未检查</string>
+    <string name="apps_no_release">暂无发行版</string>
+    <string name="apps_more">%1$s 的更多操作</string>
+    <string name="apps_whats_new">更新内容</string>
+    <string name="apps_follow">关注</string>
+    <string name="apps_follow_full">关注此应用</string>
+    <string name="apps_following">已关注</string>
+    <string name="apps_unfollow">取消关注</string>
+    <string name="apps_followed">%1$s 已加入你的应用</string>
+    <string name="apps_unfollowed">%1$s 已从你的应用中移除</string>
+    <string name="apps_no_notifications">新版本仍会显示在“应用”中，只是没有通知。</string>
+    <string name="report_title">反馈问题</string>
+    <string name="report_button">反馈</string>
+    <string name="report_which">是哪个应用？</string>
+    <string name="report_yours">你的应用</string>
+    <string name="report_recent">最近打开</string>
+    <string name="report_none">你还没有反馈过问题</string>
+    <string name="report_guest">遇到问题了？</string>
+    <string name="report_guest_text">现在就写下来，发送时才需要账号。</string>
+    <string name="report_similar">可能已有人反馈</string>
+    <string name="report_screenshot">添加截图</string>
+    <string name="report_sign_in">登录并发送</string>
+    <string name="attach_no_place_kept">只有拥有公开仓库时，GitHub 才接受应用上传的图片。标记后的图片已保存到你的相册，可以在网页上添加。</string>
+    <string name="marks_title">编辑图片</string>
+    <string name="marks_hide">涂黑</string>
+    <string name="marks_box">方框</string>
+    <string name="marks_pen">画笔</string>
+    <string name="marks_picture">图片。拖动标记，双指缩放</string>
+    <string name="marks_video">视频将原样上传</string>
+    <string name="marks_previous">上一张</string>
+    <string name="marks_next">下一张</string>
+    <string name="marks_of">%1$d / %2$d</string>
+    <plurals name="marks_add">
+        <item quantity="other">添加 %d 张图片</item>
+    </plurals>
+    <plurals name="report_waiting">
+        <item quantity="other">将附上 %d 张图片</item>
+    </plurals>
+    <plurals name="report_waiting_account">
+        <item quantity="other">登录后将添加 %d 张图片</item>
+    </plurals>
+    <string name="feed_caught_up">以下内容你都看过了</string>
+    <string name="feed_end">就这些，你已看完全部动态。</string>
+    <string name="feed_find_reason">你可能感兴趣，因为你关注 %1$s</string>
+    <string name="feed_find_no">不感兴趣</string>
+    <string name="feed_less">减少 %1$s</string>
+    <string name="feed_less_done">将减少显示 %1$s</string>
+    <string name="feed_finds">动态中的发现</string>
+    <string name="feed_finds_summary">偶尔推荐一个符合你星标喜好的仓库</string>
+    <plurals name="feed_quiet">
+        <item quantity="other">%d 项较小的变动</item>
+    </plurals>
+    <string name="report_mine">我提交的</string>
+    <string name="feed_new_versions">新版本</string>
+    <string name="feed_discover">发现</string>
+</resources>

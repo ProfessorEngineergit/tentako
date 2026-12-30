@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.ui.EmptyState
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.outlined.Search
@@ -171,61 +173,66 @@ private fun FolderScreen(repo: String, ref: String, path: String, model: LoadMod
             }
             Loadable(model, onWeb = { main.webLink = RepoPaths.webUrl(repo, CodeKind.TREE, ref, path) }) { contents ->
                 val entries = (contents as? Contents.Folder)?.entries.orEmpty()
-                androidx.compose.foundation.lazy.LazyColumn(
-                    // rows take their own taps, so this only sees the empty space
-                    Modifier.fillMaxSize().then(
-                        if (!doubleTapUp || path.isEmpty()) Modifier else Modifier.pointerInput(repo, ref, path) {
-                            detectTapGestures(onDoubleTap = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); main.reposUp(RepoPaths.parent(repo, ref, path)) })
-                        },
-                    ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    // leaves room to tap below a long list
-                    contentPadding = listEnd(if (doubleTapUp && path.isNotEmpty()) 120.dp else 24.dp),
-                ) {
-                    if (entries.isEmpty()) item { Text(stringResource(R.string.repos_empty_folder), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    items(entries.size, key = { entries[it].path }) { i ->
-                        val entry = entries[i]
-                        Listed(i, entries.size) {
-                            Row(
-                                Modifier.fillMaxWidth().combinedClickable(
-                                    onLongClickLabel = stringResource(R.string.repos_bookmark_add),
-                                    onLongClick = if (entry.type == EntryType.SUBMODULE) null else {
-                                        {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            CodeBookmarks.toggleWithSnack(CodeBookmark(repo, ref, entry.path, entry.type == EntryType.DIR))
+                val list = rememberLazyListState()
+                Box(Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.lazy.LazyColumn(
+                        // rows take their own taps, so this only sees the empty space
+                        state = list,
+                        modifier = Modifier.fillMaxSize().then(
+                            if (!doubleTapUp || path.isEmpty()) Modifier else Modifier.pointerInput(repo, ref, path) {
+                                detectTapGestures(onDoubleTap = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); main.reposUp(RepoPaths.parent(repo, ref, path)) })
+                            },
+                        ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        // leaves room to tap below a long list
+                        contentPadding = listEnd(if (doubleTapUp && path.isNotEmpty()) 120.dp else 24.dp),
+                    ) {
+                        if (entries.isEmpty()) item { Text(stringResource(R.string.repos_empty_folder), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        items(entries.size, key = { entries[it].path }) { i ->
+                            val entry = entries[i]
+                            Listed(i, entries.size) {
+                                Row(
+                                    Modifier.fillMaxWidth().combinedClickable(
+                                        onLongClickLabel = stringResource(R.string.repos_bookmark_add),
+                                        onLongClick = if (entry.type == EntryType.SUBMODULE) null else {
+                                            {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                CodeBookmarks.toggleWithSnack(CodeBookmark(repo, ref, entry.path, entry.type == EntryType.DIR))
+                                            }
+                                        },
+                                    ) {
+                                        when (entry.type) {
+                                            EntryType.DIR -> main.repos(RepoPaths.code(repo, CodeKind.TREE, ref, entry.path))
+                                            EntryType.SUBMODULE -> main.webLink = RepoPaths.webUrl(repo, CodeKind.TREE, ref, entry.path)
+                                            else -> main.repos(RepoPaths.code(repo, CodeKind.BLOB, ref, entry.path))
                                         }
-                                    },
+                                    }.padding(horizontal = 20.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    when (entry.type) {
-                                        EntryType.DIR -> main.repos(RepoPaths.code(repo, CodeKind.TREE, ref, entry.path))
-                                        EntryType.SUBMODULE -> main.webLink = RepoPaths.webUrl(repo, CodeKind.TREE, ref, entry.path)
-                                        else -> main.repos(RepoPaths.code(repo, CodeKind.BLOB, ref, entry.path))
+                                    val (icon, tint) = when (entry.type) {
+                                        EntryType.DIR -> RepoIcons.Folder to MaterialTheme.colorScheme.primary
+                                        EntryType.SUBMODULE -> RepoIcons.Submodule to MaterialTheme.colorScheme.primary
+                                        else -> RepoIcons.File to MaterialTheme.colorScheme.onSurfaceVariant
                                     }
-                                }.padding(horizontal = 20.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val (icon, tint) = when (entry.type) {
-                                    EntryType.DIR -> RepoIcons.Folder to MaterialTheme.colorScheme.primary
-                                    EntryType.SUBMODULE -> RepoIcons.Submodule to MaterialTheme.colorScheme.primary
-                                    else -> RepoIcons.File to MaterialTheme.colorScheme.onSurfaceVariant
+                                    Icon(icon, stringResource(if (entry.type == EntryType.DIR) R.string.repos_folder else R.string.repos_file), Modifier.size(20.dp), tint = tint)
+                                    Spacer(Modifier.width(16.dp))
+                                    Text(entry.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                    if (bookmarks.any { it.repo == repo && it.ref == ref && it.path == entry.path }) {
+                                        Icon(RepoIcons.Bookmark, stringResource(R.string.repos_bookmarked), Modifier.padding(horizontal = 8.dp).size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                    if (entry.type == EntryType.FILE) Text(fileSize(context, entry.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Icon(icon, stringResource(if (entry.type == EntryType.DIR) R.string.repos_folder else R.string.repos_file), Modifier.size(20.dp), tint = tint)
-                                Spacer(Modifier.width(16.dp))
-                                Text(entry.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                if (bookmarks.any { it.repo == repo && it.ref == ref && it.path == entry.path }) {
-                                    Icon(RepoIcons.Bookmark, stringResource(R.string.repos_bookmarked), Modifier.padding(horizontal = 8.dp).size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                                }
-                                if (entry.type == EntryType.FILE) Text(fileSize(context, entry.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        // GitHub stops there
+                        if (entries.size >= 1000) item {
+                            Column(Modifier.widthIn(max = ReadableWidth).padding(horizontal = 20.dp, vertical = 12.dp)) {
+                                Text(stringResource(R.string.repos_folder_cut), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick = { main.webLink = RepoPaths.webUrl(repo, CodeKind.TREE, ref, path) }) { Text(stringResource(R.string.open_in_web)) }
                             }
                         }
                     }
-                    // GitHub stops there
-                    if (entries.size >= 1000) item {
-                        Column(Modifier.widthIn(max = ReadableWidth).padding(horizontal = 20.dp, vertical = 12.dp)) {
-                            Text(stringResource(R.string.repos_folder_cut), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            TextButton(onClick = { main.webLink = RepoPaths.webUrl(repo, CodeKind.TREE, ref, path) }) { Text(stringResource(R.string.open_in_web)) }
-                        }
-                    }
+                    ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
                 }
             }
         }

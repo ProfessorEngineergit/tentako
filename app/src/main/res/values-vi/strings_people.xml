@@ -182,7 +182,9 @@
     <string name="feed_filter_code">Mã</string>
     <string name="feed_filter_issues">Các vấn đề và PR</string>
     <string name="feed_empty">Chưa có gì ở đây</string>
-    <string name="feed_empty_text">Theo dõi mọi người để xem họ làm gì.</string>
+    <string name="feed_empty_text">Theo dõi mọi người hoặc các kho lưu trữ để xem có gì mới ở đó.</string>
+    <string name="feed_source_for_you">Dành cho bạn</string>
+    <string name="feed_for_you_empty_text">Đánh dấu sao kho lưu trữ hoặc theo dõi mọi người, tin mới sẽ hiện ở đây.</string>
     <string name="feed_starred">%1$s được gắn dấu sao %2$s</string>
     <plurals name="feed_starred_people">
         <item quantity="other">%1$s và %2$d người khác đã gắn dấu sao %3$s</item>

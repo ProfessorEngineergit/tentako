@@ -34,8 +34,10 @@ class WinterTest {
         val off = Winter().with(WinterMode.OFF)
         assertEquals(WinterMode.ULTRA, off.on(eve).mode)
         assertEquals(WinterMode.ULTRA, off.on(eve.plusDays(1)).mode)
-        assertEquals(WinterMode.OFF, off.on(eve.plusDays(2)).mode)
+        assertEquals(listOf(false, true, true, true, false), (-1L..3L).map { off.on(eve.plusDays(it)).festive })
+        assertEquals(WinterMode.OFF, off.on(eve.plusDays(3)).mode)
         assertEquals(WinterMode.OFF, off.copy(newYear = false).on(eve).mode)
+        assertEquals(false, Winter(newYear = false).on(eve).festive)
         assertEquals(2027, newYearOf(eve))
         assertEquals(2027, newYearOf(eve.plusDays(1)))
     }

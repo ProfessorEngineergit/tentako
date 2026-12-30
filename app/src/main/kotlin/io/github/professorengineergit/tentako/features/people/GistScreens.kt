@@ -166,7 +166,7 @@ private fun GistRow(gist: Gist, onClick: () -> Unit) {
             )
             if (!gist.public) Badge(stringResource(R.string.people_secret))
         }
-        Text(gist.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(Emoji.replace(gist.title), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 listOf(
@@ -471,7 +471,10 @@ private fun GistCommentItem(c: GistComment, mine: Boolean, gist: Gist, loader: L
     val tag = "gist-comment:${gist.id}"
     Column(modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(c.author, null, 24.dp, Modifier.profileTap(c.author, true))
+            Avatar(c.author, null, 24.dp, Modifier.profileTap(c.author, true, if (AppGraph.session.guest) null else { login ->
+                AppGraph.drafts.put(tag, IssueActions.withMention(AppGraph.drafts.get(tag), login))
+                reply()
+            }))
             FlowRow(Modifier.weight(1f).padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(c.author, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(timeText(c.createdAt), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

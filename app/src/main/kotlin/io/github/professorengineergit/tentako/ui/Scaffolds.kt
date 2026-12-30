@@ -1,5 +1,13 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
@@ -36,7 +44,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarColors
@@ -65,8 +72,29 @@ val LocalDepth = compositionLocalOf { 0 }
 @Composable
 fun depthOf(main: MainViewModel): Int = LocalDepth.current.takeIf { it > 0 } ?: main.stack.size
 
+/** heights of the bars at the bottom of the open screens, messages stay above them */
+internal val bottomBars = mutableStateMapOf<Any, Int>()
+
+@Composable
+fun MeasuredBar(content: @Composable () -> Unit) {
+    val key = remember { Any() }
+    DisposableEffect(key) { onDispose { bottomBars.remove(key) } }
+    Box(Modifier.onSizeChanged { bottomBars[key] = it.height }) { content() }
+}
+
 /** what the system bar or a bottom bar covers at the end of the screen */
 val LocalCoveredEnd = compositionLocalOf { 0.dp }
+
+/** the room a floating button takes at the end of the screen, the jump buttons sit above it */
+val LocalFabSpace = compositionLocalOf { 0.dp }
+
+/** a scaffold's floating button, [onSpace] hears how much room it takes, nothing when there is none */
+@Composable
+fun MeasuredFab(onSpace: (Dp) -> Unit, button: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    // 16 dp is the scaffold's gap below it
+    Box(Modifier.onSizeChanged { onSpace(with(density) { if (it.height > 0) it.height.toDp() + 16.dp else 0.dp }) }) { button() }
+}
 
 /**
  * Lists run on behind the navigation bar, their last entry stops above it:
@@ -96,8 +124,8 @@ fun Modifier.veilStatusBar(): Modifier {
 
 /** for screens with a Scaffold of their own: makes [listEnd] work inside */
 @Composable
-fun BehindBars(padding: PaddingValues, content: @Composable () -> Unit) =
-    CompositionLocalProvider(LocalCoveredEnd provides padding.calculateBottomPadding(), content = content)
+fun BehindBars(padding: PaddingValues, fab: Dp = 0.dp, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalCoveredEnd provides padding.calculateBottomPadding(), LocalFabSpace provides fab, content = content)
 
 /** Content slides out below the bar instead of being cut off; [shown] 0..1. */
 @Composable
@@ -113,7 +141,8 @@ fun BoxScope.BarFade(padding: PaddingValues, shown: () -> Float) {
 /** bars keep the colour of the page, the status bar would otherwise turn into a coloured strip once they scrolled away */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun plainBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface)
+fun plainBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
+    containerColor = if (LocalBackdrop.current != null) MaterialTheme.colorScheme.surface.copy(alpha = 0f) else MaterialTheme.colorScheme.surface, scrolledContainerColor = MaterialTheme.colorScheme.surface)
 
 // title, back arrow when there's somewhere to go, actions. use everywhere
 @OptIn(ExperimentalMaterial3Api::class)
@@ -128,13 +157,16 @@ fun ScreenScaffold(
     selectionBar: (@Composable () -> Unit)? = null,
     /** what the arrow does if not simply back */
     onUp: (() -> Unit)? = null,
+    /** the bar stays while the page scrolls, unless the window is low */
+    pinned: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // tab root: medium title that stays; deeper screens and low windows: compact bar that slides away
     val depth = depthOf(main)
     val root = depth == 1 && !LocalWindowShape.current.low
-    val scroll = if (root) rootScroll() else TopAppBarDefaults.enterAlwaysScrollBehavior()
-    Scaffold(
+    val scroll = if (root) rootScroll() else if (pinned && !LocalWindowShape.current.low) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.enterAlwaysScrollBehavior()
+    var fab by remember { mutableStateOf(0.dp) }
+    PageScaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             // selection bar replaces the top bar while selecting
@@ -173,10 +205,10 @@ fun ScreenScaffold(
                 scrollBehavior = scroll,
             )
         },
-        floatingActionButton = floatingActionButton,
-        bottomBar = bottomBar,
+        floatingActionButton = { MeasuredFab({ fab = it }, floatingActionButton) },
+        bottomBar = { MeasuredBar(bottomBar) },
     ) { padding ->
-        BehindBars(padding) {
+        BehindBars(padding, fab) {
             Box {
                 content(padding)
                 if (selectionBar == null) BarFade(padding) { scroll.state.overlappedFraction }
@@ -269,6 +301,20 @@ fun Crumb(text: String, main: MainViewModel, style: TextStyle = LocalTextStyle.c
         layout(placed.sumOf { it.width }.coerceIn(limits.minWidth, limits.maxWidth), placed.maxOf { it.height }) {
             var x = 0
             placed.forEach { it.placeRelative(x, 0); x += it.width }
+        }
+    }
+}
+
+/** a full-screen dialog has a window of its own, whose clock and battery would stay white on white */
+@Composable
+fun DialogBars() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    androidx.compose.runtime.SideEffect {
+        val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
+        androidx.core.view.WindowCompat.getInsetsController(window, view).run {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
         }
     }
 }

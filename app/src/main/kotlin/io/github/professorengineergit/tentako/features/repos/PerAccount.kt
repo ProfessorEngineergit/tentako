@@ -62,6 +62,20 @@ internal class PerAccount<T>(private val file: String, private val names: Set<St
         save(slot, next)
     }
 
+    /** what lies under [name], for every account */
+    @Synchronized
+    fun stored(name: String): Map<String, String> {
+        follow()
+        return prefs.all.mapNotNull { (key, value) -> if (key.endsWith("/$name") && value is String) key.removeSuffix("/$name") to value else null }.toMap()
+    }
+
+    /** also for an account that is not the active one */
+    @Synchronized
+    fun updateSlot(of: String, change: (T) -> T) {
+        follow()
+        if (of == slot) update(change) else save(of, change(load(of)))
+    }
+
     /** for every account on this device */
     @Synchronized
     fun updateAll(change: (T) -> T) {

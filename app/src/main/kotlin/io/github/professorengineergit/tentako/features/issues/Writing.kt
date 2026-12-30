@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import io.github.professorengineergit.tentako.ui.fadingEdges
 import androidx.compose.runtime.remember
 import io.github.professorengineergit.tentako.ui.Snacks
 import io.github.professorengineergit.tentako.ui.Snack
@@ -192,15 +193,15 @@ internal fun matching(people: List<String>, query: String, me: String?): List<St
  */
 @Composable
 internal fun MarkdownField(
-    text: String, onText: (String) -> Unit, placeholder: String, repository: String, modifier: Modifier = Modifier,
+    text: String, onText: (String) -> Unit, placeholder: String, repository: String,
+    /** opens the page on the website, for files that only go up there. No default, it was forgotten too often */
+    onWeb: (() -> Unit)?, modifier: Modifier = Modifier,
     minLines: Int = 1, marks: Boolean = true, soft: Boolean = false, known: List<String> = emptyList(),
     /** the cursor waits at the end of the text */
     focus: Boolean = false,
     enabled: Boolean = true,
     /** false where the button for files is somewhere else */
     attach: Boolean = true,
-    /** opens the page on the website, for files that only go up there */
-    onWeb: (() -> Unit)? = null,
     outside: FieldEdit? = null,
 ) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
@@ -225,7 +226,8 @@ internal fun MarkdownField(
         else OutlinedTextField(value, { set(continued(value, it)) }, field, enabled = enabled, placeholder = hint, minLines = minLines, shape = MaterialTheme.shapes.large)
         value.ask()?.let { ask -> Suggestions(ask, repository, known) { set(value.answered(ask, it)) } }
         // the first sign lines up with the edge of the field
-        if (marks && enabled) Row(Modifier.offset(x = if (soft) 0.dp else (-14).dp).fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        val scroll = rememberScrollState()
+        if (marks && enabled) Row(Modifier.offset(x = if (soft) 0.dp else (-14).dp).fillMaxWidth().fadingEdges(scroll).horizontalScroll(scroll)) {
             if (attach) AttachButton(repository, text, edit, onWeb)
             Mark.entries.forEach { mark ->
                 IconButton(onClick = { set(value.marked(mark)) }) {

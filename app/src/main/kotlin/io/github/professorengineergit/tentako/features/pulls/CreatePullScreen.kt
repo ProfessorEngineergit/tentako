@@ -6,6 +6,7 @@
 
 package io.github.professorengineergit.tentako.features.pulls
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.features.issues.MarkdownField
 import androidx.compose.foundation.layout.offset
@@ -164,7 +165,8 @@ fun CreatePullScreen(repository: String, base: String?, head: String?, main: Mai
             )
             WritePreview(preview) { preview = it }
             if (preview) MarkdownPreview(form.body) else MarkdownField(
-                form.body, { v -> model.edit { it.copy(body = v) } }, stringResource(R.string.pulls_new_pr_body), into, enabled = !state.locked, minLines = 6, known = state.people,
+                form.body, { v -> model.edit { it.copy(body = v) } }, stringResource(R.string.pulls_new_pr_body), into,
+                onWeb = { main.webLink = "${Hosts.web}/$into/compare" + if (form.base.isBlank() || form.head.isBlank()) "" else "/${form.base}...${CreateLogic.head(form, repository)}" }, enabled = !state.locked, minLines = 6, known = state.people,
             )
             if (state.template != null && form.body.isBlank()) {
                 TextButton(onClick = { model.edit { it.copy(body = state.template!!) } }) { Text(stringResource(R.string.pulls_use_template)) }
@@ -219,7 +221,7 @@ fun CreatePullScreen(repository: String, base: String?, head: String?, main: Mai
                     Text("${form.base} ← ${CreateLogic.head(form, repository)}", fontFamily = CodeFont, style = MaterialTheme.typography.bodySmall)
                     Hint(stringResource(R.string.pulls_create_into, into))
                     if (form.body.isNotBlank()) Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Box(Modifier.padding(10.dp)) { MarkdownText(form.body) }
+                        Box(Modifier.padding(10.dp)) { MarkdownText(form.body, translate = false) }
                     }
                 }
             },
@@ -283,7 +285,7 @@ private fun ComparisonCard(state: CreateState, main: MainViewModel, from: String
                     c.commits.takeLast(5).forEach { commit ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(TentakoIcons.Commit, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(commit.headline, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+                            Text(Emoji.replace(commit.headline), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                     val range = PullsPath.Compare(into, form.base, CreateLogic.head(form, from))
