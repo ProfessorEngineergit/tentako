@@ -44,7 +44,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarColors
@@ -142,7 +141,8 @@ fun BoxScope.BarFade(padding: PaddingValues, shown: () -> Float) {
 /** bars keep the colour of the page, the status bar would otherwise turn into a coloured strip once they scrolled away */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun plainBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface)
+fun plainBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
+    containerColor = if (LocalBackdrop.current != null) MaterialTheme.colorScheme.surface.copy(alpha = 0f) else MaterialTheme.colorScheme.surface, scrolledContainerColor = MaterialTheme.colorScheme.surface)
 
 // title, back arrow when there's somewhere to go, actions. use everywhere
 @OptIn(ExperimentalMaterial3Api::class)
@@ -166,7 +166,7 @@ fun ScreenScaffold(
     val root = depth == 1 && !LocalWindowShape.current.low
     val scroll = if (root) rootScroll() else if (pinned && !LocalWindowShape.current.low) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.enterAlwaysScrollBehavior()
     var fab by remember { mutableStateOf(0.dp) }
-    Scaffold(
+    PageScaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             // selection bar replaces the top bar while selecting

@@ -118,8 +118,8 @@
     <string name="winter_graph_text">In ice blue, also in the widget</string>
     <string name="winter_widgets">Snow on widgets</string>
     <string name="winter_widgets_text">On the home screen. Uses a little more battery</string>
-    <string name="winter_new_year">New Year show</string>
-    <string name="winter_new_year_summary">At midnight, after the holidays and when you refresh in the first days, even if the winter mode is off</string>
+    <string name="winter_new_year">New Year look</string>
+    <string name="winter_new_year_summary">Gold and fireworks from December 31 to January 2 and the countdown at midnight, even if the winter mode is off</string>
     <string name="winter_motion_off">Animations are off, so the snow stands still.</string>
     <string name="winter_new_title">Winter is here</string>
     <string name="winter_new_hint">You can change this any time: Settings → Winter mode</string>

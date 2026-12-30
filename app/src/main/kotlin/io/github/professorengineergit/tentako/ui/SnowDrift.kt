@@ -49,9 +49,9 @@ internal class SnowDrift(private val staged: Boolean = false) {
     private var density = 1f
     var edge = Offset.Zero
 
-    suspend fun lay(width: Int, density: Float, dark: Boolean, still: Boolean) {
+    suspend fun lay(width: Int, density: Float, dark: Boolean, still: Boolean, gold: Boolean = false) {
         val across = (width / density).toInt() + 1
-        val made = withContext(Dispatchers.Default) { SnowBank(width, density, dark) }
+        val made = withContext(Dispatchers.Default) { SnowBank(width, density, dark, gold) }
         this.density = density
         // stays while the app is open, whatever the bar does meanwhile
         field = if (staged) SnowField(across) else lying?.takeIf { it.width == across } ?: SnowField(across).also { lying = it }
@@ -170,13 +170,14 @@ internal fun Modifier.snowDrift(drift: SnowDrift): Modifier {
     val dark = onDark()
     val density = LocalDensity.current.density
     val still = LocalSettings.current.motion == MotionLevel.OFF
+    val gold = winter().festive
     var size by remember { mutableStateOf(IntSize.Zero) }
-    LaunchedEffect(drift, size.width, density, dark, still) {
+    LaunchedEffect(drift, size.width, density, dark, still, gold) {
         if (size.width == 0) return@LaunchedEffect
-        drift.lay(size.width, density, dark, still)
+        drift.lay(size.width, density, dark, still, gold)
         if (!still) drift.live()
     }
-    val color = if (dark) Color(0xFFDDE4EE) else Color(0xFFC3CEDC)
+    val color = if (gold) Color(0xFFF6BE62) else if (dark) Color(0xFFDDE4EE) else Color(0xFFC3CEDC)
     return onSizeChanged { size = it }.onGloballyPositioned { drift.edge = it.positionInWindow() }.drawWithContent {
         drawContent()
         drift.draw(this, color)

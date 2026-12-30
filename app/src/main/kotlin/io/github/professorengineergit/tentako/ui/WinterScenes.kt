@@ -130,7 +130,7 @@ object SnowBurst {
 private class Thrown(val vx: Float, val vy: Float, val depth: Float, val phase: Float, val crystal: Int, val life: Float)
 
 @Composable
-fun SnowBurstLayer(modifier: Modifier = Modifier) {
+internal fun SnowBurstLayer(modifier: Modifier = Modifier, backdrop: Backdrop? = null) {
     if (LocalSettings.current.motion == MotionLevel.OFF) return
     val count = SnowBurst.count
     // bursts from before this layer existed stay where they were
@@ -148,6 +148,11 @@ fun SnowBurstLayer(modifier: Modifier = Modifier) {
     }
     LaunchedEffect(count) {
         if (count == seen) return@LaunchedEffect
+        if (backdrop != null) {
+            // fireworks instead, behind the page
+            backdrop.sky.salute(SnowBurst.from - origin, backdrop.area.width.toFloat(), backdrop.area.height.toFloat())
+            return@LaunchedEffect
+        }
         val start = withFrameNanos { it }
         time = 0f
         while (time < 4.2f) withFrameNanos { time = (it - start) / 1e9f }
@@ -208,6 +213,7 @@ fun Modifier.powder(state: PowderState): Modifier = pointerInput(state) {
 @Composable
 fun PowderLayer(state: PowderState, modifier: Modifier = Modifier) {
     val color = snowColor()
+    val sparks = sparks()
     LaunchedEffect(state) {
         while (true) {
             // no frames while nothing flies
@@ -224,13 +230,14 @@ fun PowderLayer(state: PowderState, modifier: Modifier = Modifier) {
         val now = state.time
         state.wake
         val unit = 1.dp.toPx()
-        val tint = ColorFilter.tint(color)
+        val tints = sparks.ifEmpty { listOf(color) }.map { ColorFilter.tint(it) }
         state.alive.forEach { p ->
+            val tint = tints[(p.size * 97f).toInt() % tints.size]
             val t = now - p.born
             val carried = (1f - exp(-4f * t)) / 4f
             val pos = p.at + Offset(p.vx * carried, p.vy * carried + 42f * t * t) * unit
             val alpha = (1f - t).coerceIn(0f, 1f)
-            if (p.crystal >= 0) sprite(SnowArt.crystals[p.crystal], pos, (p.size + 5f) * unit, tint, alpha, t * 3f + p.size)
+            if (p.crystal >= 0) sprite(if (sparks.isEmpty()) SnowArt.crystals[p.crystal] else SnowArt.glint, pos, (p.size + 5f) * unit, tint, alpha, t * 3f + p.size)
             else sprite(SnowArt.soft, pos, p.size * unit, tint, alpha)
         }
     }

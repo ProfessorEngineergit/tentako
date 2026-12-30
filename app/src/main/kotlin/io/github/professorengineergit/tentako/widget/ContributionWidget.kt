@@ -26,11 +26,9 @@ import androidx.glance.layout.height
 import androidx.glance.layout.size
 import androidx.glance.text.Text
 import io.github.professorengineergit.tentako.R
-import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Session
 import io.github.professorengineergit.tentako.data.WinterEffect
 import java.text.NumberFormat
-import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.min
 
@@ -191,7 +189,7 @@ private fun Graph(
     val w = pitch * (per - gap)
     val h = pitch * (7 - gap)
     val description = context.getString(R.string.widget_graph_description, name ?: context.getString(R.string.widget_you))
-    val winter = WinterEffect.GRAPH in AppGraph.settings.value.winter.on(LocalDate.now()).effects
+    val winter = winterNow().takeIf { WinterEffect.GRAPH in it.effects }
     val layers = ContributionGraph.layers(colors, GlanceTheme.colors, winter)
     Box(GlanceModifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick) else it }, contentAlignment = Alignment.Center) {
         Column {

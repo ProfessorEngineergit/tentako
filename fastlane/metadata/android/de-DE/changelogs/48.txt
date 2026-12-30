@@ -1,0 +1,5 @@
+– Silvester-Look vom 31. Dezember bis 2. Januar: Gold statt Schnee, dazu Feuerwerk. Zum Berühren
+– Aktualisieren ist nach etwa einer Sekunde vorbei, der Rest lädt im Hintergrund
+– Apps in der einfachen Ansicht lassen sich wischen wie im Posteingang
+– Feed: Ausgeklapptes lässt sich wieder einklappen
+– Hinter der ersten Auswahl bewegen sich Striche, im Winter Schnee

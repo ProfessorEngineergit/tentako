@@ -442,6 +442,8 @@ fun SwarmScene(
     val colors = MaterialTheme.colorScheme
     var size by remember { mutableStateOf(IntSize.Zero) }
     val snow = winterHas(WinterEffect.INBOX)
+    val festive = snow && winter().festive
+    val sky = remember(festive, level) { if (festive && level != MotionLevel.OFF) Sky() else null }
     val swarm = remember(size, level, centerFraction, centerXFraction, snow) {
         if (size == IntSize.Zero) null else Swarm(size.width.toFloat(), size.height.toFloat(), density).apply {
             centerX = size.width * centerXFraction
@@ -469,7 +471,7 @@ fun SwarmScene(
 
     // bumped by a touch after the frames have stopped
     var wake by remember { mutableIntStateOf(0) }
-    LaunchedEffect(swarm, wake) {
+    LaunchedEffect(swarm, wake, sky) {
         val field = swarm ?: return@LaunchedEffect
         if (level == MotionLevel.OFF) return@LaunchedEffect
         var last = 0L
@@ -477,12 +479,13 @@ fun SwarmScene(
         // one symbol that stands still needs no more frames
         val cycling = level == MotionLevel.FULL && only == null
         var calm = 0f
-        while (cycling || (snow && level == MotionLevel.FULL) || touch.at != null || calm < CALM_SECONDS) {
+        while (cycling || sky != null || (snow && level == MotionLevel.FULL) || touch.at != null || calm < CALM_SECONDS) {
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0f else min(0.033f, (now - last) / 1e9f)
                 last = now
                 calm = if (touch.at != null) 0f else calm + dt
                 if (cycling && !forming) field.scatter()
+                sky?.step(dt, if (level == MotionLevel.FULL) 1.5f else 3f)
                 field.step(dt, touch.at, touch.velocity, cycle = cycling && forming)
                 val want = tint ?: palette.getOrElse(field.shape) { colors.primary }
                 shown = lerp(shown, want, min(1f, dt * 3f))
@@ -501,12 +504,15 @@ fun SwarmScene(
     }
 
     Canvas(
-        modifier.onSizeChanged { size = it }.pointerInput(level, swarm) {
+        modifier.onSizeChanged { size = it }.pointerInput(level, swarm, sky) {
             if (level == MotionLevel.OFF) return@pointerInput
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 onTouched()
                 touch.at = down.position
+                var lit = down.position
+                fun light() { sky?.light(lit.x / size.width, lit.y / size.height) }
+                light()
                 if (level != MotionLevel.FULL || only != null) wake++
                 touch.time = down.uptimeMillis
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -518,6 +524,7 @@ fun SwarmScene(
                     touch.velocity = change.positionChange() * (1000f / dtMs)
                     touch.time = change.uptimeMillis
                     touch.at = change.position
+                    if ((change.position - lit).getDistance() > 64.dp.toPx()) { lit = change.position; light() }
                 }
                 touch.at = null
             }
@@ -525,7 +532,8 @@ fun SwarmScene(
     ) {
         frame
         val field = swarm ?: return@Canvas
-        if (snow) return@Canvas flakes(field, paint.snow, dark, toFloor)
+        sky?.draw(this, dark)
+        if (snow) return@Canvas flakes(field, paint.snow, dark, toFloor, festive)
         val idle = lerp(colors.onSurfaceVariant, colors.background, 0.55f)
         // one draw call per look bucket, thousands of particles
         for (b in 0 until BUCKETS) paint.counts[b] = 0
@@ -599,10 +607,10 @@ private val scatter = Random(11).let { r ->
 }
 
 /** round flakes with crystals among them. What has gathered lies as packed snow, lit from above */
-private fun DrawScope.flakes(field: Swarm, snow: SnowPaint, dark: Boolean, toFloor: Boolean) {
+private fun DrawScope.flakes(field: Swarm, snow: SnowPaint, dark: Boolean, toFloor: Boolean, gold: Boolean) {
     // the greys of the snow on the tab bar
-    val grains = if (dark) listOf(Color(0xFF8E99A6), Color(0xFFCFD6DE), Color(0xFFF4F6F9)) else listOf(Color(0xFF93A9C2), Color(0xFFBCCDDF), Color(0xFFE6EEF6))
-    val air = if (dark) Color(0xFFDCE9FB) else Color(0xFF8DB8E8)
+    val grains = if (gold) (if (dark) listOf(Color(0xFFB8812E), Color(0xFFF2C46D), Color(0xFFFFF1CC)) else listOf(Color(0xFF9A5B0B), Color(0xFFD18716), Color(0xFFF2B84B))) else if (dark) listOf(Color(0xFF8E99A6), Color(0xFFCFD6DE), Color(0xFFF4F6F9)) else listOf(Color(0xFF93A9C2), Color(0xFFBCCDDF), Color(0xFFE6EEF6))
+    val air = if (gold) (if (dark) Color(0xFFFFDD94) else Color(0xFFD9930F)) else if (dark) Color(0xFFDCE9FB) else Color(0xFF8DB8E8)
     val unit = 1.dp.toPx()
     snow.counts.fill(0)
     snow.fallen.fill(0)
@@ -615,7 +623,7 @@ private fun DrawScope.flakes(field: Swarm, snow: SnowPaint, dark: Boolean, toFlo
         val edge = min(if (toFloor) 1f else (size.height - field.y[i]) / (64f * unit), field.y[i] / (36f * unit)).coerceIn(0f, 1f)
         val z = (field.depth[i] - 0.55f) / 0.45f
         if (formed < 0.4f && field.luck[i] < 0.009f) {
-            sprite(SnowArt.crystals[i % 3], Offset(field.x[i], field.y[i]), (12f + 10f * z) * unit, tint, seen * edge * (0.6f + 0.4f * z) * (1f - formed), field.angle[i])
+            sprite(if (gold) SnowArt.glint else SnowArt.crystals[i % 3], Offset(field.x[i], field.y[i]), (12f + 10f * z) * unit, tint, seen * edge * (0.6f + 0.4f * z) * (1f - formed), field.angle[i])
             continue
         }
         val depth = (z * 2.99f).toInt().coerceIn(0, DEPTHS - 1)

@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.screenshots
 
+import androidx.compose.ui.test.performClick
+import io.github.professorengineergit.tentako.ui.ViewStartScreen
+import io.github.professorengineergit.tentako.data.Winter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -78,6 +81,12 @@ class SimpleScreenshotTest {
             AppGraph.context.getSharedPreferences("feed_taste", 0).edit().putLong("${Starred.account()}|at", System.currentTimeMillis() - 4 * 3_600_000L).commit()
             settle()
             show("apps") { it.selectTab(Route.Apps) }
+            compose.onAllNodes(hasText("example/weather", substring = true))[0].performTouchInput { down(centerLeft); repeat(4) { moveBy(androidx.compose.ui.geometry.Offset(viewConfiguration.touchSlop + width / 8f, 0f)) } }
+            settle(4); picture("apps-swipe")
+            compose.onAllNodes(isRoot()).onLast().performTouchInput { cancel() }
+            settle()
+            io.github.professorengineergit.tentako.features.repos.Apps.notYet("example/weather", 1L)
+            settle()
             show("switch") { it.viewMenu = true }
             show("feed") { it.viewMenu = false; it.selectTab(Route.of(io.github.professorengineergit.tentako.data.TabId.FEED)) }
             compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(5)
@@ -86,6 +95,14 @@ class SimpleScreenshotTest {
             settle()
             compose.onAllNodes(hasText("coral", substring = true))[0].performTouchInput { longClick() }
             settle(); picture("feed-less")
+            show("feed-more") { it.selectTab(Route.Apps); it.selectTab(Route.of(io.github.professorengineergit.tentako.data.TabId.FEED)) }
+            compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(3)
+            settle()
+            val more = AppGraph.context.getString(io.github.professorengineergit.tentako.R.string.feed_show_all, 5)
+            compose.onAllNodes(hasText(more)).fetchSemanticsNodes().firstOrNull()?.let { compose.onAllNodes(hasText(more))[0].performClick() }
+            settle()
+            compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(4)
+            settle(); picture("feed-more")
             show("reports") { it.selectTab(Route.Work) }
             show("search") { it.selectTab(Route.Explore) }
             show("report") { it.navigate(Route.Screen("issues", listOf("report"))) }
@@ -96,6 +113,9 @@ class SimpleScreenshotTest {
             show("all-switch") { it.selectTab(Route.Inbox); it.setSimple(false); it.viewMenu = true }
             scenario.onActivity { it.setContent { TentakoTheme(AppGraph.settings.value) { MarkerPage(0, 2, sample(), true, SAMPLE, {}, {}, {}, {}) } } }
             settle(); picture("marker")
+            AppGraph.settings.update { it.copy(winter = Winter(newYear = false)) }
+            scenario.onActivity { it.setContent { TentakoTheme(AppGraph.settings.value) { ViewStartScreen {} } } }
+            settle(20); picture("start-snow")
             AppGraph.session.signOut()
         }
     }

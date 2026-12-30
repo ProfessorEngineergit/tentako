@@ -7,7 +7,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** paints a [SnowField] pixel by pixel. The grain is worked out once, so a few columns can be redone in a frame */
-internal class SnowBank(val width: Int, private val density: Float, private val dark: Boolean) {
+internal class SnowBank(val width: Int, private val density: Float, private val dark: Boolean, private val gold: Boolean = false) {
     val height = ((UP + DOWN) * density).roundToInt()
     val picture: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val lumps = FloatArray(width * height)
@@ -55,11 +55,22 @@ internal class SnowBank(val width: Int, private val density: Float, private val 
         val lit = ((-0.5f * dx + 0.7f * dy + 0.62f) / sqrt(1f + dx * dx + dy * dy)).coerceIn(0f, 1f)
         val deep = smooth(0f, 10f, inside) * 0.1f
         val bright = ((if (dark) 0.62f else 0.74f) + (if (dark) 0.24f else 0.28f) * lit - deep + (hash(x, y) - 0.5f) * 0.03f).coerceIn(0f, 1f)
+        if (gold) return glitter(x, y, bright, cover)
         val cool = (1f - bright) * (if (dark) 0.14f else 0.7f)
         val r = ((bright - cool) * 253).roundToInt().coerceIn(0, 255)
         val g = ((bright - cool * 0.58f) * 254).roundToInt().coerceIn(0, 255)
         val b = (bright * 255).roundToInt().coerceIn(0, 255)
         return ((cover * 246).roundToInt() shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    /** gold dust, a few coloured pieces in it */
+    private fun glitter(x: Int, y: Int, bright: Float, cover: Float): Int {
+        val piece = 1.2f * density
+        val pick = hash((x / piece).toInt() + 11, (y / piece).toInt() + 5)
+        val color = when { pick > 0.96f -> 0xFFFFFF; pick > 0.9f -> 0xF6B4DC; pick > 0.84f -> 0xB3B4FF; pick > 0.55f -> 0xFFE2A8; pick > 0.25f -> 0xF6BE62; else -> 0xDB9234 }
+        val light = (bright * if (dark) 1.08f else 1f).coerceIn(0f, 1f)
+        fun part(shift: Int) = ((color shr shift and 0xFF) * light).roundToInt().coerceIn(0, 255) shl shift
+        return ((cover * 250).roundToInt() shl 24) or part(16) or part(8) or part(0)
     }
 
     private fun tall(field: SnowField, x: Int): Float {

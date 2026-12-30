@@ -1,5 +1,15 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.ui.groupShape
+import io.github.professorengineergit.tentako.ui.GroupGap
+import io.github.professorengineergit.tentako.ui.KeepTop
+import io.github.professorengineergit.tentako.ui.SwipePalettes
+import io.github.professorengineergit.tentako.ui.SwipeBox
+import io.github.professorengineergit.tentako.ui.Swipe
+import io.github.professorengineergit.tentako.data.SwipeAction
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import io.github.professorengineergit.tentako.ui.GroupMargin
 import io.github.professorengineergit.tentako.ui.LocalWindowShape
 import androidx.compose.material3.Surface
@@ -117,21 +127,27 @@ fun AppsScreen(main: MainViewModel) {
         val (new, current) = apps.partition { it.isNew }
         val rows = rememberLazyListState()
         val wide = LocalWindowShape.current.wide
+        KeepTop(rows, apps.map { it.repo to it.isNew })
         RefreshBox(isRefreshing = model.loading && saved != null, onRefresh = { model.load(repos, force = true) }, modifier = Modifier.fillMaxSize().underBars(padding)) {
             LazyColumn(Modifier.fillMaxSize(), rows, contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
                 model.problem?.let { problem ->
                     item(key = "problem") { RefreshFailed(problem, Modifier.readable().padding(horizontal = 16.dp, vertical = 4.dp)) { model.load(repos, force = true) } }
                 }
-                if (new.isNotEmpty()) item(key = "h:new") { SectionHeader(stringResource(R.string.apps_new), if (wide) Modifier.widthIn(max = WIDEST).fillMaxWidth() else Modifier.readable()) }
-                if (wide) {
-                    items(new.chunked(2), key = { it.first().repo }) { pair -> Cards(pair, if (new.size == 1) 1 else 2, Modifier.animateItem()) { NewVersion(it, main, large = true) } }
-                    if (current.isNotEmpty() && new.isNotEmpty()) item(key = "h:current") { SectionHeader(stringResource(R.string.apps_current), Modifier.widthIn(max = WIDEST).fillMaxWidth()) }
-                    items(current.chunked(3), key = { it.first().repo }) { three -> Cards(three, 3, Modifier.animateItem()) { UpToDate(it, main) } }
-                    return@LazyColumn
+                val across = if (wide) Modifier.widthIn(max = WIDEST).fillMaxWidth() else Modifier
+                fun group(title: Int, apps: List<FollowedApp>, columns: Int, card: @Composable (FollowedApp) -> Unit) {
+                    if (apps.isEmpty()) return
+                    stickyHeader(key = "h:$title") { SectionHeader(stringResource(title), across) }
+                    if (wide) items(apps.chunked(columns), key = { it.first().repo }) { row -> Cards(row, if (apps.size == 1 && columns == 2) 1 else columns, Modifier.animateItem(), card) }
+                    else itemsIndexed(apps, key = { _, app -> app.repo }) { i, app ->
+                        SwipeBox(
+                            right = if (app.isNew) Swipe(SwipePalettes.getValue(SwipeAction.DONE), TentakoIcons.Done, R.string.apps_have, leaves = false) { have(app) } else null,
+                            left = Swipe(SwipePalettes.getValue(SwipeAction.SNOOZE), Icons.Outlined.Close, R.string.apps_unfollow, leaves = true) { unfollow(app.repo) },
+                            modifier = Modifier.animateItem().padding(horizontal = GroupMargin, vertical = GroupGap / 2).clip(groupShape(i, apps.size)),
+                        ) { Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) { card(app) } }
+                    }
                 }
-                itemsIndexed(new, key = { _, app -> app.repo }) { i, app -> Listed(i, new.size, Modifier.animateItem()) { NewVersion(app, main) } }
-                if (current.isNotEmpty() && new.isNotEmpty()) item(key = "h:current") { SectionHeader(stringResource(R.string.apps_current), Modifier.readable()) }
-                itemsIndexed(current, key = { _, app -> app.repo }) { i, app -> Listed(i, current.size, Modifier.animateItem()) { UpToDate(app, main) } }
+                group(R.string.apps_new, new, 2) { NewVersion(it, main, large = wide) }
+                group(R.string.apps_current, current, 3) { UpToDate(it, main) }
             }
             ToTop(rows, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
         }
@@ -166,11 +182,7 @@ private fun NewVersion(app: FollowedApp, main: MainViewModel, large: Boolean = f
                 }) { Text(stringResource(R.string.apps_get, fileSize(context, apk.size))) }
                 else -> Button(onClick = { main.openLink(app.url) }) { Text(stringResource(R.string.apps_open_release)) }
             }
-            TextButton(onClick = {
-                val before = app.had
-                Apps.got(app.repo, app.tag)
-                Snacks.show(Snack(R.string.apps_marked, listOf(app.title), action = R.string.undo) { Apps.notYet(app.repo, before) })
-            }) { Text(stringResource(R.string.apps_have)) }
+            TextButton(onClick = { have(app) }) { Text(stringResource(R.string.apps_have)) }
         }
     }
 }
@@ -201,6 +213,12 @@ private fun AppMenu(app: FollowedApp, main: MainViewModel) = Box {
         DropdownMenuItem(text = { Text(stringResource(R.string.report_title)) }, onClick = { open = false; main.navigate(IssuesFeature.screen(app.repo, "new")) })
         DropdownMenuItem(text = { Text(stringResource(R.string.apps_unfollow)) }, onClick = { open = false; unfollow(app.repo) })
     }
+}
+
+private fun have(app: FollowedApp) {
+    val before = app.had
+    Apps.got(app.repo, app.tag)
+    Snacks.show(Snack(R.string.apps_marked, listOf(app.title), action = R.string.undo) { Apps.notYet(app.repo, before) })
 }
 
 private fun unfollow(repo: String) {

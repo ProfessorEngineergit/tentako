@@ -27,7 +27,7 @@ val BrandBurst = listOf(Color(0xFF3B82F6), Color(0xFF4F6EF7), Color(0xFF8B5CF6),
 fun Modifier.particleBurst(key: Any?, palette: List<Color> = BrandBurst, haptic: Boolean = true): Modifier {
     val motion = LocalSettings.current.motion
     // stars keep their gold, only the app's own wave turns to ice
-    val colors = if (palette == BrandBurst && winterHas(WinterEffect.BUTTONS)) IceBurst else palette
+    val colors = if (palette == BrandBurst && winterHas(WinterEffect.BUTTONS)) (if (winter().festive) PartyBurst else IceBurst) else palette
     val feel = rememberFeel()
     val density = LocalDensity.current.density
     val progress = remember { Animatable(1f) }

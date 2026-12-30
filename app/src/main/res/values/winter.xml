@@ -1,4 +1,5 @@
 <resources>
     <drawable name="widget_snow">@drawable/widget_snow_light</drawable>
     <drawable name="widget_drift">@drawable/widget_drift_light</drawable>
+    <color name="widget_gold">#C98512</color>
 </resources>

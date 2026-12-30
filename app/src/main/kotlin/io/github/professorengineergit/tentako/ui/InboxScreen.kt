@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.StringRes
 import io.github.professorengineergit.tentako.data.Updates
 import io.github.professorengineergit.tentako.data.Snoozes
 import io.github.professorengineergit.tentako.data.WinterEffect
@@ -51,7 +53,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -144,7 +145,7 @@ fun InboxScreen(model: InboxViewModel, main: MainViewModel) {
 
     val open = (main.stack.last() as? Route.Thread)?.takeIf { main.twoPane }?.let { Motion.threadKey(it.repository, it.number) }
 
-    Scaffold(
+    PageScaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             if (selection.active) SelectionBar(selection, all = { shown.map { it.id } }) {
@@ -304,8 +305,6 @@ internal fun swipesFor(right: SwipeAction, left: SwipeAction, snoozed: Boolean):
     else -> right to SwipeAction.SNOOZE
 }
 
-/** colour fills and icon pops (with a tick) once the swipe passes the threshold */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwipeRow(
     item: Notification,
@@ -320,6 +319,26 @@ fun SwipeRow(
     val selecting = selection?.active == true
     val settings = LocalSettings.current
     val (swipeRight, swipeLeft) = swipesFor(settings.swipeRight, settings.swipeLeft, snoozedUntil != null)
+    fun swipe(action: SwipeAction): Swipe? {
+        val (icon, label) = when (action) {
+            SwipeAction.DONE -> TentakoIcons.Done to R.string.action_done
+            SwipeAction.READ -> TentakoIcons.MarkRead to R.string.action_read
+            SwipeAction.SNOOZE -> if (snoozedUntil != null) TentakoIcons.Inbox to R.string.threads_wake else TentakoIcons.Snooze to R.string.action_snooze
+            SwipeAction.NONE -> return null
+        }
+        return Swipe(SwipePalettes.getValue(action), icon, label, leaves = action == SwipeAction.DONE) { onAction(action) }
+    }
+    SwipeBox(swipe(swipeRight), swipe(swipeLeft), modifier, enabled = !selecting) { NotificationRow(item, highlighted, onOpen, selection, snoozedUntil) }
+}
+
+/** what a swipe to one side does. [leaves]: the row goes away by it */
+class Swipe(val palette: List<Color>, val icon: ImageVector, @StringRes val label: Int, val leaves: Boolean, val run: () -> Unit)
+
+/** colour fills and icon pops (with a tick) once the swipe passes the threshold */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SwipeBox(right: Swipe?, left: Swipe?, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+    val settings = LocalSettings.current
     // not saved: a row that undo brings back starts where it belongs
     val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled) { it * SWIPE_THRESHOLD } }
     val scope = rememberCoroutineScope()
@@ -341,29 +360,22 @@ fun SwipeRow(
     SwipeToDismissBox(
         state = state,
         modifier = modifier.onSizeChanged { width = it.width },
-        enableDismissFromStartToEnd = !selecting && swipeRight != SwipeAction.NONE,
-        enableDismissFromEndToStart = !selecting && swipeLeft != SwipeAction.NONE,
+        enableDismissFromStartToEnd = enabled && right != null,
+        enableDismissFromEndToStart = enabled && left != null,
         onDismiss = { direction ->
-            val action = if (direction == SwipeToDismissBoxValue.StartToEnd) swipeRight else swipeLeft
+            val swipe = if (direction == SwipeToDismissBoxValue.StartToEnd) right else left
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            onAction(action)
+            swipe?.run?.invoke()
             scope.launch {
                 // a done row leaves. Still here after that: it was undone at once
-                if (action == SwipeAction.DONE) delay(700)
+                if (swipe?.leaves == true) delay(700)
                 state.reset()
             }
         },
         backgroundContent = {
             val toRight = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-            val action = if (toRight) swipeRight else swipeLeft
+            val swipe = (if (toRight) right else left) ?: return@SwipeToDismissBox
             val colors = MaterialTheme.colorScheme
-            val (palette, icon, label) = when (action) {
-                SwipeAction.DONE -> Triple(SwipePalettes.getValue(action), TentakoIcons.Done, R.string.action_done)
-                SwipeAction.READ -> Triple(SwipePalettes.getValue(action), TentakoIcons.MarkRead, R.string.action_read)
-                SwipeAction.SNOOZE -> if (snoozedUntil != null) Triple(SwipePalettes.getValue(action), TentakoIcons.Inbox, R.string.threads_wake)
-                else Triple(SwipePalettes.getValue(action), TentakoIcons.Snooze, R.string.action_snooze)
-                SwipeAction.NONE -> Triple(emptyList(), TentakoIcons.Done, R.string.action_done)
-            }
             val onColor = Color.White
             // colour floods out of the icon once armed, drains back if you return
             val reveal by animateFloatAsState(if (armed) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = 380f), label = "reveal")
@@ -373,7 +385,7 @@ fun SwipeRow(
             Box(Modifier.fillMaxSize().background(colors.surfaceContainerHigh)) {
                 SwipeField(
                     offset = { runCatching { state.requireOffset() }.getOrDefault(0f) }, progress = { progress }, armed = reveal,
-                    palette = palette, modifier = Modifier.matchParentSize(),
+                    palette = swipe.palette, modifier = Modifier.matchParentSize(),
                 )
                 Row(
                     Modifier.fillMaxSize().padding(horizontal = 24.dp),
@@ -383,7 +395,7 @@ fun SwipeRow(
                     // icon at the outer edge, label towards the card
                     if (!toRight) {
                     Text(
-                        stringResource(label), style = MaterialTheme.typography.labelLarge, color = lerp(ringOnField, onColor, reveal),
+                        stringResource(swipe.label), style = MaterialTheme.typography.labelLarge, color = lerp(ringOnField, onColor, reveal),
                         modifier = Modifier.padding(end = 8.dp).graphicsLayer { alpha = (progress * 1.5f).coerceIn(0f, 1f) },
                     )
                     }
@@ -397,11 +409,11 @@ fun SwipeRow(
                         },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(icon, null, Modifier.graphicsLayer { scaleX = scale; scaleY = scale }, tint = lerp(ringOnField, onColor, reveal))
+                        Icon(swipe.icon, null, Modifier.graphicsLayer { scaleX = scale; scaleY = scale }, tint = lerp(ringOnField, onColor, reveal))
                     }
                     if (toRight) {
                     Text(
-                        stringResource(label), style = MaterialTheme.typography.labelLarge, color = lerp(ringOnField, onColor, reveal),
+                        stringResource(swipe.label), style = MaterialTheme.typography.labelLarge, color = lerp(ringOnField, onColor, reveal),
                         modifier = Modifier.padding(start = 8.dp).graphicsLayer { alpha = (progress * 1.5f).coerceIn(0f, 1f) },
                     )
                     }
@@ -417,7 +429,7 @@ fun SwipeRow(
                 clip = lift > 0f
                 shadowElevation = 6.dp.toPx() * lift
             },
-        ) { NotificationRow(item, highlighted, onOpen, selection, snoozedUntil) }
+        ) { content() }
     }
 }
 
