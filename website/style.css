@@ -92,6 +92,7 @@ nav img{width:30px;height:28px}
 header,.merge,.install{user-select:none;-webkit-user-select:none}
 .install .row{gap:28px clamp(24px,4vw,56px)}
 .install .row h3{margin-top:0}
+.install .row+.small{margin-top:40px}
 .steps :focus-visible,.all :focus-visible{outline-color:var(--ink)}
 footer{padding:40px max(5vw,20px);color:var(--soft);font-size:15px}
 footer .in{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center}
