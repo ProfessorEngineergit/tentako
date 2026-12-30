@@ -116,8 +116,23 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             AppGraph.linkAfterSwitch = null
         }
         seen(intent)
-        if (safe != null) model.openLink(safe, fromOutside = true, here = intent.isOurs(this))
+        val pictures = sharedPictures(intent)
+        if (pictures.isNotEmpty()) {
+            io.github.professorengineergit.tentako.features.issues.SharedPictures.waiting.value = pictures
+            model.report()
+        } else if (safe != null) model.openLink(safe, fromOutside = true, here = intent.isOurs(this))
         else if (shared != null) Snacks.show(Snack(R.string.share_no_link))
+    }
+
+    /** only what another app really hands over, a path could point into our own files */
+    private fun sharedPictures(intent: Intent): List<android.net.Uri> {
+        if (intent.type?.startsWith("image/") != true) return emptyList()
+        val all = when (intent.action) {
+            Intent.ACTION_SEND -> listOfNotNull(androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> androidx.core.content.IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java).orEmpty()
+            else -> emptyList()
+        }
+        return all.filter { it.scheme == "content" && it.authority?.startsWith(packageName) == false }.take(10)
     }
 
     /** opened from the shade or a widget: the same as a tap in the inbox */
