@@ -220,8 +220,8 @@
     <string name="set_language">Language</string>
     <string name="set_language_system">Phone language</string>
     <string name="search_terms_language">language translation english german chinese sprache 语言 中文</string>
-    <string name="set_to_top">“Back to top” button</string>
-    <string name="set_to_top_summary">Shows on long pages after scrolling down. Touch the page to stop on the way up.</string>
+    <string name="set_to_top">Jump buttons</string>
+    <string name="set_to_top_summary">Lead to the start and the end of long pages. Touch the page to stop on the way.</string>
     <string name="set_drafts">Saved drafts</string>
     <string name="set_drafts_summary">Unsent issues, comments and edits on this device. Tap to delete them.</string>
     <string name="set_drafts_none">None</string>

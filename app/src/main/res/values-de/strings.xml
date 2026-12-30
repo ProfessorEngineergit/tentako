@@ -364,6 +364,7 @@
     <string name="palette_github_tritanopia">GitHub Tritanopie</string>
     <string name="problem_scopes">Deiner Anmeldung fehlt eine Berechtigung, die GitHub dafür verlangt. Melde dich neu an, um sie zu ergänzen. Bei einem eigenen Token setzt du den fehlenden Scope auf GitHub.</string>
     <string name="to_top">Nach oben</string>
+    <string name="to_bottom">Ans Ende</string>
     <string name="signin_enterprise_invalid">Das ist keine Server-Adresse. Für github.com den Schalter ausschalten.</string>
     <string name="share_no_link">In diesem Text steckt kein GitHub-Link</string>
     <string name="download_ask_title">Diese Datei herunterladen?</string>

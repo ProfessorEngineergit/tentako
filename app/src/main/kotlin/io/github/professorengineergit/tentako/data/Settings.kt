@@ -64,7 +64,7 @@ data class Settings(
     val translateInto: String = "",
     val web: WebMode = WebMode.IN_APP_TAB,
     // Notifications on this device
-    val backgroundMinutes: Int = 30,
+    val backgroundMinutes: Int = 15,
     val notifyReasons: Set<Reason> = setOf(Reason.REVIEW_REQUESTED, Reason.MENTION, Reason.ASSIGN, Reason.CI, Reason.AUTHOR, Reason.COMMENT),
     val notifyOwnRepos: Boolean = true,
     val quietBots: Boolean = true,

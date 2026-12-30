@@ -299,7 +299,7 @@ fun FeedScreen(main: MainViewModel) {
                     }
                 }
             }
-            ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
+            ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current), down = false)
         }
     }
 }

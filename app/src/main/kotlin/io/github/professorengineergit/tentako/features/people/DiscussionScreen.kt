@@ -114,7 +114,7 @@ fun DiscussionScreen(repository: String, number: Int, main: MainViewModel, comme
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
     OnSent(tag) { loader.load(true) }
-    if (loaded != null) io.github.professorengineergit.tentako.ui.MarksRead(repository, number, state.loaded?.fetchedAt, answered = own.isNotEmpty(), discussion = loaded.title)
+    if (loaded != null) io.github.professorengineergit.tentako.ui.MarksRead(repository, number, state.loaded?.fetchedAt, answered = own.isNotEmpty(), discussion = loaded.title) { loader.revalidate(true) }
     var deleting by rememberSaveable { mutableStateOf(false) }
 
     fun send(body: String, snack: Int, idempotent: Boolean = true, onUndo: () -> Unit = {}) {
@@ -311,7 +311,7 @@ private fun DiscussionBody(d: Discussion, own: List<Outbox.Pending>, tag: String
             }
             items(waiting.filter { it.second["replyToId"] == null }, key = { it.first.id }, contentType = { "waiting" }) { (p, m) -> Box(readable) { PendingNote(p, m["body"].orEmpty(), d.repository, 0) } }
         }
-        ToTop(list, Modifier.align(Alignment.BottomEnd))
+        ToTop(list, Modifier.align(Alignment.BottomEnd), downFromStart = true)
     }
 }
 

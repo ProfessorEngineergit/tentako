@@ -48,6 +48,20 @@ class BackgroundSyncTest {
         assertEquals(2, waiting("background-check-soon").size)
     }
 
+    @Test fun `an alarm backs the checks up`() {
+        val alarms = org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.AlarmManager::class.java))
+        every(30)
+        val planned = alarms.scheduledAlarms.single().triggerAtMs
+        // the app opens again, it stays where it is
+        android.os.SystemClock.sleep(60_000)
+        every(30)
+        assertEquals(planned, alarms.scheduledAlarms.single().triggerAtMs)
+        every(15)
+        assertEquals(android.os.SystemClock.elapsedRealtime() + TimeUnit.MINUTES.toMillis(15), alarms.scheduledAlarms.single().triggerAtMs)
+        every(0)
+        assertEquals(0, alarms.scheduledAlarms.size)
+    }
+
     @Test fun `slower or off ends it`() {
         every(5)
         every(30)

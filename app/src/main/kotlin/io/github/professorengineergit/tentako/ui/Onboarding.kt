@@ -478,7 +478,7 @@ fun SetupScreen(main: MainViewModel, onDone: () -> Unit, modifier: Modifier = Mo
 
             Text(stringResource(R.string.onb_notify), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.onb_notify_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Choices(listOf(0, 30, 60), settings.backgroundMinutes.let { if (it in listOf(0, 30, 60)) it else 30 }, {
+            Choices(listOf(0, 15, 30, 60), settings.backgroundMinutes.let { if (it in listOf(0, 15, 30, 60)) it else 15 }, {
                 when (it) { 0 -> R.string.onb_notify_off; 30 -> R.string.onb_notify_30; else -> R.string.onb_notify_60 }
             }) { v ->
                 AppGraph.settings.update { it.copy(backgroundMinutes = v) }

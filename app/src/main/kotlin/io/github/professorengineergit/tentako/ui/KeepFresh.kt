@@ -7,6 +7,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.professorengineergit.tentako.core.RateLimit
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Freshness
 import kotlinx.coroutines.delay
@@ -24,6 +25,16 @@ object Background {
         if (core != null && core.remaining < if (session.guest) 15 else 300) return false
         return true
     }
+
+    /** new notifications matter more than the rest and unchanged ones cost nothing, so this goes on until almost nothing is left */
+    fun inbox(): Boolean {
+        val session = AppGraph.session
+        if (session.demo || !AppGraph.connectivity.state.value.online) return false
+        if (AppGraph.limits.blockedUntil(session.token, "core") != null) return false
+        return enough(AppGraph.limits.state.value["core"], System.currentTimeMillis())
+    }
+
+    internal fun enough(core: RateLimit?, now: Long): Boolean = core == null || core.remaining >= 20 || core.resetAt <= now
 
     // also unmetered only, and not when loading ahead is switched off
     fun prefetch(): Boolean = allowed() && AppGraph.settings.value.preload != io.github.professorengineergit.tentako.data.PreloadMode.OFF && !AppGraph.session.guest && AppGraph.connectivity.state.value.unmetered

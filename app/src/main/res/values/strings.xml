@@ -375,6 +375,7 @@
     <string name="palette_one" translatable="false">One</string>
     <string name="problem_scopes">Your sign-in lacks a permission GitHub requires for this. Sign in again to add it. With your own token, tick the missing scope on GitHub.</string>
     <string name="to_top">Back to top</string>
+    <string name="to_bottom">Jump to the end</string>
     <string name="signin_enterprise_invalid">This is not a server address. For github.com, turn the switch off.</string>
     <string name="share_no_link">No GitHub link in this text</string>
     <string name="download_ask_title">Download this file?</string>

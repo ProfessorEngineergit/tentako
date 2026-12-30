@@ -158,7 +158,7 @@ fun DetailScreen(model: DetailViewModel, main: MainViewModel, focusComment: Long
         state.loaded?.fetchedAt, failed = state.loaded == null && state.problem != null, busy = state.loading,
         scopes = remember(model) { setOf(Freshness.thread(model.repository, model.number)) },
     ) { model.revalidate(it) }
-    MarksRead(model.repository, model.number, state.loaded?.fetchedAt, answered = state.pending.any { it.kind == Outbox.Kind.COMMENT && it.error == null })
+    MarksRead(model.repository, model.number, state.loaded?.fetchedAt, answered = state.pending.any { it.kind == Outbox.Kind.COMMENT && it.error == null }) { model.revalidate(true) }
     val thread = state.loaded?.value
     val webUrl = thread?.webUrl ?: "${Hosts.web}/${model.repository}/issues/${model.number}"
     var composing by rememberSaveable { mutableStateOf(false) }
@@ -418,7 +418,7 @@ private fun Conversation(
             }
         }
         // beside the comment button where that floats
-        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(end = if (low && block == null) 72.dp else 0.dp))
+        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(end = if (low && block == null) 72.dp else 0.dp), downFromStart = true)
     }
 }
 

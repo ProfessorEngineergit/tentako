@@ -219,8 +219,8 @@
     <string name="set_language">语言</string>
     <string name="set_language_system">跟随系统</string>
     <string name="search_terms_language">语言 翻译 中文 英文 德文 language</string>
-    <string name="set_to_top">“返回顶部”按钮</string>
-    <string name="set_to_top_summary">在长页面向下滑动后显示。返回途中触摸屏幕即可停下。</string>
+    <string name="set_to_top">快速跳转按钮</string>
+    <string name="set_to_top_summary">在长页面中跳到开头或末尾。途中触摸屏幕即可停下。</string>
     <string name="set_drafts">已保存的草稿</string>
     <string name="set_drafts_summary">此设备上未发送的 Issue、评论和编辑。点按可删除。</string>
     <string name="set_drafts_none">无</string>

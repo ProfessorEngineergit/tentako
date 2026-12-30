@@ -266,7 +266,7 @@ private fun MainFrame(main: MainViewModel, snackbar: SnackbarHostState) {
         if (kind != Session.Kind.ACCOUNT) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
-                if (Background.allowed()) models.inbox.poll()
+                if (Background.inbox()) models.inbox.poll()
                 delay(models.inbox.pollMs / 4)
             }
         }

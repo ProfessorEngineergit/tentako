@@ -358,6 +358,7 @@
     <string name="palette_github_tritanopia">GitHub tritanopia</string>
     <string name="problem_scopes">Đăng nhập của bạn thiếu quyền mà GitHub yêu cầu cho việc này. Đăng nhập lại để thêm nó. Với mã thông báo của riêng bạn, đánh dấu vào phạm vi còn thiếu trên GitHub.</string>
     <string name="to_top">Quay lại đầu trang</string>
+    <string name="to_bottom">Đến cuối trang</string>
     <string name="signin_enterprise_invalid">Đây không phải là địa chỉ máy chủ. Đối với github.com, hãy tắt nút gạt.</string>
     <string name="share_no_link">Không có liên kết GitHub trong văn bản này</string>
     <string name="download_ask_title">Tải tập tin này xuống?</string>
