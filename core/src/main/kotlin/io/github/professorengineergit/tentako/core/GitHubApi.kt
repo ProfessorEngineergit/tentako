@@ -399,7 +399,8 @@ class GitHubApi(
     private suspend fun send(builder: Request.Builder) {
         val request = builder.header("Accept", JSON).build()
         client.newCall(request).executeAsync().use { response ->
-            if (!response.isSuccessful) throw failure(response, withContext(Dispatchers.IO) { response.body.string() })
+            // 304: it was like that already
+            if (!response.isSuccessful && response.code != 304) throw failure(response, withContext(Dispatchers.IO) { response.body.string() })
             Writes.note(request.url.encodedPath)
         }
     }

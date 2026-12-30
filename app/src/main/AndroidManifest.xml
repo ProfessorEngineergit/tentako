@@ -82,6 +82,9 @@
         <receiver
             android:name=".background.NotificationActions"
             android:exported="false" />
+        <receiver
+            android:name=".background.CheckAlarm"
+            android:exported="false" />
 
         <!-- lends the finished year in review to the app it is shared with -->
         <provider

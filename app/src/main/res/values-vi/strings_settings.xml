@@ -206,8 +206,8 @@
     <string name="set_language">Ngôn ngữ</string>
     <string name="set_language_system">Ngôn ngữ điện thoại</string>
     <string name="search_terms_language">Dịch ngôn ngữ tiếng anh tiếng Đức tiếng Trung 语言 中文</string>
-    <string name="set_to_top">Nút “Trở lại đầu trang”</string>
-    <string name="set_to_top_summary">Hiển thị trên các trang dài sau khi cuộn xuống. Chạm vào trang để dừng trên đường lên.</string>
+    <string name="set_to_top">Nút chuyển nhanh</string>
+    <string name="set_to_top_summary">Đưa đến đầu và cuối các trang dài. Chạm vào trang để dừng giữa chừng.</string>
     <string name="set_drafts">Bản nháp đã lưu</string>
     <string name="set_drafts_summary">Các vấn đề, nhận xét và chỉnh sửa chưa được gửi trên thiết bị này. Nhấn để xóa chúng.</string>
     <string name="set_drafts_none">không có</string>

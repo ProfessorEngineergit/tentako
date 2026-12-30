@@ -1,0 +1,6 @@
+– New notifications come through more reliably: right after opening the app, while the phone lies around, on a low battery and after a failed check
+– What you mark as done is sent to GitHub again if it did not get through
+– An open issue or discussion shows new comments by itself
+– A button to jump to the end of long pages
+
+Thanks to lone-blank!

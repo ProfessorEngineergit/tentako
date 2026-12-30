@@ -220,8 +220,8 @@
     <string name="set_language">Sprache</string>
     <string name="set_language_system">Sprache des Handys</string>
     <string name="search_terms_language">Sprache Übersetzung Englisch Deutsch Chinesisch language 语言 中文</string>
-    <string name="set_to_top">„Nach oben“-Knopf</string>
-    <string name="set_to_top_summary">Erscheint auf langen Seiten nach dem Scrollen. Berühre die Seite, um unterwegs anzuhalten.</string>
+    <string name="set_to_top">Knöpfe zum Springen</string>
+    <string name="set_to_top_summary">Führen auf langen Seiten an den Anfang und ans Ende. Berühre die Seite, um unterwegs anzuhalten.</string>
     <string name="set_drafts">Gespeicherte Entwürfe</string>
     <string name="set_drafts_summary">Nicht gesendete Issues, Kommentare und Änderungen auf diesem Gerät. Tippe, um sie zu löschen.</string>
     <string name="set_drafts_none">Keine</string>

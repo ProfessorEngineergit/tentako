@@ -358,6 +358,7 @@
     <string name="palette_github_tritanopia">GitHub 蓝色盲</string>
     <string name="problem_scopes">你的登录缺少 GitHub 要求的权限。请重新登录以补上；如果使用自己的令牌，请在 GitHub 上勾选缺少的权限范围。</string>
     <string name="to_top">返回顶部</string>
+    <string name="to_bottom">跳到末尾</string>
     <string name="signin_enterprise_invalid">这不是服务器地址。如需使用 github.com，请关闭上方开关。</string>
     <string name="share_no_link">此文本中没有 GitHub 链接</string>
     <string name="download_ask_title">下载此文件？</string>
