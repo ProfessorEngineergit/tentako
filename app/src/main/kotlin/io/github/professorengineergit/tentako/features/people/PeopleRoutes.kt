@@ -43,7 +43,14 @@ object PeopleRoutes {
                 parts[0] == "orgs" && isLogin(parts[1]) && parts[2] == "people" -> listOf("members", parts[1])
                 parts[0] == "orgs" && isLogin(parts[1]) && parts[2] == "followers" -> listOf("followers", parts[1])
                 parts[2] == "discussions" && GitHubLinks.isRepository("${parts[0]}/${parts[1]}") ->
-                    listOf("${parts[0]}/${parts[1]}", "discussions") + (query["discussions_q"]?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }?.takeIf { it.isNotBlank() }?.let { listOf("titled", it) } ?: emptyList())
+                    listOf("${parts[0]}/${parts[1]}", "discussions") + (query["discussions_q"]?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                        // filters from the website are no title
+                        when {
+                            "is:closed" in it.split(' ') -> listOf("closed")
+                            it.startsWith("is:open") -> emptyList()
+                            else -> listOf("titled", it)
+                        }
+                    } ?: emptyList())
                 else -> null
             }
             4 -> {
@@ -58,7 +65,8 @@ object PeopleRoutes {
             }
             5 -> {
                 val repository = "${parts[0]}/${parts[1]}"
-                if (parts[2] == "discussions" && parts[3] == "categories" && GitHubLinks.isRepository(repository)) listOf(repository, "discussions", "category", parts[4]) else null
+                if (parts[2] == "discussions" && parts[3] == "new" && parts[4] == "choose" && GitHubLinks.isRepository(repository)) listOf(repository, "discussions", "new")
+                else if (parts[2] == "discussions" && parts[3] == "categories" && GitHubLinks.isRepository(repository)) listOf(repository, "discussions", "category", parts[4]) else null
             }
             else -> null
         }

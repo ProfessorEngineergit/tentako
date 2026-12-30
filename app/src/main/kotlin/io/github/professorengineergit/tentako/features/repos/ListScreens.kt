@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.features.people.Collapsible
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -120,7 +121,7 @@ fun CommitsScreen(repo: String, ref: String, path: String, main: MainViewModel) 
                 Avatar(c.authorLogin ?: c.authorName, c.authorAvatar, 28.dp, profile = c.authorLogin != null)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(c.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(Emoji.replace(c.title), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (largeText()) ShortSha(c.sha)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NameAndDate(c.authorLogin ?: c.authorName, timeText(c.date), Modifier.weight(1f, fill = false))
@@ -138,7 +139,7 @@ fun CommitsScreen(repo: String, ref: String, path: String, main: MainViewModel) 
 }
 
 @Composable
-fun ReleasesScreen(repo: String, main: MainViewModel) {
+fun ReleasesScreen(repo: String, main: MainViewModel, create: Boolean = false) {
     val model: PagedModel<Release> = viewModel(key = "repos:releases:$repo") { PagedModel { p, r -> ReposSource.releases(repo, p, r).chunk() } }
     val state by model.state.collectAsStateWithLifecycle()
     val latestModel = latestModel(repo)
@@ -148,6 +149,13 @@ fun ReleasesScreen(repo: String, main: MainViewModel) {
     var creating by rememberSaveable { mutableStateOf(false) }
     // outlives the sheet, so Undo can bring it back
     var form by rememberSaveable(stateSaver = ReleaseForm.Saver) { mutableStateOf(ReleaseForm()) }
+    fun start() {
+        if (form.notes.isEmpty()) form = form.copy(notes = AppGraph.drafts.get(releaseKey(repo)))
+        creating = true
+    }
+    // from a link, as soon as it is known that this account may
+    var asked by rememberSaveable { mutableStateOf(create) }
+    LaunchedEffect(canPush) { if (asked && canPush) { asked = false; start() } }
     listOf(releaseKey(repo), ReposActions.releaseTag(repo, null)).forEach { tag -> OnSent(tag) { model.refresh(); latestModel.load(true) } }
     val pending by AppGraph.outbox.state.collectAsStateWithLifecycle()
     val sent by Freshness.recent.collectAsStateWithLifecycle()
@@ -158,10 +166,7 @@ fun ReleasesScreen(repo: String, main: MainViewModel) {
         floatingActionButton = {
             if (canPush) {
                 ExtendedFloatingActionButton(
-                    onClick = {
-                        if (form.notes.isEmpty()) form = form.copy(notes = AppGraph.drafts.get(releaseKey(repo)))
-                        creating = true
-                    },
+                    onClick = { start() },
                     icon = { Icon(RepoIcons.Plus, stringResource(R.string.repos_new_release)) },
                     text = { Text(stringResource(R.string.repos_new_release)) },
                 )
@@ -175,7 +180,7 @@ fun ReleasesScreen(repo: String, main: MainViewModel) {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(release.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(Emoji.replace(release.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         ReleaseBadges(release, latest)
                     }
                     FactRow {
@@ -258,7 +263,7 @@ fun ReleaseScreen(repo: String, tag: String?, draft: Long?, main: MainViewModel)
         else main.webLink = asset.url
     }
     ScreenScaffold(
-        release?.title ?: tag ?: stringResource(R.string.repos_latest), main, subtitle = repo,
+        release?.title?.let(Emoji::replace) ?: tag ?: stringResource(R.string.repos_latest), main, subtitle = repo,
         actions = {
             release?.let { r ->
                 IconButton(onClick = { shareText(context, r.webUrl) }) { Icon(Icons.Outlined.Share, stringResource(R.string.share)) }

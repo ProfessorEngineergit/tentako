@@ -114,6 +114,8 @@ data class StarList(
     val id: String = "",
     /** cursor when there is more */
     val next: String? = null,
+    /** its name in links */
+    val slug: String = "",
 )
 
 enum class StarSort(@StringRes val label: Int) {
@@ -123,7 +125,7 @@ enum class StarSort(@StringRes val label: Int) {
 object StarsSource {
     private val json = Json { ignoreUnknownKeys = true }
 
-    private const val LISTS = "query { viewer { lists(first: 50) { nodes { id name items(first: 100) { pageInfo { hasNextPage endCursor } nodes { " +
+    private const val LISTS = "query { viewer { lists(first: 50) { nodes { id name slug items(first: 100) { pageInfo { hasNextPage endCursor } nodes { " +
         "... on Repository { nameWithOwner description primaryLanguage { name } stargazerCount forkCount isPrivate isArchived isFork pushedAt } } } } } } }"
 
     private const val LIST_PAGE = "query(\$id: ID!, \$after: String) { node(id: \$id) { ... on UserList { id name items(first: 100, after: \$after) { pageInfo { hasNextPage endCursor } nodes { " +
@@ -156,7 +158,7 @@ object StarsSource {
         }
         val page = obj(obj(o["items"])?.get("pageInfo"))
         val next = (page?.get("endCursor") as? JsonPrimitive)?.takeIf { it.isString && (page["hasNextPage"] as? JsonPrimitive)?.content == "true" }?.content
-        return StarList(name, repos, (o["id"] as? JsonPrimitive)?.content.orEmpty(), next)
+        return StarList(name, repos, (o["id"] as? JsonPrimitive)?.content.orEmpty(), next, (o["slug"] as? JsonPrimitive)?.content.orEmpty())
     }
 
     /** the first answer holds 100 repos per list. [fresh]: never from a saved copy */
@@ -173,7 +175,7 @@ object StarsSource {
     }
 
     private val demoLists by lazy {
-        MutableStateFlow(listOf(StarList("Compose", ReposDemo.repos.take(2), "d1"), StarList("Tools", ReposDemo.repos.drop(2).take(2), "d2")))
+        MutableStateFlow(listOf(StarList("Compose", ReposDemo.repos.take(2), "d1", slug = "compose"), StarList("Tools", ReposDemo.repos.drop(2).take(2), "d2")))
     }
 
     /** counts up when lists were changed here */
@@ -405,7 +407,7 @@ private fun ReloadWithLists(model: LoadModel<List<StarList>>) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun StarsScreen(main: MainViewModel) {
+fun StarsScreen(main: MainViewModel, slug: String? = null) {
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var creating by rememberSaveable { mutableStateOf(false) }
@@ -430,6 +432,15 @@ fun StarsScreen(main: MainViewModel) {
     val membership = remember(lists) { StarsSource.membership(lists) }
     LaunchedEffect(needAll) { if (needAll && everythingState.loaded == null && !everythingState.loading) everything.load(false) }
     if (needAll && everythingState.loaded != null) KeepFresh(everything, remember { setOf(Freshness.STARRED) })
+
+    // from a link: chosen once, then the chips decide
+    var wanted by rememberSaveable { mutableStateOf(slug) }
+    LaunchedEffect(lists) {
+        // an answer saved by an older version has no names for links
+        if (wanted == null || lists.none { it.slug.isNotEmpty() }) return@LaunchedEffect
+        lists.firstOrNull { it.slug.equals(wanted, ignoreCase = true) }?.let { chosen = it.id }
+        wanted = null
+    }
 
     val open = lists.firstOrNull { it.id == chosen }
     val row: @Composable (RepoSummary) -> Unit = { repo ->

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.features.issues.IssueListScreen
 import androidx.compose.runtime.Composable
 import io.github.professorengineergit.tentako.features.Feature
@@ -23,7 +24,7 @@ object ReposFeature : Feature {
         when (val page = RepoPaths.decode(path)) {
             RepoPage.Explore -> ExploreScreen(main)
             RepoPage.Settings -> ReposSettingsScreen(main)
-            RepoPage.Stars -> StarsScreen(main)
+            is RepoPage.Stars -> StarsScreen(main, page.list)
             RepoPage.Rising -> RisingScreen(main)
             is RepoPage.Projects -> ProjectsScreen(page.owner, page.org, main)
             is RepoPage.Bookmarks -> BookmarksScreen(main, page.repo)
@@ -45,6 +46,7 @@ object ReposFeature : Feature {
                 else -> PeopleScreen(page.repo, page.section, main)
             }
             is RepoPage.Release -> ReleaseScreen(page.repo, page.tag, page.draft, main)
+            is RepoPage.NewRelease -> ReleasesScreen(page.repo, main, create = true)
             is RepoPage.CreateRepo -> CreateRepoScreen(page.owner, main)
             is RepoPage.RepoSettings -> RepoSettingsScreen(page.repo, main)
             is RepoPage.Wiki -> WikiScreen(page.repo, page.page, main)
@@ -54,7 +56,11 @@ object ReposFeature : Feature {
         }
     }
 
-    override fun route(parts: List<String>, query: Map<String, String>): List<String>? = RepoPaths.route(parts, query)
+    override fun route(parts: List<String>, query: Map<String, String>): List<String>? {
+        // the app only knows our own lists
+        if (parts.size == 4 && parts[0] == "stars" && parts[2] == "lists") return if (AppGraph.session.demo || parts[1].equals(AppGraph.session.login, ignoreCase = true)) listOf("stars", parts[3]) else null
+        return RepoPaths.route(parts, query)
+    }
 }
 
 fun MainViewModel.repos(path: List<String>) = navigate(Route.Screen(ReposFeature.id, path))

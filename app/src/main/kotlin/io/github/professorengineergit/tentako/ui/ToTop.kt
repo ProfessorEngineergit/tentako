@@ -9,12 +9,13 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -24,7 +25,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -85,7 +85,7 @@ fun KeepTop(state: LazyListState, content: Any?) {
     if (Snapshot.withoutReadObservation { !state.canScrollBackward }) state.requestScrollToItem(0)
 }
 
-/** both appear by themselves on a long page. Touching the page on the way stops it right there */
+/** both or none, so neither ever moves. Touching the page on the way stops it right there */
 @Composable
 private fun Jumps(up: Boolean, down: Boolean, state: ScrollableState, modifier: Modifier, jump: suspend (up: Boolean) -> Unit) {
     val settings = LocalSettings.current
@@ -99,16 +99,13 @@ private fun Jumps(up: Boolean, down: Boolean, state: ScrollableState, modifier: 
         scope.launch { if (settings.motion == MotionLevel.FULL) state.glide(if (toStart) -page else page) else leap(toStart) }
         Unit
     }
-    Column(modifier.padding(16.dp)) {
-        JumpButton(up && message == null, RepoIcons.Up, R.string.to_top) { go(true) }
-        JumpButton(down && message == null, RepoIcons.Down, R.string.to_bottom) { go(false) }
-    }
-}
-
-@Composable
-private fun ColumnScope.JumpButton(visible: Boolean, icon: ImageVector, label: Int, onClick: () -> Unit) {
-    AnimatedVisibility(visible, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
-        SmallFloatingActionButton(onClick = onClick, containerColor = MaterialTheme.colorScheme.secondaryContainer) { Icon(icon, stringResource(label)) }
+    AnimatedVisibility((up || down) && message == null, modifier.padding(16.dp), enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, shadowElevation = 6.dp) {
+            Column {
+                IconButton(onClick = { go(true) }) { Icon(RepoIcons.Up, stringResource(R.string.to_top)) }
+                IconButton(onClick = { go(false) }) { Icon(RepoIcons.Down, stringResource(R.string.to_bottom)) }
+            }
+        }
     }
 }
 

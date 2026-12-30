@@ -28,6 +28,7 @@
     <string name="section_needs_you">Wartet auf dich</string>
     <string name="section_yours">Deins</string>
     <string name="section_rest">Alles andere</string>
+    <string name="section_read">Gelesen</string>
     <string name="empty_inbox">Alles erledigt</string>
     <string name="empty_inbox_text">Neue Benachrichtigungen von GitHub erscheinen hier.</string>
     <string name="retry">Erneut versuchen</string>

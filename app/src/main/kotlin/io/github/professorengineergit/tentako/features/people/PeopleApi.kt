@@ -38,7 +38,7 @@ object PeopleApi {
         "popular: repositories(first: 6, ownerAffiliations: OWNER, isFork: false, " +
         "orderBy: { field: STARGAZERS, direction: DESC }) { nodes { ...R } } " +
         "repositories(ownerAffiliations: OWNER) { totalCount } starredRepositories { totalCount } gists(privacy: ALL) { totalCount } }"
-    private const val ORG = "fragment O on Organization { __typename login name avatarUrl description location websiteUrl " +
+    private const val ORG = "fragment O on Organization { __typename id viewerIsFollowing login name avatarUrl description location websiteUrl " +
         "twitterUsername email createdAt viewerIsAMember pinnedItems(first: 6, types: [REPOSITORY]) { nodes { __typename " +
         "... on Repository { nameWithOwner description url stargazerCount primaryLanguage { name color } } } } " +
         "repositories(first: 6, orderBy: { field: STARGAZERS, direction: DESC }) { totalCount nodes { ...R } } }"
@@ -113,16 +113,19 @@ object PeopleApi {
 
     fun isMe(login: String): Boolean = login.equals(AppGraph.login, ignoreCase = true)
 
-    /** `login/login`, null if missing */
-    suspend fun readme(login: String, refresh: Boolean): String? {
+    /** `login/login`, for an organization the profile folder of `login/.github`. null if missing */
+    suspend fun readme(login: String, refresh: Boolean, organization: Boolean = false): String? {
         if (demo) return PeopleDemo.readme(login)
+        val repo = readmeRepo(login(login), organization)
         return try {
-            api.read("/repos/${login(login)}/${login}/readme", refresh) { PeopleParse.readme(it) }.value
-                ?.let { ReadmeLinks.rewrite(it.text, "$login/$login", "HEAD", it.dir, dark = false) }
+            api.read("/repos/$repo/readme" + if (organization) "/profile" else "", refresh) { PeopleParse.readme(it) }.value
+                ?.let { ReadmeLinks.rewrite(it.text, repo, "HEAD", it.dir, dark = false) }
         } catch (e: GitHubException) {
             if (e.code == 404) null else throw e
         }
     }
+
+    fun readmeRepo(login: String, organization: Boolean) = if (organization) "$login/.github" else "$login/$login"
 
     internal fun demoContributions(login: String?) = io.github.professorengineergit.tentako.data.Demo.contributions(login)
 
@@ -258,15 +261,15 @@ object PeopleApi {
         return Loaded(Chunk(PeopleParse.discussions(answer.value, repository), more = next != null), answer.fetchedAt, answer.stale)
     }
 
-    suspend fun discussions(repository: String, categoryId: String?, page: Int): Loaded<Chunk<DiscussionSummary>> {
-        if (demo) return now(Chunk(PeopleDemo.discussions(repository, categoryId), more = false))
+    suspend fun discussions(repository: String, categoryId: String?, page: Int, closed: Boolean = false): Loaded<Chunk<DiscussionSummary>> {
+        if (demo) return now(Chunk(PeopleDemo.discussions(repository, categoryId).filter { (it.number in PeopleDemo.closedDiscussions) == closed }, more = false))
         val (owner, name) = repo(repository).split('/')
         return discussionPage(
-            "people:discussions:$repository:${categoryId.orEmpty()}", page,
-            "query(\$owner: String!, \$name: String!, \$category: ID, \$after: String) { repository(owner: \$owner, name: \$name) { " +
-                "discussions(first: 40, after: \$after, categoryId: \$category, orderBy: { field: UPDATED_AT, direction: DESC }) { pageInfo { hasNextPage endCursor } nodes { $SUMMARY } } } }",
+            "people:discussions:$repository:${categoryId.orEmpty()}:${if (closed) "closed" else "open"}", page,
+            "query(\$owner: String!, \$name: String!, \$category: ID, \$states: [DiscussionState!], \$after: String) { repository(owner: \$owner, name: \$name) { " +
+                "discussions(first: 40, after: \$after, categoryId: \$category, states: \$states, orderBy: { field: UPDATED_AT, direction: DESC }) { pageInfo { hasNextPage endCursor } nodes { $SUMMARY } } } }",
             repository,
-        ) { put("owner", owner); put("name", name); put("category", categoryId) }
+        ) { put("owner", owner); put("name", name); put("category", categoryId); put("states", if (closed) "CLOSED" else "OPEN") }
     }
 
     /** started, commented on or mentioned in */

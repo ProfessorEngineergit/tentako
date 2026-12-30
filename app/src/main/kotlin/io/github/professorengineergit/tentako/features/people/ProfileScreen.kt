@@ -68,8 +68,8 @@ fun ProfileScreen(login: String, main: MainViewModel) {
     val state by loader.state.collectAsStateWithLifecycle()
     val profile = state.loaded?.value
     val options by PeopleSettings.state.collectAsStateWithLifecycle()
-    // asked for together with the profile, not after it
-    val readme = if (options.showProfileReadme && profile?.isOrganization != true) rememberReadme(login) else null
+    // asked for together with the profile, not after it. Organizations keep theirs elsewhere
+    val readme = if (options.showProfileReadme) rememberReadme(login, profile?.isOrganization == true) else null
     if (options.showContributions && profile?.isOrganization != true) rememberContributions(login)
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
@@ -99,12 +99,12 @@ fun ProfileScreen(login: String, main: MainViewModel) {
 }
 
 @Composable
-fun rememberReadme(login: String): Loader<String?> =
-    rememberLoader("readme:${login.lowercase()}") { Loaded(PeopleApi.readme(login, it), System.currentTimeMillis(), null) }
+fun rememberReadme(login: String, organization: Boolean = false): Loader<String?> =
+    rememberLoader("readme:${if (organization) "org:" else ""}${login.lowercase()}") { Loaded(PeopleApi.readme(login, it, organization), System.currentTimeMillis(), null) }
 
 /** about one screen of README, then the rest of the profile. nothing at all without one */
 @Composable
-fun ReadmeSection(login: String, readme: Loader<String?>, modifier: Modifier = Modifier) {
+fun ReadmeSection(login: String, readme: Loader<String?>, modifier: Modifier = Modifier, organization: Boolean = false) {
     val state by readme.state.collectAsStateWithLifecycle()
     val text = state.loaded?.value
     if (text.isNullOrBlank()) return
@@ -112,7 +112,7 @@ fun ReadmeSection(login: String, readme: Loader<String?>, modifier: Modifier = M
     Column(modifier) {
         SectionHeader("README.md")
         Collapsible((window * 0.8f).coerceAtLeast(320.dp), Modifier.padding(horizontal = 20.dp)) {
-            MarkdownFile(text, repository = "$login/$login")
+            MarkdownFile(text, repository = PeopleApi.readmeRepo(login, organization))
         }
     }
 }
@@ -123,7 +123,9 @@ private fun ProfileBody(p: Profile, loader: Loader<Profile>, readme: Loader<Stri
     val tag = "follow:${p.login}"
     OnSent(tag) { loader.load(true) }
     val pending = pendingWith(tag).lastOrNull { it.error == null }
-    val following = pending?.let { it.method == "PUT" } ?: p.viewerIsFollowing
+    val following = pending?.let { followsAfter(it.method, it.body) } ?: p.viewerIsFollowing
+    // GitHub has no "may follow" for organizations, anybody signed in may
+    val followable = if (p.isOrganization) p.id != null && !AppGraph.session.guest else p.viewerCanFollow
     val readable = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()
     val list = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
@@ -131,11 +133,11 @@ private fun ProfileBody(p: Profile, loader: Loader<Profile>, readme: Loader<Stri
             item(key = "head") {
                 Column(readable.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ProfileHeader(p, main, showLogin = false, extraFollowers = if (following == p.viewerIsFollowing) 0 else if (following) 1 else -1)
-                    if (!p.isOrganization && !p.isViewer && (p.viewerCanFollow || p.viewerIsFollowing || PeopleApi.demo)) FollowButton(p, following, loader)
+                    if (!p.isViewer && (followable || p.viewerIsFollowing || PeopleApi.demo)) FollowButton(p, following, loader)
                     FailedChanges(tag)
                 }
             }
-            if (readme != null) item(key = "readme") { ReadmeSection(p.login, readme, readable) }
+            if (readme != null) item(key = "readme") { ReadmeSection(p.login, readme, readable, p.isOrganization) }
             if (p.pinned.isNotEmpty()) {
                 item(key = "pinned") {
                     Column(readable) {
@@ -189,7 +191,7 @@ private fun FollowButton(p: Profile, following: Boolean, loader: Loader<Profile>
     fun toggle() {
         val next = !following
         if (PeopleApi.demo) loader.edit { it.copy(viewerIsFollowing = next, followers = it.followers + if (next) 1 else -1) }
-        sendFollow(p.login, next)
+        if (p.isOrganization) sendFollowOrganization(p.login, p.id.orEmpty(), next) else sendFollow(p.login, next)
     }
     Box(Modifier.burstWhenOn(following)) {
         if (following) FilledTonalButton(onClick = ::toggle, modifier = Modifier.fillMaxWidth()) {

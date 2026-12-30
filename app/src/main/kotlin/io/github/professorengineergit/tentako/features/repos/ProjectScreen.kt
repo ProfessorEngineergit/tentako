@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import androidx.compose.ui.text.AnnotatedString
+import io.github.professorengineergit.tentako.ui.threadTitle
 import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
@@ -307,7 +309,7 @@ private fun TableRow(
         ) {
             RowIcon(row)
             Column(Modifier.padding(start = 10.dp)) {
-                Text(if (row.kind == RowKind.HIDDEN) stringResource(R.string.projects_hidden) else row.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(if (row.kind == RowKind.HIDDEN) AnnotatedString(stringResource(R.string.projects_hidden)) else threadTitle(row.title), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 row.number?.let { Text("#$it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
@@ -479,7 +481,7 @@ private fun BoardCard(row: ProjectRow, canMove: Boolean, held: Boolean, onOpen: 
         Row(Modifier.padding(12.dp)) {
             Box(Modifier.padding(top = 1.dp)) { RowIcon(row) }
             Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (row.kind == RowKind.HIDDEN) stringResource(R.string.projects_hidden) else row.title, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(if (row.kind == RowKind.HIDDEN) AnnotatedString(stringResource(R.string.projects_hidden)) else threadTitle(row.title), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 val where = if (row.repository != null) "${row.repository} #${row.number}" else if (row.kind == RowKind.DRAFT) stringResource(R.string.repos_projects_draft) else null
                 if (where != null) Text(where, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.StartEllipsis)
                 val labels = row.cells.values.flatMap { it.labels }
@@ -518,7 +520,7 @@ private fun CellSheet(row: ProjectRow, field: ProjectField, onDismiss: () -> Uni
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(field.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() })
-            Text(row.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+            Text(threadTitle(row.title), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
             if (field.kind == FieldKind.SINGLE_SELECT || field.kind == FieldKind.ITERATION) {
                 (field.options.map { it } + FieldOption("", stringResource(R.string.projects_no_value, field.name))).forEach { o ->
                     val on = cell?.pick.orEmpty() == o.id

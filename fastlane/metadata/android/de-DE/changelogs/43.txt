@@ -1,0 +1,8 @@
+– Neue Antworten verschwinden im Posteingang nicht mehr unter alten Erwähnungen. Gelesenes steht darunter, das Neueste zuerst
+– Organisationen kann man jetzt folgen und ihr README lesen
+– Die Knöpfe nach oben und unten bleiben an ihrem Platz, auch in mehr Listen
+– Diskussionen zeigen offene, geschlossene per Filter
+– Kürzel wie :bug: erscheinen in Titeln, Labels und Commits als Emoji
+– Mehr GitHub-Links öffnen in der App
+
+Danke an TechSwarty51 und PumpkinJui!

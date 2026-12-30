@@ -1,0 +1,8 @@
+– New answers no longer hide below old mentions in the inbox. What you have read is listed below, newest first
+– You can follow organizations now and read their README
+– Buttons to jump to the top and bottom stay in one place, in more lists too
+– Discussions show the open ones, closed ones have a filter
+– Emoji codes like :bug: show as emoji in titles, labels and commits
+– More GitHub links open in the app
+
+Thanks to TechSwarty51 and PumpkinJui!

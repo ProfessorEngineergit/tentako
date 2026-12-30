@@ -28,6 +28,7 @@
     <string name="section_needs_you">需要你处理</string>
     <string name="section_yours">与你相关</string>
     <string name="section_rest">其他</string>
+    <string name="section_read">已读</string>
     <string name="empty_inbox">全部处理完了</string>
     <string name="empty_inbox_text">来自 GitHub 的新通知会显示在这里。</string>
     <string name="retry">重试</string>

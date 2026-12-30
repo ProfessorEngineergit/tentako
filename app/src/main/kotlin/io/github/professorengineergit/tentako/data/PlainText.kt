@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.data
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
+
 private val COMMENT = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
 private val FENCE = Regex("^\\s*(```|~~~)")
 private val RULE = Regex("^\\s*([-*_])(\\s*\\1){2,}\\s*$")
@@ -31,6 +33,7 @@ fun plainText(markdown: String, max: Int = 400): String {
     }.joinToString("\n")
         .replace(CODE) { keep(it.groupValues[2].trim()) }
         .replace(ESCAPED) { keep(it.groupValues[1]) }
+        .let(Emoji::replace)
         .replace(IMAGE, "").replace(LINK, "$1").replace(AUTOLINK, "$1").replace(TAG, "")
         .replace(STRONG, "$2").replace(EMPHASIS, "$2")
         .replace(Regex("\u0000(\\d+)\u0000")) { kept[it.groupValues[1].toInt()] }

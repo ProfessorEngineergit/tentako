@@ -249,6 +249,8 @@ object PeopleDemo {
         DiscussionCategory("C4", "Polls", ":bar_chart:", false),
     )
 
+    val closedDiscussions = setOf(87)
+
     fun discussions(repository: String, categoryId: String?): List<DiscussionSummary> {
         val all = listOf(
             DiscussionSummary(repository, 101, "How do I render Mermaid diagrams offline?", "coral", ago(2), 4, 12, true, "Q&A", ":pray:", labels = listOf("mermaid" to "1f6feb", "offline" to "8250df")),

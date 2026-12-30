@@ -51,6 +51,9 @@ object PeopleBodies {
         put("variables", variables)
     }.toString()
 
+    const val FOLLOW_ORG = "mutation(\$input: FollowOrganizationInput!) { followOrganization(input: \$input) { clientMutationId } }"
+    const val UNFOLLOW_ORG = "mutation(\$input: UnfollowOrganizationInput!) { unfollowOrganization(input: \$input) { clientMutationId } }"
+
     const val CHANGE_STATUS = "mutation(\$input: ChangeUserStatusInput!) { changeUserStatus(input: \$input) { clientMutationId } }"
 
     fun status(edit: StatusEdit): String = graphql(CHANGE_STATUS, buildJsonObject {

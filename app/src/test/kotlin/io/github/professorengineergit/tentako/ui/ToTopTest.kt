@@ -84,7 +84,8 @@ class ToTopTest {
         compose.onNode(hasContentDescription("Jump to the end")).performClick()
         compose.waitForIdle()
         assertFalse(list.canScrollForward)
-        compose.onNode(hasContentDescription("Jump to the end")).assertDoesNotExist()
+        // both stay where they are
+        compose.onNode(hasContentDescription("Jump to the end")).assertIsDisplayed()
         compose.onNode(hasContentDescription("Back to top")).assertIsDisplayed()
     }
 

@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.ui.listEnd
 import io.github.professorengineergit.tentako.ui.underBars
 import io.github.professorengineergit.tentako.ui.Problem
@@ -138,21 +141,25 @@ fun ProjectsScreen(owner: String?, org: Boolean, main: MainViewModel) {
     ScreenScaffold(stringResource(R.string.repos_projects), main, subtitle = owner) { padding ->
         Loadable(model, Modifier.underBars(padding), onWeb = web?.let { { main.webLink = it } }) { found ->
             val open = found.projects.filter { !it.closed }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = listEnd(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (found.missing.isNotEmpty() || found.unnamed > 0) item(key = "missing") { MissingNote(found) { main.webLink = it } }
-                if (open.isEmpty()) item(key = "none") { Text(stringResource(R.string.repos_projects_none), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                itemsIndexed(open, key = { _, it -> it.id }) { index, p ->
-                    Listed(index, open.size) {
-                        Row(Modifier.fillMaxWidth().clickable { main.repos(listOf("project", p.id)) }.rowPadding(), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(io.github.professorengineergit.tentako.features.issues.IssueIcons.Project, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(p.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(listOf(p.owner, p.description).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val list = rememberLazyListState()
+            Box(Modifier.fillMaxSize()) {
+                LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = listEnd(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (found.missing.isNotEmpty() || found.unnamed > 0) item(key = "missing") { MissingNote(found) { main.webLink = it } }
+                    if (open.isEmpty()) item(key = "none") { Text(stringResource(R.string.repos_projects_none), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    itemsIndexed(open, key = { _, it -> it.id }) { index, p ->
+                        Listed(index, open.size) {
+                            Row(Modifier.fillMaxWidth().clickable { main.repos(listOf("project", p.id)) }.rowPadding(), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(io.github.professorengineergit.tentako.features.issues.IssueIcons.Project, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(p.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(listOf(p.owner, p.description).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
                 }
+                ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
             }
         }
     }

@@ -1,5 +1,9 @@
 package io.github.professorengineergit.tentako.features.issues
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.ui.oneLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -156,22 +160,28 @@ fun LabelsScreen(repository: String, main: MainViewModel) {
                 if (all.size > 8) PillField(query, { query = it }, stringResource(R.string.issues_labels_search), Modifier.readable().padding(horizontal = 16.dp, vertical = 4.dp))
                 Waiting(repository) { it is Change.SaveLabel || it is Change.DeleteLabel }
                 if (shown.isEmpty()) EmptyState(IssueIcons.Label, stringResource(R.string.issues_labels_none))
-                else LazyColumn(Modifier.fillMaxSize(), contentPadding = listEnd(if (writable) 96.dp else 24.dp, top = 4.dp)) {
-                    itemsIndexed(shown, key = { _, it -> it.name }) { index, label ->
-                        Row(
-                            Modifier.readable().grouped(index, shown.size).clickable { main.navigate(IssuesFeature.screen(repository, "issues", "is:open label:\"${label.name}\"")) }
-                                .padding(start = 16.dp, end = if (writable) 4.dp else 16.dp, top = 8.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                LabelChip(label.name, label.color)
-                                if (label.description.isNotBlank()) Text(label.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            if (writable) RowMenu(label.name) { close ->
-                                DropdownMenuItem(text = { Text(stringResource(R.string.issues_edit)) }, onClick = { close(); editing = label.name })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.issues_delete), color = MaterialTheme.colorScheme.error) }, onClick = { close(); deleting = label.name })
+                else {
+                    val list = rememberLazyListState()
+                    Box(Modifier.fillMaxSize()) {
+                        LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = listEnd(if (writable) 96.dp else 24.dp, top = 4.dp)) {
+                            itemsIndexed(shown, key = { _, it -> it.name }) { index, label ->
+                                Row(
+                                    Modifier.readable().grouped(index, shown.size).clickable { main.navigate(IssuesFeature.screen(repository, "issues", "is:open label:\"${label.name}\"")) }
+                                        .padding(start = 16.dp, end = if (writable) 4.dp else 16.dp, top = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        LabelChip(label.name, label.color)
+                                        if (label.description.isNotBlank()) Text(Emoji.replace(label.description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (writable) RowMenu(label.name) { close ->
+                                        DropdownMenuItem(text = { Text(stringResource(R.string.issues_edit)) }, onClick = { close(); editing = label.name })
+                                        DropdownMenuItem(text = { Text(stringResource(R.string.issues_delete), color = MaterialTheme.colorScheme.error) }, onClick = { close(); deleting = label.name })
+                                    }
+                                }
                             }
                         }
+                        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current + if (writable) 72.dp else 0.dp))
                     }
                 }
             }
@@ -280,20 +290,26 @@ fun MilestonesScreen(repository: String, main: MainViewModel) {
             Column(Modifier.fillMaxSize()) {
                 Waiting(repository) { it is Change.SaveMilestone || it is Change.OpenMilestone || it is Change.DeleteMilestone }
                 if (all.isEmpty()) EmptyState(IssueIcons.Milestone, stringResource(R.string.issues_milestones_none), stringResource(R.string.issues_milestones_none_text))
-                else LazyColumn(Modifier.fillMaxSize(), contentPadding = listEnd(if (writable) 96.dp else 24.dp, top = 4.dp)) {
-                    itemsIndexed(all, key = { _, it -> it.number }) { index, m ->
-                        MilestoneRow(
-                            m, writable && m.number > 0, Modifier.readable().grouped(index, all.size),
-                            onOpen = { main.navigate(IssuesFeature.screen(repository, "issues", issuesOf(m))) },
-                            onEdit = { editing = m.number },
-                            onToggle = {
-                                IssuesStore.change(
-                                    Change.OpenMilestone(repository, m.number, !m.open),
-                                    if (m.open) R.string.issues_snack_milestone_closed else R.string.issues_snack_milestone_reopened, listOf(m.title),
+                else {
+                    val list = rememberLazyListState()
+                    Box(Modifier.fillMaxSize()) {
+                        LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = listEnd(if (writable) 96.dp else 24.dp, top = 4.dp)) {
+                            itemsIndexed(all, key = { _, it -> it.number }) { index, m ->
+                                MilestoneRow(
+                                    m, writable && m.number > 0, Modifier.readable().grouped(index, all.size),
+                                    onOpen = { main.navigate(IssuesFeature.screen(repository, "issues", issuesOf(m))) },
+                                    onEdit = { editing = m.number },
+                                    onToggle = {
+                                        IssuesStore.change(
+                                            Change.OpenMilestone(repository, m.number, !m.open),
+                                            if (m.open) R.string.issues_snack_milestone_closed else R.string.issues_snack_milestone_reopened, listOf(m.title),
+                                        )
+                                    },
+                                    onDelete = { deleting = m.number },
                                 )
-                            },
-                            onDelete = { deleting = m.number },
-                        )
+                            }
+                        }
+                        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current + if (writable) 72.dp else 0.dp))
                     }
                 }
             }
@@ -315,7 +331,7 @@ private fun MilestoneRow(m: MilestoneInfo, writable: Boolean, modifier: Modifier
     Row(modifier.clickable(onClick = onOpen).padding(start = 16.dp, end = if (writable) 4.dp else 16.dp, top = 12.dp, bottom = 12.dp)) {
         Icon(IssueIcons.Milestone, null, Modifier.padding(top = 2.dp).size(20.dp), tint = if (m.open) LocalStateColors.current.open else colors.onSurfaceVariant)
         Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(m.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(Emoji.replace(m.title), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // due today is not late yet
             val late = m.open && m.dueOn != null && m.dueOn + DAY < System.currentTimeMillis()
             val due = m.dueOn?.let { stringResource(if (late) R.string.issues_overdue else R.string.issues_due, dueText(it)) }
@@ -323,7 +339,7 @@ private fun MilestoneRow(m: MilestoneInfo, writable: Boolean, modifier: Modifier
                 if (!m.open) stringResource(R.string.issues_milestone_closed) else due ?: stringResource(R.string.issues_no_due),
                 style = MaterialTheme.typography.labelMedium, color = if (late) colors.error else colors.onSurfaceVariant,
             )
-            if (m.description.isNotBlank()) Text(m.description, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (m.description.isNotBlank()) Text(Emoji.replace(m.description), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val total = m.openIssues + m.closedIssues
             if (total > 0) {
                 LinearProgressIndicator(progress = { m.closedIssues.toFloat() / total }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, end = 12.dp), drawStopIndicator = {})

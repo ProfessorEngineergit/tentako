@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.features.more
 
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.ui.oneLine
 import io.github.professorengineergit.tentako.features.repos.rememberListStateOf
 import androidx.compose.foundation.layout.size
@@ -318,23 +320,29 @@ fun OfflineSearchScreen(repo: String, main: MainViewModel) {
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                 )
                 result.files.isEmpty() && result.matches.isEmpty() -> EmptyState(Icons.Filled.Search, stringResource(R.string.more_find_nothing))
-                else -> LazyColumn(Modifier.fillMaxSize(), rememberListStateOf(result.words), contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    fun open(path: String, line: Int?) = main.repos(RepoPaths.code(repo, CodeKind.BLOB, saved.ref, path, line?.let { LineRange(it) }))
-                    if (result.files.isNotEmpty()) item { SectionHeader(stringResource(R.string.more_find_files), Modifier.widthIn(max = ReadableWidth)) }
-                    itemsIndexed(result.files, key = { _, it -> "f:$it" }) { i, path ->
-                        Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().grouped(i, result.files.size)) {
-                            Line(path.substringAfterLast('/'), path.substringBeforeLast('/', "").ifEmpty { null }, { open(path, null) }, { Mark(RepoIcons.File) })
+                else -> {
+                    val list = rememberListStateOf(result.words)
+                    Box(Modifier.fillMaxSize()) {
+                        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            fun open(path: String, line: Int?) = main.repos(RepoPaths.code(repo, CodeKind.BLOB, saved.ref, path, line?.let { LineRange(it) }))
+                            if (result.files.isNotEmpty()) item { SectionHeader(stringResource(R.string.more_find_files), Modifier.widthIn(max = ReadableWidth)) }
+                            itemsIndexed(result.files, key = { _, it -> "f:$it" }) { i, path ->
+                                Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().grouped(i, result.files.size)) {
+                                    Line(path.substringAfterLast('/'), path.substringBeforeLast('/', "").ifEmpty { null }, { open(path, null) }, { Mark(RepoIcons.File) })
+                                }
+                            }
+                            if (result.matches.isNotEmpty()) item { SectionHeader(stringResource(R.string.more_find_text), Modifier.widthIn(max = ReadableWidth)) }
+                            itemsIndexed(result.matches, key = { _, it -> "m:${it.path}:${it.line}" }) { i, m ->
+                                Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().grouped(i, result.matches.size)) { MatchRow(m) { open(m.path, m.line) } }
+                            }
+                            if (result.matches.size >= MATCHES) item {
+                                Text(
+                                    stringResource(R.string.more_find_more, MATCHES), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(16.dp),
+                                )
+                            }
                         }
-                    }
-                    if (result.matches.isNotEmpty()) item { SectionHeader(stringResource(R.string.more_find_text), Modifier.widthIn(max = ReadableWidth)) }
-                    itemsIndexed(result.matches, key = { _, it -> "m:${it.path}:${it.line}" }) { i, m ->
-                        Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().grouped(i, result.matches.size)) { MatchRow(m) { open(m.path, m.line) } }
-                    }
-                    if (result.matches.size >= MATCHES) item {
-                        Text(
-                            stringResource(R.string.more_find_more, MATCHES), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp),
-                        )
+                        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
                     }
                 }
             }

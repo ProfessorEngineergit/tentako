@@ -67,17 +67,17 @@ internal fun titleParts(title: String): List<Pair<String, Boolean>> {
     val out = mutableListOf<Pair<String, Boolean>>()
     var at = 0
     for (m in codeSpan.findAll(title)) {
-        if (m.range.first > at) out += title.substring(at, m.range.first) to false
+        if (m.range.first > at) out += Emoji.replace(title.substring(at, m.range.first)) to false
         out += m.groupValues[2].let { it.trim().ifEmpty { it } } to true
         at = m.range.last + 1
     }
-    if (at < title.length) out += title.substring(at) to false
+    if (at < title.length) out += Emoji.replace(title.substring(at)) to false
     return out
 }
 
 @Composable
 fun threadTitle(title: String): AnnotatedString {
-    if ('`' !in title) return AnnotatedString(title)
+    if ('`' !in title) return AnnotatedString(Emoji.replace(title))
     val shade = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
     return remember(title, shade) {
         buildAnnotatedString {

@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import android.content.Context
 import android.os.SystemClock
 import android.text.format.DateUtils
@@ -287,7 +288,7 @@ fun LabelChip(name: String, hex: String, modifier: Modifier = Modifier) {
     Surface(color = base.copy(alpha = 0.18f), contentColor = MaterialTheme.colorScheme.onSurface, shape = CircleShape, modifier = modifier) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(base, CircleShape))
-            Text(name, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
+            Text(Emoji.replace(name), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
         }
     }
 }

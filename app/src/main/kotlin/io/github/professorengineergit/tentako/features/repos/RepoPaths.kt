@@ -66,7 +66,8 @@ data class LineRange(val first: Int, val last: Int = first) {
  */
 sealed interface RepoPage {
     data object Explore : RepoPage
-    data object Stars : RepoPage
+    /** [list]: one of the own lists, as links name it */
+    data class Stars(val list: String? = null) : RepoPage
     data object Rising : RepoPage
     /** [owner] is an account, or a repository if there is a slash. null = your own and your organizations' */
     data class Projects(val owner: String? = null, val org: Boolean = false) : RepoPage
@@ -95,6 +96,7 @@ sealed interface RepoPage {
     data class Wiki(val repo: String, val page: String?) : RepoPage
     data class Security(val repo: String) : RepoPage
     data class Insights(val repo: String) : RepoPage
+    data class NewRelease(val repo: String) : RepoPage
 }
 
 enum class RepoSection(val key: String) {
@@ -114,7 +116,7 @@ object RepoPaths {
         if (path.isEmpty()) return RepoPage.Explore
         val head = path[0]
         if (head == "settings" && path.size == 1) return RepoPage.Settings
-        if (head == "stars" && path.size == 1) return RepoPage.Stars
+        if (head == "stars" && path.size <= 2) return RepoPage.Stars(path.getOrNull(1))
         if (head == "rising" && path.size == 1) return RepoPage.Rising
         if (head == "projects" && path.size == 1) return RepoPage.Projects()
         if (head == "projects" && path.size == 3) return when {
@@ -150,6 +152,7 @@ object RepoPaths {
         if (path[1] == "releases" && path.size >= 3) {
             return when (path[2]) {
                 LATEST -> RepoPage.Release(head, null)
+                NEW -> RepoPage.NewRelease(head)
                 "tag" -> path.getOrNull(3)?.let { RepoPage.Release(head, it) }
                 "draft" -> path.getOrNull(3)?.toLongOrNull()?.let { RepoPage.Release(head, null, it) }
                 else -> null
@@ -227,6 +230,8 @@ object RepoPaths {
             rest[0] == "releases" -> when {
                 rest.size == 1 -> query["release"]?.toLongOrNull()?.let { draft(repo, it) } ?: section(repo, RepoSection.RELEASES)
                 rest.size == 2 && rest[1] == LATEST -> release(repo, null)
+                // filled in by the link: only the website can do that
+                rest.size == 2 && rest[1] == NEW && query.keys.none { it in setOf("tag", "target", "title", "body", "prerelease") } -> listOf(repo, "releases", NEW)
                 rest.size >= 3 && rest[1] == "tag" -> release(repo, rest.drop(2).joinToString("/"))
                 else -> null
             }
@@ -234,6 +239,7 @@ object RepoPaths {
             rest.size == 2 && rest[0] == "branches" && rest[1] in setOf("all", "active", "stale", "yours") -> section(repo, RepoSection.BRANCHES)
             rest.size == 1 && rest[0] == "tags" -> section(repo, RepoSection.TAGS)
             rest.size == 2 && rest[0] == "graphs" && rest[1] == "contributors" -> section(repo, RepoSection.CONTRIBUTORS)
+            rest.size == 1 && rest[0] == "contributors" -> section(repo, RepoSection.CONTRIBUTORS)
             rest.size == 1 && rest[0] == "forks" -> section(repo, RepoSection.FORKS)
             rest.size == 1 && rest[0] == "network" || rest.size == 2 && rest[0] == "network" && rest[1] == "members" -> section(repo, RepoSection.FORKS)
             rest.size == 2 && rest[0] == "labels" -> search(SearchScope.ISSUES, "repo:$repo label:\"${rest[1]}\"")

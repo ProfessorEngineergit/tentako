@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.widget
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
 import io.github.professorengineergit.tentako.core.Hosts
 import io.github.professorengineergit.tentako.core.Importance
 import android.content.Context
@@ -89,7 +90,7 @@ data class InboxItem(
 ) {
     companion object {
         fun of(n: Notification, login: String? = null) =
-            InboxItem(n.repository, n.number, n.title, n.kind, n.reason, n.updatedAt, threadUrl(n), n.unread, Importance.tier(n, login).ordinal, n.id)
+            InboxItem(n.repository, n.number, Emoji.replace(n.title), n.kind, n.reason, n.updatedAt, threadUrl(n), n.unread, Importance.tier(n, login).ordinal, n.id)
 
         // open natively when it's an issue/PR
         private fun threadUrl(n: Notification): String {
@@ -145,7 +146,7 @@ data class InboxEntry(
 data class ReviewItem(val repository: String, val number: Int, val title: String, val draft: Boolean, val url: String) {
     companion object {
         fun of(w: WorkItem) = ReviewItem(
-            w.repository, w.number, w.title, w.state == ItemState.DRAFT,
+            w.repository, w.number, Emoji.replace(w.title), w.state == ItemState.DRAFT,
             "${Hosts.web}/${w.repository}/pull/${w.number}",
         )
     }

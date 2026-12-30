@@ -1,5 +1,8 @@
 package io.github.professorengineergit.tentako.features.actions
 
+import io.github.professorengineergit.tentako.ui.threadTitle
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
 import io.github.professorengineergit.tentako.features.issues.copyText
 import io.github.professorengineergit.tentako.ui.KeepTop
 import io.github.professorengineergit.tentako.ui.oneLine
@@ -186,6 +189,7 @@ private fun RunsList(state: RunsState, model: RunsViewModel, modifier: Modifier,
                     }
                 }
             }
+            if (state.runs.isNotEmpty()) ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
         }
     }
 }
@@ -204,7 +208,7 @@ fun RunRow(run: WorkflowRun, active: Set<String>, selected: Boolean, onOpen: () 
         RunStateIcon(run.state, Modifier.padding(top = 2.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(run.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(threadTitle(run.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 stringResource(R.string.actions_run_line, run.name, run.number, eventText(run.event)),
                 style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -318,7 +322,7 @@ private fun RunFilters(state: RunsState, model: RunsViewModel) {
 }
 
 @Composable
-private fun MenuChip(label: String, selected: Boolean, options: List<Pair<String, () -> Unit>>) {
+internal fun MenuChip(label: String, selected: Boolean, options: List<Pair<String, () -> Unit>>) {
     var open by remember { mutableStateOf(false) }
     Box {
         FilterChip(

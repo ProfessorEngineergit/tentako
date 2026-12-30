@@ -1,5 +1,9 @@
 package io.github.professorengineergit.tentako.features.more
 
+import io.github.professorengineergit.tentako.features.people.markdown.Emoji
+import androidx.compose.foundation.lazy.rememberLazyListState
+import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
+import io.github.professorengineergit.tentako.ui.ToTop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.produceState
@@ -96,8 +100,13 @@ private fun <T> LazyListScope.rows(items: List<T>, key: (T) -> Any, row: @Compos
 }
 
 @Composable
-private fun Rows(content: LazyListScope.() -> Unit) =
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally, content = content)
+private fun Rows(content: LazyListScope.() -> Unit) {
+    val list = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listEnd(), horizontalAlignment = Alignment.CenterHorizontally, content = content)
+        ToTop(list, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalCoveredEnd.current))
+    }
+}
 
 @Composable
 internal fun Line(
@@ -225,7 +234,7 @@ fun DeploymentsScreen(repo: String, main: MainViewModel) {
                     rows(list, { it.id }) { d ->
                         val (text, color, icon) = deployState(d.state)
                         Line(
-                            d.title ?: d.sha.take(7), joined(stringResource(text), d.ref ?: d.sha.take(7), timeText(d.at)),
+                            d.title?.let(Emoji::replace) ?: d.sha.take(7), joined(stringResource(text), d.ref ?: d.sha.take(7), timeText(d.at)),
                             onClick = { main.openLink("${Hosts.web}/$repo/commit/${d.sha}") },
                             leading = { Mark(icon, color) },
                         ) {

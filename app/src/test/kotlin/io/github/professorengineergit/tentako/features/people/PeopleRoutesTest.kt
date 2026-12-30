@@ -93,4 +93,9 @@ class PeopleRoutesTest {
         assertEquals(listOf("starred", "o"), PeopleRoutes.route(listOf("stars", "o"), emptyMap()))
         assertEquals(listOf("followers", "o"), PeopleRoutes.route(listOf("orgs", "o", "followers"), emptyMap()))
     }
+
+    @Test fun discussionFiltersAreNoTitles() {
+        assertEquals(listOf("o/r", "discussions"), route("o", "r", "discussions", query = mapOf("discussions_q" to "is%3Aopen+sort%3Atop")))
+        assertEquals(listOf("o/r", "discussions", "closed"), route("o", "r", "discussions", query = mapOf("discussions_q" to "is%3Aclosed")))
+    }
 }
