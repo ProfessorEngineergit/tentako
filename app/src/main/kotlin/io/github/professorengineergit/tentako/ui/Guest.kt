@@ -41,7 +41,7 @@ import java.util.Date
 
 /** top of the app while browsing without an account: how much of GitHub's hourly allowance is left, and a way in */
 @Composable
-fun GuestBar(main: MainViewModel) {
+fun GuestBar(main: MainViewModel, quiet: Boolean = false) {
     val limits by AppGraph.limits.state.collectAsStateWithLifecycle()
     val core = limits["core"]
     val left = core?.remaining ?: 60
@@ -49,6 +49,8 @@ fun GuestBar(main: MainViewModel) {
     val share by animateFloatAsState(left.toFloat() / total.coerceAtLeast(1), label = "left")
     val colors = MaterialTheme.colorScheme
     val low = left < 10
+    // who only follows apps hardly needs any of it
+    if (quiet && !low) return
     val reset = core?.resetAt?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }
     var why by rememberSaveable { mutableStateOf(false) }
     if (why) AlertDialog(

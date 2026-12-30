@@ -81,6 +81,7 @@ class ScreenshotTest {
         if (signedIn) {
             AppGraph.session.startDemo()
             Onboarding.finishWelcome()
+            Onboarding.finishView()
             Onboarding.finishSetup()
         }
         AppGraph.settings.update { it.copy(layout = layout, winter = it.winter.with(WinterMode.OFF).copy(newYear = false)) }
@@ -133,6 +134,7 @@ class ScreenshotTest {
         compose.mainClock.autoAdvance = false
         AppGraph.session.startDemo()
         Onboarding.finishWelcome()
+        Onboarding.finishView()
         Onboarding.finishSetup()
         ActivityScenario.launch(MainActivity::class.java).use {
             settle()
@@ -149,6 +151,7 @@ class ScreenshotTest {
         compose.mainClock.autoAdvance = false
         AppGraph.session.startDemo()
         Onboarding.finishWelcome()
+        Onboarding.finishView()
         Onboarding.finishSetup()
         ActivityScenario.launch(MainActivity::class.java).use {
             settle()
@@ -167,6 +170,7 @@ class ScreenshotTest {
     @Test fun signInAndGuest() {
         compose.mainClock.autoAdvance = false
         Onboarding.finishWelcome()
+        Onboarding.finishView()
         ActivityScenario.launch(MainActivity::class.java).use {
             settle()
             compose.onAllNodes(hasText("GitHub Enterprise Server"))[0].performClick()
@@ -184,6 +188,7 @@ class ScreenshotTest {
         compose.mainClock.autoAdvance = false
         AppGraph.session.startDemo()
         Onboarding.finishWelcome()
+        Onboarding.finishView()
         Onboarding.finishSetup()
         ActivityScenario.launch(MainActivity::class.java).use {
             settle()
@@ -203,6 +208,7 @@ class ScreenshotTest {
         compose.mainClock.autoAdvance = false
         AppGraph.session.startDemo()
         Onboarding.finishWelcome()
+        Onboarding.finishView()
         Onboarding.finishSetup()
         ActivityScenario.launch(MainActivity::class.java).use {
             settle()

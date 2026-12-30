@@ -85,6 +85,7 @@ class PullsScreenshotTest {
         DiffResume.forget(PullsStore.account)
         PullsStore.saveReview(null, "example/ink", 42)
         Onboarding.finishWelcome()
+        Onboarding.finishView()
         Onboarding.finishSetup()
         ActivityScenario.launch(MainActivity::class.java).use {
             scenario = it

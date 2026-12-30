@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.ui
 
+import io.github.professorengineergit.tentako.data.firstTab
+import io.github.professorengineergit.tentako.data.shownTabs
 import io.github.professorengineergit.tentako.core.Hosts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +25,6 @@ import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.LayoutMode
 import io.github.professorengineergit.tentako.data.Session
 import io.github.professorengineergit.tentako.data.TabId
-import io.github.professorengineergit.tentako.data.Tabs
 import io.github.professorengineergit.tentako.features.Features
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
@@ -58,6 +59,7 @@ sealed interface Route {
             ActionsHub -> TabId.ACTIONS
             Feed -> TabId.FEED
             Starred -> TabId.STARRED
+            Apps -> TabId.APPS
             Dashboard -> TabId.DASHBOARD
             else -> null
         }
@@ -75,6 +77,7 @@ sealed interface Route {
         val You = Screen("people")
         val Feed = Screen("people", listOf("feed"))
         val Starred = Screen("people", listOf("starred"))
+        val Apps = Screen("repos", listOf("apps"))
 
         fun of(tab: TabId): Route = when (tab) {
             TabId.INBOX -> Inbox
@@ -85,6 +88,7 @@ sealed interface Route {
             TabId.ACTIONS -> ActionsHub
             TabId.FEED -> Feed
             TabId.STARRED -> Starred
+            TabId.APPS -> Apps
             TabId.DASHBOARD -> Dashboard
         }
     }
@@ -163,6 +167,9 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
     var webLink by mutableStateOf<String?>(null)
     var layoutSheet by mutableStateOf(false)
 
+    /** the switch between the simple view and everything */
+    var viewMenu by mutableStateOf(false)
+
     /** the page next to the settings list, on wide screens */
     var settingsPage by mutableStateOf<String?>(null)
 
@@ -189,8 +196,7 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
             ?.takeIf { it.isNotEmpty() }
             ?: listOf(startRoute())
 
-    // a guest has nothing but Explore
-    private fun startRoute(): Route = if (graph.session.guest) Route.Explore else graph.settings.value.let { Route.of(Tabs.start(it.layout, it.tabs, it.startTab)) }
+    fun startRoute(): Route = Route.of(graph.settings.value.firstTab(graph.session.guest))
 
     private fun replaceStack(next: List<Route>) {
         stack = next
@@ -210,6 +216,7 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
     private fun closeOverlays() {
         accountSheet = false
         layoutSheet = false
+        viewMenu = false
         arranging = false
         drawerOpen = false
     }
@@ -223,7 +230,7 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
     fun setLayout(mode: LayoutMode) {
         val before = graph.settings.value.layout
         graph.settings.update { it.copy(layout = mode) }
-        val tabs = graph.settings.value.let { Tabs.visible(it.layout, it.tabs) }
+        val tabs = graph.settings.value.shownTabs(graph.session.guest)
         val rootTab = stack.first().tabId
         when {
             mode == LayoutMode.MAINTAINER && before != mode && stack.size == 1 -> selectTab(Route.Dashboard)
@@ -231,10 +238,23 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
         }
     }
 
+    /** on a tab: to the start of the other view. What is open on top of one stays */
+    fun setSimple(on: Boolean) {
+        if (graph.settings.value.simple == on) return
+        graph.settings.update { it.copy(simple = on) }
+        replaceRoot(startRoute())
+    }
+
+    /** from the first start: following apps needs no account */
+    fun startWith(simple: Boolean) {
+        setSimple(simple)
+        if (simple && graph.session.state.value == Session.Kind.SIGNED_OUT) startGuest()
+    }
+
     /** leaves the current tab if it's gone */
     fun setTabs(tabs: List<TabId>) {
         graph.settings.update { it.copy(tabs = tabs) }
-        val visible = graph.settings.value.let { Tabs.visible(it.layout, it.tabs) }
+        val visible = graph.settings.value.shownTabs(graph.session.guest)
         val rootTab = stack.first().tabId
         if (rootTab != null && rootTab !in visible) selectTab(startRoute())
     }
@@ -250,6 +270,14 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
 
     /** the same place shown differently, another branch for example: back must not go through both */
     fun replaceTop(route: Route) = replaceStack(stack.dropLast(1).let { if (it.lastOrNull() == route) it else it + route })
+
+    /** pictures came in from another app */
+    fun report() {
+        closeOverlays()
+        if (!signingIn) addingAccount = false
+        val route = Route.Screen("issues", listOf("report"))
+        if (stack.last() != route) navigate(route)
+    }
 
     /** native screen if some feature has one, otherwise web. [here]: our own notification or widget, not somebody's link */
     fun openLink(url: String, fromOutside: Boolean = false, here: Boolean = false) {
@@ -294,7 +322,7 @@ class MainViewModel(private val handle: SavedStateHandle) : ViewModel(), ViewMod
             !native || graph.session.guest -> null
             path == "issues" || path == "issues/assigned" -> Route.Work
             // not everybody has that tab, the other one has pull requests too
-            path == "pulls" -> if (TabId.PULLS in graph.settings.value.let { Tabs.visible(it.layout, it.tabs) }) Route.Pulls else Route.Work
+            path == "pulls" -> if (TabId.PULLS in graph.settings.value.let { it.shownTabs(graph.session.guest) }) Route.Pulls else Route.Work
             path == "explore" -> Route.Explore
             else -> null
         }

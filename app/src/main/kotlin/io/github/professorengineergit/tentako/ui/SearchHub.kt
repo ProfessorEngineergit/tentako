@@ -192,6 +192,7 @@ open class SearchHubViewModel<T : SearchTab>(private val tabs: List<T>) : ViewMo
 @Composable
 internal fun <T> SearchHubScreen(
     @StringRes title: Int, icon: ImageVector, @StringRes empty: Int, tabs: List<T>, model: SearchHubViewModel<T>, main: MainViewModel,
+    actions: @Composable () -> Unit = {},
 ) where T : Enum<T>, T : SearchTab {
     val state by model.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { if (state.tab !in state.results) model.load(false) }
@@ -229,7 +230,7 @@ internal fun <T> SearchHubScreen(
             } else RootTopBar(
                 stringResource(title), scroll,
                 navigationIcon = { DrawerButton(main) },
-                actions = { LayoutButton(main) },
+                actions = { actions(); LayoutButton(main) },
             )
         },
     ) { padding -> BehindBars(padding) {

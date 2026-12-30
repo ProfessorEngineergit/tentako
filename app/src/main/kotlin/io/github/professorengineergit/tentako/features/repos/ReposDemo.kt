@@ -21,7 +21,7 @@ object ReposDemo {
 
     val repos = listOf(
         summary("example/ink", "Markdown rendering for Compose, with SVG, tables and task lists.", "Kotlin", 1_284, 96, 2),
-        summary("example/reef", "A calm, keyboard-first notes app.", "TypeScript", 342, 21, 20),
+        summary("example/reef", "A keyboard-first notes app.", "TypeScript", 342, 21, 20),
         summary("example/kelp", "Tiny HTTP toolkit with offline caching.", "Rust", 2_051, 133, 70),
         summary("coral/dotfiles", "My shell, editor and terminal setup.", "Shell", 12, 1, 200),
         summary("drift/tide-charts", "Tide predictions as SVG charts.", "Python", 77, 9, 400),

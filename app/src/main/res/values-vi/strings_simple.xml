@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="view_simple">Đơn giản</string>
+    <string name="view_all">Đầy đủ</string>
+    <string name="view_simple_text">Ứng dụng, bảng tin, báo lỗi và tìm kiếm</string>
+    <string name="view_all_text">Hộp thư, pull request, mã nguồn, Actions</string>
+    <string name="view_switch">Đổi chế độ xem</string>
+    <string name="view_arrange">Chỉnh bố cục</string>
+    <string name="view_start_title">Bạn muốn làm gì?</string>
+    <string name="view_start_simple">Theo dõi ứng dụng</string>
+    <string name="view_start_simple_text">Xem và tải phiên bản mới, báo lỗi. Không cần tài khoản.</string>
+    <string name="view_start_all">Làm việc với dự án</string>
+    <string name="view_start_all_text">Mọi thứ của GitHub: hộp thư, pull request, mã nguồn và Actions.</string>
+    <string name="view_start_hint">Bạn có thể đổi bất cứ lúc nào ở góc trên bên phải.</string>
+    <string name="view_start_go">Tiếp tục</string>
+    <string name="set_view">Chế độ xem</string>
+    <string name="search_terms_view">đơn giản chế độ ứng dụng đầy đủ</string>
+    <string name="tab_apps">Ứng dụng</string>
+    <string name="tab_reports">Báo lỗi</string>
+    <string name="apps_add">Thêm ứng dụng</string>
+    <string name="apps_empty">Chưa có ứng dụng nào</string>
+    <string name="apps_empty_text">Theo dõi một ứng dụng để thấy phiên bản mới tại đây.</string>
+    <string name="apps_new">Mới</string>
+    <string name="apps_current">Đã cập nhật</string>
+    <string name="apps_get">Tải, %1$s</string>
+    <string name="apps_open_release">Xem bản phát hành</string>
+    <string name="apps_have">Tôi đã có</string>
+    <string name="apps_marked">%1$s đã cập nhật</string>
+    <string name="apps_moved">Dự án này nay thuộc về %1$s. Hãy xem qua trước khi tải.</string>
+    <string name="apps_look">Xem</string>
+    <string name="apps_gone">Không còn trên GitHub</string>
+    <string name="apps_checking">Chưa kiểm tra</string>
+    <string name="apps_no_release">Chưa có bản phát hành</string>
+    <string name="apps_more">Thêm về %1$s</string>
+    <string name="apps_whats_new">Có gì mới</string>
+    <string name="apps_follow">Theo dõi</string>
+    <string name="apps_follow_full">Theo dõi ứng dụng này</string>
+    <string name="apps_following">Đang theo dõi</string>
+    <string name="apps_unfollow">Bỏ theo dõi</string>
+    <string name="apps_followed">%1$s đã có trong ứng dụng của bạn</string>
+    <string name="apps_unfollowed">%1$s không còn trong ứng dụng của bạn</string>
+    <string name="apps_no_notifications">Phiên bản mới vẫn hiện trong Ứng dụng, chỉ là không có thông báo.</string>
+    <string name="report_title">Báo lỗi</string>
+    <string name="report_button">Báo lỗi</string>
+    <string name="report_which">Về ứng dụng nào?</string>
+    <string name="report_yours">Ứng dụng của bạn</string>
+    <string name="report_recent">Mở gần đây</string>
+    <string name="report_none">Bạn chưa báo lỗi nào</string>
+    <string name="report_guest">Có gì không hoạt động?</string>
+    <string name="report_guest_text">Hãy viết ngay. Bạn chỉ cần tài khoản khi gửi.</string>
+    <string name="report_similar">Có thể đã được báo</string>
+    <string name="report_screenshot">Thêm ảnh chụp màn hình</string>
+    <string name="report_sign_in">Đăng nhập và gửi</string>
+    <string name="attach_no_place_kept">GitHub chỉ nhận ảnh từ ứng dụng nếu bạn có kho công khai. Ảnh đã đánh dấu nằm trong thư viện ảnh của bạn, bạn có thể thêm trên trang web.</string>
+    <string name="marks_title">Sửa ảnh</string>
+    <string name="marks_hide">Bôi đen</string>
+    <string name="marks_box">Khung</string>
+    <string name="marks_pen">Vẽ</string>
+    <string name="marks_picture">Ảnh. Kéo để đánh dấu, hai ngón để phóng to</string>
+    <string name="marks_video">Video được tải lên nguyên trạng</string>
+    <string name="marks_previous">Ảnh trước</string>
+    <string name="marks_next">Ảnh sau</string>
+    <string name="marks_of">%1$d / %2$d</string>
+    <plurals name="marks_add">
+        <item quantity="other">Thêm %d ảnh</item>
+    </plurals>
+    <plurals name="report_waiting">
+        <item quantity="other">%d ảnh sẽ được đính kèm</item>
+    </plurals>
+    <plurals name="report_waiting_account">
+        <item quantity="other">%d ảnh sẽ được thêm khi bạn đăng nhập</item>
+    </plurals>
+    <string name="feed_caught_up">Từ đây trở đi bạn đã xem hết</string>
+    <string name="feed_end">Hết rồi. Bạn đã cập nhật đầy đủ.</string>
+    <string name="feed_find_reason">Mới với bạn, vì bạn quan tâm đến %1$s</string>
+    <string name="feed_find_no">Không quan tâm</string>
+    <string name="feed_less">Bớt %1$s</string>
+    <string name="feed_less_done">Bạn sẽ thấy ít hơn từ %1$s</string>
+    <string name="feed_finds">Khám phá trong bảng tin</string>
+    <string name="feed_finds_summary">Thỉnh thoảng một kho phù hợp với những kho bạn đã gắn sao</string>
+    <plurals name="feed_quiet">
+        <item quantity="other">%d thay đổi nhỏ</item>
+    </plurals>
+    <string name="report_mine">Của bạn</string>
+    <string name="feed_new_versions">Phiên bản mới</string>
+    <string name="feed_discover">Khám phá</string>
+</resources>

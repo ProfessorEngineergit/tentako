@@ -91,6 +91,7 @@ import androidx.compose.material3.LocalTextStyle
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.LayoutMode
+import io.github.professorengineergit.tentako.data.shell
 import io.github.professorengineergit.tentako.data.TabId
 import io.github.professorengineergit.tentako.data.TabLabels
 import io.github.professorengineergit.tentako.features.repos.RepoIcons
@@ -109,6 +110,7 @@ fun tabLabel(id: TabId): Int = when (id) {
     TabId.ACTIONS -> R.string.tab_actions
     TabId.FEED -> R.string.tab_feed
     TabId.STARRED -> R.string.tab_starred
+    TabId.APPS -> R.string.tab_apps
     TabId.DASHBOARD -> R.string.tab_dashboard
 }
 
@@ -121,11 +123,15 @@ fun tabIcon(id: TabId): ImageVector = when (id) {
     TabId.ACTIONS -> TentakoIcons.Checks
     TabId.FEED -> TentakoIcons.Feed
     TabId.STARRED -> RepoIcons.Star
+    TabId.APPS -> TentakoIcons.Apps
     TabId.DASHBOARD -> LayoutIcons.Dashboard
 }
 
-fun tabSpecs(ids: List<TabId>, unread: Int): List<TabSpec> =
-    ids.map { TabSpec(it, tabLabel(it), tabIcon(it), if (it == TabId.INBOX) unread else 0) }
+fun tabSpecs(ids: List<TabId>, unread: Int, simple: Boolean = false): List<TabSpec> = ids.map {
+    // the same place, but only what somebody reported
+    if (simple && it == TabId.WORK) TabSpec(it, R.string.tab_reports, TentakoIcons.Report)
+    else TabSpec(it, tabLabel(it), tabIcon(it), if (it == TabId.INBOX) unread else 0)
+}
 
 object LayoutIcons {
     private fun lines(name: String, vararg d: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
@@ -364,16 +370,9 @@ fun DrawerTabs(tabs: List<TabSpec>, selected: TabId?, onSelect: (TabSpec) -> Uni
     }
 }
 
-@Composable
-fun LayoutButton(main: MainViewModel) {
-    // a guest has one tab only, nothing to rearrange, but no other way to the settings
-    if (AppGraph.session.guest) IconButton(onClick = { main.navigate(Route.Settings) }) { Icon(Icons.Outlined.Settings, stringResource(R.string.tab_settings)) }
-    else IconButton(onClick = { main.layoutSheet = true }) { Icon(LayoutIcons.Layout, stringResource(R.string.layout_switch)) }
-}
-
 // minimal layout, tab roots only
 @Composable
 fun DrawerButton(main: MainViewModel) {
-    if (LocalSettings.current.layout != LayoutMode.MINIMAL || depthOf(main) > 1 || AppGraph.session.guest) return
+    if (LocalSettings.current.shell != LayoutMode.MINIMAL || depthOf(main) > 1 || AppGraph.session.guest) return
     IconButton(onClick = { main.drawerOpen = true }) { Icon(Icons.Outlined.Menu, stringResource(R.string.open_menu)) }
 }

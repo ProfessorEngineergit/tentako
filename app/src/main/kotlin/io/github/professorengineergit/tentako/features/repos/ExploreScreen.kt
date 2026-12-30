@@ -1,5 +1,6 @@
 package io.github.professorengineergit.tentako.features.repos
 
+import io.github.professorengineergit.tentako.data.shownTabs
 import androidx.compose.foundation.lazy.rememberLazyListState
 import io.github.professorengineergit.tentako.ui.LocalCoveredEnd
 import io.github.professorengineergit.tentako.ui.ToTop
@@ -74,7 +75,6 @@ import io.github.professorengineergit.tentako.core.Loaded
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.Freshness
 import io.github.professorengineergit.tentako.data.TabId
-import io.github.professorengineergit.tentako.data.Tabs
 import io.github.professorengineergit.tentako.ui.MainViewModel
 import io.github.professorengineergit.tentako.ui.ScreenScaffold
 import io.github.professorengineergit.tentako.ui.Route
@@ -111,7 +111,7 @@ fun ExploreScreen(main: MainViewModel) {
     KeepFresh(totals, remember { setOf(Freshness.STARRED, Freshness.USER) })
     LaunchedEffect(Unit) { ReposHistory.tidy() }
     val app = io.github.professorengineergit.tentako.ui.LocalSettings.current
-    val feedIsTab = remember(app.layout, app.tabs) { TabId.FEED in Tabs.visible(app.layout, app.tabs) }
+    val feedIsTab = remember(app) { TabId.FEED in app.shownTabs(guest = false) }
     // preload likely repos
     val likely = remember(history.pinned, history.visited) { (history.pinned + history.visited.map { it.fullName }).distinct().take(3) }
     // refresh remembered stats in one request

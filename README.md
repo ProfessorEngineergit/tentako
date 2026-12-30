@@ -69,12 +69,14 @@ Sign in with your browser, or paste a classic token. The token is encrypted on y
 
 <br>
 
+- **Simple or everything:** only here for the apps? The simple view shows new versions of the apps you follow, gets the right APK and helps you report a bug. It works without an account, and one tap at the top right brings everything back
+- **Report a bug with a screenshot:** share it to Tentako, draw on it, black out what is nobody's business, send
 - **Make it yours:** long press the tab bar and drag tabs around, pull new ones in or throw them out. Pick a default, maintainer or minimal layout, bottom bar, rail, top tabs or drawer
 - **Themes:** light, dark or like the system, with the colors of your wallpaper, Tentako, GitHub (also dimmed, high contrast and colorblind) or an editor theme such as Catppuccin, Dracula, Gruvbox, Nord, Solarized or Tokyo Night
 - **Widgets** you put together yourself: contribution graph, inbox, reviews, pull requests, CI status, any search. The settings list the ones on your home screen and add new ones
 - **Inbox:** "needs you" first, swipe for done or read (the row crumbles into a colored grid you can tune), long press to select several, mute, filters, undo, snooze, works offline, system notifications with reply and actions. GitHub sends no push messages to other apps, so Tentako checks in the background, every 30 minutes unless you change it
 - **Several accounts:** switch at the top of the You tab, and one inbox for all of them. GitHub Enterprise Server accounts work too (sign in with a token)
-- **Home feed:** activity of the people and repositories you follow, as its own optional tab
+- **Home feed:** what is new since your last visit first, small things in one line, now and then a repository that fits your stars. Hold an entry to see less of it. The order is made on your phone and what you open never leaves it
 - **Issues:** lists with GitHub's search syntax, a triage queue, issue forms, comments with photos and videos, reactions, statuses, labels and milestones (create and edit them too), assignees, sub-issues and blocking, close, lock, pin, transfer
 - **Pull requests:** diff with viewed files, side by side view and expandable context, line comments and suggestions, saved replies, reviews, hold to merge, auto-merge and merge queue, revert, draft and ready, create a pull request. The diff opens where you stopped reading
 - **Code and repositories:** browse, bookmark, edit, rename, move and upload files (several in one commit), branches, tags, history, blame, download as ZIP, create releases (and get the APK that fits your phone), star, watch, fork, create a repository, settings

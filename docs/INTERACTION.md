@@ -12,6 +12,10 @@ Photos should guess right on the first try. These rules apply to every screen.
 | Tap while selecting | Add or remove the row | – | `SegmentTick` |
 | Long press on a code, log or diff line | Select or copy that line | system timeout | `LongPress` |
 | Long press on the tab bar (or rail, top tabs) | Open "Arrange tabs" | 1.5 × system timeout (about 600 ms) | `LongPress` |
+| Long press on the tab bar in the simple view | Open the menu that switches the view, its tabs are fixed | 1.5 × system timeout (about 600 ms) | `LongPress` |
+| Long press on a feed entry | Offer less of its repository or person | system timeout | `LongPress` |
+| One finger on a picture that gets marked | Draw the box, the line or the black | – | none |
+| Two fingers on it | Zoom and move it, never draw | – | none |
 | Drag a tab while arranging | Pick it up right away; no extra hold needed | – | `LongPress` when picked up |
 | Tap a tab in the tray while arranging | Add it at the end of the bar | – | `SegmentTick` |
 | Drag a picked-up item | Move it; others make room | – | `SegmentFrequentTick` at each new slot |
