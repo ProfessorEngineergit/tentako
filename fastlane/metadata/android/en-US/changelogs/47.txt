@@ -1,0 +1,5 @@
+– Simple view: follow apps, get new versions and report bugs, also without an account. Switch at the top right
+– Report a bug with a screenshot: draw on it, black things out
+– Feed: what is new first, small things in one line, now and then a discovery
+– Tablets in landscape use the space, with larger things
+– Pinned discussions stand out on the repository page

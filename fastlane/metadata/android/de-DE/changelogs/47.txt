@@ -1,0 +1,5 @@
+– Einfache Ansicht: Apps folgen, neue Versionen laden und Fehler melden, auch ohne Konto. Wechsel oben rechts
+– Fehler mit Screenshot melden: darauf zeichnen, Dinge schwärzen
+– Feed: Neues zuerst, Kleinkram in einer Zeile, ab und zu eine Entdeckung
+– Tablets im Querformat nutzen den Platz, alles ist größer
+– Angepinnte Diskussionen fallen auf der Repo-Seite auf
