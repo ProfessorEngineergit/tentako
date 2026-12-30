@@ -100,6 +100,13 @@ class RepoShotsTest {
                 shot("settings-$page")
             }
             open("search", "repositories", "ink"); shot("search")
+            for (number in listOf("98", "95")) {
+                scenario.onActivity { ViewModelProvider(it)[MainViewModel::class.java].navigate(Route.Screen("people", listOf("example/reef", "discussions", number))) }
+                settle()
+                // the one in the bar, comments have a menu too
+                val menus = compose.onAllNodes(hasContentDescription(AppGraph.context.getString(R.string.more)))
+                menus[menus.fetchSemanticsNodes().withIndex().minBy { it.value.positionInRoot.y }.index].performClick(); shot("discussion-menu-$number"); back()
+            }
             for (kind in listOf("issues", "code", "commits", "discussions", "users")) { open("search", kind, "ink"); shot("search-$kind") }
             open("example/ink", "insights"); shot("insights")
             open("example/ink", "security"); shot("security")

@@ -138,8 +138,11 @@ fun DiscussionsScreen(repository: String?, main: MainViewModel, slug: String? = 
 }
 
 @Composable
+internal fun rememberPins(repository: String) = rememberLoader("pinned-discussions:$repository") { PeopleApi.pinnedDiscussions(repository, it) }
+
+@Composable
 private fun rememberPinned(repository: String): List<DiscussionSummary> {
-    val model = rememberLoader("pinned-discussions:$repository") { PeopleApi.pinnedDiscussions(repository, it) }
+    val model = rememberPins(repository)
     return model.state.collectAsStateWithLifecycle().value.loaded?.value.orEmpty()
 }
 

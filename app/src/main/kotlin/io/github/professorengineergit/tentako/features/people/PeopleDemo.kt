@@ -289,7 +289,7 @@ object PeopleDemo {
             categoryEmoji = summary.categoryEmoji,
             answerable = summary.category == "Q&A",
             answered = summary.answered,
-            locked = false,
+            locked = false, canWrite = true,
             viewerCanReact = true,
             viewerCanUpdate = summary.author == ME, viewerCanClose = summary.author == ME, viewerCanDelete = summary.author == ME,
             reactions = Reactions(mapOf(Reaction.THUMBS_UP to 5, Reaction.EYES to 2)),
