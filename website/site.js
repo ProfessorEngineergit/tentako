@@ -287,6 +287,18 @@ const spot = (el, host) => { const a = el.getBoundingClientRect(), b = host.getB
   })
 }
 
+/* on a phone there is room for one of the others next to Tentako */
+{
+  const table = $('.compare table'), pick = $('.compare .pick')
+  table.querySelectorAll('thead th').forEach((th, i) => {
+    if (!i) return
+    const b = document.createElement('button')
+    b.type = 'button'; b.textContent = th.textContent; b.setAttribute('aria-pressed', i === 1)
+    b.onclick = () => { table.dataset.with = i; pick.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b)) }
+    pick.append(b)
+  })
+}
+
 /* between two sections the upper one falls apart while you scroll */
 {
   const edges = all('main > .band').filter(s => !s.classList.contains('film')).map(s => {
