@@ -110,6 +110,8 @@ fun DiscussionScreen(repository: String, number: Int, main: MainViewModel, comme
     val loaded = state.loaded?.value
     val discussion = remember(loaded, own) { loaded?.with(own.map { it.body }) }
     val webUrl = "${Hosts.web}/$repository/discussions/$number"
+    // for the menu, so that it is complete when it opens
+    if (discussion?.canWrite == true) rememberPins(repository)
     var writing by rememberSaveable(stateSaver = writingSaver) { mutableStateOf(null) }
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -132,6 +134,7 @@ fun DiscussionScreen(repository: String, number: Int, main: MainViewModel, comme
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.copy_link)) }, onClick = { menu = false; copyText(context, "link", webUrl) })
+                    if (discussion?.canWrite == true) PinEntry(repository, number) { menu = false; main.webLink = webUrl }
                     if (discussion != null) OwnEntries(discussion, close = { menu = false }, ::send, edit = { writing = Writing(discussion.id, edit = true) }) { deleting = true }
                 }
             }
@@ -199,6 +202,16 @@ private fun OwnEntries(d: Discussion, close: () -> Unit, send: Send, edit: () ->
         entry(text) { send(PeopleBodies.closeDiscussion(d.id, reason), R.string.people_snack_discussion_closed, true) {} }
     }
     if (d.viewerCanDelete) entry(R.string.people_delete, MaterialTheme.colorScheme.error, delete)
+}
+
+/** GitHub lets apps read what is pinned, but only its website can change it */
+@Composable
+private fun PinEntry(repository: String, number: Int, open: () -> Unit) {
+    val pins = rememberPins(repository)
+    val pinned = pins.state.collectAsStateWithLifecycle().value.loaded?.value ?: return
+    // it may have been changed on the website since
+    LaunchedEffect(Unit) { pins.revalidate(true) }
+    DropdownMenuItem(text = { Text(stringResource(if (pinned.any { it.number == number }) R.string.people_unpin_on_web else R.string.people_pin_on_web)) }, onClick = open)
 }
 
 private fun Discussion.all() = comments.flatMap { listOf(it) + it.replies }

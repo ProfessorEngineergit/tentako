@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -141,6 +142,9 @@ fun RefreshBox(
 
 private const val LONGEST_SHOWN = 1_200L
 
+/** where the fireworks go up in the first days of the year */
+private val Salute = listOf(0.14f to 0.24f, 0.86f to 0.2f, 0.34f to 0.12f, 0.66f to 0.34f)
+
 private val PullPalette = listOf(Color(0xFF2DA44E), Color(0xFF14A3A3), Color(0xFF4F6EF7), Color(0xFF8B5CF6), Color(0xFFDB4FD0))
 // ice: deep blue over glacier to frost
 private val IcePalette = listOf(Color(0xFF3D63C9), Color(0xFF4F8FE0), Color(0xFF63B7E8), Color(0xFF9AD8F0), Color(0xFF8AA8EE))
@@ -150,13 +154,25 @@ private val IcePalette = listOf(Color(0xFF3D63C9), Color(0xFF4F8FE0), Color(0xFF
 private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () -> Offset?, busy: Boolean, modifier: Modifier) {
     val settings = LocalSettings.current
     val motion = settings.motion
+    val today = Today()
+    // in the first days the year stands in the grid, two digits on each side of the octopus
+    val year = remember(today, settings.winter.newYear) {
+        if (settings.winter.newYear && isFirstWeek(today)) today.year.toString().chunked(2).map(::dots) else null
+    }
+    val sky = remember(year, motion) { if (year != null && motion != MotionLevel.OFF) Sky() else null }
+    val ready by remember { androidx.compose.runtime.derivedStateOf { state.distanceFraction >= 1f } }
+    LaunchedEffect(ready, sky) {
+        if (ready) Salute.forEachIndexed { i, (x, y) -> sky?.light(x, y, reach = 56f, wait = i * 0.18f) }
+    }
     var time by remember { mutableFloatStateOf(0f) }
     val visible by remember { androidx.compose.runtime.derivedStateOf { state.distanceFraction > 0f } }
-    LaunchedEffect(visible, motion) {
+    LaunchedEffect(visible, motion, sky) {
         if (!visible || motion == MotionLevel.OFF) return@LaunchedEffect
         var last = 0L
         while (true) withFrameNanos { now ->
-            if (last != 0L) time += min(0.05f, (now - last) / 1e9f)
+            val dt = if (last == 0L) 0f else min(0.05f, (now - last) / 1e9f)
+            time += dt
+            sky?.pass(dt)
             last = now
         }
     }
@@ -173,11 +189,7 @@ private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () 
     val palette = if (sparks.isNotEmpty()) PartyPull else if (winter) IcePalette else PullPalette
     val flake = snowColor()
     val ink = MaterialTheme.colorScheme.onBackground
-    val today = Today()
-    // in the first days the year stands in the grid, two digits on each side of the octopus
-    val year = remember(today, settings.winter.newYear) {
-        if (settings.winter.newYear && isFirstWeek(today)) today.year.toString().chunked(2).map(::dots) else null
-    }
+    val night = onDark()
     Box(modifier.height(heightDp)) {
         Canvas(Modifier.matchParentSize()) {
             val gap = depth()
@@ -205,6 +217,7 @@ private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () 
             val top = round(PullToRefreshDefaults.PositionalThreshold.toPx() * 1.15f / 2f / pitch - 3.5f).toInt()
             val aside = ((markSize.toPx() * 0.85f) / pitch).toInt() + 2
             val written = ((p - 0.35f) / 0.5f).coerceIn(0f, 1f)
+            val digits = year?.flatMapIndexed { i, half -> half.map { (c, r) -> c + (if (i == 0) middle - aside - 12 else middle + aside + 1) to r + top } }.orEmpty().toSet()
             for (r in 0 until rows) {
                 val y = r * pitch
                 // 1 at the top edge, 0 at the content
@@ -221,11 +234,7 @@ private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () 
                         val ddy = y + pitch / 2f - cy
                         if (ddx * ddx + ddy * ddy < cornerPx * cornerPx) continue
                     }
-                    if (year != null && y + pitch < gap && ((c - (middle - aside - 12)) to (r - top) in year[0] || (c - (middle + aside + 1)) to (r - top) in year[1])) {
-                        val s = cell * (0.6f + 0.5f * written)
-                        drawRoundRect(ink.copy(alpha = written), Offset(x - s / 2f, y + (pitch - s) / 2f), Size(s, s), CornerRadius(corner, corner))
-                        if (written > 0.5f) continue
-                    }
+                    if (written > 0.5f && y + pitch < gap && c to r in digits) continue
                     val id = hash(c, r)
                     // near the finger it falls apart further
                     val near = f?.let { exp(-((it.x - x) * (it.x - x)) / (2f * 70.dp.toPx() * 70.dp.toPx())) } ?: 0f
@@ -286,6 +295,12 @@ private fun PullField(state: PullToRefreshState, depth: () -> Float, finger: () 
             }
             // flakes fall through the grid, only as far as the screen has moved
             if (winter) snow(time, snowflakes, flake, alpha = p, bottom = gap, sparks = sparks)
+            if (sky != null) clipRect(bottom = gap) { sky.draw(this, night, p) }
+            // the year stands in front of them
+            val s = cell * (0.6f + 0.5f * written)
+            for ((c, r) in digits) if ((r + 1) * pitch < gap) {
+                drawRoundRect(ink.copy(alpha = written), Offset(left0 + c * pitch + (pitch - s) / 2f, r * pitch + (pitch - s) / 2f), Size(s, s), CornerRadius(corner, corner))
+            }
             // a soft halo so the octopus reads on any part of the gradient
             drawCircle(surface.copy(alpha = 0.85f * p), clearing * 0.95f, Offset(markX, markY))
         }

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.professorengineergit.tentako.data.Today
 import io.github.professorengineergit.tentako.R
 import io.github.professorengineergit.tentako.data.MotionLevel
 import io.github.professorengineergit.tentako.data.isYoungYear
@@ -90,16 +91,18 @@ object NewYearShow {
     fun preview(flight: Boolean) { flying = flight; asked++ }
 }
 
+private fun rightNow(): LocalDateTime = Today.fixed?.atTime(12, 0) ?: LocalDateTime.now()
+
 /** once a day on the two days, and at midnight itself. A tap ends it */
 @Composable
 fun NewYear(modifier: Modifier = Modifier) {
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    var now by remember { mutableStateOf(rightNow()) }
     val today = now.toLocalDate()
     val party = LocalSettings.current.winter.party(today)
     LaunchedEffect(party) {
         while (party) {
             delay(1000L - System.currentTimeMillis() % 1000L)
-            now = LocalDateTime.now()
+            now = rightNow()
         }
     }
     val context = LocalContext.current

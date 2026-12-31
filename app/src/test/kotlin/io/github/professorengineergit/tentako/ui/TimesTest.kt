@@ -86,4 +86,8 @@ class TimesTest {
         assertEquals("vor 5 Min.", withinSentence("Vor 5 Min.", Locale.GERMAN))
         assertEquals("12. Dez.", withinSentence("12. Dez.", Locale.GERMAN))
     }
+
+    @Test fun `both dates may only break between them`() {
+        assertEquals("3\u00a0hr.\u00a0ago\u00a0· Dec\u00a031", unbroken("3 hr. ago · Dec 31"))
+    }
 }

@@ -222,9 +222,10 @@ private fun MergeTake() {
 private fun WidgetTake() {
     val context = LocalContext.current
     val palette = LocalSettings.current.palette
+    val winter = winter()
     val shown = remember { listOf(WidgetKind.GRAPH to DpSize(300.dp, 140.dp), WidgetKind.INBOX to DpSize(300.dp, 200.dp)) }
     val pictures by produceState<List<RemoteViews?>>(emptyList()) {
-        value = withContext(Dispatchers.Default) { shown.map { (kind, size) -> drawWidget(context, kind, WidgetState.preview(kind), size, palette, snowing = true) } }
+        value = withContext(Dispatchers.Default) { shown.map { (kind, size) -> drawWidget(context, kind, WidgetState.preview(kind), size, palette, winter) } }
     }
     Framed(R.string.winter_film_widgets) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {

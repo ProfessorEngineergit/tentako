@@ -189,7 +189,7 @@ private fun Graph(
     val w = pitch * (per - gap)
     val h = pitch * (7 - gap)
     val description = context.getString(R.string.widget_graph_description, name ?: context.getString(R.string.widget_you))
-    val winter = winterNow().takeIf { WinterEffect.GRAPH in it.effects }
+    val winter = LocalWidgetWinter.current.takeIf { WinterEffect.GRAPH in it.effects }
     val layers = ContributionGraph.layers(colors, GlanceTheme.colors, winter)
     Box(GlanceModifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick) else it }, contentAlignment = Alignment.Center) {
         Column {

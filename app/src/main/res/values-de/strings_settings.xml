@@ -119,7 +119,7 @@
     <string name="winter_widgets">Schnee auf Widgets</string>
     <string name="winter_widgets_text">Auf dem Startbildschirm. Braucht etwas mehr Akku</string>
     <string name="winter_new_year">Silvester-Look</string>
-    <string name="winter_new_year_summary">Gold und Feuerwerk vom 31. Dezember bis 2. Januar und der Countdown um Mitternacht, auch wenn der Wintermodus aus ist</string>
+    <string name="winter_new_year_summary">Gold und Feuerwerk am 31. Dezember, der Countdown um Mitternacht, danach bis 5. Januar das neue Jahr und Feuerwerk beim Aktualisieren</string>
     <string name="winter_motion_off">Animationen sind aus, deshalb steht der Schnee still.</string>
     <string name="winter_new_title">Es ist Winter</string>
     <string name="winter_new_hint">Jederzeit änderbar: Einstellungen → Wintermodus</string>

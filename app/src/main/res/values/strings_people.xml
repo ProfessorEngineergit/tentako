@@ -89,6 +89,8 @@
     <string name="people_paste">Paste from clipboard</string>
     <string name="people_people">People</string>
     <string name="people_pinned">Pinned</string>
+    <string name="people_pin_on_web">Pin on GitHub</string>
+    <string name="people_unpin_on_web">Unpin on GitHub</string>
     <string name="people_polls_on_web">Polls can only be started on the web; this posts a normal discussion.</string>
     <string name="people_popular">Popular repositories</string>
     <string name="people_preset_focus">Focusing</string>

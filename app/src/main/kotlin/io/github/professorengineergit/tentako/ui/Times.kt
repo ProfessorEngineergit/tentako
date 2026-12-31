@@ -34,8 +34,10 @@ fun formatTime(context: Context, millis: Long, style: DateStyle, now: Long = Sys
 /** on its own: at the start of a line, or behind a dot */
 @Composable
 fun timeText(millis: Long): String =
-    // stays on one line, "Vor 8" at the end of one looks broken
-    formatTime(LocalContext.current, millis, LocalSettings.current.dates).replace(' ', '\u00a0')
+    unbroken(formatTime(LocalContext.current, millis, LocalSettings.current.dates))
+
+/** stays on one line, "Vor 8" at the end of one looks broken. With both dates it may break between them */
+internal fun unbroken(time: String): String = time.replace(' ', '\u00a0').replace("\u00a0·\u00a0", "\u00a0· ")
 
 /** android starts "Vor 5 Min." with a capital, wrong inside a German sentence */
 internal fun withinSentence(time: String, locale: Locale): String =

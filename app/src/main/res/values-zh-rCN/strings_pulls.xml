@@ -21,7 +21,7 @@
     <string name="pulls_check_failure">失败</string>
     <string name="pulls_check_pending">进行中</string>
     <string name="pulls_check_neutral">中性</string>
-    <string name="pulls_check_skipped">已跳过</string>
+    <string name="pulls_check_skipped">已略过</string>
     <string name="pulls_check_cancelled">已取消</string>
 
     <!-- Reviews -->

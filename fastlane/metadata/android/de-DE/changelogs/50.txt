@@ -1,0 +1,5 @@
+– Ab 1. Januar schneit es wieder, mit neuem Jahr und Feuerwerk beim Aktualisieren
+– Commit-Listen und Posteingang: lange Daten verdrängen Autor und Repository nicht mehr
+– Chinesisch: Werbe-Überspringer sollten das Update-Fenster nicht mehr schließen
+– Der Winter-Trailer zeigt auch zu Neujahr Schnee in den Widgets
+– Diskussionen: über das Menü auf der GitHub-Website anheften oder lösen

@@ -87,6 +87,8 @@
     <string name="people_paste">Dán từ clipboard</string>
     <string name="people_people">mọi người</string>
     <string name="people_pinned">Đã ghim</string>
+    <string name="people_pin_on_web">Ghim trên GitHub</string>
+    <string name="people_unpin_on_web">Bỏ ghim trên GitHub</string>
     <string name="people_polls_on_web">Các cuộc thăm dò chỉ có thể được bắt đầu trên web; bài đăng này là một cuộc thảo luận bình thường.</string>
     <string name="people_popular">Kho phổ biến</string>
     <string name="people_preset_focus">Lấy nét</string>
