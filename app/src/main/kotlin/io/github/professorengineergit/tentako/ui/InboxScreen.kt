@@ -2,6 +2,7 @@ package io.github.professorengineergit.tentako.ui
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.annotation.StringRes
+import io.github.professorengineergit.tentako.data.DateStyle
 import io.github.professorengineergit.tentako.data.Updates
 import io.github.professorengineergit.tentako.data.Snoozes
 import io.github.professorengineergit.tentako.data.WinterEffect
@@ -483,12 +484,16 @@ private fun NotificationRow(item: Notification, highlighted: Boolean, onOpen: ()
             }
         }
         Spacer(Modifier.width(12.dp))
+        val twoDates = LocalSettings.current.dates == DateStyle.BOTH
+        val time = @Composable { Text(timeText(item.updatedAt), style = MaterialTheme.typography.labelSmall, color = if (item.unread) colors.primary else quiet, maxLines = 1) }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RepoLabel(item.repository, item.number, MaterialTheme.typography.labelMedium, quiet, Modifier.weight(1f))
-                Text(timeText(item.updatedAt), style = MaterialTheme.typography.labelSmall, color = if (item.unread) colors.primary else quiet, maxLines = 1)
+                if (!twoDates) time()
                 if (item.unread) Box(Modifier.size(8.dp).background(colors.primary, CircleShape))
             }
+            // both dates next to it would leave no room for the repository
+            if (twoDates) time()
             Text(
                 threadTitle(item.title),
                 style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,

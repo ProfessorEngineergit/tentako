@@ -1,0 +1,5 @@
+– From January 1 it snows again, with the new year and fireworks when you pull to refresh
+– Commit lists and inbox: long dates no longer push out the author or repository
+– Chinese: ad skippers should no longer close the update window
+– The winter trailer shows snow on widgets around New Year too
+– Discussions: pin or unpin from the menu, on GitHub's website

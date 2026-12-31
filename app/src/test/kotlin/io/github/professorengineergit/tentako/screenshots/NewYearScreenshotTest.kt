@@ -38,7 +38,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** the app as it looks on 1 January */
+/** the app as it looks on New Year's Eve, and when refreshing the day after */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-night-xhdpi", application = TestApplication::class)
@@ -48,7 +48,7 @@ class NewYearScreenshotTest {
     @Before fun setUp() {
         assumeTrue(System.getProperty("tentako.screenshots") == "true")
         Snacks.clear()
-        Today.fixed = LocalDate.of(2027, 1, 1)
+        Today.fixed = LocalDate.of(2026, 12, 31)
     }
 
     @After fun tearDown() { Today.fixed = null }

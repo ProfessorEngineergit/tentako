@@ -33,9 +33,10 @@ class WinterTest {
     @Test fun newYearBeatsTheLevel() {
         val off = Winter().with(WinterMode.OFF)
         assertEquals(WinterMode.ULTRA, off.on(eve).mode)
-        assertEquals(WinterMode.ULTRA, off.on(eve.plusDays(1)).mode)
-        assertEquals(listOf(false, true, true, true, false), (-1L..3L).map { off.on(eve.plusDays(it)).festive })
-        assertEquals(WinterMode.OFF, off.on(eve.plusDays(3)).mode)
+        assertEquals(listOf(false, true, false, false), (-1L..2L).map { off.on(eve.plusDays(it)).festive })
+        assertEquals(WinterMode.OFF, off.on(eve.plusDays(1)).mode)
+        assertEquals(Winter(), Winter().on(eve.plusDays(1)))
+        assertEquals(listOf(false, true, true, false), (-1L..2L).map { off.party(eve.plusDays(it)) })
         assertEquals(WinterMode.OFF, off.copy(newYear = false).on(eve).mode)
         assertEquals(false, Winter(newYear = false).on(eve).festive)
         assertEquals(2027, newYearOf(eve))

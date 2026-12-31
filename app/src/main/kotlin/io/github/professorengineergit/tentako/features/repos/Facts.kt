@@ -137,10 +137,14 @@ fun NameAndDate(name: String?, date: String, modifier: Modifier = Modifier) {
         }
         return
     }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (!name.isNullOrEmpty()) Text(shownLogin(name), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        BotMark(name)
-        Text(if (name.isNullOrEmpty()) date else if (isBot(name)) "  $date" else " · $date", style = style, color = color, maxLines = 1)
+    if (name.isNullOrEmpty() || !isBot(name)) {
+        Text(listOfNotNull(name?.ifEmpty { null }, date).joinToString(" · "), modifier, style = style, color = color)
+    } else FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(shownLogin(name), Modifier.weight(1f, fill = false), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BotMark(name)
+        }
+        Text(date, style = style, color = color)
     }
 }
 
