@@ -10,7 +10,7 @@ okhttp = "5.5.1"
 serialization = "1.13.0"
 coroutines = "1.11.0"
 coil = "3.7.0"
-markdown = "0.46.0"
+markdown = "0.47.0"
 junit = "4.13.2"
 glance = "1.2.0"
 biometric = "1.4.0"
@@ -18,7 +18,7 @@ work = "2.12.0"
 iconsCore = "1.7.8"
 jlatexmath = "0.2.0"
 robolectric = "4.18.1"
-roborazzi = "1.82.0"
+roborazzi = "1.84.0"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
