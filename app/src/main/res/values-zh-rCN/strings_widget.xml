@@ -115,7 +115,7 @@
     <string name="widget_ci_running">运行中</string>
     <string name="widget_ci_queued">排队中</string>
     <string name="widget_ci_cancelled">已取消</string>
-    <string name="widget_ci_skipped">已跳过</string>
+    <string name="widget_ci_skipped">已略过</string>
     <string name="widget_ci_neutral">完成</string>
 
     <string name="widget_action_new_issue">新建 Issue</string>

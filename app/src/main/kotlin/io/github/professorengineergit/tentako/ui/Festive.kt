@@ -1,5 +1,7 @@
 package io.github.professorengineergit.tentako.ui
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import io.github.professorengineergit.tentako.data.WinterMode
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.positionInWindow
@@ -31,7 +33,7 @@ import io.github.professorengineergit.tentako.data.Winter
 import kotlin.math.min
 import kotlin.random.Random
 
-// Around New Year everything that is snow turns to gold, and fireworks go up behind it
+// On New Year's Eve everything that is snow turns to gold, and fireworks go up behind it
 
 internal val PartyBurst = listOf(Color(0xFF7C3AED), Color(0xFFD8589F), Color(0xFFF08A4B), Color(0xFFF6BE62), Color(0xFFFFE9B8))
 internal val PartyPull = listOf(Color(0xFF4C3AA8), Color(0xFF8B4FB8), Color(0xFFD9568F), Color(0xFFF08A4B), Color(0xFFF6BE62))
@@ -48,7 +50,7 @@ val IceLevelsDark = listOf(0xFF151B23, 0xFF0C2D52, 0xFF17568F, 0xFF2F8FD6, 0xFF9
 private val GoldLevelsLight = listOf(0xFFEFF2F5, 0xFFFFE5A3, 0xFFF5BC4C, 0xFFD18716, 0xFF85490A)
 private val GoldLevelsDark = listOf(0xFF151B23, 0xFF4A3412, 0xFF8C5E1A, 0xFFD69C36, 0xFFFFE2A0)
 
-/** the contribution graph: ice in winter, gold around New Year */
+/** the contribution graph: ice in winter, gold on New Year's Eve */
 fun Winter.levels(dark: Boolean): List<Long> = when {
     festive -> if (dark) GoldLevelsDark else GoldLevelsLight
     else -> if (dark) IceLevelsDark else IceLevelsLight
@@ -60,19 +62,25 @@ internal class Sky {
     private val random = Random(System.nanoTime())
     private var time = 0f
     private var next = 0.4f
+    val burning get() = up.size
 
-    fun light(x: Float, y: Float, reach: Float = 110f + 70f * random.nextFloat(), wait: Float = 0f) {
+    fun light(x: Float, y: Float, reach: Float = 110f + 70f * random.nextFloat(), wait: Float = 0f, pace: Float = 1f) {
         if (up.size >= MOST) up.removeAt(0)
-        up += Willow(time + wait, x, y, random.nextInt(HUES), reach, random.nextInt())
+        up += Willow(time + wait, x, y, random.nextInt(HUES), reach, random.nextInt(), pace)
     }
 
-    /** [every] so many seconds one goes up by itself, 0: only when asked. [low]: how far down */
-    fun step(dt: Float, every: Float = 0f, low: Float = 0.38f, reach: Float = 1f) {
+    fun pass(dt: Float) {
         time += dt
-        up.removeAll { time - it.born > BURNS }
-        if (every == 0f || time < next) return
-        light(0.12f + 0.76f * random.nextFloat(), 0.07f + (low - 0.07f) * random.nextFloat(), (110f + 70f * random.nextFloat()) * reach)
+        up.removeAll { (time - it.born) * it.pace > BURNS }
+    }
+
+    /** [every] so many seconds one goes up by itself, in slow motion. [low]: how far down. True when one just did */
+    fun step(dt: Float, every: Float, low: Float = 0.38f, reach: Float = 1f): Boolean {
+        pass(dt)
+        if (time < next) return false
+        light(0.12f + 0.76f * random.nextFloat(), 0.07f + (low - 0.07f) * random.nextFloat(), (110f + 70f * random.nextFloat()) * reach, pace = SLOW)
         next = time + every * (0.7f + 0.6f * random.nextFloat())
+        return true
     }
 
     fun draw(scope: DrawScope, night: Boolean, alpha: Float = 1f) = with(scope) {
@@ -83,6 +91,7 @@ internal class Sky {
     private companion object {
         const val MOST = 14
         const val BURNS = 3.2f
+        const val SLOW = 0.3f
     }
 }
 
@@ -98,6 +107,10 @@ internal class Backdrop {
     var area by mutableStateOf(IntSize.Zero)
 }
 
+/** fireworks can be felt by those who chose everything */
+@Composable
+internal fun feltFireworks(): Boolean = LocalSettings.current.winter.mode == WinterMode.ULTRA
+
 /** null while there is nothing behind the pages */
 internal val LocalBackdrop = compositionLocalOf<Backdrop?> { null }
 
@@ -107,15 +120,18 @@ internal fun rememberBackdrop(on: Boolean): Backdrop? {
     val level = LocalSettings.current.motion
     if (!on || level == MotionLevel.OFF) return null
     val backdrop = remember { Backdrop() }
-    LaunchedEffect(level) {
+    val feel = rememberFeel()
+    val felt = feltFireworks()
+    LaunchedEffect(level, feel, felt) {
         var last = 0L
         while (true) withFrameNanos { now ->
             if (last == 0L) last = now
             if (now - last < 15_000_000L) return@withFrameNanos
             val dt = min(0.05f, (now - last) / 1e9f)
             last = now
-            backdrop.sky.step(dt, if (level == MotionLevel.FULL) 30f else 60f, low = 0.24f, reach = 0.6f)
-            backdrop.clock.time += dt
+            val lit = backdrop.sky.step(dt, if (level == MotionLevel.FULL) 30f else 60f, low = 0.24f, reach = 0.6f)
+            if (lit && felt) feel.play(Moments.farFirework, HapticFeedbackType.SegmentFrequentTick)
+            backdrop.clock.time += dt * 0.6f
         }
     }
     return backdrop

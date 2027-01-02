@@ -51,7 +51,7 @@
     <string name="news_5_title">链接在这里打开。</string>
     <string name="news_5_text">在任何地方点按 github.com 链接，都可以直接在 Tentako 中打开。</string>
     <string name="news_done">进入 Tentako</string>
-    <string name="news_skip">跳过</string>
+    <string name="news_skip">略过</string>
     <string name="about_news">新功能</string>
     <string name="about_news_summary">再看一次此版本的简短介绍</string>
     <string name="onb_4_title">更棒的是：小部件。</string>

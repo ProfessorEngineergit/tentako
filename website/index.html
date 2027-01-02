@@ -22,12 +22,13 @@
   <nav aria-label="Main">
     <a class="home" href="./"><img src="i/icon.svg" alt="">Tentako</a>
     <a href="#film">Film</a>
+    <a href="#compare">Compare</a>
     <a href="#install">Install</a>
-    <a href="https://github.com/ProfessorEngineergit/tentako">Source</a>
+    <a class="wide" href="https://github.com/ProfessorEngineergit/tentako">Source</a>
   </nav>
   <div class="heroband"><div class="hero">
     <div>
-      <h1>GitHub on your phone, the way I wanted it.</h1>
+      <h1>GitHub on your phone, the way I wanted it</h1>
       <p class="lead">Tentako is a free, open source Android app for GitHub. I got fed up with notifications that never arrived and with how little I could change, so I built my own.</p>
       <div class="get">
         <a class="btn main" href="https://github.com/ProfessorEngineergit/tentako/releases/latest">Download the APK</a>
@@ -47,7 +48,7 @@
 
 <section class="steps band"><div class="in three">
   <div class="txt">
-    <h2>From the notification to the merge.</h2>
+    <h2>From the notification to the merge</h2>
     <p class="lead">Someone asks for your review while you are on the bus.</p>
     <h3>It tells you</h3>
     <p>Reply, mark it done or open it, right from the notification.</p>
@@ -61,14 +62,14 @@
 <section class="merge band" id="merge"><canvas class="field" aria-hidden="true"></canvas><div class="in two">
   <div class="phone"><video data-loop muted playsinline preload="none" poster="v/merge.jpg" src="v/merge.mp4" aria-label="Holding the button until the pull request is merged"></video></div>
   <div class="txt">
-    <h2>Hold to merge.</h2>
+    <h2>Hold to merge</h2>
     <p class="lead">Hold, not tap, so it never happens in your pocket. And you can still undo it for a few seconds.</p>
   </div>
 </div></section>
 
 <section class="runs band"><div class="in two">
   <div class="txt">
-    <h2>Watch the run without watching it.</h2>
+    <h2>Watch the run without watching it</h2>
     <p class="lead">Follow a workflow run and it stays in your notifications, step by step, until it is through.</p>
     <p>In the app you see every job and its log. You can run it again, cancel it, approve a deployment or start a workflow with its inputs.</p>
   </div>
@@ -81,7 +82,7 @@
 <section class="band" id="themes"><canvas class="field" aria-hidden="true"></canvas><div class="in">
   <div class="two">
     <div class="txt">
-      <h2>Make it yours.</h2>
+      <h2>Make it yours</h2>
       <p class="lead">Take the colors from your editor, from GitHub or from your wallpaper. Try some:</p>
       <div class="pick" role="group" aria-label="Theme"></div>
     </div>
@@ -102,7 +103,7 @@
 </div></section>
 
 <section class="all band"><div class="in">
-  <h2>And much more of GitHub.</h2>
+  <h2>And much more of GitHub</h2>
   <dl>
     <div><dt>Issues</dt><dd>GitHub's search syntax, a triage queue, labels, milestones, sub-issues, and drafts that are still there tomorrow.</dd></div>
     <div><dt>Code</dt><dd>Browse, edit, move and upload files, with branches, history and blame. Bookmark what you keep going back to.</dd></div>
@@ -115,8 +116,45 @@
   </dl>
 </div></section>
 
+<section class="compare band" id="compare"><div class="in">
+  <div class="two">
+    <div class="txt">
+      <h2>See the code instead of the menus</h2>
+      <p class="lead">You open the files of a pull request because you want to read them. On github.com two thirds of a phone screen are gone before the first line of code.</p>
+      <p>The table has the rest: what GitHub's own app leaves out, and what OctoDroid is missing.</p>
+    </div>
+    <div class="pair">
+      <figure><div class="phone"><img src="i/diff-tentako.webp" width="640" height="1288" loading="lazy" alt="The files of a pull request in Tentako, the code starts near the top"></div><figcaption>Tentako</figcaption></figure>
+      <figure><div class="phone"><img src="i/diff-web.webp" width="640" height="1287" loading="lazy" alt="The files of a pull request on github.com, menus and the title take two thirds of the screen"></div><figcaption>github.com on a phone</figcaption></figure>
+    </div>
+  </div>
+  <div class="pick" role="group" aria-label="Compare Tentako with"></div>
+  <table data-with="1">
+    <thead><tr><td></td><th scope="col">Tentako</th><th scope="col">GitHub app</th><th scope="col">github.com in Chrome</th><th scope="col">OctoDroid</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Data it may collect</th><td>None</td><td>Location, personal info and 7 other types</td><td>Usage data and cookies</td><td>None</td></tr>
+      <tr><th scope="row">Copilot</th><td>Off until you turn it on</td><td>Has its own tab</td><td>Built in</td><td>None</td></tr>
+      <tr><th scope="row">Choose your own tabs</th><td>Yes</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+      <tr><th scope="row">Home screen widgets</th><td>Inbox, reviews, CI, graph, any search</td><td>Only your graph</td><td class="no">No</td><td class="no">No</td></tr>
+      <tr><th scope="row">Save a repository for offline</th><td>Yes</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+      <tr><th scope="row">Gists</th><td>Yes</td><td class="no">No</td><td>Yes</td><td>Read</td></tr>
+      <tr><th scope="row">Wikis</th><td>Read</td><td class="no">No</td><td>Yes</td><td>Read</td></tr>
+      <tr><th scope="row">Read Actions logs, run again</th><td>Yes</td><td>Yes</td><td>Yes</td><td class="no">No</td></tr>
+      <tr><th scope="row">Edit files</th><td>Yes</td><td>Yes</td><td>Yes</td><td class="no">No</td></tr>
+      <tr><th scope="row">Projects</th><td>Yes</td><td>Yes</td><td>Yes</td><td class="no">No</td></tr>
+      <tr><th scope="row">Discussions</th><td>Yes</td><td>Yes</td><td>Yes</td><td>Opens the browser</td></tr>
+      <tr><th scope="row">GitHub Enterprise Server</th><td>Yes</td><td>Yes</td><td>Yes</td><td class="no">No</td></tr>
+      <tr><th scope="row">Open source</th><td>Yes, GPL-3.0</td><td class="no">No</td><td class="no">No</td><td>Yes, Apache-2.0</td></tr>
+      <tr><th scope="row">Notifications</th><td>Checks every 15 minutes</td><td>Instant push</td><td>By email</td><td>Checks every 15 minutes</td></tr>
+      <tr><th scope="row">iPhone</th><td class="no">No</td><td>Yes</td><td>Yes</td><td class="no">No</td></tr>
+      <tr><th scope="row">Last version</th><td>December 2026</td><td>December 2026</td><td>Always current</td><td>December 2025</td></tr>
+    </tbody>
+  </table>
+  <p class="small">As of December 31, 2026, on Android, from the apps' source code and from GitHub's own pages. What GitHub's app collects is what GitHub says on Google Play. The picture of github.com was taken signed out. DioHub is being rebuilt right now, FastHub had its last release in 2019. Something out of date? <a href="https://github.com/ProfessorEngineergit/tentako/issues">Tell me</a> and I will fix it.</p>
+</div></section>
+
 <section class="install band" id="install"><canvas class="field" aria-hidden="true"></canvas><div class="in">
-  <h2>Try it.</h2>
+  <h2>Try it</h2>
   <p class="lead">No account needed to look around: demo mode has made-up data, guest mode opens public repositories.</p>
   <div class="row">
     <div><h3>APK</h3><p>Tentako tells you when there is a new version and updates itself.</p>

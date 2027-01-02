@@ -119,7 +119,7 @@
     <string name="winter_widgets">小部件飘雪</string>
     <string name="winter_widgets_text">在主屏幕上，会多耗一点电</string>
     <string name="winter_new_year">新年外观</string>
-    <string name="winter_new_year_summary">12 月 31 日至 1 月 2 日显示金色与烟花，并在午夜倒计时，即使冬季模式已关闭</string>
+    <string name="winter_new_year_summary">12 月 31 日显示金色与烟花，午夜倒计时，之后至 1 月 5 日下拉刷新时显示新年份与烟花</string>
     <string name="winter_motion_off">动画已关闭，所以雪是静止的。</string>
     <string name="winter_new_title">冬天来了</string>
     <string name="winter_new_hint">随时可改：设置 → 冬季模式</string>

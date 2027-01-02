@@ -36,7 +36,7 @@ data class Winter(
     val effects: Set<WinterEffect> = WinterMode.NORMAL.effects,
     val amount: SnowAmount = WinterMode.NORMAL.amount,
     val season: WinterSeason = WinterSeason.NORTH,
-    /** gold and fireworks around New Year, whatever else is on */
+    /** gold on the last day of the year, fireworks in the first ones, whatever else is on */
     val newYear: Boolean = true,
     /** only set by [on], never saved */
     val festive: Boolean = false,
@@ -49,9 +49,9 @@ data class Winter(
 
     fun party(date: LocalDate): Boolean = newYear && isNewYear(date)
 
-    /** what really happens on [date]: nothing out of season, everything around New Year */
+    /** what really happens on [date]: nothing out of season, everything on New Year's Eve */
     fun on(date: LocalDate): Winter = when {
-        newYear && isFestive(date) -> with(WinterMode.ULTRA).copy(festive = true)
+        newYear && isEve(date) -> with(WinterMode.ULTRA).copy(festive = true)
         season.covers(date) -> this
         else -> with(WinterMode.OFF)
     }
@@ -60,13 +60,13 @@ data class Winter(
 /** for people who open the app only after the holidays */
 fun isYoungYear(date: LocalDate): Boolean = date.dayOfYear in 2..14
 
-/** the days on which pulling to refresh shows the year */
+/** the days on which pulling to refresh shows the year and fireworks */
 fun isFirstWeek(date: LocalDate): Boolean = date.dayOfYear <= 5
 
-/** the look stays a day longer than the show */
-fun isFestive(date: LocalDate): Boolean = isNewYear(date) || date.dayOfYear == 2
+/** the golden day. At midnight it is winter again */
+fun isEve(date: LocalDate): Boolean = date.monthValue == 12 && date.dayOfMonth == 31
 
-fun isNewYear(date: LocalDate): Boolean = (date.monthValue == 12 && date.dayOfMonth == 31) || (date.monthValue == 1 && date.dayOfMonth == 1)
+fun isNewYear(date: LocalDate): Boolean = isEve(date) || date.dayOfYear == 1
 
 /** the day the look goes by. Pictures of other days are taken by setting it */
 object Today {

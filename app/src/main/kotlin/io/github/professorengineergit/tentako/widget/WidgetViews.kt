@@ -48,6 +48,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import io.github.professorengineergit.tentako.R
+import io.github.professorengineergit.tentako.data.Winter
 import io.github.professorengineergit.tentako.data.AppGraph
 import io.github.professorengineergit.tentako.data.MotionLevel
 import io.github.professorengineergit.tentako.data.Palette
@@ -59,11 +60,9 @@ import kotlinx.coroutines.withContext
 
 /** what the home screen would show, drawn by Glance itself */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
-internal suspend fun drawWidget(context: Context, kind: WidgetKind, state: WidgetState, size: DpSize, palette: Palette, snowing: Boolean? = null): RemoteViews? = try {
+internal suspend fun drawWidget(context: Context, kind: WidgetKind, state: WidgetState, size: DpSize, palette: Palette, winter: Winter = widgetWinter(AppGraph.settings.state.value)): RemoteViews? = try {
     val widget = Widgets.widget(kind) as TentakoWidget
-    // read before: compose() waits for everything started inside, a flow collected there never ends
-    val snow = snowing ?: snowsOnWidgets(AppGraph.settings.state.value)
-    GlanceRemoteViews().compose(context, size) { WidgetTheme(state.config.style, palette, snow) { widget.Content(state) } }.remoteViews
+    GlanceRemoteViews().compose(context, size) { WidgetTheme(state.config.style, palette, winter) { widget.Content(state) } }.remoteViews
 } catch (e: CancellationException) {
     throw e
 } catch (_: Exception) {

@@ -61,6 +61,7 @@ import io.github.professorengineergit.tentako.data.MotionLevel
 import io.github.professorengineergit.tentako.data.Palette
 import io.github.professorengineergit.tentako.data.Settings
 import io.github.professorengineergit.tentako.data.WinterEffect
+import io.github.professorengineergit.tentako.data.WinterMode
 
 internal val LocalWidgetStyle = staticCompositionLocalOf { WidgetStyle() }
 /** the one picked in the app, only for the colours of states */
@@ -68,10 +69,10 @@ internal val LocalWidgetPalette = staticCompositionLocalOf { Palette.WALLPAPER }
 
 /** wallpaper colours on 12+ unless a theme was picked, so they follow wallpaper changes. GitHub's colours below 12 */
 @Composable
-internal fun WidgetTheme(style: WidgetStyle = WidgetStyle(), palette: Palette = Palette.WALLPAPER, snow: Boolean = false, content: @Composable () -> Unit) {
+internal fun WidgetTheme(style: WidgetStyle = WidgetStyle(), palette: Palette = Palette.WALLPAPER, winter: Winter = winterNow().with(WinterEffect.WIDGETS, false), content: @Composable () -> Unit) {
     val context = LocalContext.current
     val dynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    CompositionLocalProvider(LocalWidgetStyle provides style, LocalWidgetPalette provides palette, LocalWidgetSnow provides snow) {
+    CompositionLocalProvider(LocalWidgetStyle provides style, LocalWidgetPalette provides palette, LocalWidgetWinter provides winter) {
         when {
             style.accent == Accent.WALLPAPER && style.theme == ThemeMode.SYSTEM && dynamic -> GlanceTheme(content = content)
             style.accent == Accent.WALLPAPER && style.theme == ThemeMode.SYSTEM -> GlanceTheme(colors = WidgetColors.fallback, content = content)
@@ -80,13 +81,13 @@ internal fun WidgetTheme(style: WidgetStyle = WidgetStyle(), palette: Palette = 
     }
 }
 
-private val LocalWidgetSnow = staticCompositionLocalOf { false }
+internal val LocalWidgetWinter = staticCompositionLocalOf { Winter().with(WinterMode.OFF) }
 
 /** the winter as it is today */
 internal fun winterNow(): Winter = AppGraph.settings.value.winter.on(Today())
 
-internal fun snowsOnWidgets(settings: Settings): Boolean =
-    settings.motion != MotionLevel.OFF && WinterEffect.WIDGETS in settings.winter.on(Today()).effects
+internal fun widgetWinter(settings: Settings): Winter =
+    settings.winter.on(Today()).let { if (settings.motion == MotionLevel.OFF) it.with(WinterEffect.WIDGETS, false) else it }
 
 @Composable
 internal fun WidgetSurface(
@@ -111,10 +112,11 @@ internal fun WidgetSurface(
     val scaled = (padding * paddingScale(style.density)).toInt()
     val ink = WidgetColors.ink(context, style)
     val body = @Composable { room: GlanceModifier -> Column(room.padding(scaled.dp)) { CompositionLocalProvider(LocalInk provides ink) { content() } } }
-    if (!LocalWidgetSnow.current) return body(base.then(modifier))
+    val winter = LocalWidgetWinter.current
+    if (WinterEffect.WIDGETS !in winter.effects) return body(base.then(modifier))
     Box(base.then(modifier)) {
         body(GlanceModifier.fillMaxSize())
-        val gold = winterNow().festive
+        val gold = winter.festive
         val layout = when (style.theme) {
             ThemeMode.LIGHT -> if (gold) R.layout.widget_gold_light else R.layout.widget_snow_light
             ThemeMode.DARK -> if (gold) R.layout.widget_gold_dark else R.layout.widget_snow_dark

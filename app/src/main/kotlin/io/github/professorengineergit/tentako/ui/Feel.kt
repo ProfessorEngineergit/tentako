@@ -70,6 +70,16 @@ object Moments {
         Beat(Touch.LOW_TICK, 0.3f, 190), Beat(Touch.LOW_TICK, 0.18f, 240),
     )
 
+    /** a firework under the finger: the bang, then it crackles out */
+    val firework = listOf(
+        Beat(Touch.CLICK, 0.75f), Beat(Touch.TICK, 0.4f, 90), Beat(Touch.LOW_TICK, 0.45f, 70), Beat(Touch.LOW_TICK, 0.3f, 100), Beat(Touch.LOW_TICK, 0.18f, 140),
+    )
+
+    /** one far away in slow motion: soft, and the sparks take their time */
+    val farFirework = listOf(
+        Beat(Touch.LOW_TICK, 0.6f), Beat(Touch.LOW_TICK, 0.35f, 180), Beat(Touch.LOW_TICK, 0.25f, 260), Beat(Touch.LOW_TICK, 0.15f, 380),
+    )
+
     /** as pauses and strengths for a plain motor: timings in ms, amplitudes 0..255 */
     internal fun wave(beats: List<Beat>): Pair<LongArray, IntArray> {
         val times = ArrayList<Long>()

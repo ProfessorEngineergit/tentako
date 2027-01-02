@@ -89,6 +89,8 @@
     <string name="people_paste">Aus Zwischenablage einfügen</string>
     <string name="people_people">Personen</string>
     <string name="people_pinned">Angeheftet</string>
+    <string name="people_pin_on_web">Auf GitHub anheften</string>
+    <string name="people_unpin_on_web">Auf GitHub nicht mehr anheften</string>
     <string name="people_polls_on_web">Umfragen lassen sich nur im Web starten; hier entsteht eine normale Diskussion.</string>
     <string name="people_popular">Beliebte Repositorys</string>
     <string name="people_preset_focus">Konzentriert</string>

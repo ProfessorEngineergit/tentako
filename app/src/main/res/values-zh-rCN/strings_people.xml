@@ -89,6 +89,8 @@
     <string name="people_paste">从剪贴板粘贴</string>
     <string name="people_people">成员</string>
     <string name="people_pinned">已置顶</string>
+    <string name="people_pin_on_web">在 GitHub 上置顶</string>
+    <string name="people_unpin_on_web">在 GitHub 上取消置顶</string>
     <string name="people_polls_on_web">投票只能在网页上发起；这里会发布一个普通讨论。</string>
     <string name="people_popular">热门仓库</string>
     <string name="people_preset_focus">专注中</string>

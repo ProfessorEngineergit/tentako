@@ -41,7 +41,7 @@
     <string name="actions_state_success">成功</string>
     <string name="actions_state_failure">失败</string>
     <string name="actions_state_cancelled">已取消</string>
-    <string name="actions_state_skipped">已跳过</string>
+    <string name="actions_state_skipped">已略过</string>
     <string name="actions_state_neutral">中性</string>
     <string name="actions_state_timed_out">已超时</string>
     <string name="actions_state_stale">已过时</string>
